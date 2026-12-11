@@ -32,3 +32,9 @@ O PC Mod 0.3.2 oferece macros visuais locais. Auto Quest, Auto Combo e farm aind
 A captura DevTools depende de o bootstrap CefSharp publicar um endpoint local. O pacote fornecido identifica CefSharp 75.1.14 / Chromium 75, mas nao inclui o codigo-fonte proprietario do bootstrap C#.
 
 O executavel original, CEF/CefSharp, Flash PPAPI, perfis, cookies e dados de conta nao sao redistribuidos. Revise `THIRD_PARTY_NOTICES.md` antes de distribuir.
+
+## Downloads Windows
+
+- **EXE principal (foco atual):** [release/BetterNarutoOnline.exe](release/BetterNarutoOnline.exe)
+- **Versao portatil (secundaria, mantida sem desenvolvimento ativo):** [release/BetterNarutoOnline-Portable.zip](release/BetterNarutoOnline-Portable.zip)
+
