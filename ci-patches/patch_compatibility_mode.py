@@ -143,10 +143,10 @@ replace_once("inspector/flash_cache.py",
 '''    def _run(self) -> None:
         while not self._stop.is_set():
             try:
+                self.scan_once()
                 if not self._runtime_scanned:
                     self.runtime = inspect_runtime()
                     self._runtime_scanned = True
-                self.scan_once()
             except Exception:
                 self.errors += 1
             if self._stop.wait(self.interval):
