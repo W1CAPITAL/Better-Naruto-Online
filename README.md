@@ -1,83 +1,66 @@
-# Better Naruto Online 0.3.5
+# Better Naruto Online
 
-**Um unico launcher Windows para Naruto Online BR.** A interface Better integra o cliente oficial, o PC Inspector e o PC Mod no mesmo aplicativo. O cliente oficial continua responsavel pelo login, selecao de servidor e comunicacao do jogo.
+**Launcher Windows + PC Inspector + PC Mod para Naruto Online BR.**
 
-## Lote 0.3.5 — estabilidade e modo de compatibilidade
+> **Estado publicado:** `main` continua na linha **0.3.5**. O checkpoint de codigo **0.4.0** foi recuperado e testado localmente, mas ainda nao foi mesclado/publicado na `main` e ainda nao possui EXE Windows.
 
-- O jogo inicia por padrao sem flags DevTools, sem conexao automatica do Inspector e sem captura de rede.
-- O Scraper passa a ser opcional, por uma caixa de selecao **Scraper experimental** antes de iniciar o cliente.
-- O modo normal preserva a linha de comando original do Naruto Online.exe.
-- O monitor TCP fica desativado por padrao e so e iniciado quando o usuario o habilita no Inspector.
-- Os limites de buffer CDP foram reduzidos para diminuir pressao de memoria durante captura.
-- A varredura de cache CEF/Flash e executada em segundo plano, sem bloquear a inicializacao/conexao do Inspector.
-- A varredura local foi limitada a 128 MiB por ciclo, 5.000 arquivos por ciclo e 256 MiB de SWFs armazenados.
-- A versao portatil anterior permanece congelada; o foco de desenvolvimento e o EXE principal.
+## Estado atual
 
+| Item | Estado verificado |
+|---|---|
+| `main` | 0.3.5 |
+| EXE e instalador publicados | 0.3.5 |
+| Checkpoint de codigo 0.4.0 | Recuperado localmente |
+| Testes locais do checkpoint 0.4.0 | 117 aprovados |
+| Build Windows 0.4.0 | Pendente |
+| Captura PC apos entrar no mapa | Pendente |
 
+O checkpoint 0.4.0 foi extraido e testado em Python 3.13.5: 21 testes do launcher, 84 do Inspector e 12 do Companion. Isso comprova os testes unitarios locais, nao uma build Windows nem a captura completa de gameplay. Consulte [Estado do projeto](docs/STATUS_DO_PROJETO.md) e [Lote 0.4.0](docs/LOTE_0.4.0.md).
 
+## O que o Better Naruto Online faz
 
-## PC Capture — primeira análise estática
+- **Launcher:** inicia o cliente Windows original.
+- **PC Inspector:** captura e analisa metadados de rede/recursos quando o CEF/CDP disponibiliza esses dados.
+- **PC Mod:** grava e reproduz macros visuais de teclado/mouse; nao deve ser descrito como cheat autonomo sem validacao.
+- **REA:** guia de integracao opcional para inspeção complementar do CEF/JavaScript no Codex CLI.
 
-A captura PC disponível é da tela de login, não de gameplay. Foram catalogados 23 assets estáticos, 1 corpo JSON de API e 5 arquivos de metadados; 110 símbolos `GSY.*` foram identificados nos bundles JavaScript.
+## PC Scraper 0.4.0 — recursos do checkpoint
 
-- [Relatório da captura PC](research/pc-capture/README.md)
-- [Resumo, endpoints, símbolos e SHA-256](research/pc-capture/summary.json)
+O codigo recuperado acrescenta CDP multi-target, inventario de UI/acessibilidade, nomes de listeners, registro passivo de acoes, inventario de funcoes JavaScript, analise SWF/ABC, reconhecimento de cabecalho Naruto, parser LZMA/AMF3 de `resource.cfg`, mirror local e analise offline. O inventario de UI limita cada snapshot a 300 controles e consulta listeners em ate 200 controles.
 
-Os nomes de métodos e palavras-chave são evidência estática; não comprovam execução nem a existência de sistemas de gameplay. A próxima captura deve ocorrer depois de entrar no mapa.
+A captura PC existente ainda e apenas da tela de login. Nao ha validacao completa apos entrar no mapa; veja [Relatorio da captura PC](research/pc-capture/README.md).
 
-## Integração REA — investigação assistida do cliente PC
+## Catalogo mobile: 57.806 recursos e 8,34 GB declarados
 
-- [Guia REA para Windows/CEF, JavaScript, navegação e limites Flash](docs/REA_INTEGRATION.md)
-- [Skill Codex para a investigação Naruto Online](.agents/skills/naruto-online-rea/SKILL.md)
-- [Script local de inspeção passiva](tools/rea/inspect-pc.ps1)
+A captura mobile / Storm 1.3.20 fornecida continha 667 recursos efetivos, cerca de 50,35 MB. O `resource.cfg` lista 57.806 entradas e 8.344.500.149 bytes declarados (8,34 GB decimais / 7,77 GiB). **O catalogo nao significa que os 8,34 GB foram baixados.**
 
-O REA é instalado no Codex CLI como plugin local. A documentação explica os comandos e a necessidade de iniciar o cliente com o endpoint CDP de loopback. O REA não substitui o scanner SWF/ABC do Better Naruto Online.
+Na `main` verificada em 11/12/2026, `Resources/` contem 26 arquivos, totalizando 11.147.984 bytes. O catalogo completo comprimido e o visualizador offline estao no checkpoint local 0.4.0, ainda nao versionados integralmente na `main`. Veja [Armazenamento e catalogo](docs/GITHUB_STORAGE.md) e [resumo do resource.cfg](research/mobile-air/resource-cfg-summary.json).
 
-## Captura mobile AIR e FSR
+## Economia, lojas e progressao
 
-A captura privada associada ao APK Naruto Online Mobile / Storm 1.3.20 foi inventariada: 669 entradas no ZIP, sendo 667 recursos completos e 2 arquivos de documentacao/manifesto. Este repositorio publica apenas o resumo tecnico e os resultados de validacao, nao os binarios proprietarios do jogo.
+A analise estatica mobile encontrou referencias a cupons, lingotes, lojas, recargas/recompensas, configuracoes Moon/Sun e vestes. Ryo e a semantica exata de Moon/Sun nao foram confirmados nesta amostra. Os nomes sao evidencias do cliente, nao prova de saldo ou logica autoritativa do servidor. Consulte [Economia, lojas e progressao](docs/ECONOMIA_E_PROGRESSAO.md).
 
-- [Inventario e analise AIR / Stage3D / FSR](research/mobile-air/README.md)
-- [Resumo estruturado da captura](research/mobile-air/summary.json)
-- [Validacao FSR](research/mobile-air/fsr-validation.json)
+## Pesquisa e documentacao
 
-FSR 1 e upscaling espacial, nao geracao de quadros. A validacao embarcada foi feita com llvmpipe, nao em aparelho Android, e nao garante FPS dobrado.
+- [Estado do projeto](docs/STATUS_DO_PROJETO.md)
+- [Lote 0.4.0 — PC Scraper](docs/LOTE_0.4.0.md)
+- [Armazenamento, catalogo e mirror](docs/GITHUB_STORAGE.md)
+- [Economia, lojas e progressao](docs/ECONOMIA_E_PROGRESSAO.md)
+- [Captura mobile AIR](research/mobile-air/README.md)
+- [Captura PC](research/pc-capture/README.md)
+- [Integracao REA](docs/REA_INTEGRATION.md)
+- [Skill REA para Codex](.agents/skills/naruto-online-rea/SKILL.md)
+- [Script de inspecao REA](tools/rea/inspect-pc.ps1)
 
-## Importante: separar jogo de captura
+## Instalar e executar a linha publicada
 
-O aviso de dessincronizacao do jogo nao prova que o DevTools causou o problema. A versao 0.3.5 permite comparar os dois modos sem alterar o cliente oficial:
-
-1. Inicie sem marcar **Scraper experimental**. Esse e o modo recomendado para jogar.
-2. Se o erro desaparecer, teste o Scraper em uma sessao separada, com uma conta de teste.
-3. Se o erro continuar no modo normal, investigue conectividade, versao do cliente, servidor e cache oficial; o Inspector nao deve ser responsabilizado sem evidencia.
-
-## Scraper / Inspector
-
-Quando **Scraper experimental** esta marcado, o Better escolhe uma porta livre entre 9222 e 9232, passa as flags DevTools de loopback ao processo e inicia a descoberta automatica. A captura continua limitada ao que o Chromium/CEF disponibiliza. Recursos Flash carregados por uma pilha de rede separada podem nao aparecer.
-
-- Timeline de SWF, CFG, XML, JSON estatico, JS, CSS, imagens, audio, video, fontes, texturas e pacotes.
-- Corpos JSON/JSONP e POST sanitizados quando disponiveis no CDP.
-- SWFs FWS/CWS/ZWS e cabecalhos Naruto obfuscados identificados conforme os limites documentados.
-- Cache CEF/Flash examinado em segundo plano.
-- Monitor TCP desativado por padrao; pode ser ligado manualmente no Inspector.
-
-## PC Mod — estado real
-
-O PC Mod continua sendo um motor de gravacao/reproducao de macros visuais de teclado e mouse. Os slots Teleporte, Auto Quest, Auto Combo, Raposa, eventos, refino, Myoboku e demais sistemas ainda nao sao cheats autonomos nem reconhecem semanticamente o estado do jogo.
-
-A versao 0.3.5 nao implementa teletransporte real, speedhack, edicao de nivel, desbloqueio de sistemas ou alteracao de moedas/recompensas. Esses itens precisam ser validados em um ambiente de homologacao controlado antes de serem apresentados como funcionais.
-
-## Instalacao e build
-
-Requisitos: Windows 10/11, Python 3.10+.
+Requisitos: Windows 10/11 e Python 3.10+.
 
 ```powershell
 py -3 -m pip install -r requirements.txt
 py -3 scripts/generate_assets.py
 py -3 launcher.py
 ```
-
-O GitHub Actions compila BetterNarutoOnline.exe e BetterNarutoOnline-Setup-0.3.5.exe. A versao portatil permanece congelada em 0.3.4.
 
 ## Testes
 
@@ -89,12 +72,16 @@ $env:PYTHONPATH = "companion"
 py -3 -m unittest discover -s companion/tests -v
 ```
 
-## Privacidade e terceiros
+## Downloads Windows — versao publicada 0.3.5
 
-As capturas permanecem locais ate o usuario exportar o ZIP. Cookies, Authorization, tokens, assinaturas, senhas, caminhos de desafio Cloudflare e IP local sao redigidos ou omitidos. O projeto nao redistribui o cliente oficial, CEF/CefSharp, Flash PPAPI ou perfis de navegador de terceiros. Consulte `THIRD_PARTY_NOTICES.md`.
+- [EXE principal](release/BetterNarutoOnline.exe)
+- [Instalador](release/BetterNarutoOnline-Setup-0.3.5.exe)
+- [Workflow e artefatos](https://github.com/W1CAPITAL/Better-Naruto-Online/actions)
 
-## Downloads Windows
+Nao use links 0.4.0 como downloads: o build Windows 0.4.0 ainda nao foi produzido.
 
-- **EXE principal (foco atual):** [release/BetterNarutoOnline.exe](release/BetterNarutoOnline.exe)
-- **Instalador Windows:** [release/BetterNarutoOnline-Setup-0.3.5.exe](release/BetterNarutoOnline-Setup-0.3.5.exe)
-- **Versao portatil:** [release/BetterNarutoOnline-Portable.zip](release/BetterNarutoOnline-Portable.zip) — congelada na 0.3.4, sem rebuild neste lote.
+## Privacidade, licencas e distribuicao
+
+Capturas e indices devem omitir cookies, Authorization, tokens, senhas, valores de formularios e dados de sessao. Os binarios proprietarios do jogo nao sao publicados em massa; o repositorio preserva codigo, metadados, hashes e documentacao conforme os direitos aplicaveis. Consulte [GITHUB_STORAGE.md](docs/GITHUB_STORAGE.md) e `THIRD_PARTY_NOTICES.md`.
+
+As etapas permanecem separadas: Etapa 2 e Etapa 3 nao sao iniciadas sem autorizacao explicita do usuario.
