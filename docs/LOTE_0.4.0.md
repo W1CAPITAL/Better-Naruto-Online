@@ -1,6 +1,6 @@
 # Lote 0.4.0 — PC Scraper de inventario
 
-<text>Estado: checkpoint local recuperado; ainda nao publicado/mesclado na `main` e sem EXE Windows 0.4.0.</text>
+**Estado:** checkpoint local recuperado; ainda nao publicado/mesclado na `main` e sem EXE Windows 0.4.0.
 
 ## O que foi implementado no codigo do checkpoint
 
