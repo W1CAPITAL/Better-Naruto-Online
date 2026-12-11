@@ -8,11 +8,10 @@ on:
       - ".github/workflows/build-windows.yml"
       - "source-parts/**"
       - "ci-patches/**"
-      - "README.md"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -149,6 +148,39 @@ jobs:
       - name: Include verified source archive
         shell: pwsh
         run: Copy-Item "Better-Naruto-Online-Source-0.3.2-verified.zip" "src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.2.zip"
+
+      - name: Publish EXE and secondary portable package in repository
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "release" | Out-Null
+          Copy-Item "src/Better-Naruto-Online/dist/BetterNarutoOnline.exe" "release/BetterNarutoOnline.exe" -Force
+          Copy-Item "src/Better-Naruto-Online/dist/BetterNarutoOnline-Portable.zip" "release/BetterNarutoOnline-Portable.zip" -Force
+          $readme = Get-Content "README.md" -Raw
+          if (!$readme.Contains("## Downloads Windows")) {
+            $section = @"
+
+          ## Downloads Windows
+
+          - **EXE principal (foco atual):** [release/BetterNarutoOnline.exe](release/BetterNarutoOnline.exe)
+          - **Versao portatil (secundaria, mantida sem desenvolvimento ativo):** [release/BetterNarutoOnline-Portable.zip](release/BetterNarutoOnline-Portable.zip)
+
+          "@
+            Set-Content -Path "README.md" -Value ($readme.TrimEnd() + "`n" + $section) -Encoding utf8
+          }
+          Get-FileHash "release/BetterNarutoOnline.exe" -Algorithm SHA256
+          Get-FileHash "release/BetterNarutoOnline-Portable.zip" -Algorithm SHA256
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "release/BetterNarutoOnline.exe" "release/BetterNarutoOnline-Portable.zip" "README.md"
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "Publish Windows EXE 0.3.2 and secondary portable package"
+            if ($LASTEXITCODE -ne 0) { throw "Could not commit Windows binaries" }
+            git push origin HEAD:main
+            if ($LASTEXITCODE -ne 0) { throw "Could not push Windows binaries to main" }
+          } else {
+            Write-Host "Windows binaries are already current in the repository."
+          }
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
