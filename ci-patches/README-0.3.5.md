@@ -62,3 +62,9 @@ py -3 -m unittest discover -s companion/tests -v
 ## Privacidade e terceiros
 
 As capturas permanecem locais ate o usuario exportar o ZIP. Cookies, Authorization, tokens, assinaturas, senhas, caminhos de desafio Cloudflare e IP local sao redigidos ou omitidos. O projeto nao redistribui o cliente oficial, CEF/CefSharp, Flash PPAPI ou perfis de navegador de terceiros. Consulte `THIRD_PARTY_NOTICES.md`.
+
+## Downloads Windows
+
+- **EXE principal (foco atual):** [release/BetterNarutoOnline.exe](release/BetterNarutoOnline.exe)
+- **Instalador Windows:** [release/BetterNarutoOnline-Setup-0.3.5.exe](release/BetterNarutoOnline-Setup-0.3.5.exe)
+- **Versao portatil:** [release/BetterNarutoOnline-Portable.zip](release/BetterNarutoOnline-Portable.zip) — congelada na 0.3.4, sem rebuild neste lote.
