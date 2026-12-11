@@ -1,0 +1,50 @@
+{
+  "status": "ok",
+  "val": {
+    "12": {
+      "type_id": 33634,
+      "gameCode": "narutopt",
+      "imgurl": "https://img.oasgames.com/uploads/176060137731790.jpg",
+      "imgurl2": "",
+      "title": "",
+      "alt": "",
+      "link": "https://forms.gle/czwEX1nJMhJreJ9R9"
+    },
+    "13": {
+      "type_id": 33634,
+      "gameCode": "narutopt",
+      "imgurl": "https://img.oasgames.com/uploads/176959675843670.jpg",
+      "imgurl2": "",
+      "title": "",
+      "alt": "",
+      "link": "https://naruto.narutowebgame.com/pt/event/cdk2601/main.html"
+    },
+    "14": {
+      "type_id": 33634,
+      "gameCode": "narutopt",
+      "imgurl": "https://img.mars.games/uploads/177088586513711.jpg",
+      "imgurl2": "",
+      "title": "",
+      "alt": "",
+      "link": "https://www.facebook.com/NarutoOnline.pt/"
+    },
+    "15": {
+      "type_id": 33634,
+      "gameCode": "narutopt",
+      "imgurl": "https://img.mars.games/uploads/177322534713370.jpg",
+      "imgurl2": "",
+      "title": "",
+      "alt": "",
+      "link": "https://www.facebook.com/NarutoOnline.pt"
+    },
+    "16": {
+      "type_id": 33634,
+      "gameCode": "narutopt",
+      "imgurl": "https://img.oasgames.com/uploads/177944725547049.jpg",
+      "imgurl2": "",
+      "title": "",
+      "alt": "",
+      "link": "https://forms.gle/czwEX1nJMhJreJ9R9"
+    }
+  }
+}

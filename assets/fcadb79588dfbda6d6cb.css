@@ -1,0 +1,123 @@
+/**
+ * Facebook Login Update Modal Styles
+ * 通用的 Facebook 登录升级提示对话框样式
+ * 可被所有版本的 login.php 引用
+ */
+
+/* 遮罩层 */
+.fb-update-modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.75);
+    z-index: 9999;
+    animation: fadeIn 0.3s ease-out;
+}
+
+.fb-update-modal-overlay.active {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* 对话框主体 */
+.fb-update-modal {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+    max-width: 480px;
+    width: 90%;
+    padding: 0;
+    position: relative;
+    animation: slideIn 0.3s ease-out;
+    overflow: hidden;
+}
+
+/* 消息区域 */
+.fb-update-modal-body {
+    padding: 40px 32px 32px;
+    background: white;
+}
+
+.fb-update-modal-message {
+    color: #333;
+    font-size: 16px;
+    line-height: 1.6;
+    text-align: center;
+    margin: 0;
+}
+
+/* 按钮区域 */
+.fb-update-modal-footer {
+    padding: 24px 32px;
+    background: #f8f9fa;
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+}
+
+/* 按钮样式 */
+.fb-update-modal-btn {
+    flex: 1;
+    max-width: 180px;
+    padding: 12px 24px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    outline: none;
+}
+
+/* 主按钮（确认/升级） */
+.fb-update-modal-btn-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.fb-update-modal-btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(102, 126, 234, 0.5);
+}
+
+.fb-update-modal-btn-primary:active {
+    transform: translateY(0);
+}
+
+/* 次要按钮（取消） */
+.fb-update-modal-btn-secondary {
+    background: white;
+    color: #666;
+    border: 2px solid #ddd;
+}
+
+.fb-update-modal-btn-secondary:hover {
+    background: #f8f9fa;
+    border-color: #ccc;
+}
+
+/* 动画效果 */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes slideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-30px) scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}

@@ -1,0 +1,192 @@
+NARUTO ONLINE PC INSPECTOR - RELATORIO DE CAPTURA SANITIZADO
+Inicio: 2026-12-11T14:18:26-03:00
+HTTP: 27 | Corpos JSON de resposta salvos: 1 | Corpos JSON/form de requisicao: 0
+WebSockets: 0 | Frames JSON/texto salvos: 0
+Arquivos estaticos: 23 | Bytes: 1896701
+Conexoes TCP observadas: 81 | Corpos API sanitizados: 1336 bytes
+
+HOSTS HTTP:
+- gamebox3.narutowebgame.com: 19
+- img.oasgames.com: 5
+- gamebox3.oasgames.com: 1
+- odp3.oasgames.com: 1
+- plugins.oasgames.com: 1
+
+STATUS HTTP:
+- 200: 26
+- sem resposta: 1
+
+ENDPOINTS (valores sensiveis removidos):
+- GET gamebox3.narutowebgame.com/gamebox/2.4.1/static/css/oas.narutopt.css | HTTP 200 | text/css
+  recurso: assets/6778515d4647fdf1c0dd.css (10604 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/fb_login_modal.css | HTTP 200 | text/css
+  recurso: assets/fcadb79588dfbda6d6cb.css (2345 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/2.4.1/static/package/jquery.min.js | HTTP 200 | application/javascript
+  recurso: assets/9d8ebacaf180b82ee590.js (94841 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/2.4.1/static/package/oas.lang.js | HTTP 200 | application/javascript
+  recurso: assets/e545df1501af5643674f.js (115585 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/gdpr/loader.min.js | HTTP 200 | application/javascript
+  recurso: assets/f684452f4295132d10d9.js (945 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/2.4.1/static/images/showpwd.png | HTTP 200 | image/png
+  recurso: assets/14e3e526ac0c6273bf03.png (13366 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/2.4.1/static/package/oas.common.js | HTTP 200 | application/javascript
+  recurso: assets/b7ac49a9b04845b84e5c.js (55951 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/2.4.1/static/scripts/oas.gamebox.js | HTTP 200 | application/javascript
+  recurso: assets/cd53dff53d4e2c2ba122.js (35404 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/2.4.1/static/package/oas.slider.js | HTTP 200 | application/javascript
+  recurso: assets/1874d84c38520d5dc7fc.js (15620 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/2.4.1/static/package/oas.library.js | HTTP 200 | application/javascript
+  recurso: assets/e65a1a37359163032afe.js (18534 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/2.4.1/static/scripts/oas.login.js | HTTP 200 | application/javascript
+  recurso: assets/3da2e6ea1a7c59cd5e8a.js (45899 bytes)
+- GET gamebox3.oasgames.com/gamebox/tempfacebook.js | HTTP 200 | application/javascript
+  recurso: assets/8a3b93308e61cd33ec2b.js (1225 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/fb_login_helper.js | HTTP 200 | application/javascript
+  recurso: assets/30576b3b11589c5f0f73.js (11133 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/2.4.1/static/images/login-naruto-bg.jpg | HTTP 200 | image/jpeg
+  recurso: assets/2ed40058ebea886159b3.jpg (32114 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/2.4.1/static/images/lopl-login-bg.png | HTTP 200 | image/png
+  recurso: assets/64107e299f1acd25c806.png (73490 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/2.4.1/static/images/naruto-gb-css.png | HTTP 200 | image/png
+  recurso: assets/7b3c795fab3bc9cc7cbb.png (12626 bytes)
+- GET img.oasgames.com/uploads/:id/runtime.min.js | HTTP 200 | text/javascript
+  recurso: assets/0669ecc095aa91daa0a8.js (79707 bytes)
+- GET gamebox3.narutowebgame.com/gamebox/2.4.1/static/images/buttons.png | HTTP 200 | image/png
+  recurso: assets/68994a400294b13daaaa.png (16257 bytes)
+- GET img.oasgames.com/upload/:id/md.js | HTTP 200 | text/javascript
+  recurso: assets/23f065eab996530bb03e.js (22853 bytes)
+- GET gamebox3.narutowebgame.com/cdn-cgi/challenge-platform/:redacted | HTTP ? | MIME ?
+- GET gamebox3.narutowebgame.com/cdn-cgi/challenge-platform/:redacted | HTTP 200 | application/javascript
+  recurso: assets/96015068863927dfc670.js (44080 bytes)
+- POST gamebox3.narutowebgame.com/cdn-cgi/challenge-platform/:redacted | HTTP 200 | text/plain
+- GET odp3.oasgames.com/api/game/gbox-news | HTTP 200 | text/javascript
+- GET plugins.oasgames.com/lunbo/weget/api.php | HTTP 200 | text/html
+  response: apis/api_00001.json
+- GET img.oasgames.com/uploads/176060137731790.jpg | HTTP 200 | image/jpeg
+  recurso: assets/504769b3051ceaa0da3e.jpg (44489 bytes)
+- GET img.oasgames.com/uploads/176959675843670.jpg | HTTP 200 | image/jpeg
+  recurso: assets/a0251e18e6a9ffe639be.jpg (893291 bytes)
+- GET img.oasgames.com/uploads/177944725547049.jpg | HTTP 200 | image/jpeg
+  recurso: assets/85db24ccdfad58fc6a23.jpg (256342 bytes)
+
+TIMELINE DO CARREGADOR FLASH E RECURSOS:
+- [style] /gamebox/2.4.1/static/css/oas.narutopt.css | completed | HTTP 200 | 2568 bytes | 33 ms | salvo: assets/6778515d4647fdf1c0dd.css
+- [style] /gamebox/fb_login_modal.css | completed | HTTP 200 | 1145 bytes | 26 ms | salvo: assets/fcadb79588dfbda6d6cb.css
+- [script] /gamebox/2.4.1/static/package/jquery.min.js | completed | HTTP 200 | 34928 bytes | 27 ms | salvo: assets/9d8ebacaf180b82ee590.js
+- [script] /gamebox/2.4.1/static/package/oas.lang.js | completed | HTTP 200 | 23169 bytes | 27 ms | salvo: assets/e545df1501af5643674f.js
+- [script] /gamebox/gdpr/loader.min.js | completed | HTTP 200 | 616 bytes | 29 ms | salvo: assets/f684452f4295132d10d9.js
+- [image] /gamebox/2.4.1/static/images/showpwd.png | completed | HTTP 200 | 13469 bytes | 28 ms | salvo: assets/14e3e526ac0c6273bf03.png
+- [script] /gamebox/2.4.1/static/package/oas.common.js | completed | HTTP 200 | 18098 bytes | 60 ms | salvo: assets/b7ac49a9b04845b84e5c.js
+- [script] /gamebox/2.4.1/static/scripts/oas.gamebox.js | completed | HTTP 200 | 8965 bytes | 183 ms | salvo: assets/cd53dff53d4e2c2ba122.js
+- [script] /gamebox/2.4.1/static/package/oas.slider.js | completed | HTTP 200 | 4366 bytes | 184 ms | salvo: assets/1874d84c38520d5dc7fc.js
+- [script] /gamebox/2.4.1/static/package/oas.library.js | completed | HTTP 200 | 4672 bytes | 189 ms | salvo: assets/e65a1a37359163032afe.js
+- [script] /gamebox/2.4.1/static/scripts/oas.login.js | completed | HTTP 200 | 10042 bytes | 192 ms | salvo: assets/3da2e6ea1a7c59cd5e8a.js
+- [script] /gamebox/tempfacebook.js | completed | HTTP 200 | 1035 bytes | 327 ms | salvo: assets/8a3b93308e61cd33ec2b.js
+- [script] /gamebox/fb_login_helper.js | completed | HTTP 200 | 3441 bytes | 196 ms | salvo: assets/30576b3b11589c5f0f73.js
+- [image] /gamebox/2.4.1/static/images/login-naruto-bg.jpg | completed | HTTP 200 | 32231 bytes | 30 ms | salvo: assets/2ed40058ebea886159b3.jpg
+- [image] /gamebox/2.4.1/static/images/lopl-login-bg.png | completed | HTTP 200 | 73643 bytes | 26 ms | salvo: assets/64107e299f1acd25c806.png
+- [image] /gamebox/2.4.1/static/images/naruto-gb-css.png | completed | HTTP 200 | 12710 bytes | 27 ms | salvo: assets/7b3c795fab3bc9cc7cbb.png
+- [script] /uploads/:id/runtime.min.js | completed | HTTP 200 | 27535 bytes | 89 ms | salvo: assets/0669ecc095aa91daa0a8.js
+- [image] /gamebox/2.4.1/static/images/buttons.png | completed | HTTP 200 | 16349 bytes | 16 ms | salvo: assets/68994a400294b13daaaa.png
+- [script] /upload/:id/md.js | completed | HTTP 200 | 7843 bytes | 27 ms | salvo: assets/23f065eab996530bb03e.js
+- [script] /cdn-cgi/challenge-platform/:redacted | completed | HTTP 200 | 17214 bytes | 18 ms | salvo: assets/96015068863927dfc670.js
+- [image] /uploads/176060137731790.jpg | completed | HTTP 200 | 45102 bytes | 14 ms | salvo: assets/504769b3051ceaa0da3e.jpg
+- [image] /uploads/176959675843670.jpg | completed | HTTP 200 | 893901 bytes | 148 ms | salvo: assets/a0251e18e6a9ffe639be.jpg
+- [image] /uploads/177944725547049.jpg | completed | HTTP 200 | 256952 bytes | 64 ms | salvo: assets/85db24ccdfad58fc6a23.jpg
+
+RUNTIME CEF/FLASH (modulos locais):
+- naruto online.exe pid=3820 | modulos: CefSharp.Core.dll, CefSharp.WinForms.dll, CefSharp.Wpf.dll, CefSharp.dll, cef.pak, cef_100_percent.pak, cef_200_percent.pak, cef_extensions.pak, libcef.dll | flags: remote-debugging-port
+- cefsharp.browsersubprocess.exe pid=7848 | modulos: CefSharp.BrowserSubprocess.Core.dll, CefSharp.BrowserSubprocess.exe, CefSharp.dll, cef.pak, cef_100_percent.pak, cef_200_percent.pak, cef_extensions.pak, libcef.dll | flags: nenhuma
+- cefsharp.browsersubprocess.exe pid=10736 | modulos: CefSharp.BrowserSubprocess.Core.dll, CefSharp.BrowserSubprocess.exe, CefSharp.dll, cef.pak, cef_100_percent.pak, cef_200_percent.pak, cef_extensions.pak, libcef.dll | flags: nenhuma
+- cefsharp.browsersubprocess.exe pid=11536 | modulos: CefSharp.BrowserSubprocess.Core.dll, CefSharp.BrowserSubprocess.exe, CefSharp.dll, cef.pak, cef_100_percent.pak, cef_200_percent.pak, cef_extensions.pak, libcef.dll | flags: nenhuma
+
+CACHE LOCAL CEF/FLASH (somente SWF reconheciveis):
+- Pastas associadas: 0 | Arquivos examinados: 0 | SWF salvos: 0 | Bytes: 0
+- Cabecalhos SWF obfuscados candidatos: 0 (nao extraidos de blobs sem tamanho verificavel)
+- Nenhuma pasta de cache associada foi localizada.
+
+SOCKETS TCP DOS PROCESSOS DO JOGO (metadados):
+- Naruto Online.exe pid=3820 local_port=9222 -> 127.0.0.1:50552 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50549 -> 2606:4700::6812:9d3:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50554 -> 13.227.207.102:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50553 -> 2606:4700::6812:1112:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50556 -> 2a03:2880:f355:80:face:b00c:0:3:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50555 -> 13.227.207.102:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50557 -> 2a03:2880:f355:80:face:b00c:0:3:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50560 -> 13.227.207.102:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50559 -> 2606:4700::6812:1112:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50561 -> 13.227.207.109:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50566 -> 2600:9000:20e0:f400:14:3e7d:a200:93a1:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50563 -> 2606:4700::6812:8d3:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50565 -> 2600:9000:20c6:7a00:1a:66a9:afc0:93a1:443 | ESTABLISHED
+- Naruto Online.exe pid=3820 local_port=9222 -> 127.0.0.1:50552 | FIN_WAIT2
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50569 -> 2600:9000:20c6:7a00:1a:66a9:afc0:93a1:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50570 -> 2606:4700::6812:1112:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50568 -> 13.227.207.102:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50567 -> 2606:4700::6812:9d3:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50575 -> 148.153.41.59:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50572 -> 2001:4860:482c:b00:::443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50574 -> 2a03:2880:f355:80:face:b00c:0:3:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50578 -> 205.178.189.129:443 | SYN_SENT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50579 -> 2800:3f0:4003:c08::8b:443 | SYN_SENT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50577 -> 2a03:2880:f355:1:face:b00c:0:25de:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50571 -> 2606:4700::6812:9d3:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50573 -> 2a03:2880:f355:80:face:b00c:0:3:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50576 -> 205.178.189.129:443 | SYN_SENT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50579 -> 2800:3f0:4003:c08::8b:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50580 -> 2600:9000:20e0:f400:14:3e7d:a200:93a1:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50587 -> 148.153.41.59:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50583 -> 148.153.46.2:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50586 -> 148.153.41.59:443 | SYN_SENT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50588 -> 148.153.41.59:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50589 -> 2606:4700:3116::6812:306a:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50586 -> 148.153.41.59:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50590 -> 101.226.153.42:80 | SYN_SENT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50591 -> 101.226.153.42:80 | SYN_SENT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50588 -> 148.153.41.59:443 | CLOSE_WAIT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50575 -> 148.153.41.59:443 | CLOSE_WAIT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50583 -> 148.153.46.2:443 | CLOSE_WAIT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50560 -> 13.227.207.102:443 | CLOSE_WAIT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50597 -> 2a03:2880:f323:80:face:b00c:0:3:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50598 -> 2a03:2880:f048:10e:face:b00c:0:3:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50602 -> 148.153.41.217:6001 | SYN_SENT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50601 -> 148.153.41.217:6001 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50607 -> 43.152.142.36:80 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50608 -> 43.152.142.36:80 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50602 -> 148.153.41.217:6001 | LAST_ACK
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50607 -> 43.152.142.36:80 | CLOSE_WAIT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50608 -> 43.152.142.36:80 | CLOSE_WAIT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50555 -> 13.227.207.102:443 | CLOSE_WAIT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50554 -> 13.227.207.102:443 | CLOSE_WAIT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50601 -> 148.153.41.217:6001 | FIN_WAIT2
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50653 -> 148.153.41.59:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50655 -> 205.178.189.129:443 | SYN_SENT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50654 -> 148.153.41.59:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50656 -> 205.178.189.129:443 | SYN_SENT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50664 -> 148.153.41.59:443 | SYN_SENT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50661 -> 148.153.41.59:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50665 -> 148.153.41.59:443 | SYN_SENT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50657 -> 148.153.46.2:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50664 -> 148.153.41.59:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50668 -> 101.226.153.42:80 | SYN_SENT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50666 -> 2a03:2880:f355:1:face:b00c:0:25de:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50665 -> 148.153.41.59:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50670 -> 2a03:2880:f048:10e:face:b00c:0:3:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50667 -> 101.226.153.42:80 | SYN_SENT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50669 -> 2a03:2880:f323:80:face:b00c:0:3:443 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50568 -> 13.227.207.102:443 | CLOSE_WAIT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50661 -> 148.153.41.59:443 | CLOSE_WAIT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50654 -> 148.153.41.59:443 | CLOSE_WAIT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50674 -> 148.153.41.217:6001 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50675 -> 148.153.41.217:6001 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50675 -> 148.153.41.217:6001 | LAST_ACK
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50676 -> 43.152.142.52:80 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50677 -> 43.152.142.52:80 | ESTABLISHED
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50653 -> 148.153.41.59:443 | CLOSE_WAIT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50677 -> 43.152.142.52:80 | CLOSE_WAIT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50676 -> 43.152.142.52:80 | CLOSE_WAIT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50713 -> 220.196.132.181:80 | SYN_SENT
+- CefSharp.BrowserSubprocess.exe pid=10736 local_port=50712 -> 220.196.132.181:80 | SYN_SENT
+
+ARQUIVOS: apis/ contem respostas JSON sanitizadas; requests/ contem corpos JSON/form sanitizados; websockets/ contem frames de texto/JSON sanitizados; assets/ contem recursos estaticos locais.
+PRIVACIDADE: cookies, Authorization, tokens, assinaturas, query values, IP local e identificadores de conta sao redigidos ou omitidos. Frames binarios sao descritos por tamanho, hash e prefixo hexadecimal; o payload completo nao e exportado. O scanner de cache copia somente SWFs FWS/CWS/ZWS com tamanho verificavel; cabecalhos obfuscados sao apenas contabilizados. Respostas SWF obfuscadas expostas integralmente pelo CDP podem ser preservadas em formato bruto, sem decodificacao. Cookies, bancos de login, arquivos SOL ou binarios desconhecidos nao sao copiados.

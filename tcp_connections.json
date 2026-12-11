@@ -1,0 +1,650 @@
+[
+  {
+    "process": "Naruto Online.exe",
+    "pid": 3820,
+    "local_port": 9222,
+    "remote_ip": "127.0.0.1",
+    "remote_port": 50552,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50549,
+    "remote_ip": "2606:4700::6812:9d3",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50554,
+    "remote_ip": "13.227.207.102",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50553,
+    "remote_ip": "2606:4700::6812:1112",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50556,
+    "remote_ip": "2a03:2880:f355:80:face:b00c:0:3",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50555,
+    "remote_ip": "13.227.207.102",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50557,
+    "remote_ip": "2a03:2880:f355:80:face:b00c:0:3",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50560,
+    "remote_ip": "13.227.207.102",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50559,
+    "remote_ip": "2606:4700::6812:1112",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50561,
+    "remote_ip": "13.227.207.109",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50566,
+    "remote_ip": "2600:9000:20e0:f400:14:3e7d:a200:93a1",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50563,
+    "remote_ip": "2606:4700::6812:8d3",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50565,
+    "remote_ip": "2600:9000:20c6:7a00:1a:66a9:afc0:93a1",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "Naruto Online.exe",
+    "pid": 3820,
+    "local_port": 9222,
+    "remote_ip": "127.0.0.1",
+    "remote_port": 50552,
+    "status": "FIN_WAIT2"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50569,
+    "remote_ip": "2600:9000:20c6:7a00:1a:66a9:afc0:93a1",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50570,
+    "remote_ip": "2606:4700::6812:1112",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50568,
+    "remote_ip": "13.227.207.102",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50567,
+    "remote_ip": "2606:4700::6812:9d3",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50575,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50572,
+    "remote_ip": "2001:4860:482c:b00::",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50574,
+    "remote_ip": "2a03:2880:f355:80:face:b00c:0:3",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50578,
+    "remote_ip": "205.178.189.129",
+    "remote_port": 443,
+    "status": "SYN_SENT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50579,
+    "remote_ip": "2800:3f0:4003:c08::8b",
+    "remote_port": 443,
+    "status": "SYN_SENT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50577,
+    "remote_ip": "2a03:2880:f355:1:face:b00c:0:25de",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50571,
+    "remote_ip": "2606:4700::6812:9d3",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50573,
+    "remote_ip": "2a03:2880:f355:80:face:b00c:0:3",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50576,
+    "remote_ip": "205.178.189.129",
+    "remote_port": 443,
+    "status": "SYN_SENT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50579,
+    "remote_ip": "2800:3f0:4003:c08::8b",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50580,
+    "remote_ip": "2600:9000:20e0:f400:14:3e7d:a200:93a1",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50587,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50583,
+    "remote_ip": "148.153.46.2",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50586,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "SYN_SENT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50588,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50589,
+    "remote_ip": "2606:4700:3116::6812:306a",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50586,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50590,
+    "remote_ip": "101.226.153.42",
+    "remote_port": 80,
+    "status": "SYN_SENT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50591,
+    "remote_ip": "101.226.153.42",
+    "remote_port": 80,
+    "status": "SYN_SENT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50588,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "CLOSE_WAIT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50575,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "CLOSE_WAIT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50583,
+    "remote_ip": "148.153.46.2",
+    "remote_port": 443,
+    "status": "CLOSE_WAIT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50560,
+    "remote_ip": "13.227.207.102",
+    "remote_port": 443,
+    "status": "CLOSE_WAIT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50597,
+    "remote_ip": "2a03:2880:f323:80:face:b00c:0:3",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50598,
+    "remote_ip": "2a03:2880:f048:10e:face:b00c:0:3",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50602,
+    "remote_ip": "148.153.41.217",
+    "remote_port": 6001,
+    "status": "SYN_SENT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50601,
+    "remote_ip": "148.153.41.217",
+    "remote_port": 6001,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50607,
+    "remote_ip": "43.152.142.36",
+    "remote_port": 80,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50608,
+    "remote_ip": "43.152.142.36",
+    "remote_port": 80,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50602,
+    "remote_ip": "148.153.41.217",
+    "remote_port": 6001,
+    "status": "LAST_ACK"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50607,
+    "remote_ip": "43.152.142.36",
+    "remote_port": 80,
+    "status": "CLOSE_WAIT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50608,
+    "remote_ip": "43.152.142.36",
+    "remote_port": 80,
+    "status": "CLOSE_WAIT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50555,
+    "remote_ip": "13.227.207.102",
+    "remote_port": 443,
+    "status": "CLOSE_WAIT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50554,
+    "remote_ip": "13.227.207.102",
+    "remote_port": 443,
+    "status": "CLOSE_WAIT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50601,
+    "remote_ip": "148.153.41.217",
+    "remote_port": 6001,
+    "status": "FIN_WAIT2"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50653,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50655,
+    "remote_ip": "205.178.189.129",
+    "remote_port": 443,
+    "status": "SYN_SENT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50654,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50656,
+    "remote_ip": "205.178.189.129",
+    "remote_port": 443,
+    "status": "SYN_SENT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50664,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "SYN_SENT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50661,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50665,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "SYN_SENT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50657,
+    "remote_ip": "148.153.46.2",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50664,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50668,
+    "remote_ip": "101.226.153.42",
+    "remote_port": 80,
+    "status": "SYN_SENT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50666,
+    "remote_ip": "2a03:2880:f355:1:face:b00c:0:25de",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50665,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50670,
+    "remote_ip": "2a03:2880:f048:10e:face:b00c:0:3",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50667,
+    "remote_ip": "101.226.153.42",
+    "remote_port": 80,
+    "status": "SYN_SENT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50669,
+    "remote_ip": "2a03:2880:f323:80:face:b00c:0:3",
+    "remote_port": 443,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50568,
+    "remote_ip": "13.227.207.102",
+    "remote_port": 443,
+    "status": "CLOSE_WAIT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50661,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "CLOSE_WAIT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50654,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "CLOSE_WAIT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50674,
+    "remote_ip": "148.153.41.217",
+    "remote_port": 6001,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50675,
+    "remote_ip": "148.153.41.217",
+    "remote_port": 6001,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50675,
+    "remote_ip": "148.153.41.217",
+    "remote_port": 6001,
+    "status": "LAST_ACK"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50676,
+    "remote_ip": "43.152.142.52",
+    "remote_port": 80,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50677,
+    "remote_ip": "43.152.142.52",
+    "remote_port": 80,
+    "status": "ESTABLISHED"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50653,
+    "remote_ip": "148.153.41.59",
+    "remote_port": 443,
+    "status": "CLOSE_WAIT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50677,
+    "remote_ip": "43.152.142.52",
+    "remote_port": 80,
+    "status": "CLOSE_WAIT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50676,
+    "remote_ip": "43.152.142.52",
+    "remote_port": 80,
+    "status": "CLOSE_WAIT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50713,
+    "remote_ip": "220.196.132.181",
+    "remote_port": 80,
+    "status": "SYN_SENT"
+  },
+  {
+    "process": "CefSharp.BrowserSubprocess.exe",
+    "pid": 10736,
+    "local_port": 50712,
+    "remote_ip": "220.196.132.181",
+    "remote_port": 80,
+    "status": "SYN_SENT"
+  }
+]
