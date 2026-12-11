@@ -101,8 +101,6 @@ jobs:
           Copy-Item "ci-patches/test_launcher_capture_order.py" "$project/inspector/tests/test_launcher_capture_order.py" -Force
           Copy-Item "ci-patches/test_compatibility_mode.py" "$project/tests/test_compatibility_mode.py" -Force
           Copy-Item "ci-patches/test_flash_cache_async.py" "$project/inspector/tests/test_flash_cache_async.py" -Force
-          python ci-patches/pc-scraper/install.py $project
-          if ($LASTEXITCODE -ne 0) { throw "PC Scraper 0.4.0 install failed" }
 
       - name: Apply Windows path compatibility test
         shell: pwsh
@@ -138,8 +136,8 @@ jobs:
       - name: Package patched source tree
         shell: pwsh
         run: |
-          Compress-Archive -Path "src/Better-Naruto-Online" -DestinationPath "Better-Naruto-Online-Source-0.4.0.zip" -Force
-          if (!(Test-Path "Better-Naruto-Online-Source-0.4.0.zip")) {
+          Compress-Archive -Path "src/Better-Naruto-Online" -DestinationPath "Better-Naruto-Online-Source-0.3.5.zip" -Force
+          if (!(Test-Path "Better-Naruto-Online-Source-0.3.5.zip")) {
             throw "Patched source archive was not created"
           }
 
@@ -163,13 +161,13 @@ jobs:
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found" }
           & $iscc installer/BetterNarutoOnline.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
-          if (!(Test-Path "dist/BetterNarutoOnline-Setup-0.4.0.exe")) {
+          if (!(Test-Path "dist/BetterNarutoOnline-Setup-0.3.5.exe")) {
             throw "Installer output was not created"
           }
 
       - name: Include patched source archive
         shell: pwsh
-        run: Copy-Item "Better-Naruto-Online-Source-0.4.0.zip" "src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.4.0.zip"
+        run: Copy-Item "Better-Naruto-Online-Source-0.3.5.zip" "src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.5.zip"
 
       - name: Publish EXE and installer in repository
         if: github.event_name == 'push'
@@ -177,13 +175,13 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path "release" | Out-Null
           Copy-Item "src/Better-Naruto-Online/dist/BetterNarutoOnline.exe" "release/BetterNarutoOnline.exe" -Force
-          Copy-Item "src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.4.0.exe" "release/BetterNarutoOnline-Setup-0.4.0.exe" -Force
+          Copy-Item "src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.3.5.exe" "release/BetterNarutoOnline-Setup-0.3.5.exe" -Force
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "release/BetterNarutoOnline.exe" "release/BetterNarutoOnline-Setup-0.4.0.exe" "README.md"
+          git add -- "release/BetterNarutoOnline.exe" "release/BetterNarutoOnline-Setup-0.3.5.exe" "README.md"
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
-            git commit -m "Publish Better Naruto Online 0.4.0 Windows build"
+            git commit -m "Publish Better Naruto Online 0.3.5 Windows build"
             if ($LASTEXITCODE -ne 0) { throw "Could not commit Windows binaries" }
             git push origin HEAD:main
             if ($LASTEXITCODE -ne 0) { throw "Could not push Windows binaries to main" }
@@ -194,10 +192,10 @@ jobs:
       - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Better-Naruto-Online-Windows-0.4.0
+          name: Better-Naruto-Online-Windows-0.3.5
           path: |
-            src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.4.0.exe
+            src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.3.5.exe
             src/Better-Naruto-Online/dist/BetterNarutoOnline.exe
-            src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.4.0.zip
+            src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.5.zip
           if-no-files-found: error
           retention-days: 30
