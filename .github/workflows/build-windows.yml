@@ -17,12 +17,12 @@ jobs:
   build:
     name: Test and package Windows launcher
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Reassemble and verify source archive
+      - name: Reassemble and verify original source archive
         shell: pwsh
         run: |
           $names = @(
@@ -52,6 +52,7 @@ jobs:
               "Better-Naruto-Online/requirements.txt",
               "Better-Naruto-Online/launcher.py",
               "Better-Naruto-Online/inspector/inspector.py",
+              "Better-Naruto-Online/inspector/inspector_core.py",
               "Better-Naruto-Online/companion/app.py",
               "Better-Naruto-Online/installer/BetterNarutoOnline.iss"
             )
@@ -67,25 +68,29 @@ jobs:
           if (!(Test-Path "src/Better-Naruto-Online/requirements.txt")) {
             throw "Source archive extracted to an unexpected directory"
           }
-          Write-Host "Source archive verified: $actualHash"
-
-      - name: Apply Windows path compatibility test
-        shell: pwsh
-        run: |
-          Copy-Item "ci-patches/test_core.py" "src/Better-Naruto-Online/tests/test_core.py" -Force
-
-      - name: Package verified source tree
-        shell: pwsh
-        run: |
-          Compress-Archive -Path "src/Better-Naruto-Online" -DestinationPath "Better-Naruto-Online-Source-0.3.2-verified.zip" -Force
-          if (!(Test-Path "Better-Naruto-Online-Source-0.3.2-verified.zip")) {
-            throw "Verified source archive was not created"
-          }
+          Write-Host "Original source archive verified: $actualHash"
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
+      - name: Apply Inspector 0.3.3 capture upgrade
+        shell: pwsh
+        run: |
+          $project = "src/Better-Naruto-Online"
+          Copy-Item "ci-patches/flash_cache.py" "$project/inspector/flash_cache.py" -Force
+          Copy-Item "ci-patches/test_capture_extensions.py" "$project/inspector/tests/test_capture_upgrade.py" -Force
+          Copy-Item "ci-patches/README-0.3.3.md" "$project/README.md" -Force
+          Copy-Item "ci-patches/CAPTURAS_E_LIMITES.md" "$project/docs/CAPTURAS_E_LIMITES.md" -Force
+          Copy-Item "ci-patches/LOTE_0.3.3.md" "$project/docs/LOTE_0.3.3.md" -Force
+          python ci-patches/patch_inspector.py $project
+          if ($LASTEXITCODE -ne 0) { throw "Inspector patch script failed" }
+
+      - name: Apply Windows path compatibility test
+        shell: pwsh
+        run: |
+          Copy-Item "ci-patches/test_core.py" "src/Better-Naruto-Online/tests/test_core.py" -Force
 
       - name: Install dependencies
         working-directory: src/Better-Naruto-Online
@@ -113,6 +118,14 @@ jobs:
           $env:PYTHONPATH = "companion"
           python -m unittest discover -s companion/tests -v
 
+      - name: Package patched source tree
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "src/Better-Naruto-Online" -DestinationPath "Better-Naruto-Online-Source-0.3.3.zip" -Force
+          if (!(Test-Path "Better-Naruto-Online-Source-0.3.3.zip")) {
+            throw "Patched source archive was not created"
+          }
+
       - name: Build integrated Windows executable
         working-directory: src/Better-Naruto-Online
         run: >-
@@ -133,11 +146,11 @@ jobs:
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found" }
           & $iscc installer/BetterNarutoOnline.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
-          if (!(Test-Path "dist/BetterNarutoOnline-Setup-0.3.2.exe")) {
+          if (!(Test-Path "dist/BetterNarutoOnline-Setup-0.3.3.exe")) {
             throw "Installer output was not created"
           }
 
-      - name: Create portable package
+      - name: Create secondary portable package
         working-directory: src/Better-Naruto-Online
         shell: pwsh
         run: |
@@ -145,9 +158,9 @@ jobs:
           Copy-Item dist/BetterNarutoOnline.exe package/
           Compress-Archive -Path package/* -DestinationPath dist/BetterNarutoOnline-Portable.zip -Force
 
-      - name: Include verified source archive
+      - name: Include patched source archive
         shell: pwsh
-        run: Copy-Item "Better-Naruto-Online-Source-0.3.2-verified.zip" "src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.2.zip"
+        run: Copy-Item "Better-Naruto-Online-Source-0.3.3.zip" "src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.3.zip"
 
       - name: Publish EXE and secondary portable package in repository
         shell: pwsh
@@ -155,26 +168,13 @@ jobs:
           New-Item -ItemType Directory -Force -Path "release" | Out-Null
           Copy-Item "src/Better-Naruto-Online/dist/BetterNarutoOnline.exe" "release/BetterNarutoOnline.exe" -Force
           Copy-Item "src/Better-Naruto-Online/dist/BetterNarutoOnline-Portable.zip" "release/BetterNarutoOnline-Portable.zip" -Force
-          $readme = Get-Content "README.md" -Raw
-          if (!$readme.Contains("## Downloads Windows")) {
-            $section = @"
-
-          ## Downloads Windows
-
-          - **EXE principal (foco atual):** [release/BetterNarutoOnline.exe](release/BetterNarutoOnline.exe)
-          - **Versao portatil (secundaria, mantida sem desenvolvimento ativo):** [release/BetterNarutoOnline-Portable.zip](release/BetterNarutoOnline-Portable.zip)
-
-          "@
-            Set-Content -Path "README.md" -Value ($readme.TrimEnd() + "`n" + $section) -Encoding utf8
-          }
-          Get-FileHash "release/BetterNarutoOnline.exe" -Algorithm SHA256
-          Get-FileHash "release/BetterNarutoOnline-Portable.zip" -Algorithm SHA256
+          Copy-Item "src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.3.3.exe" "release/BetterNarutoOnline-Setup-0.3.3.exe" -Force
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "release/BetterNarutoOnline.exe" "release/BetterNarutoOnline-Portable.zip" "README.md"
+          git add -- "release/BetterNarutoOnline.exe" "release/BetterNarutoOnline-Portable.zip" "release/BetterNarutoOnline-Setup-0.3.3.exe" "README.md"
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
-            git commit -m "Publish Windows EXE 0.3.2 and secondary portable package"
+            git commit -m "Publish Better Naruto Online 0.3.3 Windows build"
             if ($LASTEXITCODE -ne 0) { throw "Could not commit Windows binaries" }
             git push origin HEAD:main
             if ($LASTEXITCODE -ne 0) { throw "Could not push Windows binaries to main" }
@@ -182,14 +182,14 @@ jobs:
             Write-Host "Windows binaries are already current in the repository."
           }
 
-      - name: Upload Windows build
+      - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Better-Naruto-Online-Windows-0.3.2
+          name: Better-Naruto-Online-Windows-0.3.3
           path: |
-            src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.3.2.exe
+            src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.3.3.exe
             src/Better-Naruto-Online/dist/BetterNarutoOnline-Portable.zip
             src/Better-Naruto-Online/dist/BetterNarutoOnline.exe
-            src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.2.zip
+            src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.3.zip
           if-no-files-found: error
           retention-days: 30

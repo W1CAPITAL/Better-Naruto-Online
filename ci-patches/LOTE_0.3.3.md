@@ -1,28 +1,32 @@
-# Lote 0.3.3 — captura ampliada de recursos HTTP e cache Flash
+# Lote 0.3.3 — Inspector e captura Flash
 
-## Problema observado
+## Evidencias do ZIP enviado
 
-A captura 0.3.2 registrou CSS/JavaScript como metadados, mas só salvou uma pequena parte dos recursos de imagem. Corpos JSON/form e WebSockets ficaram zerados. O relatório também mostrou sockets TCP do processo CefSharp em portas não HTTP, o que sugere que parte do runtime Flash pode usar uma pilha de rede fora do Network domain do DevTools.
+A captura anterior tinha 27 requisicoes HTTP, sendo 16 Script, 8 Image, 2 Stylesheet e 1 XHR. Os corpos API e POST estavam zerados. O classificador nao aceitava JS/CSS como estaticos e nao reconhecia /api/game/gbox-news (text/javascript) nem /lunbo/weget/api.php (text/html) como candidatos de resposta. O ZIP tambem nao continha os 8 arquivos de imagem mencionados no relatorio.
 
-## Implementação
+A lista TCP mostrou conexoes CEF em portas 843, 6001 e 80, mas nao trouxe payload. A conexao do processo principal para 127.0.0.1:9222 era loopback, nao prova de conexao ao servidor de jogo. Nao havia requisicao SWF observada no events.json.
 
-- Amplia os tipos estáticos capturados para SWF/SWC/SWS/SWZ, JS/MJS/CSS, imagens, áudio, vídeo, fontes, atlas e texturas comuns.
-- Reconhece recursos por MIME quando a URL não tem extensão.
-- Identifica endpoints `/api/` e `/api.php` como candidatos a corpo JSON, incluindo respostas JSONP simples.
-- Recupera corpos de requisição com `Network.getRequestPostData` quando `hasPostData` está presente, mas o evento não inclui o corpo.
-- Aumenta os limites locais para 64 MiB por recurso HTTP e 512 MiB de recursos no total.
-- Adiciona scanner passivo de cache CEF/Flash para extrair SWFs FWS/CWS/ZWS reconhecíveis.
-- Registra módulos CEF/Flash e flags de cache sem exportar caminhos completos de usuário.
-- Mantém sockets TCP como metadados; não intercepta nem decodifica payloads de sockets privados.
+## Implementacao 0.3.3
 
-## PC Mod — estado real
+- Captura estaticos JS/CSS e formatos Flash, imagem, audio, video, fonte e textura.
+- Reconhece recursos por MIME quando a URL nao tem extensao.
+- Detecta endpoints /api/ e /api.php, incluindo respostas JSONP.
+- Recupera corpos POST JSON/form via Network.getRequestPostData quando hasPostData esta presente.
+- Exclui o caminho Cloudflare challenge da captura de corpos e mascara o caminho no relatorio.
+- Adiciona scanner passivo e limitado de cache CEF/Flash para extrair SWFs FWS/CWS reconheciveis.
+- Adiciona diagnostico de modulos e flags CEF/Flash sem exportar caminhos completos.
+- Corrige a copia recursiva dos arquivos ao salvar e gera manifest.json com SHA-256 e arquivos ausentes.
+- Omite o IP local no JSON TCP exportado.
 
-O PC Mod atual continua sendo um gravador/reprodutor de macros visuais de teclado e mouse. O motor executa sequências gravadas e tem tecla de interrupção; os slots não são cheats nativos nem reconhecem semanticamente quests, mapas ou combos.
+## O que nao e afirmado
 
-Teleporte, velocidade de jogo x2/x3/x5/x10/0x, edição de nível e desbloqueio de sistemas não podem ser tratados como simples funções locais. Posição, nível, recompensas e requisitos são validados pelo servidor; alterar memória local pode apenas mudar a apresentação do cliente, causar dessincronização ou desconexão. O launcher não promete nem implementa alteração de estado autoritativo do servidor.
+A captura recebida nao prova que o jogo entrou na tela de gameplay nem que um SWF foi solicitado. O Inspector precisa de uma nova captura feita depois do login e com a tela do jogo carregada. Portas TCP nao sao suficientes para identificar o protocolo ou afirmar que um endpoint e o servidor do jogo.
 
-## Testes
+O PC Mod continua sendo automacao local de teclado/mouse. Teleporte real, velocidade global do jogo, edicao de nivel e desbloqueio de sistemas podem depender do estado autoritativo do servidor; este lote nao promete alterar esse estado.
 
-- Inspector: testes de descoberta, sanitização, corpos CDP, JSONP, recursos estáticos, SWF e cache local.
-- PC Mod: testes do modelo de macro e do motor de reprodução.
-- Launcher: testes de integração estrutural e inicialização.
+## Testes locais
+
+- Launcher: 18 testes
+- Inspector: 37 testes
+- PC Mod: 12 testes
+- Total: 67 testes aprovados
