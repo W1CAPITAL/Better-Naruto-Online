@@ -13,6 +13,17 @@
 - A varredura local foi limitada a 128 MiB por ciclo, 5.000 arquivos por ciclo e 256 MiB de SWFs armazenados.
 - A versao portatil anterior permanece congelada; o foco de desenvolvimento e o EXE principal.
 
+
+## Captura mobile AIR e FSR
+
+A captura privada associada ao APK Naruto Online Mobile / Storm 1.3.20 foi inventariada: 669 entradas no ZIP, sendo 667 recursos completos e 2 arquivos de documentacao/manifesto. Este repositorio publica apenas o resumo tecnico e os resultados de validacao, nao os binarios proprietarios do jogo.
+
+- [Inventario e analise AIR / Stage3D / FSR](research/mobile-air/README.md)
+- [Resumo estruturado da captura](research/mobile-air/summary.json)
+- [Validacao FSR](research/mobile-air/fsr-validation.json)
+
+FSR 1 e upscaling espacial, nao geracao de quadros. A validacao embarcada foi feita com llvmpipe, nao em aparelho Android, e nao garante FPS dobrado.
+
 ## Importante: separar jogo de captura
 
 O aviso de dessincronizacao do jogo nao prova que o DevTools causou o problema. A versao 0.3.5 permite comparar os dois modos sem alterar o cliente oficial:
