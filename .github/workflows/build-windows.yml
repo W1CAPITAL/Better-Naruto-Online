@@ -169,7 +169,7 @@ jobs:
         shell: pwsh
         run: Copy-Item "Better-Naruto-Online-Source-0.3.5.zip" "src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.5.zip"
 
-      - name: Publish EXE and secondary portable package in repository
+      - name: Publish EXE and installer in repository
         if: github.event_name == 'push'
         shell: pwsh
         run: |
