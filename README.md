@@ -14,6 +14,15 @@
 - A versao portatil anterior permanece congelada; o foco de desenvolvimento e o EXE principal.
 
 
+
+## Integração REA — investigação assistida do cliente PC
+
+- [Guia REA para Windows/CEF, JavaScript, navegação e limites Flash](docs/REA_INTEGRATION.md)
+- [Skill Codex para a investigação Naruto Online](.agents/skills/naruto-online-rea/SKILL.md)
+- [Script local de inspeção passiva](tools/rea/inspect-pc.ps1)
+
+O REA é instalado no Codex CLI como plugin local. A documentação explica os comandos e a necessidade de iniciar o cliente com o endpoint CDP de loopback. O REA não substitui o scanner SWF/ABC do Better Naruto Online.
+
 ## Captura mobile AIR e FSR
 
 A captura privada associada ao APK Naruto Online Mobile / Storm 1.3.20 foi inventariada: 669 entradas no ZIP, sendo 667 recursos completos e 2 arquivos de documentacao/manifesto. Este repositorio publica apenas o resumo tecnico e os resultados de validacao, nao os binarios proprietarios do jogo.
