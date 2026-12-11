@@ -1,15 +1,34 @@
 # Better Naruto Online
 
-Launcher Windows redesenhado para Naruto Online BR.
+Launcher Windows para Naruto Online BR.
 
-O codigo-fonte completo esta em [Better-Naruto-Online-Source.zip](Better-Naruto-Online-Source.zip). O pacote inclui o launcher, arte gerada no build, PC Companion, PC Inspector, testes e instalador Inno Setup.
+## Estado do repositorio
 
-## Build Windows
+O projeto foi desenvolvido e testado localmente. O pacote-fonte completo foi gerado como artefato desta conversa, mas ainda nao foi anexado integralmente a este repositorio. Portanto, esta pagina nao representa um build Windows publicado.
 
-O workflow **Build Windows** descompacta o codigo-fonte, executa os testes, gera a arte, compila os tres executaveis e monta o instalador.
+## O que o launcher local implementa
 
-Baixe o artefato **Better-Naruto-Online-Windows** em Actions apos a execucao concluir.
+- Interface desktop redesenhada, com arte e icones originais.
+- Localizacao e verificacao da instalacao original.
+- Inicializacao do executavel oficial, sem substitui-lo.
+- Diagnostico local e exportacao sanitizada.
+- Agenda local de eventos com lembretes.
+- Integracao preparada com PC Companion e PC Inspector.
 
-O launcher inicia a instalacao original selecionada pelo usuario. Nao redistribui o executavel do jogo, CEF/CefSharp, Flash PPAPI, perfis de navegador ou dados de conta.
+## Compatibilidade analisada
 
-Consulte o README dentro do pacote-fonte para instrucoes, compatibilidade e avisos de terceiros.
+O cliente fornecido identifica .NET Framework 4.5.2, CEF 75.1.14 / Chromium 75.0.3770.100, CefSharp e Flash PPAPI. O launcher novo atua como camada externa e mantem login e selecao de servidor no cliente original.
+
+## Testes locais
+
+- Launcher/core: 10 testes aprovados.
+- PC Companion: 12 testes aprovados.
+- PC Inspector: 8 testes aprovados.
+
+A compilacao final do Windows e o teste com o cliente real ainda precisam ser executados em uma maquina Windows. Nenhum executavel ou cliente proprietario foi publicado aqui.
+
+## Distribuicao
+
+A distribuicao deve conter o launcher e ferramentas proprias. Naruto Online, CEF/CefSharp, Flash PPAPI, perfis de navegador e arquivos de conta nao sao redistribuidos por este repositorio.
+
+Consulte a licenca e os avisos de terceiros antes de redistribuir qualquer componente.
