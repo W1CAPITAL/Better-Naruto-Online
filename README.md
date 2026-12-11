@@ -15,6 +15,16 @@
 
 
 
+
+## PC Capture — primeira análise estática
+
+A captura PC disponível é da tela de login, não de gameplay. Foram catalogados 23 assets estáticos, 1 corpo JSON de API e 5 arquivos de metadados; 110 símbolos `GSY.*` foram identificados nos bundles JavaScript.
+
+- [Relatório da captura PC](research/pc-capture/README.md)
+- [Resumo, endpoints, símbolos e SHA-256](research/pc-capture/summary.json)
+
+Os nomes de métodos e palavras-chave são evidência estática; não comprovam execução nem a existência de sistemas de gameplay. A próxima captura deve ocorrer depois de entrar no mapa.
+
 ## Integração REA — investigação assistida do cliente PC
 
 - [Guia REA para Windows/CEF, JavaScript, navegação e limites Flash](docs/REA_INTEGRATION.md)
