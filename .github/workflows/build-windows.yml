@@ -26,7 +26,97 @@ jobs:
           Write-Host "Reassembled archive bytes: $($bytes.Length)"
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $archive = [System.IO.Compression.ZipFile]::OpenRead("$PWD/Better-Naruto-Online-Source-0.3.2.zip")
-          $requirements = $archive.Entries | Where-Object { [IO.Path]::GetFileName($_.FullName) -ieq 'requirements.txt' } | Select-Object -First 1
+          $requirements = $archive.Entries | Where-Object { $_.FullName -match 'requirements\.txt
+          if (!$requirements) {
+            $archive.Entries | Select-Object -First 80 -ExpandProperty FullName | Write-Host
+            throw "requirements.txt was not present in the reconstructed source archive"
+          }
+          $archive.Dispose()
+          Expand-Archive -Path "Better-Naruto-Online-Source-0.3.2.zip" -DestinationPath "src" -Force
+          $requirementsFile = Get-ChildItem "src" -Filter "requirements.txt" -File -Recurse | Select-Object -First 1
+          if (!$requirementsFile) {
+            Get-ChildItem "src" -Recurse | Select-Object -ExpandProperty FullName | Write-Host
+            throw "requirements.txt was not found after extracting the source archive"
+          }
+          $projectDir = $requirementsFile.Directory.FullName
+          Write-Host "Project directory: $projectDir"
+          "PROJECT_DIR=$projectDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: python -m pip install -r requirements.txt
+
+      - name: Generate launcher artwork
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: python scripts/generate_assets.py
+
+      - name: Test launcher
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: python -m unittest discover -s tests -v
+
+      - name: Test PC Inspector
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "inspector"
+          python -m unittest discover -s inspector/tests -v
+
+      - name: Test PC Mod
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "companion"
+          python -m unittest discover -s companion/tests -v
+
+      - name: Build single integrated launcher
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: >-
+          python -m PyInstaller --noconfirm --clean --onefile --windowed
+          --name BetterNarutoOnline --icon assets/app.ico
+          --add-data "assets;assets" --paths inspector --paths companion
+          --collect-all pynput --collect-all websocket --collect-all psutil
+          launcher.py
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: pwsh
+        run: |
+          $iscc = "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found" }
+          & $iscc installer/BetterNarutoOnline.iss
+
+      - name: Create portable package
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item dist/BetterNarutoOnline.exe package/
+          Compress-Archive -Path package/* -DestinationPath dist/BetterNarutoOnline-Portable.zip -Force
+
+      - name: Include source archive in build artifact
+        shell: pwsh
+        run: Copy-Item "Better-Naruto-Online-Source-0.3.2.zip" "${{ env.PROJECT_DIR }}/dist/"
+
+      - name: Upload Windows build and source
+        uses: actions/upload-artifact@v4
+        with:
+          name: Better-Naruto-Online-Windows-0.3.2
+          path: |
+            ${{ env.PROJECT_DIR }}/dist/BetterNarutoOnline-Setup-0.3.2.exe
+            ${{ env.PROJECT_DIR }}/dist/BetterNarutoOnline-Portable.zip
+            ${{ env.PROJECT_DIR }}/dist/BetterNarutoOnline.exe
+            ${{ env.PROJECT_DIR }}/dist/Better-Naruto-Online-Source-0.3.2.zip
+          if-no-files-found: error
+          retention-days: 30
+ } | Select-Object -First 1
           if (!$requirements) {
             $archive.Entries | Select-Object -First 80 -ExpandProperty FullName | Write-Host
             throw "requirements.txt was not present in the reconstructed source archive"
