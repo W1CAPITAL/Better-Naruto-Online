@@ -1,0 +1,10 @@
+Captura privada Naruto Online Mobile 1.3.20
+
+Recursos acumulados enquanto o modo estava ativo.
+resources/ preserva nomes e caminhos; variants/ guarda outras versoes recebidas.
+manifest.json informa SHA-256, tamanho, origem, compressao e intervalos.
+upstream = arquivo original; air = entrada adaptada; kaguya = mod local; storm = arte privada; cache = copia recebida do cache.
+Arquivos .range-*.part sao partes de transferencias HTTP e nao arquivos completos.
+Arquivos .http-gzip conservam a compressao da resposta HTTP.
+Nao inclui login, cookies, parametros de URL ou trafego socket da conta.
+Este pacote nao garante todos os mapas nem funcionamento offline.
