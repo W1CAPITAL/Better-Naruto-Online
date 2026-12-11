@@ -4,7 +4,7 @@
 
 ## Build Windows 0.3.2
 
-O codigo-fonte completo esta em `source-parts/part-01.b64` ate `part-10.b64`. O workflow do GitHub Actions reune os fragmentos, valida e descompacta o ZIP, executa os testes e compila o launcher e instalador para Windows.
+O codigo-fonte completo esta em `source-parts/part-01.b64` ate `part-10b.b64` (12 partes). O workflow do GitHub Actions reune os fragmentos, valida e descompacta o ZIP, executa os testes e compila o launcher e instalador para Windows.
 
 - [Executar/acompanhar Build Windows](../../actions/workflows/build-windows.yml)
 - [Diagnostico local DevTools](tools/devtools_diagnostic.py)
