@@ -169,6 +169,17 @@ jobs:
         shell: pwsh
         run: Copy-Item "Better-Naruto-Online-Source-0.3.5.zip" "src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.5.zip"
 
+      - name: Upload Windows build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Better-Naruto-Online-Windows-0.3.5
+          path: |
+            src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.3.5.exe
+            src/Better-Naruto-Online/dist/BetterNarutoOnline.exe
+            src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.5.zip
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Publish EXE and installer in repository
         if: github.event_name == 'push'
         shell: pwsh
@@ -183,19 +194,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             git commit -m "Publish Better Naruto Online 0.3.5 Windows build"
             if ($LASTEXITCODE -ne 0) { throw "Could not commit Windows binaries" }
+            git fetch origin main
+            if ($LASTEXITCODE -ne 0) { throw "Could not fetch current main before publishing binaries" }
+            git rebase origin/main
+            if ($LASTEXITCODE -ne 0) { throw "Could not rebase Windows binaries onto current main" }
             git push origin HEAD:main
             if ($LASTEXITCODE -ne 0) { throw "Could not push Windows binaries to main" }
           } else {
             Write-Host "Windows binaries are already current in the repository."
           }
-
-      - name: Upload Windows build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: Better-Naruto-Online-Windows-0.3.5
-          path: |
-            src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.3.5.exe
-            src/Better-Naruto-Online/dist/BetterNarutoOnline.exe
-            src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.5.zip
-          if-no-files-found: error
-          retention-days: 30
