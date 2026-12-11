@@ -15,7 +15,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Reassemble source archive
+      - name: Reassemble and inspect source archive
         shell: pwsh
         run: |
           $parts = Get-ChildItem "source-parts/part-*.b64" | Sort-Object Name
@@ -23,12 +23,24 @@ jobs:
           $encoded = (($parts | ForEach-Object { (Get-Content $_.FullName -Raw).Trim() }) -join "")
           $bytes = [Convert]::FromBase64String($encoded)
           [IO.File]::WriteAllBytes("$PWD/Better-Naruto-Online-Source-0.3.2.zip", $bytes)
-          if ((Get-Item "Better-Naruto-Online-Source-0.3.2.zip").Length -lt 50000) { throw "Source archive unexpectedly small" }
+          Write-Host "Reassembled archive bytes: $($bytes.Length)"
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead("$PWD/Better-Naruto-Online-Source-0.3.2.zip")
+          $requirements = $archive.Entries | Where-Object { $_.FullName -match '(^|/)requirements\.txt$' } | Select-Object -First 1
+          if (!$requirements) {
+            $archive.Entries | Select-Object -First 80 -ExpandProperty FullName | Write-Host
+            throw "requirements.txt was not present in the reconstructed source archive"
+          }
+          $projectRelative = Split-Path $requirements.FullName -Parent
+          $archive.Dispose()
           Expand-Archive -Path "Better-Naruto-Online-Source-0.3.2.zip" -DestinationPath "src" -Force
-          if (!(Test-Path "src/Better-Naruto-Online/requirements.txt")) {
-            Get-ChildItem "src" -Recurse | Select-Object -ExpandProperty FullName
+          $projectDir = Join-Path "$PWD/src" ($projectRelative -replace '/', '\\')
+          if (!(Test-Path (Join-Path $projectDir "requirements.txt"))) {
+            Get-ChildItem "src" -Recurse | Select-Object -ExpandProperty FullName | Write-Host
             throw "requirements.txt was not found after extracting the source archive"
           }
+          Write-Host "Project directory: $projectDir"
+          "PROJECT_DIR=$projectDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -36,33 +48,33 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        working-directory: src/Better-Naruto-Online
+        working-directory: ${{ env.PROJECT_DIR }}
         run: python -m pip install -r requirements.txt
 
       - name: Generate launcher artwork
-        working-directory: src/Better-Naruto-Online
+        working-directory: ${{ env.PROJECT_DIR }}
         run: python scripts/generate_assets.py
 
       - name: Test launcher
-        working-directory: src/Better-Naruto-Online
+        working-directory: ${{ env.PROJECT_DIR }}
         run: python -m unittest discover -s tests -v
 
       - name: Test PC Inspector
-        working-directory: src/Better-Naruto-Online
+        working-directory: ${{ env.PROJECT_DIR }}
         shell: pwsh
         run: |
           $env:PYTHONPATH = "inspector"
           python -m unittest discover -s inspector/tests -v
 
       - name: Test PC Mod
-        working-directory: src/Better-Naruto-Online
+        working-directory: ${{ env.PROJECT_DIR }}
         shell: pwsh
         run: |
           $env:PYTHONPATH = "companion"
           python -m unittest discover -s companion/tests -v
 
       - name: Build single integrated launcher
-        working-directory: src/Better-Naruto-Online
+        working-directory: ${{ env.PROJECT_DIR }}
         run: >-
           python -m PyInstaller --noconfirm --clean --onefile --windowed
           --name BetterNarutoOnline --icon assets/app.ico
@@ -74,15 +86,15 @@ jobs:
         run: choco install innosetup --no-progress -y
 
       - name: Build installer
-        working-directory: src/Better-Naruto-Online
+        working-directory: ${{ env.PROJECT_DIR }}
         shell: pwsh
         run: |
-          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          $iscc = "C:\\Program Files (x86)\\Inno Setup 6\\ISCC.exe"
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found" }
           & $iscc installer/BetterNarutoOnline.iss
 
       - name: Create portable package
-        working-directory: src/Better-Naruto-Online
+        working-directory: ${{ env.PROJECT_DIR }}
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path package | Out-Null
@@ -91,16 +103,16 @@ jobs:
 
       - name: Include source archive in build artifact
         shell: pwsh
-        run: Copy-Item "Better-Naruto-Online-Source-0.3.2.zip" "src/Better-Naruto-Online/dist/"
+        run: Copy-Item "Better-Naruto-Online-Source-0.3.2.zip" "${{ env.PROJECT_DIR }}/dist/"
 
       - name: Upload Windows build and source
         uses: actions/upload-artifact@v4
         with:
           name: Better-Naruto-Online-Windows-0.3.2
           path: |
-            src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.3.2.exe
-            src/Better-Naruto-Online/dist/BetterNarutoOnline-Portable.zip
-            src/Better-Naruto-Online/dist/BetterNarutoOnline.exe
-            src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.2.zip
+            ${{ env.PROJECT_DIR }}/dist/BetterNarutoOnline-Setup-0.3.2.exe
+            ${{ env.PROJECT_DIR }}/dist/BetterNarutoOnline-Portable.zip
+            ${{ env.PROJECT_DIR }}/dist/BetterNarutoOnline.exe
+            ${{ env.PROJECT_DIR }}/dist/Better-Naruto-Online-Source-0.3.2.zip
           if-no-files-found: error
           retention-days: 30
