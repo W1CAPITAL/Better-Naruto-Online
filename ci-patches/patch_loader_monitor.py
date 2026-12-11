@@ -16,7 +16,7 @@ sub("inspector/flash_cache.py",
 
 def extract_swf_assets''',
 '''MAX_CACHE_SWF_TOTAL = 512 * 1024 * 1024
-NARUTO_OBFUSCATED_SWF_HEADER = b"ZWS\\\\x00\\\\xff\\\\xff\\\\xff\\\\xff"
+NARUTO_OBFUSCATED_SWF_HEADER = b"ZWS\\x00\\xff\\xff\\xff\\xff"
 
 
 def find_obfuscated_swf_candidates(data: bytes) -> list[int]:
@@ -137,7 +137,7 @@ MAX_TOTAL_API_BODIES = 32 * 1024 * 1024
 ''',
 '''MAX_TOTAL_ASSETS = 512 * 1024 * 1024
 MAX_TOTAL_API_BODIES = 32 * 1024 * 1024
-NARUTO_OBFUSCATED_SWF_HEADER = b"ZWS\\\\x00\\\\xff\\\\xff\\\\xff\\\\xff"
+NARUTO_OBFUSCATED_SWF_HEADER = b"ZWS\\x00\\xff\\xff\\xff\\xff"
 LOADER_CATEGORIES = {
     ".swf": "flash", ".swc": "flash", ".sws": "flash", ".swz": "flash",
     ".cfg": "config", ".xml": "config", ".json": "config", ".dat": "config",
