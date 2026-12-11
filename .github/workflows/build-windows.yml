@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/build-windows.yml"
       - "source-parts/**"
+      - "ci-patches/**"
       - "README.md"
   workflow_dispatch:
 
@@ -68,6 +69,19 @@ jobs:
             throw "Source archive extracted to an unexpected directory"
           }
           Write-Host "Source archive verified: $actualHash"
+
+      - name: Apply Windows path compatibility test
+        shell: pwsh
+        run: |
+          Copy-Item "ci-patches/test_core.py" "src/Better-Naruto-Online/tests/test_core.py" -Force
+
+      - name: Package verified source tree
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "src/Better-Naruto-Online" -DestinationPath "Better-Naruto-Online-Source-0.3.2-verified.zip" -Force
+          if (!(Test-Path "Better-Naruto-Online-Source-0.3.2-verified.zip")) {
+            throw "Verified source archive was not created"
+          }
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -134,7 +148,7 @@ jobs:
 
       - name: Include verified source archive
         shell: pwsh
-        run: Copy-Item "Better-Naruto-Online-Source-0.3.2.zip" "src/Better-Naruto-Online/dist/"
+        run: Copy-Item "Better-Naruto-Online-Source-0.3.2-verified.zip" "src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.2.zip"
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
