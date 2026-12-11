@@ -27,11 +27,11 @@ O plugin não instala automaticamente Ghidra, IDA, Hopper ou JADX. A inspeção 
 
 ## Captura do cliente Windows
 
-O cliente Better Naruto Online inicia o Naruto Online original e pode habilitar o endpoint CDP local. Mantenha-o restrito a loopback:
+O cliente Better Naruto Online inicia o Naruto Online original e, quando **Scraper experimental** está habilitado, escolhe uma porta livre entre 9222 e 9232 para o endpoint CDP. Use a porta exibida no status do launcher; 9222 é apenas o padrão deste guia e pode já estar ocupada. Mantenha o endpoint restrito a loopback:
 
-`http://127.0.0.1:9222`
+`http://127.0.0.1:<porta-exibida-pelo-launcher>`
 
-Inicie o jogo pelo Better Naruto Online com **Scraper experimental** habilitado. Entre no servidor e carregue o mapa antes de concluir que a captura está completa.
+Inicie o jogo pelo Better Naruto Online com **Scraper experimental** habilitado. Entre no servidor e carregue o mapa antes de concluir que a captura está completa. Se a porta escolhida for diferente, substitua 9222 nos comandos ou passe `-Endpoint "http://127.0.0.1:PORTA"` ao script local.
 
 ### 1. Descobrir os alvos CEF
 
