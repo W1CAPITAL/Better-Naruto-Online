@@ -2,54 +2,40 @@
 
 **Um unico launcher Windows para Naruto Online BR.** A interface Better integra o cliente oficial, o PC Inspector e o PC Mod no mesmo aplicativo. O cliente oficial continua responsavel pelo login, selecao de servidor e comunicacao do jogo.
 
-## Lote 0.3.4 — Flash Loader Monitor
+## Lote 0.3.5 — estabilidade e modo de compatibilidade
 
-- Prepara o Inspector antes de iniciar o cliente oficial e inicia a descoberta DevTools imediatamente apos o processo abrir.
-- Registra uma linha do tempo de SWF, CFG, XML, JSON estatico, JavaScript, CSS, imagens, audio, video, fontes, texturas e pacotes.
-- Mostra solicitado, resposta, concluido ou falha, HTTP, tamanho e duracao quando o CDP disponibiliza os eventos.
-- Exporta `loader_events.json` junto com `events.json`, relatorio e arquivos.
-- Reconhece SWF ZWS padrao no cache e o cabecalho falso Naruto `ZWS 00 FF FF FF FF`.
-- Preserva a resposta SWF obfuscada em formato bruto quando o CDP fornece o corpo integral; nao deobfusca nem altera o arquivo.
-- Conta cabecalhos obfuscados encontrados em blobs de cache, sem adivinhar o tamanho do arquivo.
-- Mantem a sanitizacao de credenciais, os limites locais e a omissao do IP local.
+- O jogo inicia por padrao sem flags DevTools, sem conexao automatica do Inspector e sem captura de rede.
+- O Scraper passa a ser opcional, por uma caixa de selecao **Scraper experimental** antes de iniciar o cliente.
+- O modo normal preserva a linha de comando original do Naruto Online.exe.
+- O monitor TCP fica desativado por padrao e so e iniciado quando o usuario o habilita no Inspector.
+- Os limites de buffer CDP foram reduzidos para diminuir pressao de memoria durante captura.
+- A varredura de cache CEF/Flash e executada em segundo plano, sem bloquear a inicializacao/conexao do Inspector.
+- A varredura local foi limitada a 128 MiB por ciclo, 5.000 arquivos por ciclo e 256 MiB de SWFs armazenados.
+- A versao portatil anterior permanece congelada; o foco de desenvolvimento e o EXE principal.
 
-## Arquitetura
+## Importante: separar jogo de captura
 
-- A janela do Naruto Online.exe e incorporada a area Jogo do Better quando o Windows permite reparentar a janela nativa.
-- O PC Inspector e incorporado a pagina Scraper.
-- O PC Companion e incorporado a pagina PC Mod.
-- O executavel original da OASGames nao e regravado nem distribuido. O Better hospeda a janela do processo oficial e integra as ferramentas ao seu proprio shell.
+O aviso de dessincronizacao do jogo nao prova que o DevTools causou o problema. A versao 0.3.5 permite comparar os dois modos sem alterar o cliente oficial:
+
+1. Inicie sem marcar **Scraper experimental**. Esse e o modo recomendado para jogar.
+2. Se o erro desaparecer, teste o Scraper em uma sessao separada, com uma conta de teste.
+3. Se o erro continuar no modo normal, investigue conectividade, versao do cliente, servidor e cache oficial; o Inspector nao deve ser responsabilizado sem evidencia.
 
 ## Scraper / Inspector
 
-Ao clicar em INICIAR JOGO + SCRAPER, o Better prepara a pagina do Inspector antes de iniciar Naruto Online.exe, escolhe uma porta livre entre 9222 e 9232 e inicia a descoberta DevTools assim que o processo e criado.
+Quando **Scraper experimental** esta marcado, o Better escolhe uma porta livre entre 9222 e 9232, passa as flags DevTools de loopback ao processo e inicia a descoberta automatica. A captura continua limitada ao que o Chromium/CEF disponibiliza. Recursos Flash carregados por uma pilha de rede separada podem nao aparecer.
 
-**Para registrar o carregamento do servidor:** abra o Scraper e aguarde a mensagem de conexao DevTools antes de selecionar o servidor. A captura nao consegue recuperar requisicoes que aconteceram antes da conexao.
+- Timeline de SWF, CFG, XML, JSON estatico, JS, CSS, imagens, audio, video, fontes, texturas e pacotes.
+- Corpos JSON/JSONP e POST sanitizados quando disponiveis no CDP.
+- SWFs FWS/CWS/ZWS e cabecalhos Naruto obfuscados identificados conforme os limites documentados.
+- Cache CEF/Flash examinado em segundo plano.
+- Monitor TCP desativado por padrao; pode ser ligado manualmente no Inspector.
 
-| Camada | Dados capturados |
-| --- | --- |
-| HTTP/HTTPS | host, path sanitizado, metodo, status, MIME, protocolo, IP remoto e tamanhos |
-| Timeline do carregador | recurso, categoria, estado, status HTTP, bytes e duracao |
-| SWF | FWS/CWS/ZWS padrao e resposta Naruto obfuscada quando o corpo completo esta disponivel |
-| Cache CEF/Flash | SWFs com tamanho verificavel; candidatos obfuscados contabilizados sem extração ambigua |
-| APIs | respostas JSON/JSONP e corpos POST sanitizados quando o CDP os disponibiliza |
-| WebSocket texto/JSON | frames sanitizados |
-| WebSocket binario | opcode, tamanho, hash e prefixo curto; payload completo nao e exportado |
-| TCP do processo | processo, porta local, IP/porta remotos e estado; sem payload TCP |
+## PC Mod — estado real
 
-### Limites da captura Flash
+O PC Mod continua sendo um motor de gravacao/reproducao de macros visuais de teclado e mouse. Os slots Teleporte, Auto Quest, Auto Combo, Raposa, eventos, refino, Myoboku e demais sistemas ainda nao sao cheats autonomos nem reconhecem semanticamente o estado do jogo.
 
-A timeline so registra requisicoes que o Chromium/CEF publica no protocolo DevTools. O Flash PPAPI pode usar uma pilha de rede propria que nao aparece no CDP. Se um SWF for mostrado pelo carregador, mas nao aparecer na timeline, isso indica que o evento nao foi exposto ao Inspector — nao que o recurso nao exista.
-
-O cabecalho Naruto obfuscado e identificado sem decodificacao. Se o CDP entregar a resposta inteira, o arquivo bruto e salvo com extensao `.swf.obfuscated`. Se o candidato aparecer apenas dentro de um blob de cache sem tamanho confiavel, o Inspector registra o offset, mas nao inventa um limite e nao exporta bytes possivelmente misturados.
-
-### Privacidade e exportacao
-
-As capturas ficam em %LOCALAPPDATA%\W1Capital\BetterNarutoOnline\captures. O ZIP inclui `manifest.json` e `loader_events.json`. Cookies, Authorization, tokens, assinaturas, senhas, caminhos de desafio Cloudflare e IP local sao redigidos ou omitidos. O coletor nao copia cookies, bancos de login, arquivos SOL ou binarios desconhecidos.
-
-## PC Mod
-
-O PC Mod oferece gravacao/reproducao de macros locais com slots para Teleporte, Auto Quest, Auto Combo e atividades do jogo. Nesta versao, os slots executam sequencias visuais configuradas pelo usuario; ainda nao existe reconhecimento semantico de quests ou alteracao do estado autoritativo do servidor.
+A versao 0.3.5 nao implementa teletransporte real, speedhack, edicao de nivel, desbloqueio de sistemas ou alteracao de moedas/recompensas. Esses itens precisam ser validados em um ambiente de homologacao controlado antes de serem apresentados como funcionais.
 
 ## Instalacao e build
 
@@ -61,7 +47,7 @@ py -3 scripts/generate_assets.py
 py -3 launcher.py
 ```
 
-O GitHub Actions compila BetterNarutoOnline.exe, instalador BetterNarutoOnline-Setup-0.3.4.exe e pacote portatil.
+O GitHub Actions compila BetterNarutoOnline.exe e BetterNarutoOnline-Setup-0.3.5.exe. A versao portatil permanece congelada em 0.3.4.
 
 ## Testes
 
@@ -73,17 +59,12 @@ $env:PYTHONPATH = "companion"
 py -3 -m unittest discover -s companion/tests -v
 ```
 
-## Referencias e terceiros
+## Privacidade e terceiros
 
-- Shinobi Launcher: referencia MIT para monitoramento de recursos e falhas de carregamento via Electron `webRequest`. O Better usa o conceito, mas nao coleta cookies/JWTs e continua no cliente externo CefSharp.
-- Naruto Online Server: referencia tecnica para o formato de `resource.cfg` e cabecalhos SWF obfuscados. Nao foi encontrado arquivo LICENSE; o codigo nao e copiado.
-- Naruto Online Browser: prova historica de compatibilidade Electron 11.5 / Chromium 87 / Flash PPAPI; runtime antigo, nao recomendado para substituir o cliente atual.
-- Optimized Launcher: contem apenas README e configuracao Git, sem codigo-fonte reutilizavel.
-
-O projeto nao inclui Naruto Online.exe, CEF/CefSharp ou Flash PPAPI. O usuario seleciona uma instalacao existente. Consulte `THIRD_PARTY_NOTICES.md`.
+As capturas permanecem locais ate o usuario exportar o ZIP. Cookies, Authorization, tokens, assinaturas, senhas, caminhos de desafio Cloudflare e IP local sao redigidos ou omitidos. O projeto nao redistribui o cliente oficial, CEF/CefSharp, Flash PPAPI ou perfis de navegador de terceiros. Consulte `THIRD_PARTY_NOTICES.md`.
 
 ## Downloads Windows
 
 - **EXE principal (foco atual):** [release/BetterNarutoOnline.exe](release/BetterNarutoOnline.exe)
-- **Instalador Windows:** [release/BetterNarutoOnline-Setup-0.3.5.exe](release/BetterNarutoOnline-Setup-0.3.4.exe)
-- **Versao portatil (secundaria, congelada):** [release/BetterNarutoOnline-Portable.zip](release/BetterNarutoOnline-Portable.zip)
+- **Instalador Windows:** [release/BetterNarutoOnline-Setup-0.3.5.exe](release/BetterNarutoOnline-Setup-0.3.5.exe)
+- **Versao portatil:** [release/BetterNarutoOnline-Portable.zip](release/BetterNarutoOnline-Portable.zip) — congelada na 0.3.4, sem rebuild neste lote.
