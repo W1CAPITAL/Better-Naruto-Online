@@ -76,4 +76,5 @@ O cliente fornecido identifica .NET Framework 4.5.2, CEF 75.1.14 / Chromium 75.0
 ## Downloads Windows
 
 - **EXE principal (foco atual):** [release/BetterNarutoOnline.exe](release/BetterNarutoOnline.exe)
+- **Instalador Windows:** [release/BetterNarutoOnline-Setup-0.3.3.exe](release/BetterNarutoOnline-Setup-0.3.3.exe)
 - **Versao portatil (secundaria, congelada):** [release/BetterNarutoOnline-Portable.zip](release/BetterNarutoOnline-Portable.zip)
