@@ -1,0 +1,104 @@
+name: Build Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Reassemble source archive
+        shell: pwsh
+        run: |
+          $parts = Get-ChildItem "source-parts/part-*.b64" | Sort-Object Name
+          if ($parts.Count -ne 10) { throw "Expected 10 source archive parts, found $($parts.Count)" }
+          $encoded = (($parts | ForEach-Object { (Get-Content $_.FullName -Raw).Trim() }) -join "")
+          $bytes = [Convert]::FromBase64String($encoded)
+          [IO.File]::WriteAllBytes("$PWD/Better-Naruto-Online-Source-0.3.2.zip", $bytes)
+          if ((Get-Item "Better-Naruto-Online-Source-0.3.2.zip").Length -lt 50000) { throw "Source archive unexpectedly small" }
+          Expand-Archive -Path "Better-Naruto-Online-Source-0.3.2.zip" -DestinationPath "src" -Force
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: src/Better-Naruto-Online/requirements.txt
+
+      - name: Install dependencies
+        working-directory: src/Better-Naruto-Online
+        run: python -m pip install -r requirements.txt
+
+      - name: Generate launcher artwork
+        working-directory: src/Better-Naruto-Online
+        run: python scripts/generate_assets.py
+
+      - name: Test launcher
+        working-directory: src/Better-Naruto-Online
+        run: python -m unittest discover -s tests -v
+
+      - name: Test PC Inspector
+        working-directory: src/Better-Naruto-Online
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "inspector"
+          python -m unittest discover -s inspector/tests -v
+
+      - name: Test PC Mod
+        working-directory: src/Better-Naruto-Online
+        shell: pwsh
+        run: |
+          $env:PYTHONPATH = "companion"
+          python -m unittest discover -s companion/tests -v
+
+      - name: Build single integrated launcher
+        working-directory: src/Better-Naruto-Online
+        run: >-
+          python -m PyInstaller --noconfirm --clean --onefile --windowed
+          --name BetterNarutoOnline --icon assets/app.ico
+          --add-data "assets;assets" --paths inspector --paths companion
+          --collect-all pynput --collect-all websocket --collect-all psutil
+          launcher.py
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        working-directory: src/Better-Naruto-Online
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found" }
+          & $iscc installer/BetterNarutoOnline.iss
+
+      - name: Create portable package
+        working-directory: src/Better-Naruto-Online
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item dist/BetterNarutoOnline.exe package/
+          Compress-Archive -Path package/* -DestinationPath dist/BetterNarutoOnline-Portable.zip -Force
+
+      - name: Include source archive in build artifact
+        shell: pwsh
+        run: Copy-Item "Better-Naruto-Online-Source-0.3.2.zip" "src/Better-Naruto-Online/dist/"
+
+      - name: Upload Windows build and source
+        uses: actions/upload-artifact@v4
+        with:
+          name: Better-Naruto-Online-Windows-0.3.2
+          path: |
+            src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.3.2.exe
+            src/Better-Naruto-Online/dist/BetterNarutoOnline-Portable.zip
+            src/Better-Naruto-Online/dist/BetterNarutoOnline.exe
+            src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.2.zip
+          if-no-files-found: error
+          retention-days: 30
