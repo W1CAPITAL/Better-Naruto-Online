@@ -1,4 +1,4 @@
-# Better Naruto Online 0.3.4
+# Better Naruto Online 0.3.5
 
 **Um unico launcher Windows para Naruto Online BR.** A interface Better integra o cliente oficial, o PC Inspector e o PC Mod no mesmo aplicativo. O cliente oficial continua responsavel pelo login, selecao de servidor e comunicacao do jogo.
 
@@ -85,5 +85,5 @@ O projeto nao inclui Naruto Online.exe, CEF/CefSharp ou Flash PPAPI. O usuario s
 ## Downloads Windows
 
 - **EXE principal (foco atual):** [release/BetterNarutoOnline.exe](release/BetterNarutoOnline.exe)
-- **Instalador Windows:** [release/BetterNarutoOnline-Setup-0.3.4.exe](release/BetterNarutoOnline-Setup-0.3.4.exe)
+- **Instalador Windows:** [release/BetterNarutoOnline-Setup-0.3.5.exe](release/BetterNarutoOnline-Setup-0.3.4.exe)
 - **Versao portatil (secundaria, congelada):** [release/BetterNarutoOnline-Portable.zip](release/BetterNarutoOnline-Portable.zip)
