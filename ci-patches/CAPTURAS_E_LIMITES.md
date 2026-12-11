@@ -1,28 +1,36 @@
 # Capturas e limites — Better Naruto Online 0.3.3
 
-## Captura HTTP/HTTPS via DevTools
+## O que o Inspector observa
 
-O Inspector observa os eventos de rede publicados pelo Chromium/CEF local e, quando o DevTools disponibiliza o corpo, tenta recuperar a resposta com `Network.getResponseBody`.
+O Inspector usa o protocolo DevTools local do Chromium/CEF. Ele registra metadados HTTP/HTTPS e tenta recuperar corpos que o próprio CDP disponibiliza.
 
-- Recursos estáticos reconhecidos por extensão ou MIME: SWF/SWC/SWS/SWZ, JavaScript, CSS, JSON, XML, imagens, fontes, áudio, vídeo e formatos comuns de textura/atlas.
-- Respostas de endpoints `/api/`, `/api.php`, `/imsdk/`, login, conta e usuário são tratadas como candidatas a corpo API. JSONP simples também é reconhecido.
-- Se o CDP informa `hasPostData` mas omite `postData` no evento, o Inspector tenta `Network.getRequestPostData`.
-- Credenciais embutidas em JSON, formulários, JavaScript e CSS passam por redaction antes da gravação.
-- Limites locais: 64 MiB por recurso HTTP, 512 MiB de recursos HTTP no total e 32 MiB de corpos JSON/form.
+- Recursos estaticos: SWF/SWC/SWS/SWZ, JS/MJS/CSS, JSON/XML, imagens, fontes, audio, video, atlas e texturas comuns.
+- MIME fallback: identifica recursos Flash e outros tipos conhecidos mesmo quando a URL nao tem extensao.
+- APIs: trata caminhos /api/, /api.php e tipos XHR/fetch como candidatos a corpo; reconhece JSONP simples, como callback({...}).
+- POST: quando o evento informa hasPostData mas nao inclui postData, tenta Network.getRequestPostData para corpos JSON/form.
+- Credenciais: redacao recursiva em JSON/form e redacao de tokens embutidos em JavaScript/CSS.
+- Exportacao: o ZIP inclui manifest.json com tamanho e SHA-256 dos arquivos e referencias que nao puderam ser encontradas.
 
 ## Cache local CEF/Flash
 
-O Inspector também procura diretórios associados aos processos Naruto Online/CefSharp por flags `--user-data-dir` e `--disk-cache-dir`, diretórios de cache ao lado do executável e diretórios Flash conhecidos quando o módulo PPAPI está mapeado.
+O coletor procura apenas diretorios associados ao Naruto Online/CefSharp: flags --user-data-dir, --disk-cache-dir e --cache-path, diretorios Cache proximos ao executavel e caminhos conhecidos da instalacao.
 
-O coletor examina os arquivos de cache e extrai somente SWFs reconhecíveis (FWS/CWS/ZWS). Não copia arquivos de cookies, bancos de login, histórico, preferências, Shared Objects `.sol` ou binários desconhecidos. O relatório lista nomes de módulos CEF/Flash, flags de cache detectadas, diretórios associados, arquivos examinados e SWFs extraídos.
+Ele extrai somente SWFs reconheciveis FWS/CWS encontrados dentro desses caches. Nao copia arquivos inteiros de cache, cookies, bancos de login, historico, preferencias, Shared Objects .sol ou binarios desconhecidos. O relatorio registra nomes de modulos CEF/Flash, flags, nomes de raizes, quantidade de arquivos examinados e hashes dos SWFs.
 
-Limites locais do coletor: 128 MiB por arquivo de cache examinado, 512 MiB lidos por varredura, 20.000 arquivos por varredura e 512 MiB de SWFs salvos. Os nomes dos diretórios são registrados sem caminhos completos de usuário.
+Limites locais: 128 MiB por arquivo de cache examinado, 512 MiB lidos por varredura, 20.000 arquivos por varredura, 64 MiB por recurso HTTP e 512 MiB de recursos no total. O coletor ignora arquivos e diretorios de credenciais conhecidos.
 
-## Limites que permanecem
+## Privacidade
 
-- O Flash PPAPI pode abrir sockets próprios fora do domínio Network do DevTools. O monitor TCP continua registrando apenas processo, IP, porta e estado; não captura payloads TCP nem decodifica o protocolo privado do jogo.
-- Um SWF só será recuperado se estiver presente em uma pasta de cache acessível ou se o próprio CEF o expuser como resposta de rede. Se o cliente mantiver o recurso apenas em memória, usar cache proprietário, criptografar o conteúdo ou transferir dados por socket binário próprio, este coletor não consegue reconstruir automaticamente esses dados.
-- Frames binários WebSocket continuam descritos por tamanho, hash, entropia e prefixo curto; o payload completo não é exportado.
-- O endpoint DevTools precisa ser publicado pelo bootstrap CefSharp. A flag `--remote-debugging-port` pode ser ignorada pelo launcher original fechado.
+- O IP da interface local nao e exportado.
+- Caminhos do desafio Cloudflare sao substituidos por /cdn-cgi/challenge-platform/:redacted.
+- Cookies, Authorization, tokens, assinaturas, senhas e identificadores sensiveis sao redigidos.
+- Frames WebSocket binarios sao descritos por tamanho/hash/prefixo curto; o payload completo nao e exportado.
+- Capturas permanecem locais ate o usuario exportar o ZIP. Revise o manifesto e o conteudo antes de compartilhar.
 
-As capturas permanecem locais até o usuário exportar o ZIP. Revise o conteúdo antes de compartilhá-lo.
+## Limites tecnicos
+
+- O Flash PPAPI pode abrir sockets proprios fora do dominio Network do DevTools. O monitor TCP registra somente processo, porta local, IP/porta remotos e estado; nao intercepta nem decodifica payloads TCP.
+- O coletor recupera SWFs apenas quando estao em cache local acessivel ou quando o CDP expoe a resposta HTTP. Se o runtime mantiver recursos apenas em memoria, usar cache proprietario ou transportar dados por sockets privados, o Inspector nao consegue reconstruir esses dados automaticamente.
+- Nenhuma captura de pacote binario privado, descriptografia, leitura de memoria do jogo ou alteracao de estado do servidor e realizada.
+- O endpoint DevTools depende de o bootstrap CefSharp publicar um listener local. O launcher original e fechado e nao e recompilado.
+
