@@ -18,9 +18,11 @@ if (-not $nodeSupported) {
     throw "REA requires Node 22.23.4+, 24.22.1+ or 26.12.1+. Current version: $node"
 }
 
-$reaCommand = "rea"
+$reaShim = Get-Command rea.cmd -ErrorAction SilentlyContinue
 $reaPrefix = @()
-if (-not (Get-Command rea -ErrorAction SilentlyContinue)) {
+if ($reaShim) {
+    $reaCommand = $reaShim.Source
+} else {
     $reaCommand = (Get-Command npx.cmd -ErrorAction Stop).Source
     $reaPrefix = @("-y", "rea-agents@latest")
 }
