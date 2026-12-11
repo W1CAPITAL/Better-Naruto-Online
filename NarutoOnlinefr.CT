@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CheatTable CheatEngineTableVersion="24">
+  <CheatEntries>
+    <CheatEntry>
+      <ID>8</ID>
+      <Description>"Teleport Hack"</Description>
+      <LastState/>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+
+aobscan(TELEPORT,0F 28 C4 F2 0F 59 C3) // should be unique
+alloc(newmem,$1000)
+
+label(code)
+label(return)
+
+newmem:
+
+code:
+  movaps xmm0,xmm4
+  mulsd xmm0,xmm3
+  jmp return
+
+TELEPORT:
+  movaps xmm0,xmm1
+return:
+registersymbol(TELEPORT)
+
+[DISABLE]
+
+TELEPORT:
+  db 0F 28 C4 F2 0F 59 C3
+
+unregistersymbol(TELEPORT)
+dealloc(newmem)
+
+{
+// ORIGINAL CODE - INJECTION POINT: 1370736F
+
+""+13707345: F3 0F 7E 52 18                 -  movq xmm2,[edx+18]
+""+1370734A: F2 0F 5C C2                    -  subsd xmm0,xmm2
+""+1370734E: F2 0F 59 C0                    -  mulsd xmm0,xmm0
+""+13707352: F2 0F 58 C8                    -  addsd xmm1,xmm0
+""+13707356: 8B 51 38                       -  mov edx,[ecx+38]
+""+13707359: 83 E2 F8                       -  and edx,-08
+""+1370735C: 8B 4A 18                       -  mov ecx,[edx+18]
+""+1370735F: F3 0F 7E 9B 00 01 00 00        -  movq xmm3,[ebx+00000100]
+""+13707367: 66 0F 57 E4                    -  xorpd xmm4,xmm4
+""+1370736B: F2 0F 2A E1                    -  cvtsi2sd xmm4,ecx
+// ---------- INJECTING HERE ----------
+""+1370736F: 0F 28 C4                       -  movaps xmm0,xmm4
+""+13707372: F2 0F 59 C3                    -  mulsd xmm0,xmm3
+// ---------- DONE INJECTING  ----------
+""+13707376: F2 0F 10 15 F0 BD 0A 08        -  movsd xmm2,[080ABDF0]
+""+1370737E: F2 0F 59 C2                    -  mulsd xmm0,xmm2
+""+13707382: F2 0F 59 C4                    -  mulsd xmm0,xmm4
+""+13707386: F2 0F 59 C3                    -  mulsd xmm0,xmm3
+""+1370738A: F2 0F 59 C2                    -  mulsd xmm0,xmm2
+""+1370738E: 66 0F 2E C1                    -  ucomisd xmm0,xmm1
+""+13707392: 76 1C                          -  jna 137073B0
+""+13707394: 8B D3                          -  mov edx,ebx
+""+13707396: 8B 5D 8C                       -  mov ebx,[ebp-74]
+""+13707399: 8B CD                          -  mov ecx,ebp
+}
+</AssemblerScript>
+    </CheatEntry>
+  </CheatEntries>
+  <UserdefinedSymbols>
+    <SymbolEntry>
+      <Name>TELEPORT</Name>
+      <Address>16F0938A</Address>
+    </SymbolEntry>
+  </UserdefinedSymbols>
+  <Comments>Info about this table:
+</Comments>
+</CheatTable>
