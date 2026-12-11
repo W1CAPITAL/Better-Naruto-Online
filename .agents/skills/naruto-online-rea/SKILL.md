@@ -17,7 +17,7 @@ Use this skill together with REA's `reverse-engineer-anything` skill.
 ## Target routing
 
 1. Start with the Windows Naruto Online client already launched by Better Naruto Online.
-2. Use loopback CDP endpoint `http://127.0.0.1:9222`.
+2. Use o endpoint CDP de loopback na porta exibida pelo launcher (ele escolhe uma porta livre entre 9222 e 9232; 9222 é apenas o padrão deste guia).
 3. Call `list_browser_targets`; never guess a target ID.
 4. Use `inspect_web_page` for passive DOM, accessibility, scripts, resources, network metadata, console metadata and worker inventory.
 5. Use `analyze_web_bundle` for static JavaScript chunk, route and endpoint candidates.
