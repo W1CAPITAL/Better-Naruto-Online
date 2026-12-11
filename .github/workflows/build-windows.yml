@@ -70,6 +70,11 @@ jobs:
           }
           Write-Host "Original source archive verified: $actualHash"
 
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
       - name: Apply Inspector 0.3.3 capture upgrade
         shell: pwsh
         run: |
@@ -86,11 +91,6 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item "ci-patches/test_core.py" "src/Better-Naruto-Online/tests/test_core.py" -Force
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
 
       - name: Install dependencies
         working-directory: src/Better-Naruto-Online
