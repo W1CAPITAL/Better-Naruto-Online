@@ -1,34 +1,38 @@
-# Better Naruto Online
+# Better Naruto Online 0.3.1
 
-Launcher Windows para Naruto Online BR.
+Launcher Windows integrado para Naruto Online BR.
 
-## Estado do repositorio
+## Publicado neste repositorio
 
-O projeto foi desenvolvido e testado localmente. O pacote-fonte completo foi gerado como artefato desta conversa, mas ainda nao foi anexado integralmente a este repositorio. Portanto, esta pagina nao representa um build Windows publicado.
+- [Diagnostico local DevTools](tools/devtools_diagnostic.py)
+- [Tratamento do timeout DevTools](docs/DEVTOOLS_TIMEOUT.md)
+- [Arquitetura de integracao do launcher](docs/LAUNCHER_INTEGRATION.md)
 
-## O que o launcher local implementa
+O script de diagnostico verifica listeners TCP em loopback e consulta as rotas CEF `/json/list`, `/json/version` e `/json`. Ele nao inicia o jogo nem captura dados.
 
-- Interface desktop redesenhada, com arte e icones originais.
-- Localizacao e verificacao da instalacao original.
-- Inicializacao do executavel oficial, sem substitui-lo.
-- Diagnostico local e exportacao sanitizada.
-- Agenda local de eventos com lembretes.
-- Integracao preparada com PC Companion e PC Inspector.
+## Estado do aplicativo 0.3.1
 
-## Compatibilidade analisada
+O pacote-fonte completo foi atualizado e validado localmente. Ele implementa uma unica janela principal Better Naruto Online, com a janela oficial hospedada na pagina Jogo, PC Mod e Inspector como paginas internas. A versao 0.3.1 tambem procura portas DevTools adjacentes (9222-9232), faz preflight TCP e diferencia porta fechada de TCP aberta sem resposta HTTP.
 
-O cliente fornecido identifica .NET Framework 4.5.2, CEF 75.1.14 / Chromium 75.0.3770.100, CefSharp e Flash PPAPI. O launcher novo atua como camada externa e mantem login e selecao de servidor no cliente original.
+**Importante:** o codigo-fonte completo do launcher ainda nao foi anexado ao GitHub. O repositorio contem o diagnostico e a documentacao publicados acima; nao vou indicar que o build Windows esta publicado quando nao esta.
 
-## Testes locais
+## Testes locais do pacote-fonte 0.3.1
 
-- Launcher/core: 10 testes aprovados.
-- PC Companion: 12 testes aprovados.
-- PC Inspector: 8 testes aprovados.
+- Launcher/core: 18 testes aprovados.
+- PC Inspector: 24 testes aprovados.
+- PC Mod: 12 testes aprovados.
+- Total: **54 testes aprovados**.
 
-A compilacao final do Windows e o teste com o cliente real ainda precisam ser executados em uma maquina Windows. Nenhum executavel ou cliente proprietario foi publicado aqui.
+Os testes automatizados nao substituem a validacao da janela incorporada e do endpoint DevTools no Windows com o cliente real. Ainda nao ha executavel Windows 0.3.1 validado para distribuicao.
 
-## Distribuicao
+## Limites de integracao
 
-A distribuicao deve conter o launcher e ferramentas proprias. Naruto Online, CEF/CefSharp, Flash PPAPI, perfis de navegador e arquivos de conta nao sao redistribuidos por este repositorio.
+O cliente fornecido usa .NET Framework 4.5.2, CefSharp 75.1.14 / Chromium 75 e Flash PPAPI. O launcher Better hospeda a janela nativa oficial e integra suas ferramentas, mas nao regrava o executavel original fechado. Se o bootstrap CefSharp ignorar `--remote-debugging-port`, a captura CDP nao pode ser declarada ativa.
 
-Consulte a licenca e os avisos de terceiros antes de redistribuir qualquer componente.
+## Build local
+
+```powershell
+py -3 -m pip install -r requirements.txt
+py -3 scripts/generate_assets.py
+py -3 build_windows.bat
+```
