@@ -8,6 +8,12 @@ on:
       - ".github/workflows/build-windows.yml"
       - "source-parts/**"
       - "ci-patches/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/build-windows.yml"
+      - "ci-patches/**"
   workflow_dispatch:
 
 permissions:
@@ -81,11 +87,16 @@ jobs:
           $project = "src/Better-Naruto-Online"
           Copy-Item "ci-patches/flash_cache.py" "$project/inspector/flash_cache.py" -Force
           Copy-Item "ci-patches/test_capture_extensions.py" "$project/inspector/tests/test_capture_upgrade.py" -Force
-          Copy-Item "ci-patches/README-0.3.3.md" "$project/README.md" -Force
+          Copy-Item "ci-patches/README-0.3.4.md" "$project/README.md" -Force
           Copy-Item "ci-patches/CAPTURAS_E_LIMITES.md" "$project/docs/CAPTURAS_E_LIMITES.md" -Force
-          Copy-Item "ci-patches/LOTE_0.3.3.md" "$project/docs/LOTE_0.3.3.md" -Force
+          Copy-Item "ci-patches/LOTE_0.3.4.md" "$project/docs/LOTE_0.3.4.md" -Force
+          Copy-Item "ci-patches/REFERENCIAS_FLASH.md" "$project/docs/REFERENCIAS_FLASH.md" -Force
           python ci-patches/patch_inspector.py $project
-          if ($LASTEXITCODE -ne 0) { throw "Inspector patch script failed" }
+          if ($LASTEXITCODE -ne 0) { throw "Inspector 0.3.3 patch script failed" }
+          python ci-patches/patch_loader_monitor.py $project
+          if ($LASTEXITCODE -ne 0) { throw "Loader Monitor 0.3.4 patch script failed" }
+          Copy-Item "ci-patches/test_loader_timeline.py" "$project/inspector/tests/test_loader_timeline.py" -Force
+          Copy-Item "ci-patches/test_launcher_capture_order.py" "$project/inspector/tests/test_launcher_capture_order.py" -Force
 
       - name: Apply Windows path compatibility test
         shell: pwsh
@@ -121,8 +132,8 @@ jobs:
       - name: Package patched source tree
         shell: pwsh
         run: |
-          Compress-Archive -Path "src/Better-Naruto-Online" -DestinationPath "Better-Naruto-Online-Source-0.3.3.zip" -Force
-          if (!(Test-Path "Better-Naruto-Online-Source-0.3.3.zip")) {
+          Compress-Archive -Path "src/Better-Naruto-Online" -DestinationPath "Better-Naruto-Online-Source-0.3.4.zip" -Force
+          if (!(Test-Path "Better-Naruto-Online-Source-0.3.4.zip")) {
             throw "Patched source archive was not created"
           }
 
@@ -146,7 +157,7 @@ jobs:
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found" }
           & $iscc installer/BetterNarutoOnline.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
-          if (!(Test-Path "dist/BetterNarutoOnline-Setup-0.3.3.exe")) {
+          if (!(Test-Path "dist/BetterNarutoOnline-Setup-0.3.4.exe")) {
             throw "Installer output was not created"
           }
 
@@ -160,21 +171,22 @@ jobs:
 
       - name: Include patched source archive
         shell: pwsh
-        run: Copy-Item "Better-Naruto-Online-Source-0.3.3.zip" "src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.3.zip"
+        run: Copy-Item "Better-Naruto-Online-Source-0.3.4.zip" "src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.4.zip"
 
       - name: Publish EXE and secondary portable package in repository
+        if: github.event_name == 'push'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "release" | Out-Null
           Copy-Item "src/Better-Naruto-Online/dist/BetterNarutoOnline.exe" "release/BetterNarutoOnline.exe" -Force
           Copy-Item "src/Better-Naruto-Online/dist/BetterNarutoOnline-Portable.zip" "release/BetterNarutoOnline-Portable.zip" -Force
-          Copy-Item "src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.3.3.exe" "release/BetterNarutoOnline-Setup-0.3.3.exe" -Force
+          Copy-Item "src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.3.4.exe" "release/BetterNarutoOnline-Setup-0.3.4.exe" -Force
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "release/BetterNarutoOnline.exe" "release/BetterNarutoOnline-Portable.zip" "release/BetterNarutoOnline-Setup-0.3.3.exe" "README.md"
+          git add -- "release/BetterNarutoOnline.exe" "release/BetterNarutoOnline-Portable.zip" "release/BetterNarutoOnline-Setup-0.3.4.exe" "README.md"
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
-            git commit -m "Publish Better Naruto Online 0.3.3 Windows build"
+            git commit -m "Publish Better Naruto Online 0.3.4 Windows build"
             if ($LASTEXITCODE -ne 0) { throw "Could not commit Windows binaries" }
             git push origin HEAD:main
             if ($LASTEXITCODE -ne 0) { throw "Could not push Windows binaries to main" }
@@ -185,11 +197,11 @@ jobs:
       - name: Upload Windows build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Better-Naruto-Online-Windows-0.3.3
+          name: Better-Naruto-Online-Windows-0.3.4
           path: |
-            src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.3.3.exe
+            src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.3.4.exe
             src/Better-Naruto-Online/dist/BetterNarutoOnline-Portable.zip
             src/Better-Naruto-Online/dist/BetterNarutoOnline.exe
-            src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.3.zip
+            src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.4.zip
           if-no-files-found: error
           retention-days: 30
