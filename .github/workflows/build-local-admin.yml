@@ -1,0 +1,46 @@
+name: Build independent local admin
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'local-admin/**'
+      - '.github/workflows/build-local-admin.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: local-admin
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: 'x64'
+      - name: Test local development module
+        run: python -m unittest discover -s tests -v
+      - name: Build independent executable
+        run: |
+          python -m pip install pyinstaller==6.12.0
+          python -m PyInstaller --clean --noconfirm --onefile --name BNO-Admin-Local executable.py
+          if ($LASTEXITCODE -ne 0) { throw "Build failed" }
+          & .\dist\BNO-Admin-Local.exe --help
+          if ($LASTEXITCODE -ne 0) { throw "EXE smoke test failed" }
+      - name: Package and hash
+        run: |
+          New-Item -ItemType Directory -Force package | Out-Null
+          Copy-Item dist/BNO-Admin-Local.exe package/
+          Copy-Item README.md package/
+          $files = git ls-files -- .
+          Compress-Archive -Path $files -DestinationPath package/BNO-Admin-Local-Source.zip
+          Get-ChildItem package -File | Get-FileHash -Algorithm SHA256 | ForEach-Object { $_.Hash + "  " + (Split-Path $_.Path -Leaf) } | Set-Content package/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BNO-Admin-Local-Windows-x64
+          path: local-admin/package/
+          if-no-files-found: error
