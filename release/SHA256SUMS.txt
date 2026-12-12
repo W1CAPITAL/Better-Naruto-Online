@@ -1,0 +1,2 @@
+037cb8a57e1450789804d4f06075ef00d68f5db1ff5e4f812366255d8d249df1  BetterNarutoOnline.apk
+67ba5b4e79521b0515aea48b49e902d4fa617c32386e8c1ff7d3bb760ec0070b  BetterNarutoOnline.exe

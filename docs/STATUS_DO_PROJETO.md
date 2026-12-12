@@ -1,13 +1,17 @@
 # Estado do projeto — 11/12/2026
 
-## Publicacao atual
+## Publicação atual
 
-- Repositorio: [W1CAPITAL/Better-Naruto-Online](https://github.com/W1CAPITAL/Better-Naruto-Online).
-- Branch principal: `main`.
-- Versao publicada em `main`: **0.3.5**.
-- EXE principal: `release/BetterNarutoOnline.exe`.
-- Instalador: `release/BetterNarutoOnline-Setup-0.3.5.exe`.
-- Versao portatil: 0.3.4, congelada.
+| Plataforma | Download | Requisitos |
+|---|---|---|
+| Windows | **[Baixar EXE](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe)** | Windows 10/11 x64 e cliente oficial instalado |
+| Android | **[Baixar APK](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.apk)** | Android 7 ou superior, ARM64 |
+
+[Versões e notas da última publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest) · [Verificar SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/SHA256SUMS.txt) · [Histórico](https://github.com/W1CAPITAL/Better-Naruto-Online/releases)
+
+A edição Play começou com o EXE portátil 0.4.1 e o APK 1.3.21. As [versões preparadas na main](../release/versions.json) são publicadas juntas após a conferência dos arquivos. O instalador 0.3.5 e o ZIP 0.3.4 são anteriores à linha Play.
+
+A validação em jogo no Windows e no Android ainda está pendente. [Instruções de publicação](../release/README.md).
 
 ## Checkpoint 0.4.0 recuperado
 

@@ -1,23 +1,21 @@
-name: Build Windows
+name: Build Windows 0.3.5 (legado)
 
 on:
   push:
     branches:
       - main
     paths:
-      - ".github/workflows/build-windows.yml"
       - "source-parts/**"
       - "ci-patches/**"
   pull_request:
     branches:
       - main
     paths:
-      - ".github/workflows/build-windows.yml"
       - "ci-patches/**"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -179,27 +177,3 @@ jobs:
             src/Better-Naruto-Online/dist/Better-Naruto-Online-Source-0.3.5.zip
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish EXE and installer in repository
-        if: github.event_name == 'push'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path "release" | Out-Null
-          Copy-Item "src/Better-Naruto-Online/dist/BetterNarutoOnline.exe" "release/BetterNarutoOnline.exe" -Force
-          Copy-Item "src/Better-Naruto-Online/dist/BetterNarutoOnline-Setup-0.3.5.exe" "release/BetterNarutoOnline-Setup-0.3.5.exe" -Force
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- "release/BetterNarutoOnline.exe" "release/BetterNarutoOnline-Setup-0.3.5.exe" "README.md"
-          git diff --cached --quiet
-          if ($LASTEXITCODE -ne 0) {
-            git commit -m "Publish Better Naruto Online 0.3.5 Windows build"
-            if ($LASTEXITCODE -ne 0) { throw "Could not commit Windows binaries" }
-            git fetch origin main
-            if ($LASTEXITCODE -ne 0) { throw "Could not fetch current main before publishing binaries" }
-            git rebase origin/main
-            if ($LASTEXITCODE -ne 0) { throw "Could not rebase Windows binaries onto current main" }
-            git push origin HEAD:main
-            if ($LASTEXITCODE -ne 0) { throw "Could not push Windows binaries to main" }
-          } else {
-            Write-Host "Windows binaries are already current in the repository."
-          }

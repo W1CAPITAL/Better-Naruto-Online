@@ -1,23 +1,21 @@
 # Better Naruto Online
 
-**Launcher Windows + PC Inspector + PC Mod para Naruto Online BR.**
+## Baixar a edição Play
 
-> **Estado publicado:** `main` continua na linha **0.3.5**. O checkpoint de codigo **0.4.0** foi recuperado e testado localmente, mas ainda nao foi mesclado/publicado na `main` e ainda nao possui EXE Windows.
+| Plataforma | Download | Requisitos |
+|---|---|---|
+| Windows | **[Baixar EXE](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe)** | Windows 10/11 x64 e cliente oficial instalado |
+| Android | **[Baixar APK](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.apk)** | Android 7 ou superior, ARM64 |
 
-## Estado atual
+[Versões e notas da última publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest) · [Verificar SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/SHA256SUMS.txt) · [Histórico](https://github.com/W1CAPITAL/Better-Naruto-Online/releases)
 
-| Item | Estado verificado |
-|---|---|
-| `main` | 0.3.5 |
-| EXE e instalador publicados | 0.3.5 |
-| Checkpoint de codigo 0.4.0 | Recuperado localmente |
-| Testes locais do checkpoint 0.4.0 | 117 aprovados |
-| Build Windows 0.4.0 | Pendente |
-| Captura PC apos entrar no mapa | Pendente |
+No Windows, abra o EXE portátil e selecione a pasta que contém `Naruto Online.exe` se o cliente não for encontrado. No Android, instale o APK, abra na horizontal e escolha seu servidor no portal brasileiro.
 
-O checkpoint 0.4.0 foi extraido e testado em Python 3.13.5: 21 testes do launcher, 84 do Inspector e 12 do Companion. Isso comprova os testes unitarios locais, nao uma build Windows nem a captura completa de gameplay. Consulte [Estado do projeto](docs/STATUS_DO_PROJETO.md) e [Lote 0.4.0](docs/LOTE_0.4.0.md).
+A edição Play é experimental. Login, primeira missão e troca de mapa ainda precisam de validação em dispositivos reais. [Instruções e arquivos](release/) · [Código da primeira edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/tree/45c79642bb14b0c7334fa4596d648400257492a5/play)
 
-## O que o Better Naruto Online faz
+## Ferramentas de desenvolvimento e versões anteriores
+
+A documentação abaixo registra a linha anterior e o checkpoint 0.4.0. O EXE Play não inclui o Inspector nem o Companion.
 
 - **Launcher:** inicia o cliente Windows original.
 - **PC Inspector:** captura e analisa metadados de rede/recursos quando o CEF/CDP disponibiliza esses dados.
@@ -52,7 +50,7 @@ A analise estatica mobile encontrou referencias a cupons, lingotes, lojas, recar
 - [Skill REA para Codex](.agents/skills/naruto-online-rea/SKILL.md)
 - [Script de inspecao REA](tools/rea/inspect-pc.ps1)
 
-## Instalar e executar a linha publicada
+## Executar a partir dos fontes extraídos da linha antiga
 
 Requisitos: Windows 10/11 e Python 3.10+.
 
@@ -62,7 +60,7 @@ py -3 scripts/generate_assets.py
 py -3 launcher.py
 ```
 
-## Testes
+## Testes da linha antiga
 
 ```powershell
 py -3 -m unittest discover -s tests -v
@@ -71,14 +69,6 @@ py -3 -m unittest discover -s inspector/tests -v
 $env:PYTHONPATH = "companion"
 py -3 -m unittest discover -s companion/tests -v
 ```
-
-## Downloads Windows — versao publicada 0.3.5
-
-- [EXE principal](release/BetterNarutoOnline.exe)
-- [Instalador](release/BetterNarutoOnline-Setup-0.3.5.exe)
-- [Workflow e artefatos](https://github.com/W1CAPITAL/Better-Naruto-Online/actions)
-
-Nao use links 0.4.0 como downloads: o build Windows 0.4.0 ainda nao foi produzido.
 
 ## Privacidade, licencas e distribuicao
 

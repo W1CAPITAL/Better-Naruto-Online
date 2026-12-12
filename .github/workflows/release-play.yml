@@ -1,0 +1,74 @@
+name: Publicar BNO Play
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - release/BetterNarutoOnline.exe
+      - release/BetterNarutoOnline.apk
+      - release/versions.json
+      - release/SHA256SUMS.txt
+      - tools/prepare_play.py
+      - .github/workflows/release-play.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bno-play-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Conferir versões e arquivos das duas plataformas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate 'repos/{owner}/{repo}/releases?per_page=100' \
+            | jq -c '.[] | select(.draft == false and .prerelease == false)' > "$RUNNER_TEMP/published.jsonl"
+          python3 tools/prepare_play.py --check --published "$RUNNER_TEMP/published.jsonl"
+      - name: Publicar o par completo após conferir os downloads
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          win=$(jq -r .windows.version versions.json)
+          android=$(jq -r .android.version versions.json)
+          tag="play-win-$win-android-$android"
+          title="BNO Play · Windows $win + Android $android"
+          notes="$RUNNER_TEMP/notes.md"
+          cat > "$notes" <<EOF
+          **Windows $win** · Baixe **BetterNarutoOnline.exe** para Windows 10/11 x64. O launcher portátil exige o cliente oficial instalado. Se necessário, selecione a pasta que contém Naruto Online.exe.
+
+          **Android $android** · Baixe **BetterNarutoOnline.apk** para Android 7 ou superior, ARM64. Abra o aplicativo na horizontal e escolha o servidor brasileiro habitual.
+
+          Edição experimental. O EXE não tem assinatura Authenticode e o APK usa uma assinatura própria. A verificação dos downloads cobre a integridade dos arquivos. Login, primeira missão e troca de mapa ainda precisam de validação em dispositivos reais.
+
+          [Downloads e instruções](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/release) · [SHA-256](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/SHA256SUMS.txt)
+          EOF
+
+          if draft=$(gh release view "$tag" --json isDraft --jq .isDraft); then
+            if [[ "$draft" != true ]]; then
+              echo "O par $tag já foi publicado."
+              exit 0
+            fi
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --draft --title "$title" --notes-file "$notes"
+          fi
+
+          gh release upload "$tag" BetterNarutoOnline.exe BetterNarutoOnline.apk SHA256SUMS.txt --clobber
+          verify=$(mktemp -d)
+          gh release download "$tag" --dir "$verify" -p BetterNarutoOnline.exe -p BetterNarutoOnline.apk -p SHA256SUMS.txt
+          cmp SHA256SUMS.txt "$verify/SHA256SUMS.txt"
+          (cd "$verify" && sha256sum -c SHA256SUMS.txt)
+          gh release edit "$tag" --target "$GITHUB_SHA" --title "$title" --notes-file "$notes" --draft=false --latest
