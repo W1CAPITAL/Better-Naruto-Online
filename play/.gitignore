@@ -1,0 +1,17 @@
+mobile/
+*.jar
+*.apk
+*.exe
+*.idsig
+*.jks
+*.p12
+*.secret
+*.class
+*.zip
+*.tgz
+*.spec
+__pycache__/
+windows/assets/
+windows/dist/
+windows/build/
+.venv/
