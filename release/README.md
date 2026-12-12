@@ -9,7 +9,7 @@
 
 Os links apontam para o último par publicado. Os arquivos desta pasta representam o par preparado nesta revisão. Confira os números no [manifesto](versions.json). Os instaladores com número no nome e o ZIP portátil 0.3.4 são versões antigas.
 
-O EXE portátil abre o cliente original instalado. Se necessário, indique a pasta que contém `Naruto Online.exe`. No Android, o APK Play usa um pacote independente do Storm. Abra na horizontal e selecione o servidor habitual no portal brasileiro. A edição é experimental.
+O EXE portátil abre o cliente original instalado. Se necessário, indique a pasta que contém `Naruto Online.exe`. No Android, a 1.3.22 usa assinatura e pacote próprios e pode ser instalada ao lado da 1.3.21. Faça login novamente. [Diagnóstico, scraper e código](../play/androidwork/). Abra na horizontal e selecione o servidor habitual no portal brasileiro. A edição é experimental.
 
 ## Publicar uma atualização
 
@@ -17,7 +17,7 @@ Com Python 3.11 ou superior, execute na raiz do repositório. Por exemplo, para 
 
 ```sh
 python tools/prepare_play.py --windows 0.4.2 dist/BetterNarutoOnline.exe
-python tools/prepare_play.py --android 1.3.22 dist/BNO-Play.apk
+python tools/prepare_play.py --android 1.3.23 dist/BNO-Play.apk
 ```
 
 1. Use o APK assinado com a chave compatível com a instalação anterior. Guarde a chave fora do repositório.

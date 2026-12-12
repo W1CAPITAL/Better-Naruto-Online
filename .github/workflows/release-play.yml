@@ -50,7 +50,7 @@ jobs:
           cat > "$notes" <<EOF
           **Windows $win** · Baixe **BetterNarutoOnline.exe** para Windows 10/11 x64. O launcher portátil exige o cliente oficial instalado. Se necessário, selecione a pasta que contém Naruto Online.exe.
 
-          **Android $android** · Baixe **BetterNarutoOnline.apk** para Android 7 ou superior, ARM64. Abra o aplicativo na horizontal e escolha o servidor brasileiro habitual.
+          **Android $android** · Baixe **BetterNarutoOnline.apk** para Android 7 ou superior, ARM64. Abra o aplicativo na horizontal e escolha o servidor brasileiro habitual. A versão 1.3.22 instala ao lado da 1.3.21 e pede novo login. Os botões **Copiar logs** e **Scraper** ficam no portal e nos controles. [Diagnóstico e testes](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/play/androidwork).
 
           Edição experimental. O EXE não tem assinatura Authenticode e o APK usa uma assinatura própria. A verificação dos downloads cobre a integridade dos arquivos. Login, primeira missão e troca de mapa ainda precisam de validação em dispositivos reais.
 

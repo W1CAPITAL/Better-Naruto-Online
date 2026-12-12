@@ -1,0 +1,1402 @@
+diff --git a/NarutoAir-app.xml b/NarutoAir-app.xml
+index b54bda4..bc3f4f0 100644
+--- a/NarutoAir-app.xml
++++ b/NarutoAir-app.xml
+@@ -1,10 +1,10 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <application xmlns="http://ns.adobe.com/air/application/51.1">
+-  <id>br.davi.narutoair.c71r2</id>
+-  <versionNumber>1.3.18</versionNumber>
+-  <versionLabel>1.3.18 Trilha externa e diagnostico de audio</versionLabel>
++  <id>br.davi.narutoair.c71bno1322</id>
++  <versionNumber>1.3.22</versionNumber>
++  <versionLabel>1.3.22 Better Naruto Online BR</versionLabel>
+   <filename>NarutoAir</filename>
+-  <name>Naruto Online Mobile</name>
++  <name>Naruto Online BR - BNO 1.3.22</name>
+   <description>Port Android do launcher OAS: WebView para login/portal e AIR AVM2/Stage3D para o cliente Flash.</description>
+   <supportedProfiles>mobileDevice</supportedProfiles>
+   <initialWindow>
+diff --git a/bridge-src/br/davi/narutoair/portal/AdaptSwfBytes.java b/bridge-src/br/davi/narutoair/portal/AdaptSwfBytes.java
+index 14d1cae..052587b 100644
+--- a/bridge-src/br/davi/narutoair/portal/AdaptSwfBytes.java
++++ b/bridge-src/br/davi/narutoair/portal/AdaptSwfBytes.java
+@@ -12,9 +12,10 @@ public final class AdaptSwfBytes implements FREFunction {
+                 if(size<9 || size>32*1024*1024)throw new IllegalArgumentException("Client SWF size limit");
+                 bytes=new byte[(int)size];source.getBytes().duplicate().get(bytes);
+             } finally {source.release();}
+-            EntryCompatibility.Result adapted=EntryCompatibility.adapt(bytes);
++            byte[] module=PlayModule.atImport(bytes);
++            EntryCompatibility.Result adapted=EntryCompatibility.adapt(module);
+             FREByteArray target=source;
+-            if(adapted.references>0) {
++            if(module!=bytes || adapted.references>0) {
+                 target=FREByteArray.newByteArray(adapted.bytes.length);target.acquire();
+                 try {target.getBytes().duplicate().put(adapted.bytes);}finally{target.release();}
+             }
+diff --git a/bridge-src/br/davi/narutoair/portal/MobilePortalContext.java b/bridge-src/br/davi/narutoair/portal/MobilePortalContext.java
+index 33eb237..e2759ce 100644
+--- a/bridge-src/br/davi/narutoair/portal/MobilePortalContext.java
++++ b/bridge-src/br/davi/narutoair/portal/MobilePortalContext.java
+@@ -19,7 +19,31 @@ public final class MobilePortalContext extends PortalContext {
+         };
+     }
+     @Override public Map<String,FREFunction> getFunctions() {
++        try {
++            Object activity = getClass().getMethod("getActivity").invoke(this);
++            java.io.File cache = (java.io.File)activity.getClass().getMethod("getCacheDir").invoke(activity);
++            if (cache != null) StaticAssetCache.configure(new java.io.File(cache,"naruto-static-v1"));
++        } catch (Exception optional) { /* Allow a session without disk cache. */ }
+         Map<String,FREFunction> functions=new HashMap<String,FREFunction>(super.getFunctions());
++        functions.put("report",new FREFunction(){
++            public com.adobe.fre.FREObject call(com.adobe.fre.FREContext c,com.adobe.fre.FREObject[] args) {
++                try {
++                    if(args.length!=1)return null;
++                    String value=args[0].getAsString();
++                    if("SCRAPER".equals(value) || "PAINEL".equals(value)){
++                        Object activity=c.getClass().getMethod("getActivity").invoke(c);
++                        PlayPanel.open(activity,"SCRAPER".equals(value));
++                    }else if("LOGS".equals(value)){
++                        return com.adobe.fre.FREObject.newObject(PlayTrace.summary());
++                    }else {
++                        if("SAIR".equals(value))PlayPanel.reset();
++                        if("SESSAO_OK".equals(value))PlayPanel.confirmed();
++                        PlayTrace.event(value);
++                    }
++                    return com.adobe.fre.FREObject.newObject(true);
++                } catch(Exception unavailable){return null;}
++            }
++        });
+         functions.put("mobileInput",MobileInputBridge.function());
+         functions.put("portalHealth",PortalHealth.function());
+         functions.put("resetAccount",PortalSession.resetAccount());
+diff --git a/bridge-src/br/davi/narutoair/portal/PortalBranding.java b/bridge-src/br/davi/narutoair/portal/PortalBranding.java
+index 075f026..8a1dc09 100644
+--- a/bridge-src/br/davi/narutoair/portal/PortalBranding.java
++++ b/bridge-src/br/davi/narutoair/portal/PortalBranding.java
+@@ -8,7 +8,7 @@ public final class PortalBranding {
+  private static final Map<FREContext,Object> footers=Collections.synchronizedMap(new WeakHashMap<FREContext,Object>());
+  private static final Map<FREContext,Object> payments=Collections.synchronizedMap(new WeakHashMap<FREContext,Object>());
+  private static final Map<FREContext,Object> titles=Collections.synchronizedMap(new WeakHashMap<FREContext,Object>()),retries=Collections.synchronizedMap(new WeakHashMap<FREContext,Object>()),serverButtons=Collections.synchronizedMap(new WeakHashMap<FREContext,Object>());
+- private static final String TITLE="Naruto Online Mobile\n\u00a9 2026 W1/W2 Solu\u00e7\u00f5es Capitais";
++ private static final String TITLE="BNO • 1.3.22";
+  public static final String W1="https://github.com/W1CAPITAL",W2="https://github.com/W2CAPITAL",SUPPORT="https://wa.me/5513991199349";
+  public static String rechargeURL(String uid,String server) {
+   String url="https://pay.narutowebgame.com/pay/web/index.html?gid=narutopt&lang=pt&windows_store=0";
+@@ -37,15 +37,21 @@ public final class PortalBranding {
+     footer=create("android.widget.LinearLayout",a);call(footer,"setOrientation",new Class<?>[]{int.class},0);call(footer,"setGravity",new Class<?>[]{int.class},16);call(footer,"setBackgroundColor",new Class<?>[]{int.class},0xff15202d);
+     Object logo=create("android.widget.ImageView",a);
+     try {Object assets=call(a,"getAssets",new Class<?>[0]);InputStream stream=(InputStream)call(assets,"open",new Class<?>[]{String.class},"brand/mobile-logo.png");try {Object drawable=type("android.graphics.drawable.Drawable").getMethod("createFromStream",InputStream.class,String.class).invoke(null,stream,"mobile-logo");call(logo,"setImageDrawable",new Class<?>[]{type("android.graphics.drawable.Drawable")},drawable);}finally{stream.close();}}catch(Exception ignored){}
+-    add(footer,logo,params("android.widget.LinearLayout$LayoutParams",dp(a,58),-1));
++    add(footer,logo,params("android.widget.LinearLayout$LayoutParams",dp(a,42),-1));
+     Object title=text(a,TITLE,12);Object weighted=type("android.widget.LinearLayout$LayoutParams").getConstructor(int.class,int.class,float.class).newInstance(0,-1,1f);add(footer,title,weighted);
+-    Object github1=text(a,"GitHub\nW1",12),github2=text(a,"GitHub\nW2",12),support=text(a,"Suporte\n(13) 99119-9349",12);
+-    add(footer,github1,params("android.widget.LinearLayout$LayoutParams",dp(a,56),-1));add(footer,github2,params("android.widget.LinearLayout$LayoutParams",dp(a,56),-1));add(footer,support,params("android.widget.LinearLayout$LayoutParams",dp(a,118),-1));
+-    click(github1,new Runnable(){public void run(){external(c,W1);}});click(github2,new Runnable(){public void run(){external(c,W2);}});click(support,new Runnable(){public void run(){external(c,SUPPORT);}});
++    Object logs=text(a,"COPIAR LOGS",12),scraper=text(a,"SCRAPER",12);
++    add(footer,logs,params("android.widget.LinearLayout$LayoutParams",dp(a,94),-1));
++    add(footer,scraper,params("android.widget.LinearLayout$LayoutParams",dp(a,76),-1));
++    call(logs,"setTextColor",new Class<?>[]{int.class},0xff8cdbfe);
++    call(scraper,"setTextColor",new Class<?>[]{int.class},0xffffbd60);
++    click(logs,new Runnable(){public void run(){PlayPanel.copy(a,false);}});
++    click(scraper,new Runnable(){public void run(){PlayPanel.open(a,true);}});
++    click(title,new Runnable(){public void run(){PlayPanel.open(a,false);}});
++    click(logo,new Runnable(){public void run(){PlayPanel.links(a,()->external(c,W1),()->external(c,W2),()->external(c,SUPPORT));}});
+     Object retry=text(a,"RECARREGAR",11),servers=text(a,"SERVIDORES",11);
+     add(footer,retry,params("android.widget.LinearLayout$LayoutParams",dp(a,86),-1));add(footer,servers,params("android.widget.LinearLayout$LayoutParams",dp(a,82),-1));
+     titles.put(c,title);retries.put(c,retry);serverButtons.put(c,servers);
+-    click(retry,new Runnable(){public void run(){PortalAccess.reload(c);}});
++    click(retry,new Runnable(){public void run(){PlayTrace.event("RECARREGAR");PortalAccess.reload(c);}});
+     click(servers,new Runnable(){public void run(){if(MobilePortalContext.isPortalHidden())return;if(PortalAccess.restricted(c))external(c,PortalSession.SERVER_LIST);else c.dispatchStatusEventAsync("select-server","");}});
+     Object layout=params("android.widget.FrameLayout$LayoutParams",-1,dp(a,58));type("android.widget.FrameLayout$LayoutParams").getField("gravity").setInt(layout,80);
+     call(a,"addContentView",new Class<?>[]{type("android.view.View"),type("android.view.ViewGroup$LayoutParams")},footer,layout);footers.put(c,footer);
+@@ -53,10 +59,11 @@ public final class PortalBranding {
+    apply(c,!MobilePortalContext.isPortalHidden());
+   }catch(Exception e){c.dispatchStatusEventAsync("log","Creditos do portal: inicializacao indisponivel.");}
+  }
++ public static void probe(FREContext c,Object web){PlayPanel.probe(c,web,titles.get(c),PortalAccess.restricted(c));}
+  public static void accessStatus(FREContext c,String status,int seconds) {
+   try{if(MobilePortalContext.isPortalHidden())return;Object title=titles.get(c),retry=retries.get(c),servers=serverButtons.get(c);if(title==null)return;
+    boolean limited=status.equals("blocked") || status.equals("challenge");String message=status.equals("blocked")?"Site bloqueou esta conexao":status.equals("challenge")?"Aguarde a verificacao do site":"";
+-   call(title,"setText",new Class<?>[]{CharSequence.class},TITLE+(limited?"\n"+message:""));call(title,"setTextSize",new Class<?>[]{float.class},limited?10f:12f);
++   if(limited){call(title,"setText",new Class<?>[]{CharSequence.class},TITLE+"\n"+message);PlayTrace.event(status.equals("blocked")?"BLOQUEIO":"VERIFICACAO");}call(title,"setTextSize",new Class<?>[]{float.class},limited?10f:12f);
+    call(retry,"setText",new Class<?>[]{CharSequence.class},limited && seconds>0?"AGUARDE "+seconds+"s":"RECARREGAR");
+    call(servers,"setText",new Class<?>[]{CharSequence.class},limited?"ABRIR SITE":"SERVIDORES");
+   }catch(Exception ignored){}
+@@ -89,5 +96,5 @@ public final class PortalBranding {
+  }
+  private static void remove(Object view){try {Object p=call(view,"getParent",new Class<?>[0]);if(p!=null)call(p,"removeView",new Class<?>[]{type("android.view.View")},view);}catch(Exception ignored){}}
+  private static void closePayment(FREContext c){Object overlay=payments.remove(c);if(overlay==null)return;try {Object web=call(overlay,"getChildAt",new Class<?>[]{int.class},1);call(web,"stopLoading",new Class<?>[0]);call(web,"loadUrl",new Class<?>[]{String.class},"about:blank");call(web,"destroy",new Class<?>[0]);}catch(Exception ignored){}remove(overlay);}
+- public static void release(final FREContext c){post(c,new Runnable(){public void run(){closePayment(c);titles.remove(c);retries.remove(c);serverButtons.remove(c);Object footer=footers.remove(c);if(footer!=null)remove(footer);}});}
++ public static void release(final FREContext c){post(c,new Runnable(){public void run(){closePayment(c);PlayPanel.release(c);titles.remove(c);retries.remove(c);serverButtons.remove(c);Object footer=footers.remove(c);if(footer!=null)remove(footer);}});}
+ }
+diff --git a/bridge-src/br/davi/narutoair/portal/PortalHealth.java b/bridge-src/br/davi/narutoair/portal/PortalHealth.java
+index 2751028..90ebfa3 100644
+--- a/bridge-src/br/davi/narutoair/portal/PortalHealth.java
++++ b/bridge-src/br/davi/narutoair/portal/PortalHealth.java
+@@ -15,6 +15,7 @@ public final class PortalHealth {
+     PortalBranding.install(c);
+     Field field=PortalContext.class.getDeclaredField("webView");field.setAccessible(true);Object view=field.get(c);if(view==null)return;
+     PortalAccess.inspect(c,view);
++    PortalBranding.probe(c,view);
+     Class<?> callback=Class.forName("android.webkit.ValueCallback");
+     view.getClass().getMethod("evaluateJavascript",String.class,callback).invoke(view,script(),null);
+    }catch(Exception e){c.dispatchStatusEventAsync("log","PORTAL HEALTH: verificacao indisponivel");}}});
+diff --git a/resource-tests/test-audio-diagnostics.mjs b/resource-tests/test-audio-diagnostics.mjs
+index 54d640a..fdf50a2 100644
+--- a/resource-tests/test-audio-diagnostics.mjs
++++ b/resource-tests/test-audio-diagnostics.mjs
+@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
+ import vm from 'node:vm';
+ import assert from 'node:assert/strict';
+ const source=readFileSync(new URL('../src/br/davi/narutoair/compat/BrowserResources.as',import.meta.url),'utf8');
+-const names=['safePath','note','audioSummary'];
++const names=['safePath','addPending','removePending','note','audioSummary'];
+ const methods=names.map(name=>{
+  const start=source.search(new RegExp('(?:public|private) static function '+name+'\\('));
+  assert(start>=0);
+@@ -10,16 +10,16 @@ const methods=names.map(name=>{
+  const next=tail.search(/(?:public|private) static function /);
+  return source.slice(start,next<0?source.length:start+1+next).trim();
+ }).join('\n').replace(/(?:public|private) static function/g,'function')
+- .replace(/:(?:String|int|void)\b/g,'');
++ .replace(/:(?:String|int|void|Array|Object|Boolean)\b/g,'');
+ const c=vm.createContext({});
+-vm.runInContext('var audioLines=[],reporter=null;\n'+methods,c);
++vm.runInContext('var audioLines=[],reporter=null,pending=[],requests=0,errors=0,closed=0,completed=0,omitted=0,lastFailure="",getTimer=()=>1;\n'+methods,c);
+ c.note('Sound','ERROR','https://user:PRIVATE@cdn.test/assets/sound/bgm.mp3?token=SECRET#auth',2032);
+ assert.equal(c.audioSummary(),'ERROR /assets/sound/bgm.mp3; code=2032');
+ c.note('Sound','PLAY','//user:PRIVATE@cdn.test/assets/sound/bgm.mp3?token=SECRET');
+ assert(!/PRIVATE|SECRET|user|cdn.test/.test(c.audioSummary()));
+ for(let i=0;i<100;i++)c.note('Sound','PLAY_NULL','app:/assets/sound/track'+i+'.mp3');
+ assert.equal(c.audioLines.length,64);
+-assert.equal(c.audioLines[0],'PLAY_NULL app:/assets/sound/track36.mp3');
++assert.equal(c.audioLines[0],'PLAY_NULL /assets/sound/track36.mp3');
+ assert(c.audioSummary().includes('track99'));
+ c.note('URLLoader','ERROR','https://user:PRIVATE@cdn.test/other');
+ assert.equal(c.audioLines.length,64);
+diff --git a/resource-tests/test-resources.mjs b/resource-tests/test-resources.mjs
+index eefa765..2eb599d 100644
+--- a/resource-tests/test-resources.mjs
++++ b/resource-tests/test-resources.mjs
+@@ -24,6 +24,10 @@ const origin='http://127.0.0.1:35001';
+ context.configure(remote,local);
+ for(const [input,expected] of [
+  ['client.swf',folder+'client.swf'],
++ ['app:/%5B%5BDYNAMIC%5D%5D/5/resource.cfg',folder+'resource.cfg'],
++ ['app:/[[DYNAMIC]]/4/PT_NarutoAlpha6.00Build300/assets/scene/map/10055/MapInfo.map',origin+'/PT_NarutoAlpha6.00Build300/assets/scene/map/10055/MapInfo.map'],
++ ['./PT_NarutoAlpha6.00Build300/assets/scene/map/10054/_scene_fg.cfg',origin+'/PT_NarutoAlpha6.00Build300/assets/scene/map/10054/_scene_fg.cfg'],
++ [folder+'PT_NarutoAlpha6.00Build300/assets/scene/map/30099/MapInfo.map?r=6',origin+'/PT_NarutoAlpha6.00Build300/assets/scene/map/30099/MapInfo.map?r=6'],
+  ['assets/sound/bgm.mp3',folder+'assets/sound/bgm.mp3'],
+  ['app:/assets/sound/bgm.mp3',folder+'assets/sound/bgm.mp3'],
+  ['PT_NarutoAlpha6.00Build300/assets/sound/swf/s1791.swf',origin+'/PT_NarutoAlpha6.00Build300/assets/sound/swf/s1791.swf'],
+diff --git a/resource-tests/test-socket-diagnostics.mjs b/resource-tests/test-socket-diagnostics.mjs
+index 053112e..833200c 100644
+--- a/resource-tests/test-socket-diagnostics.mjs
++++ b/resource-tests/test-socket-diagnostics.mjs
+@@ -9,7 +9,7 @@ for(const token of [
+   'socketBytesRecebidos=', 'socketReads=', 'ultimoWrite=', 'ultimoRead=', 'socketEstado=',
+   'TX FIRST', 'OUTPUT PROGRESS', 'READ FIRST', 'FNV32-'
+ ]) if(!socket.includes(token)) throw new Error('socket diagnostic missing '+token);
+-for(const token of ['pendingResource=', 'pendingMs=', 'pendentes=', 'RESOURCE '])
++for(const token of ['pendingResource=', 'pendingMs=', 'pendentes rastreados=', 'MAPA_PENDENTE', 'MAPA_RECEBIDO', 'FALHA_MAPA'])
+   if(!resources.includes(token)) throw new Error('resource pending diagnostic missing '+token);
+ if(main.includes('new Timer(15000)') || main.includes('bridge.report(param1)'))
+   throw new Error('release build must not run continuous diagnostic traffic');
+diff --git a/src/NarutoAir.as b/src/NarutoAir.as
+index 9159ff8..ebe7082 100644
+--- a/src/NarutoAir.as
++++ b/src/NarutoAir.as
+@@ -22,7 +22,6 @@ package
+    import flash.events.UncaughtErrorEvent;
+    import flash.net.URLRequest;
+    import flash.net.URLStream;
+-   import flash.net.FileReference;
+    import flash.utils.ByteArray;
+    import flash.utils.Endian;
+    import flash.net.URLRequestHeader;
+@@ -35,12 +34,12 @@ package
+    import flash.utils.Timer;
+    import flash.utils.getDefinitionByName;
+    import br.davi.narutoair.compat.MobileControls;
+-   import br.davi.narutoair.compat.FloatingButton;
+    import br.davi.narutoair.compat.GraphicsProfile;
+    import br.davi.narutoair.compat.BrowserSocket;
+    import br.davi.narutoair.compat.BrowserSound;
+    import br.davi.narutoair.compat.AudioSession;
+    import br.davi.narutoair.compat.BrowserSecurity;
++   import br.davi.narutoair.compat.ClientLoadScheduler;
+    import br.davi.narutoair.compat.BrowserLoader;
+    import br.davi.narutoair.compat.BrowserResources;
+    import br.davi.narutoair.compat.BrowserURLLoader;
+@@ -54,7 +53,6 @@ package
+       
+       private var bridge:*;
+       private var controls:MobileControls;
+-      private var diagnosticFloating:FloatingButton;
+       private var stageBaseline:Array=[];
+       private var graphicsProfile:GraphicsProfile;
+       private static const SERVER_LIST:String="https://naruto.narutowebgame.com/pt/serverlist/";
+@@ -70,8 +68,12 @@ package
+       private var pollTimer:Timer;
+       
+       private var loadTimeout:Timer;
++      private var entryPhase:String="Acesso ao portal";
++      private var received:Number=0;
++      private function renewDeadline():void {
++         if(loadTimeout){loadTimeout.reset();loadTimeout.start();}
++      }
+       
+-      private var lastNativeStatus:String = "";
+       
+       private var swfStarted:Boolean = false;
+       
+@@ -83,14 +85,10 @@ package
+       private var entryContext:LoaderContext;
+       private var entryHttpStatus:int = 0;
+       private var failed:Boolean = false;
+-      private var diagnosticLines:Array=[];
+       private var diagnosticButton:TextField;
++      private var inventoryButton:TextField;
++      private var failureSnapshot:String="";
+       private var portalButton:TextField;
+-      private var saveEntryButton:TextField;
+-      private var entrySnapshot:ByteArray;
+-      private var entrySave:FileReference;
+-      private var diagnosticTimer:Timer;
+-      private var importedParams:int=0;
+       private static const MAX_ENTRY_BYTES:uint = 4 * 1024 * 1024;
+       
+       public function NarutoAir()
+@@ -122,7 +120,7 @@ package
+          BrowserSecurity.configure(null);
+          // Keep all dynamically retargeted client class definitions in the parent domain.
+          var resourceClasses:Array=[BrowserURLLoader,BrowserURLStream,BrowserSocket,BrowserSound];
+-         log("Naruto AIR C71 1.3.18 - carregamento dos modulos no AIR");
++         log("Naruto AIR C71 1.3.22 - carregamento dos modulos no AIR");
+          try
+          {
+             _loc2_ = getDefinitionByName("br.davi.narutoair.portal.PortalMarker") as Class;
+@@ -140,6 +138,7 @@ package
+             return;
+          }
+          bridge.addEventListener("status",onNativeStatus);
++         traceStep("APLICATIVO");
+          try
+          {
+             log("PING ANE: " + String(bridge.ping()));
+@@ -157,12 +156,12 @@ package
+             log("ERRO open #" + openErr.errorID + ": " + openErr.message);
+          }
+          graphicsProfile=new GraphicsProfile(stage,this,stageBaseline,function(percent:int):Boolean {return bridge && bridge.graphicsScale(percent)===true;},null,function(choice:Number):Boolean{return bridge && bridge.graphicsFPS(choice)===true;},function(enabled:Boolean,epoch:int):Boolean{return bridge && bridge.graphicsFSR(enabled,epoch)===true;});
+-         controls=new MobileControls(stage,function(a:String,x:Number,y:Number,key:int):Boolean {return bridge && bridge.input(a,String(x),String(y),String(key))===true;},restartPortal,switchAccount,graphicsProfile,openRecharge,function(enabled:Boolean,style:int):Boolean{return bridge && bridge.kaguyaMode(enabled,style)===true;},function():Object {return bridge ? bridge.audioDiagnostic() : "Indisponivel";});
++         controls=new MobileControls(stage,function(a:String,x:Number,y:Number,key:int):Boolean {return bridge && bridge.input(a,String(x),String(y),String(key))===true;},restartPortal,switchAccount,graphicsProfile,openRecharge,function(enabled:Boolean,style:int):Boolean{return bridge && bridge.kaguyaMode(enabled,style)===true;},diagnosticText,openInventory);
+          stage.addChild(controls);
+          controls.visible=false;
+          for(var baselineIndex:int=0;baselineIndex<stage.numChildren;baselineIndex++)stageBaseline.push(stage.getChildAt(baselineIndex));
+-         stage.addEventListener(Event.ACTIVATE,function(e:Event):void {AudioSession.start();report("APP ACTIVATE 1.3.18");});
+-         stage.addEventListener(Event.DEACTIVATE,function(e:Event):void {report("APP DEACTIVATE 1.3.18");});
++         stage.addEventListener(Event.ACTIVATE,function(e:Event):void {AudioSession.start();traceStep("RETOMADA");});
++         stage.addEventListener(Event.DEACTIVATE,function(e:Event):void {traceStep("PAUSA");});
+          pollTimer = new Timer(700);
+          pollTimer.addEventListener("timer",pollNativeStatus);
+          pollTimer.start();
+@@ -183,22 +182,31 @@ package
+          addChild(logField);
+       }
+       
+-      private function log(param1:String) : void
+-      {
+-         // Release build: no log text or cross-thread diagnostic traffic.
++      private function traceStep(code:String):void {
++         try {if(bridge)bridge.report(code);}catch(unavailable:Error){}
+       }
+-      
+-      private function report(param1:String) : void
+-      {
+-         // Release build: diagnostics are disabled.
++      private function log(message:String):void {
++         // Do not forward raw WebView messages, SWF URLs or access parameters.
++         if(message.indexOf("ERRO")==0)traceStep("ERRO_PORTAL");
+       }
+-      
++
++      private function nativeLog(value:String):void {
++         if(value.indexOf("document-start Flash adapter installed")==0)traceStep("WEBVIEW_OK");
++         else if(value.indexOf("document-start")==0)traceStep("WEBVIEW_FALLBACK");
++         else if(value.indexOf("ERROR")==0)traceStep("ERRO_PORTAL");
++         else if(value.indexOf("FINAL CDN entry.swf resolved")==0)traceStep("ENTRADA");
++      }
++
++      private function report(value:String):void {
++         if(value.indexOf("ERRO")==0 || value.indexOf("Falha")==0)traceStep("ERRO_CARGA");
++      }
++
+       private function pollNativeStatus(param1:TimerEvent) : void
+       {
+-         if(!bridge || launched)return;
+-         try {if(++portalHealthTicks%7==0)bridge.portalHealth();}catch(error:Error){}
++         if(!bridge || launched || failed)return;
++         try {if(++portalHealthTicks%3==1)bridge.portalHealth();}catch(error:Error){traceStep("ERRO_PORTAL");}
+       }
+-      
++
+       private function isPlaceholderSwf(param1:String) : Boolean
+       {
+          var _loc2_:String = (param1 || "").toLowerCase();
+@@ -209,6 +217,7 @@ package
+       {
+          var _loc3_:Object = null;
+          var _loc2_:String = null;
++         if(param1.currentTarget!==bridge)return;
+          if(param1.code=="graphics"){if(graphicsProfile)graphicsProfile.nativeStatus(param1.level);return;}
+          if(param1.code=="fsr"){if(graphicsProfile)graphicsProfile.fsrStatus(param1.level);return;}
+          if(param1.code=="select-server" || param1.code=="account-cleared"){restartPortal();return;}
+@@ -220,10 +229,10 @@ package
+          if(param1.code=="browser-error") {failEntry(param1.level);return;}
+          if(param1.code == "log")
+          {
+-            log("EVENTO: " + param1.level);
++            nativeLog(param1.level || "");
+             return;
+          }
+-         if(param1.code == "launch" && !launched)
++         if(param1.code == "launch" && !launched && !failed)
+          {
+             try
+             {
+@@ -240,29 +249,19 @@ package
+                   launched = false;
+                   return;
+                }
+-               launched = true;
+-               report("SWF real capturado; iniciando pelo AIR...");
+-               log("SWF: " + _loc2_);
+-               log("Pagina origem: " + (String(_loc3_.page || "")));
+-               if(_loc3_.originSwf)
+-               {
+-                  log("SWF origem CDN: " + String(_loc3_.originSwf));
+-               }
+-               if(_loc3_.runtimeProxyBase)
+-               {
+-                  log("Proxy runtime: " + String(_loc3_.runtimeProxyBase));
+-               }
+-               log("FlashVars: " + countKeys(_loc3_.flashvars || {}));
+-               if(_loc3_.candidates)
+-               {
+-                  log("Candidatos SWF observados: " + _loc3_.candidates.length);
++               if(!_loc3_.browser || !_loc3_.browser.ready) {
++                  traceStep("SESSAO_INCOMPLETA");
++                  failEntry("SESSAO: portal ainda sem confirmação");
++                  return;
+                }
++               launched = true;
++               traceStep("ENTRADA");
+                launchSwf(_loc2_,_loc3_.flashvars || {},String(_loc3_.cookie || ""),String(_loc3_.page || ""),String(_loc3_.userAgent || ""),String(_loc3_.originSwf || _loc2_),_loc3_.browser);
+             }
+             catch(err:Error)
+             {
+                launched = false;
+-               report("Falha ao interpretar dados do portal: " + err.message);
++               failEntry("SESSAO: resposta incompleta");
+             }
+          }
+       }
+@@ -287,15 +286,14 @@ package
+          try
+          {
+             cleanupEntry();
+-            entrySnapshot=null;
+-            failed = false;
++            failed = false;failureSnapshot="";entryPhase="Confirmação da sessão";
+             if(graphicsProfile)graphicsProfile.start();
+             BrowserSecurity.configure(null);
+             BrowserSocket.configure(null);
+             if(!validEntryPair(param1, originalSwf)) throw new Error("Entrada SWF fora do CDN oficial ou proxy local invalido.");
+             BrowserResources.configure(originalSwf,param1);
+             if(bridge)bridge.audioDiagnostic("reset");
+-            BrowserResources.setReporter(null);
++            BrowserResources.setReporter(traceStep);
+             AudioSession.start();
+             loader = new BrowserLoader();
+             // Add the empty Loader before execution, so the client can see Stage during INIT.
+@@ -308,28 +306,11 @@ package
+             loader.contentLoaderInfo.addEventListener("ioError",onLoadError);
+             loader.contentLoaderInfo.addEventListener("securityError",onSecurityError);
+             loader.contentLoaderInfo.uncaughtErrorEvents.addEventListener("uncaughtError",onGameUncaughtError);
+-            diagnosticLines=[];
+             _loc10_ = BrowserLaunchParameters.merge(originalSwf,param2);
+             BrowserExternalInterface.configure(browserState,bridge.browserEval,bridge.browserConfigure,null);
+             rechargeUid=String(browserState.rechargeUid || BrowserLaunchParameters.merge(param4,null).user_name || "");
+             rechargeServer=String(param2.zone_id || "");
+-            report("CLIENT WEB BRIDGE: identidade obtida da pagina oficial; modo web habilitado para o cliente.");
+-            importedParams=countKeys(_loc10_);
+-            report("PARAMS 1.3.18: URL + FlashVars preservados; URL="+countKeys(BrowserLaunchParameters.merge(originalSwf,null))+"; FlashVars="+countKeys(param2 || {})+"; total="+importedParams+"; valores omitidos.");
+-            var parameterNames:Array=[];
+-            for(var parameterName:String in _loc10_) {
+-               if(/^[a-zA-Z_][a-zA-Z0-9_]{0,63}$/.test(parameterName))parameterNames.push(parameterName);
+-            }
+-            parameterNames.sort();
+-            report("PARAM NAMES: "+parameterNames.join(","));
+-            for each(parameterName in parameterNames) {
+-               if(!/(resource|version|config|cdn|base|root)/i.test(parameterName))continue;
+-               var assetValue:String=String(_loc10_[parameterName]);
+-               if(assetValue.length<=300 && (/^https?:\/\/(?:cdnnaruto-pt|naruto-pt)\.oasgames\.com\//i.test(assetValue) ||
+-                  /^(?:PT_NarutoAlpha[0-9.]+Build[0-9]+\/)?[a-zA-Z0-9_.\/-]+\.(?:cfg|xml|txt|dat|bin)(?:\?[^#]*)?$/.test(assetValue))) {
+-                  report("PARAM ASSET: "+parameterName+"="+assetValue.split(/[?#]/)[0]);
+-               }
+-            }
++            traceStep("SESSAO_OK");
+             _loc9_ = param1.indexOf("cdnnaruto-pt.oasgames.com/") >= 0 || param1.indexOf("127.0.0.1:") >= 0;
+             _loc13_ = _loc11_ = _loc9_ ? param1 : appendMissingParams(param1,_loc10_);
+             _loc12_ = _loc13_.indexOf("?");
+@@ -340,23 +321,23 @@ package
+             _loc7_ = _loc13_.lastIndexOf("/");
+             runtimeBase = _loc7_ >= 0 ? _loc13_.substring(0,_loc7_ + 1) : "";
+             log("Runtime base CDN: " + runtimeBase);
+-            log("FlashVars via LoaderContext: " + countKeys(_loc10_));
++
+             _loc14_ = new URLRequest(_loc11_);
+             _loc14_.followRedirects = false;
+             _loc14_.manageCookies = false;
+-            _loc14_.idleTimeout = 30000;
++            _loc14_.idleTimeout = 45000;
+             if(param5 && param5.length > 0)
+             {
+                _loc14_.userAgent = param5;
+             }
+             _loc6_ = [];
+-            if(param3)
++            if(param3 && param1.indexOf("http://127.0.0.1:")!=0)
+             {
+                _loc6_.push(new URLRequestHeader("Cookie",param3));
+             }
+             if(param4)
+             {
+-               _loc6_.push(new URLRequestHeader("Referer",param4));
++               _loc6_.push(new URLRequestHeader("Referer",param4.split(/[?#]/)[0]));
+             }
+             _loc6_.push(new URLRequestHeader("X-Flash-Version","21,0,0,213"));
+             if(param1.indexOf("http://127.0.0.1:") == 0) _loc6_.push(new URLRequestHeader("X-Naruto-AIR-Compat","security-1"));
+@@ -366,9 +347,9 @@ package
+             _loc8_.allowCodeImport = true;
+             _loc8_.parameters = _loc10_;
+             BrowserLoader.configure(adaptClientBytes,null,_loc8_.applicationDomain,failEntry,stage);
+-            report("RUNTIME 1.3.18: AIR="+Capabilities.version+"; ContextMenu="+ContextMenu.isSupported+"; playerType="+Capabilities.playerType+"; ExternalInterface="+ExternalInterface.available+"; perfil web anunciado=Flash 21.0.0.213");
++            report("RUNTIME 1.3.22: AIR="+Capabilities.version+"; ContextMenu="+ContextMenu.isSupported+"; playerType="+Capabilities.playerType+"; ExternalInterface="+ExternalInterface.available+"; perfil web anunciado=Flash 21.0.0.213");
+             report("Solicitando SWF real com sessao do portal...");
+-            log("Cookie nativo: " + (param3 ? "SIM (" + param3.length + " chars)" : "NAO"));
++
+             log("User-Agent recebido do WebView: " + (param5 ? "SIM" : "NAO"));
+             swfStarted = false;
+             lastProgress = -1;
+@@ -384,7 +365,8 @@ package
+             download.addEventListener(Event.COMPLETE, onEntryDownloaded);
+             download.addEventListener(IOErrorEvent.IO_ERROR, onLoadError);
+             download.addEventListener(SecurityErrorEvent.SECURITY_ERROR, onSecurityError);
+-            loadTimeout = new Timer(30000,1);
++            entryPhase="Download da entrada";received=0;traceStep("DOWNLOAD");
++            loadTimeout = new Timer(45000,1);
+             loadTimeout.addEventListener("timerComplete",onLoadTimeout);
+             loadTimeout.start();
+             download.load(_loc14_);
+@@ -417,34 +399,36 @@ package
+       }
+ 
+       private function onEntryProgress(event:ProgressEvent):void {
+-         if(failed || !download) return;
++         if(failed || !download || event.currentTarget!==download) return;
++         if(event.bytesLoaded>received){received=event.bytesLoaded;renewDeadline();}
+          try { drainEntry(); onProgress(event); }
+          catch(err:Error) { failEntry(err.message); }
+       }
+ 
+       private function onEntryHttpStatus(event:HTTPStatusEvent):void {
++         if(event.currentTarget!==download)return;
+          entryHttpStatus = event.status;
+          onHttpStatus(event);
+          var adapted:Boolean=false;
+          for each(var header:URLRequestHeader in event.responseHeaders) {
+             if(header.name.toLowerCase() == "x-naruto-air-compat") {
+-               report("ENTRY ADAPTER 1.3.18: referencias compat=" + header.value);adapted=true;
++               report("ENTRY ADAPTER 1.3.22: referencias compat=" + header.value);adapted=true;
+             }
+          }
+-         if(event.status == 200 && !adapted) report("ENTRY ADAPTER 1.3.18: resposta sem adaptacao; chamadas do navegador podem falhar.");
++         if(event.status == 200 && !adapted) report("ENTRY ADAPTER 1.3.22: resposta sem adaptacao; chamadas do navegador podem falhar.");
+          if(event.status >= 400) failEntry("HTTP ERROR SWF: " + event.status);
+       }
+ 
+       private function onEntryDownloaded(event:Event):void {
+-         if(failed || !loader || !download) return;
++         if(failed || !loader || !download || event.currentTarget!==download) return;
+          try {
+             drainEntry();
+             if(entryHttpStatus != 200) throw new Error("Resposta de entrada invalida: HTTP " + entryHttpStatus);
+-            validateEntry(entryBytes);
++            entryPhase="Validação da entrada";traceStep("VALIDACAO");validateEntry(entryBytes);
++            entryPhase="Inicialização do AIR";traceStep("INICIO_AIR");renewDeadline();
+             // Keep only static entry code, never the session, cookies or FlashVars.
+-            entrySnapshot=null;
+             entryBytes.position = 0;
+-            report("SWF BYTES 1.3.18: entrada oficial validada; executando no sandbox do AIR.");
++            report("SWF BYTES 1.3.22: entrada oficial validada; executando no sandbox do AIR.");
+             loader.loadBytes(entryBytes, entryContext);
+             releaseDownload();
+          } catch(err:Error) { failEntry("SWF BYTES falhou #" + err.errorID + ": " + err.message); }
+@@ -480,10 +464,9 @@ package
+       private function cleanupEntry():void {
+          rechargeUid="";rechargeServer="";
+          if(graphicsProfile)graphicsProfile.stop();
+-         if(diagnosticTimer){diagnosticTimer.stop();diagnosticTimer.removeEventListener(TimerEvent.TIMER,diagnosticSnapshot);diagnosticTimer=null;}
+          if(diagnosticButton)diagnosticButton.visible=false;
++         if(inventoryButton)inventoryButton.visible=false;
+          if(portalButton)portalButton.visible=false;
+-         if(saveEntryButton)saveEntryButton.visible=false;
+          if(controls)controls.stop();
+          AudioSession.stop();
+          BrowserSocket.disable();
+@@ -491,6 +474,11 @@ package
+          stopLoadTimeout();
+          releaseDownload();
+          if(loader) {
++            loader.contentLoaderInfo.removeEventListener(Event.OPEN, onSwfOpen);
++            loader.contentLoaderInfo.removeEventListener(ProgressEvent.PROGRESS,onProgress);
++            loader.contentLoaderInfo.removeEventListener(HTTPStatusEvent.HTTP_STATUS,onHttpStatus);
++            loader.contentLoaderInfo.removeEventListener(IOErrorEvent.IO_ERROR,onLoadError);
++            loader.contentLoaderInfo.removeEventListener(SecurityErrorEvent.SECURITY_ERROR,onSecurityError);
+             loader.contentLoaderInfo.removeEventListener(Event.INIT, onSwfInit);
+             loader.contentLoaderInfo.removeEventListener(Event.COMPLETE, onLoaded);
+             loader.contentLoaderInfo.uncaughtErrorEvents.removeEventListener(UncaughtErrorEvent.UNCAUGHT_ERROR, onGameUncaughtError);
+@@ -508,10 +496,28 @@ package
+ 
+       private function failEntry(message:String):void {
+          if(failed)return;failed=true;launched=false;
++         var reason:String="Falha de carregamento";
++         var http:Array=/HTTP(?: ERROR SWF:)? ([45][0-9]{2})/.exec(message);
++         if(http)reason="HTTP "+http[1];
++         else if(message.indexOf("TIMEOUT")==0)reason="45 s sem progresso";
++         else if(message.indexOf("SECURITY")==0)reason="Acesso recusado";
++         else if(message.indexOf("GAME UNCAUGHT")==0)reason="Erro interno do cliente";
++         else if(message.indexOf("IO ERROR")==0)reason="Conexão interrompida";
++         else if(message.indexOf("SESSAO")==0)reason="Sessão incompleta. Abra o servidor novamente.";
++         var errorNumber:Array=/#([0-9]{1,6})/.exec(message);
++         if(errorNumber)traceStep("ERRO_AIR_"+errorNumber[1]);
++         traceStep(http?"HTTP_"+http[1]:message.indexOf("TIMEOUT")==0?"TEMPO_ESGOTADO":
++            message.indexOf("SECURITY")==0?"ERRO_ACESSO":message.indexOf("IO ERROR")==0?"ERRO_REDE":
++            message.indexOf("GAME UNCAUGHT")==0?"ERRO_CLIENTE":"ERRO_CARGA");
++         var detail:String=BrowserResources.summary();
++         failureSnapshot=entryPhase+" • "+reason+"\n"+runtimeSummary();
+          cleanupEntry();hidePortal();
+-         logField.text="Nao foi possivel carregar o jogo.\n\nVolte ao portal e selecione o servidor novamente.";
++         logField.text=entryPhase+" • "+reason+"\n"+detail+"\nVolte ao portal para selecionar o servidor de novo.";
+          logField.width=Math.max(1,stage.stageWidth-40);logField.height=130;logField.visible=true;
+-         portalButton.x=20;portalButton.y=170;portalButton.visible=true;
++         portalButton.x=20;portalButton.y=165;portalButton.visible=true;
++         diagnosticButton.x=20;diagnosticButton.y=220;diagnosticButton.visible=true;
++         diagnosticButton.text="COPIAR LOGS";
++         inventoryButton.x=264;inventoryButton.y=220;inventoryButton.visible=true;
+       }
+ 
+       private function onSwfOpen(param1:Event) : void
+@@ -522,7 +528,7 @@ package
+       
+       private function onHttpStatus(param1:HTTPStatusEvent) : void
+       {
+-         report("HTTP STATUS SWF: " + param1.status + (param1.redirected ? " redirect" : ""));
++         traceStep("HTTP_"+param1.status);
+       }
+       
+       private function onProgress(param1:ProgressEvent) : void
+@@ -536,16 +542,16 @@ package
+          if(_loc3_ != lastProgress && _loc3_ >= 10)
+          {
+             lastProgress = _loc3_;
+-            report("SWF download: " + _loc2_ + "%");
++            traceStep("PROGRESSO_"+_loc3_);
+          }
+       }
+       
+       private function onSwfInit(param1:Event) : void
+       {
+-         if(failed || !loader) return;
++         if(failed || !loader || param1.currentTarget!==loader.contentLoaderInfo) return;
+          try {
+             if(!loader.content || loader.content.stage !== stage) throw new Error("Cliente sem acesso ao Stage do AIR.");
+-            report("SWF INIT 1.3.18: Stage acessivel; entrada iniciou, modulos do jogo ainda podem carregar.");
++            traceStep("AIR_OK");
+             logField.visible=false;
+ 
+             hidePortal();
+@@ -555,10 +561,11 @@ package
+       
+       private function onLoaded(param1:Event) : void
+       {
+-         if(failed || !loader) return;
++         if(failed || !loader || param1.currentTarget!==loader.contentLoaderInfo) return;
+          stopLoadTimeout();
+          releaseDownload();
+-         report("ENTRY COMPLETE 1.3.18: entrada carregada; nao significa que todos os recursos do jogo terminaram.");
++         entryPhase="Carregamento dos módulos";traceStep("MODULOS");
++         report("ENTRY COMPLETE 1.3.22: entrada carregada; nao significa que todos os recursos do jogo terminaram.");
+          hidePortal();
+          if(loader && !contains(loader))
+          {
+@@ -570,38 +577,22 @@ package
+ 
+       }
+ 
+-      private function createDiagnosticButton():void {
+-         portalButton=new TextField();
+-         portalButton.defaultTextFormat=new TextFormat("_sans",17,0xffffff,true);
+-         portalButton.text="VOLTAR AO PORTAL";portalButton.selectable=false;
+-         portalButton.background=true;portalButton.backgroundColor=0x303030;
+-         portalButton.width=230;portalButton.height=42;portalButton.visible=false;
+-         portalButton.addEventListener(MouseEvent.CLICK,returnToPortal);addChild(portalButton);
++      private function actionButton(label:String,handler:Function):TextField {
++         var b:TextField=new TextField();
++         b.defaultTextFormat=new TextFormat("_sans",18,0xffffff,true);
++         b.text=label;b.selectable=false;b.background=true;b.backgroundColor=0x24435b;
++         b.width=230;b.height=46;b.visible=false;b.addEventListener(MouseEvent.CLICK,handler);addChild(b);
++         return b;
+       }
+ 
+-      private function saveEntrySnapshot(event:MouseEvent):void {
+-         if(!entrySnapshot || entrySave)return;
+-         entrySave=new FileReference();
+-         entrySave.addEventListener(Event.COMPLETE,onEntrySaveFinished);
+-         entrySave.addEventListener(Event.CANCEL,onEntrySaveFinished);
+-         entrySave.addEventListener(IOErrorEvent.IO_ERROR,onEntrySaveFinished);
+-         try {entrySave.save(entrySnapshot,"Naruto-entry-1.3.18.swf");}
+-         catch(error:Error){report("ENTRY SAVE ERROR: #"+error.errorID);onEntrySaveFinished(new IOErrorEvent(IOErrorEvent.IO_ERROR));}
+-      }
+-
+-      private function onEntrySaveFinished(event:Event):void {
+-         if(entrySave){
+-            entrySave.removeEventListener(Event.COMPLETE,onEntrySaveFinished);
+-            entrySave.removeEventListener(Event.CANCEL,onEntrySaveFinished);
+-            entrySave.removeEventListener(IOErrorEvent.IO_ERROR,onEntrySaveFinished);
+-            entrySave=null;
+-         }
+-         saveEntryButton.text=event.type==Event.COMPLETE?"ENTRADA SALVA":event.type==Event.CANCEL?"SALVAR ENTRADA":"FALHA AO SALVAR";
+-         report("ENTRY SAVE: "+event.type);
++      private function createDiagnosticButton():void {
++         portalButton=actionButton("VOLTAR AO PORTAL",returnToPortal);
++         diagnosticButton=actionButton("COPIAR LOGS",copyDiagnostic);
++         inventoryButton=actionButton("SCRAPER",function(e:MouseEvent):void {openInventory();});
+       }
+ 
+       private function restartPortal():void {
+-         cleanupEntry();launched=false;failed=false;portalHealthTicks=0;
++         cleanupEntry();launched=false;failed=false;failureSnapshot="";portalHealthTicks=0;entryPhase="Acesso ao portal";logField.visible=false;
+          if(bridge){bridge.removeEventListener("status",onNativeStatus);bridge.dispose();}
+          var marker:Class=getDefinitionByName("br.davi.narutoair.portal.PortalMarker") as Class;
+          bridge=new marker();bridge.addEventListener("status",onNativeStatus);
+@@ -610,7 +601,7 @@ package
+ 
+       private function switchAccount():void {
+          cleanupEntry();launched=false;failed=false;
+-         report("TROCAR CONTA: saindo da sessao do portal por solicitacao do usuario.");
++         traceStep("SAIR");
+          if(!bridge || bridge.resetAccount()!==true){report("Nao foi possivel sair da conta.");restartPortal();}
+       }
+ 
+@@ -618,35 +609,32 @@ package
+          restartPortal();
+       }
+ 
+-      private function diagnosticSnapshot(event:TimerEvent=null):void {
+-         // No recurring tree walk or diagnostics in the release build.
++      private function runtimeSummary():String {
++         return BrowserResources.summary()+"\n"+BrowserResources.pendingSummary()+"\n"+BrowserSocket.summary()+
++            "\n"+ClientLoadScheduler.summary()+"\nÁudio: "+BrowserResources.audioSummary();
+       }
+ 
+-      private function loadingState():String {
+-         var queue:Array=[stage],visited:int=0;
+-         while(queue.length && visited++<400){
+-            var object:Object=queue.shift();
+-            var name:String=getQualifiedClassName(object);
+-            if(/LoadingView$/.test(name)) {
+-               try {return "carregamentoClasse="+name+"; percentual="+Number(object.percent)+"; visivel="+object.visible;}catch(e:Error){}
+-            }
+-            if(object is DisplayObjectContainer){var container:DisplayObjectContainer=object as DisplayObjectContainer;for(var j:int=0;j<container.numChildren && queue.length<400;j++)queue.push(container.getChildAt(j));}
+-         }
+-         return "preloader=nao localizado";
++      private function diagnosticText():String {
++         var nativeText:String="BNO Play 1.3.22";
++         try { if(bridge)nativeText=String(bridge.report("LOGS")); }catch(unavailable:Error){}
++         var audio:String="";
++         try { if(bridge)audio=String(bridge.audioDiagnostic()); }catch(ignore:Error){}
++         return nativeText+"\n\n"+(failureSnapshot?failureSnapshot:entryPhase+"\n"+runtimeSummary())+"\n"+audio;
+       }
+ 
++      private function openInventory():void {traceStep("SCRAPER");}
++
+       private function copyDiagnostic(event:MouseEvent):void {
+-         diagnosticSnapshot();
+          try {
+-            Clipboard.generalClipboard.clear();
+-            var copied:Boolean=Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT,"Naruto AIR 1.3.18 — diagnostico de handshake\n"+diagnosticLines.join("\n"));
++            var copied:Boolean=Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT,diagnosticText());
+             diagnosticButton.text=copied?"COPIADO":"COPIA FALHOU";
+-         }catch(error:Error){diagnosticButton.text="COPIA FALHOU";report("DIAG COPY ERROR: #"+error.errorID);}
++         }catch(error:Error){diagnosticButton.text="COPIA FALHOU";}
+       }
+-      
++
+       private function onLoadTimeout(param1:TimerEvent) : void
+       {
+-         failEntry("TIMEOUT 30s: OPEN=" + (swfStarted ? "SIM" : "NAO"));
++         if(param1.currentTarget!==loadTimeout)return;
++         failEntry("TIMEOUT 45s: OPEN=" + (swfStarted ? "SIM" : "NAO"));
+       }
+       
+       private function onLoadError(param1:IOErrorEvent) : void
+@@ -719,8 +707,8 @@ package
+       private function showPortal() : void
+       {
+          if(diagnosticButton)diagnosticButton.visible=false;
++         if(inventoryButton)inventoryButton.visible=false;
+          if(portalButton)portalButton.visible=false;
+-         if(saveEntryButton)saveEntryButton.visible=false;
+          if(logField)logField.visible=true;
+          try
+          {
+diff --git a/src/br/davi/narutoair/compat/BrowserLoader.as b/src/br/davi/narutoair/compat/BrowserLoader.as
+index 711b805..329a3c7 100644
+--- a/src/br/davi/narutoair/compat/BrowserLoader.as
++++ b/src/br/davi/narutoair/compat/BrowserLoader.as
+@@ -24,6 +24,7 @@ package br.davi.narutoair.compat {
+         private static var transfers:Dictionary=new Dictionary(true);
+         private static var clients:Dictionary=new Dictionary(true);
+         private var stream:URLStream;
++        private var importQueued:Boolean=false;
+         private var buffer:ByteArray;
+         private var pendingContext:LoaderContext;
+         private var httpStatus:int=0;
+@@ -66,13 +67,13 @@ package br.davi.narutoair.compat {
+             if(resolved.method!="GET") throw new ArgumentError("Client SWF requires GET.");
+             resolved=BrowserResources.request(resolved,true);
+             resolved.followRedirects=false;
+-            if(resolved.idleTimeout<=0) resolved.idleTimeout=30000;
++            if(resolved.idleTimeout<=0) resolved.idleTimeout=45000;
+             pendingContext=context || new LoaderContext();
+             // loadBytes has no URL parameters; reproduce the original URL's name/value pairs.
+             var query:int=resolved.url.indexOf("?");
+             if(pendingContext.parameters==null && query>=0)pendingContext.parameters=BrowserLaunchParameters.merge(resolved.url,null);
+             buffer=new ByteArray();httpStatus=0;progressBucket=-1;
+-            transferPath=resolved.url.replace(/^https?:\/\/[^/]+/,"").split(/[?#]/)[0];
++            transferPath=resolved.url.replace(/^https?:\/\/[^\/]+/,"").split(/[?#]/)[0];
+             stream=new URLStream();transfers[this]=true;
+             stream.addEventListener(ProgressEvent.PROGRESS,onProgress);
+             stream.addEventListener(HTTPStatusEvent.HTTP_RESPONSE_STATUS,onResponseStatus);
+@@ -118,6 +119,7 @@ package br.davi.narutoair.compat {
+             finishResource("ERROR");
+         }
+         private function onResponseStatus(event:HTTPStatusEvent):void {
++            if(event.currentTarget!==stream)return;
+             httpStatus=event.status;
+             if(reporter!=null)reporter("CLIENT HTTP 1.3.13: "+event.status+" "+transferPath);
+             if(stream && event.status!=200) transferFailed("HTTP "+event.status+" em "+transferPath);
+@@ -128,7 +130,7 @@ package br.davi.narutoair.compat {
+             if(available)stream.readBytes(buffer,buffer.length,available);
+         }
+         private function onProgress(event:ProgressEvent):void {
+-            if(!stream) return;
++            if(!stream || event.currentTarget!==stream) return;
+             try {
+                 if(event.bytesTotal>MAX_SWF_BYTES)throw new Error("Client SWF exceeds 32 MB.");
+                 drain();
+@@ -144,7 +146,7 @@ package br.davi.narutoair.compat {
+             }catch(err:Error){transferFailed(err.message);}
+         }
+         private function onDownloaded(event:Event):void {
+-            if(!stream) return;
++            if(!stream || event.currentTarget!==stream) return;
+             try {
+                 drain();
+                 if(httpStatus!=200 || !isSwf(buffer)) throw new Error("Invalid client SWF response: HTTP "+httpStatus);
+@@ -152,7 +154,9 @@ package br.davi.narutoair.compat {
+                 bytes.position=0;
+                 releaseStream(false);
+                 // INIT/COMPLETE and decoding events are supplied by the native Loader.
++                importQueued=true;
+                 ClientLoadScheduler.downloaded(this,bytes.length,function():void {
++                    importQueued=false;
+                     internalLoadBytes=true;
+                     try {loadBytes(bytes,context);}catch(err:Error){transferFailed(err.message);}
+                     finally {internalLoadBytes=false;}
+@@ -160,6 +164,7 @@ package br.davi.narutoair.compat {
+             }catch(err:Error){transferFailed(err.message);}
+         }
+         private function onTransferError(event:Event):void {
++            if(event.currentTarget!==stream)return;
+             var message:String=event is IOErrorEvent ? IOErrorEvent(event).text : SecurityErrorEvent(event).text;
+             transferFailed(message);
+         }
+@@ -178,7 +183,7 @@ package br.davi.narutoair.compat {
+             }
+         }
+         private function releaseStream(cancel:Boolean=true):void {
+-            if(cancel)ClientLoadScheduler.cancel(this);
++            if(cancel){importQueued=false;ClientLoadScheduler.cancel(this);}
+             if(stream) {
+                 stream.removeEventListener(ProgressEvent.PROGRESS,onProgress);
+                 stream.removeEventListener(HTTPStatusEvent.HTTP_RESPONSE_STATUS,onResponseStatus);
+@@ -190,7 +195,7 @@ package br.davi.narutoair.compat {
+             }
+             buffer=null;pendingContext=null;delete transfers[this];
+         }
+-        override public function close():void {finishResource("CLOSE");if(stream)releaseStream();else super.close();}
++        override public function close():void {finishResource("CLOSE");if(stream || importQueued)releaseStream();else super.close();}
+         override public function unload():void {finishResource("CLOSE");releaseStream();super.unload();}
+         override public function unloadAndStop(gc:Boolean=true):void {finishResource("CLOSE");releaseStream();super.unloadAndStop(gc);}
+         private static function isSwf(bytes:ByteArray):Boolean {
+diff --git a/src/br/davi/narutoair/compat/BrowserResources.as b/src/br/davi/narutoair/compat/BrowserResources.as
+index 373f46d..383f2c7 100644
+--- a/src/br/davi/narutoair/compat/BrowserResources.as
++++ b/src/br/davi/narutoair/compat/BrowserResources.as
+@@ -8,8 +8,13 @@ package br.davi.narutoair.compat {
+         private static var runtimeRoot:String="";
+         private static var folder:String="";
+         private static var reporter:Function;
+-        private static var requests:uint=0,completed:uint=0,errors:uint=0,closed:uint=0,lines:uint=0;
++        private static var requests:uint=0,completed:uint=0,errors:uint=0,closed:uint=0;
+         private static var pending:Array=[];
++        private static var lastFailure:String="nenhuma";
++        private static var mapRequest:String="nenhum";
++        private static var mapReady:String="nenhum";
++        private static var mapError:String="nenhum";
++        private static var omitted:uint=0;
+         private static var audioLines:Array=[];
+ 
+         public static function configure(original:String,runtime:String):void {
+@@ -22,7 +27,8 @@ package br.davi.narutoair.compat {
+ 
+         public static function disable():void {
+             officialRoot="";runtimeRoot="";folder="";reporter=null;
+-            requests=0;completed=0;errors=0;closed=0;lines=0;pending=[];audioLines=[];
++            requests=0;completed=0;errors=0;closed=0;pending=[];audioLines=[];omitted=0;lastFailure="nenhuma";
++            mapRequest=mapReady=mapError="nenhum";
+         }
+ 
+         public static function resolve(value:String):String {
+@@ -37,12 +43,21 @@ package br.davi.narutoair.compat {
+             else if(path.indexOf(runtimeRoot+"/")==0) path=path.substr(runtimeRoot.length);
+             // loadBytes gives the browser client an app:/ base in AIR. These
+             // wrappers belong to the imported client, not to packaged app UI.
+-            else if(/^app:\/(?!\/)/i.test(path)) path=path.substr(5);
++            else if(/^app:\/(?!\/)/i.test(path)) {
++                path=path.substr(5);
++                // A loadBytes URL may retain an AIR-generated prefix. Keep the explicit
++                // resource build if present, including older scene versions.
++                path=path.replace(/%5B%5BDYNAMIC%5D%5D/ig,"[[DYNAMIC]]");
++                var dynamicPath:Array=/^(?:[A-Za-z0-9_.-]+\/)*\[\[DYNAMIC\]\]\/(?:[0-9]+\/)?((?:PT_NarutoAlpha[0-9.]+Build[0-9]+\/)?(?:(?:assets|config|flash)\/.+|resource\.cfg|version\.txt)(?:[?#].*)?)$/.exec(path);
++                if(dynamicPath)path=dynamicPath[1];
++            }
+             else if(path.indexOf("//")==0 || /^[a-z][a-z0-9+.-]*:/i.test(path)) return value;
+             // Normalize dot segments without changing query bytes or encoded filenames.
+             var suffix:String="";
+             var cut:int=path.search(/[?#]/);
+             if(cut>=0) {suffix=path.substr(cut);path=path.substring(0,cut);}
++            // Leading ./ from the map loader must not nest a legacy build under the entry build.
++            path=path.replace(/^(?:\.\/)+/,"");
+             if(path.charAt(0)!="/") {
+                 if(/^PT_NarutoAlpha[0-9.]+Build[0-9]+\//.test(path)) path="/"+path;
+                 else path=folder+path;
+@@ -53,6 +68,8 @@ package br.davi.narutoair.compat {
+                 if(part=="..") {if(normalized.length==0)return value;normalized.pop();}
+                 else normalized.push(part);
+             }
++            if(normalized.length>1 && /^PT_NarutoAlpha[0-9.]+Build[0-9]+$/.test(normalized[0]) &&
++               /^PT_NarutoAlpha[0-9.]+Build[0-9]+$/.test(normalized[1]))normalized.shift();
+             path="/"+normalized.join("/");
+             return runtimeRoot+path+suffix;
+         }
+@@ -69,23 +86,31 @@ package br.davi.narutoair.compat {
+         public static function request(source:URLRequest,forceCopy:Boolean=false):URLRequest {
+             if(source==null) throw new ArgumentError("URLRequest ausente.");
+             var url:String=resolve(source.url);
+-            if(url==source.url && !forceCopy) return source;
++            if(url==source.url && !forceCopy && !(runtimeRoot && url.indexOf(runtimeRoot+"/")==0)) return source;
+             var copy:URLRequest=new URLRequest(url);
+             copy.method=source.method;copy.data=source.data;copy.contentType=source.contentType;
+             copy.requestHeaders=source.requestHeaders ? source.requestHeaders.concat() : [];copy.digest=source.digest;
+             copy.authenticate=source.authenticate;copy.cacheResponse=source.cacheResponse;
+             copy.followRedirects=source.followRedirects;copy.idleTimeout=source.idleTimeout;
+             copy.manageCookies=source.manageCookies;copy.useCache=source.useCache;copy.userAgent=source.userAgent;
++            if(url.indexOf("http://127.0.0.1:")==0 && runtimeRoot && url.indexOf(runtimeRoot+"/")==0) {
++                copy.manageCookies=false;
++                if(copy.idleTimeout<=0)copy.idleTimeout=45000;
++            }
+             return copy;
+         }
+ 
+         public static function setReporter(value:Function):void {reporter=value;}
+ 
+         private static function safePath(url:String):String {
+-            return (url || "").split(/[?#]/)[0].replace(/^(?:[a-z][a-z0-9+.-]*:)?\/\/[^\/]*/i,"").substr(0,220);
++            var value:String=(url || "").split(/[?#]/)[0].replace(/^(?:[a-z][a-z0-9+.-]*:)?\/\/[^\/]*/i,"");
++            if(value.indexOf("app:/")==0)value=value.substr(4);
++            if(!/^\/(?:PT_NarutoAlpha[0-9.]+Build[0-9]+\/)?(?:assets|flash|map|maps|sound|config)\/[a-z0-9_.\/-]+$/i.test(value))return "[recurso]";
++            return value.substr(0,180);
+         }
+ 
+         private static function addPending(kind:String,url:String):void {
++            if(pending.length>=128){pending.shift();omitted++;}
+             pending.push({kind:kind,path:safePath(url),started:getTimer()});
+         }
+ 
+@@ -99,22 +124,30 @@ package br.davi.narutoair.compat {
+         }
+ 
+         public static function note(kind:String,phase:String,url:String,status:int=0):void {
++            if(url && url.indexOf("/assets/scene/map/")>=0) {
++                var map:Array=/\/assets\/scene\/map\/([0-9]{1,10})\/MapInfo\.map$/i.exec(safePath(url));
++                if(map) {
++                    if(reporter!=null){
++                        if(phase=="REQUEST")reporter("MAPA_PENDENTE");
++                        if(phase=="COMPLETE")reporter("MAPA_RECEBIDO");
++                        if(phase=="ERROR")reporter("FALHA_MAPA");
++                    }
++                    if(phase=="REQUEST")mapRequest=map[1];
++                    if(phase=="COMPLETE")mapReady=map[1];
++                    if(phase=="ERROR" || (phase=="HTTP" && status>=400))mapError=map[1];
++                }
++            }
+             if(kind=="Sound") {
+                 if(audioLines.length>=64)audioLines.shift();
+                 audioLines.push(phase+" "+safePath(url)+(status?"; code="+status:""));
+             }
+-            if(reporter==null)return;
+-            var path:String=safePath(url);
++            if(phase=="ERROR" || (phase=="HTTP" && status>=400)) {
++                lastFailure=kind+" "+phase+(status?" "+status:"")+" "+safePath(url);
++            }
+             if(phase=="REQUEST"){requests++;addPending(kind,url);}
+             else if(phase=="COMPLETE"){completed++;removePending(kind,url);}
+             else if(phase=="ERROR"){errors++;removePending(kind,url);}
+             else if(phase=="CLOSE" || phase=="CANCEL"){closed++;removePending(kind,url);}
+-            if(reporter==null)return;
+-            // Never log a query, credentials, request body or response data.
+-            if(lines<180 || ((phase=="ERROR" || phase=="CLOSE") && errors+closed<=24)) {
+-                lines++;
+-                reporter("RESOURCE 1.3.13: "+kind+" "+phase+" "+path+(status?"; code="+status:""));
+-            }
+         }
+ 
+         public static function audioSummary():String {
+@@ -122,7 +155,9 @@ package br.davi.narutoair.compat {
+         }
+ 
+         public static function summary():String {
+-            return "pedidos="+requests+"; concluidos="+completed+"; erros="+errors+"; fechados="+closed+"; pendentes="+pending.length;
++            return "MapInfo solicitado="+mapRequest+"; recebido="+mapReady+"; com erro="+mapError+
++                "\npedidos="+requests+"; concluídos="+completed+"; erros="+errors+"; fechados="+closed+
++                "; pendentes rastreados="+pending.length+"; descartados="+omitted+"; última falha="+lastFailure;
+         }
+ 
+         public static function pendingSummary():String {
+diff --git a/src/br/davi/narutoair/compat/BrowserSocket.as b/src/br/davi/narutoair/compat/BrowserSocket.as
+index 006aaae..a9d4021 100644
+--- a/src/br/davi/narutoair/compat/BrowserSocket.as
++++ b/src/br/davi/narutoair/compat/BrowserSocket.as
+@@ -81,6 +81,9 @@ package br.davi.narutoair.compat {
+ 
+         public static function summary():String {
+             var now:int=getTimer();
++            if(report==null)return "Conexões="+connections+"/"+requests+"; erros="+errors+
++                "; eventos recebidos="+receivedEvents+"; bytes recebidos="+uint(bytesReceived)+
++                "; última recepção="+age(now,lastRxAt)+"; estado="+state();
+             return "socketPedidos="+requests+
+                 "; socketConexoes="+connections+
+                 "; socketWrites="+writeCalls+
+@@ -128,6 +131,7 @@ package br.davi.narutoair.compat {
+             }
+             if(errors>0 && !anyConnected && !anyWaiting)return "ERROR";
+             if(anyWaiting && !anyConnected)return "CONECTANDO";
++            if(anyConnected && report==null)return receivedEvents>0?"RX_ATIVO":"CONECTADO";
+             if(anyConnected && writeCalls==0)return "CONNECTED_SEM_TX";
+             if(anyConnected && pending>0)return "TX_PENDENTE";
+             if(anyConnected && writeCalls>0 && receivedEvents==0)return "TX_SEM_RX";
+@@ -177,7 +181,6 @@ package br.davi.narutoair.compat {
+         private function onClose(event:Event):void {waiting=false;delete sockets[this];note("CLOSED; "+localSummary());}
+ 
+         private function onData(event:ProgressEvent):void {
+-            if(report==null)return;
+             receivedEvents++;lastRxAt=getTimer();
+             var amount:Number=event.bytesLoaded;
+             if(amount<=0){try{amount=bytesAvailable;}catch(e:Error){amount=0;}}
+@@ -229,7 +232,7 @@ package br.davi.narutoair.compat {
+             var b:ByteArray=new ByteArray();b.writeMultiByte(value==null?"":value,charSet);return b.length;
+         }
+         private function pendingDelta(before:uint):uint {
+-            try{var after:uint=bytesPending;return after>=before?after-before:0;}catch(e:Error){return 0;}
++            try{var after:uint=bytesPending;return after>=before?after-before:0;}catch(e:Error){}return 0;
+         }
+ 
+         override public function writeBoolean(value:Boolean):void {if(report==null){super.writeBoolean(value);return;}var b:uint=bytesPending;super.writeBoolean(value);var n:uint=pendingDelta(b);afterWrite("writeBoolean",n?n:1);}
+diff --git a/src/br/davi/narutoair/compat/ClientLoadScheduler.as b/src/br/davi/narutoair/compat/ClientLoadScheduler.as
+index a7b9d98..834e248 100644
+--- a/src/br/davi/narutoair/compat/ClientLoadScheduler.as
++++ b/src/br/davi/narutoair/compat/ClientLoadScheduler.as
+@@ -13,6 +13,10 @@ package br.davi.narutoair.compat {
+   private static var foreground:Boolean=true,lastFrameTime:int=0,deferredFrames:int=0;
+   private static const MAX_DOWNLOADS:int=2;
+   private static const IMPORT_WATERMARK:Number=8*1024*1024;
++  public static function summary():String {
++   return "Downloads ativos="+count+"; em espera="+downloads.length+"; importações="+imports.length+
++     "; bytes em espera="+queuedBytes+"; primeiro plano="+foreground;
++  }
+   public static function configure(stage:Stage):void {
+    disable();host=stage;enabled=true;foreground=true;
+    if(host){host.addEventListener(Event.ACTIVATE,activate);host.addEventListener(Event.DEACTIVATE,deactivate);}
+@@ -42,15 +46,15 @@ package br.davi.narutoair.compat {
+    if(imports.length==0)detachFrame();
+   }
+   private static function drainDownloads():void {
+-   if(draining || !enabled)return;draining=true;
++   if(draining || !enabled || !foreground)return;draining=true;
+    try {
+-    while(enabled && count<MAX_DOWNLOADS && queuedBytes<IMPORT_WATERMARK && downloads.length>0){
++    while(enabled && foreground && count<MAX_DOWNLOADS && queuedBytes<IMPORT_WATERMARK && downloads.length>0){
+      var task:Object=downloads.shift();active[task.owner]=true;count++;
+      task.run();
+     }
+    } finally {draining=false;}
+   }
+-  private static function activate(event:Event):void {foreground=true;lastFrameTime=deferredFrames=0;}
++  private static function activate(event:Event):void {foreground=true;lastFrameTime=deferredFrames=0;drainDownloads();}
+   private static function deactivate(event:Event):void {foreground=false;lastFrameTime=deferredFrames=0;}
+   private static function detachFrame():void {
+    if(host)host.removeEventListener(Event.ENTER_FRAME,frame);lastFrameTime=deferredFrames=0;
+diff --git a/src/br/davi/narutoair/compat/MobileControls.as b/src/br/davi/narutoair/compat/MobileControls.as
+index dca2a64..edbe695 100644
+--- a/src/br/davi/narutoair/compat/MobileControls.as
++++ b/src/br/davi/narutoair/compat/MobileControls.as
+@@ -26,14 +26,14 @@ package br.davi.narutoair.compat {
+   private var graphicsProfile:GraphicsProfile,graphicsPanel:Sprite=new Sprite(),graphicsInfo:TextField;
+   private var fpsButton:TextField,scaleButton:TextField,colorButton:TextField;
+   private var modButton:TextField,styleButton:TextField,modPrefs:SharedObject,modApply:Function;
+-  private var modEnabled:Boolean=true,modReady:Boolean=false,modStyle:int=0,modChanged:Boolean=false;
++  private var modEnabled:Boolean=false,modReady:Boolean=false,modStyle:int=0,modChanged:Boolean=false;
+   private var toggle:TextField,panel:Sprite=new Sprite(),pad:Sprite=new Sprite(),cursor:Shape=new Shape(),mark:Shape=new Shape();
+   private var mouseButton:TextField,markButton:TextField,dragButton:TextField,hint:TextField,soundButton:TextField;
+-  private var mouseEnabled:Boolean=false,marks:Boolean=false,dragging:Boolean=false,tracking:Boolean=false;
++  private var touchpadEnabled:Boolean=false,marks:Boolean=false,dragging:Boolean=false,tracking:Boolean=false;
+   private var px:Number=100,py:Number=100,lx:Number,ly:Number,total:Number=0,markTime:int=0;
+   private var keyboardPanel:Sprite=new Sprite(),editor:TextField=new TextField();
+   private var lastInput:TextField;
+-  public function MobileControls(stage:Stage,dispatch:Function,onRestart:Function,onAccount:Function=null,profile:GraphicsProfile=null,onRecharge:Function=null,onMod:Function=null,audioReport:Function=null) {
++  public function MobileControls(stage:Stage,dispatch:Function,onRestart:Function,onAccount:Function=null,profile:GraphicsProfile=null,onRecharge:Function=null,onMod:Function=null,diagnostic:Function=null,inventory:Function=null) {
+    host=stage;send=dispatch;restart=onRestart;account=onAccount;graphicsProfile=profile;recharge=onRecharge;mouseChildren=true;
+    modApply=onMod;
+    try{modPrefs=SharedObject.getLocal("narutoKaguya");if(modPrefs.data.enabled!==undefined)modEnabled=Boolean(modPrefs.data.enabled);if(modPrefs.data.style!==undefined)modStyle=Math.max(0,Math.min(4,int(modPrefs.data.style)));}catch(modPrefError:Error){}
+@@ -55,12 +55,15 @@ package br.davi.narutoair.compat {
+    button(panel,"RECARGA OFICIAL",12,272,318,function(e:MouseEvent):void{panel.visible=false;if(recharge!=null)recharge();});
+    soundButton=button(panel,AudioSession.enabled?"SOM: ON":"SOM: OFF",12,324,153,function(e:MouseEvent):void {AudioSession.toggle();soundButton.text=AudioSession.enabled?"SOM: ON":"SOM: OFF";});
+    button(panel,"TESTAR SOM",177,324,153,function(e:MouseEvent):void {try{hint.text=AudioSession.test()?"Tom curto enviado. Volume de midia controla o som.":"Ative SOM para testar.";}catch(error:Error){hint.text="Nao foi possivel iniciar o teste de som.";}});
+-   button(panel,"COPIAR DIAGNOSTICO DE AUDIO",12,376,318,function(e:MouseEvent):void {
++   button(panel,"COPIAR LOGS",12,376,165,function(e:MouseEvent):void {
+     try {
+-     var text:String="Naruto Online Mobile 1.3.18 — audio\nSOM="+AudioSession.enabled+"; volume global="+SoundMixer.soundTransform.volume+"\n\nSound externo:\n"+BrowserResources.audioSummary()+"\n\nTransporte:\n"+(audioReport!=null?String(audioReport()):"Indisponivel");
++     var text:String=diagnostic!=null?String(diagnostic()):BrowserResources.summary();
+      var copied:Boolean=Clipboard.generalClipboard.setData(ClipboardFormats.TEXT_FORMAT,text);
+-     hint.text=copied?"Diagnostico copiado. Cole na conversa para analisar a musica.":"Nao foi possivel copiar o diagnostico.";
+-    }catch(copyError:Error){hint.text="Nao foi possivel copiar o diagnostico.";}
++     hint.text=copied?"Logs copiados.":"Falha ao copiar.";
++    }catch(copyError:Error){hint.text="Falha ao copiar.";}
++   });
++   button(panel,"SCRAPER",185,376,145,function(e:MouseEvent):void {
++    if(inventory!=null)inventory();
+    });
+    hint=new TextField();hint.defaultTextFormat=new TextFormat("_sans",15,0xffffff);hint.width=320;hint.height=48;hint.multiline=true;hint.wordWrap=true;hint.x=12;hint.y=428;
+    hint.text="Arraste CONTROLES para mover. Mouse: deslize no touchpad.";hint.selectable=false;panel.addChild(hint);
+@@ -126,8 +129,8 @@ package br.davi.narutoair.compat {
+   }
+   private function toggleMouse(e:MouseEvent):void {
+    if(dragging){pointer("up");dragging=false;dragButton.text="SEGURAR: OFF";}
+-   mouseEnabled=!mouseEnabled;mouseButton.text=mouseEnabled?"MOUSE: ON":"MOUSE: OFF";
+-   pad.visible=mouseEnabled;cursor.visible=mouseEnabled;dragButton.visible=mouseEnabled;panel.visible=false;
++   touchpadEnabled=!touchpadEnabled;mouseButton.text=touchpadEnabled?"MOUSE: ON":"MOUSE: OFF";
++   pad.visible=touchpadEnabled;cursor.visible=touchpadEnabled;dragButton.visible=touchpadEnabled;panel.visible=false;
+   }
+   private function startPad(e:MouseEvent):void {tracking=true;lx=e.stageX;ly=e.stageY;total=0;e.stopPropagation();}
+   private function movePad(e:MouseEvent):void {
+diff --git a/transport-src/br/davi/narutoair/portal/RuntimeTransport.java b/transport-src/br/davi/narutoair/portal/RuntimeTransport.java
+index 29ee085..b703340 100644
+--- a/transport-src/br/davi/narutoair/portal/RuntimeTransport.java
++++ b/transport-src/br/davi/narutoair/portal/RuntimeTransport.java
+@@ -11,7 +11,7 @@ import java.util.concurrent.*;
+ public final class RuntimeTransport {
+     private static final int MAX_BODY = 2 * 1024 * 1024;
+     private static final ThreadPoolExecutor WORKERS = new ThreadPoolExecutor(
+-        4, 4, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<Runnable>(32),
++        4, 4, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<Runnable>(160),
+         new ThreadFactory() {
+             public Thread newThread(Runnable task) {
+                 Thread t = new Thread(task, "NarutoAssets");
+@@ -28,6 +28,7 @@ public final class RuntimeTransport {
+                 public void run() { handle(owner, socket, origin, referer, ua); }
+             });
+         } catch (RejectedExecutionException ex) {
++            PlayTrace.event("FILA_CHEIA");
+             try { reply(socket.getOutputStream(), 503, "Fila de recursos ocupada"); }
+             catch (IOException ignored) { }
+             close(socket);
+@@ -41,6 +42,7 @@ public final class RuntimeTransport {
+         boolean responseStarted = false;
+         String audioPath=null;
+         try {
++            if (!socket.getInetAddress().isLoopbackAddress()) return;
+             socket.setSoTimeout(30000);
+             InputStream input = new BufferedInputStream(socket.getInputStream());
+             OutputStream output = new BufferedOutputStream(socket.getOutputStream());
+@@ -80,6 +82,7 @@ public final class RuntimeTransport {
+             URL base = new URL(origin);
+             URL url = resolve(base, target);
+             audioPath=url.getPath();
++            PlayTrace.record(audioPath,"REQUEST",0,0);
+             AudioResourceLog.record(audioPath,"REQUEST",0,0);
+             if (url.getPath().equals("/crossdomain.xml")) {
+                 byte[] policy = ("<?xml version=\"1.0\"?><cross-domain-policy>" +
+@@ -104,6 +107,7 @@ public final class RuntimeTransport {
+                     responseStarted = true;
+                     localHeaders(output,mod.length,contentType(url.getPath()),"Kaguya");
+                     if (!method.equals("HEAD")) output.write(mod);
++                    PlayTrace.record(audioPath,"LOCAL",200,mod.length);
+                     AudioResourceLog.record(audioPath,"LOCAL",200,mod.length);
+                     output.flush(); return;
+                 }
+@@ -115,11 +119,14 @@ public final class RuntimeTransport {
+                     responseStarted = true;localHeaders(output,cached.length,cached.type,"Disk");
+                     byte[] buffer = new byte[32768];
+                     for (int n; (n=cached.stream.read(buffer))!=-1;) output.write(buffer,0,n);
++                    PlayTrace.record(audioPath,"CACHE",200,cached.length);
+                     AudioResourceLog.record(audioPath,"CACHE",200,cached.length);
+                     output.flush(); return;
+                 }
+             }
+-            for (int redirects = 0; ; redirects++) {
++            boolean retried = false;
++            int redirects = 0;
++            for (;;) {
+                 connection = (HttpURLConnection) url.openConnection();
+                 connection.setConnectTimeout(15000);
+                 connection.setReadTimeout(30000);
+@@ -129,7 +136,8 @@ public final class RuntimeTransport {
+                 connection.setRequestProperty("Accept-Encoding", "identity");
+                 connection.setRequestProperty("Accept", "*/*");
+                 if (ua != null && !ua.isEmpty()) connection.setRequestProperty("User-Agent", ua);
+-                if (referer != null && !referer.isEmpty()) connection.setRequestProperty("Referer", referer);
++                if (referer != null && !referer.isEmpty())
++                    connection.setRequestProperty("Referer", referer.split("[?#]",2)[0]);
+                 String cookie = CookieManager.getInstance().getCookie(url.toExternalForm());
+                 if (cookie != null && !cookie.isEmpty()) connection.setRequestProperty("Cookie", cookie);
+                 for (String key : Arrays.asList("range", "if-range", "if-none-match", "if-modified-since", "if-match", "if-unmodified-since", "content-type"))
+@@ -139,7 +147,25 @@ public final class RuntimeTransport {
+                     connection.setFixedLengthStreamingMode(body.length);
+                     try (OutputStream upstream = connection.getOutputStream()) { upstream.write(body); }
+                 }
+-                int status = connection.getResponseCode();
++                // Replay only an uncredentialed, versioned static GET, before sending any bytes to AIR.
++                boolean retryable = cacheEligible && redirects == 0 && !retried &&
++                    (cookie == null || cookie.isEmpty());
++                int status;
++                try {
++                    status = connection.getResponseCode();
++                } catch (SocketException | SocketTimeoutException transientFailure) {
++                    if (!retryable) throw transientFailure;
++                    retried = true;
++                    connection.disconnect(); connection = null;
++                    continue;
++                }
++                if (retryable && (status == 502 || status == 503 || status == 504) &&
++                    connection.getHeaderField("Retry-After") == null && connection.getHeaderField("Set-Cookie") == null) {
++                    retried = true;
++                    connection.disconnect(); connection = null;
++                    continue;
++                }
++                PlayTrace.record(audioPath,"HTTP",status,0);
+                 AudioResourceLog.record(audioPath,"HTTP",status,0);
+                 saveCookies(connection, url);
+                 if (Arrays.asList(301, 302, 303, 307, 308).contains(status)) {
+@@ -147,11 +173,13 @@ public final class RuntimeTransport {
+                     if (location == null || redirects >= 5) throw new IOException("redirect limit");
+                     URL next = new URL(url, location);
+                     if (!allowedRedirect(base, url, next)) throw new IOException("redirect origin");
++                    if (!sameOrigin(url,next) && (method.equals("PUT") || method.equals("POST")))
++                        throw new IOException("cross-origin body");
+                     connection.disconnect(); connection = null;
+                     if (status == 303 && !method.equals("HEAD") || (status == 301 || status == 302) && method.equals("POST")) {
+                         method = "GET"; body = new byte[0];
+                     }
+-                    url = next; continue;
++                    redirects++; url = next; continue;
+                 }
+                 if (status < 100) throw new IOException("status");
+                 if (EntryCompatibility.eligible(method, base, url, headers, status)) {
+@@ -169,6 +197,7 @@ public final class RuntimeTransport {
+                         adapted.bytes.length + "\r\nCache-Control: no-store\r\nX-Naruto-AIR-Compat: " + adapted.references +
+                         "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
+                     output.write(adapted.bytes);output.flush();
++                    PlayTrace.record(audioPath,"COMPLETE",status,adapted.bytes.length);
+                     PortalContext.access$1600(owner,"ENTRY COMPAT 1.3.4: Security=" + adapted.securityReferences + "; Loader=" + adapted.loaderReferences + "; Resources=" + adapted.resourceReferences +
+                         "; Page=" + adapted.pageReferences + "; Menu=" + adapted.menuGuards + "; bytes=" + adapted.bytes.length);
+                     return;
+@@ -183,10 +212,12 @@ public final class RuntimeTransport {
+                 }
+                 String size = connection.getHeaderField("Content-Length");
+                 if (cacheEligible && redirects == 0 && status == 200 && type != null && connection.getHeaderField("Vary") == null &&
++                    connection.getHeaderField("Content-Range") == null &&
+                     type.split(";",2)[0].trim().equalsIgnoreCase(contentType(url.getPath()))) {
+                     cacheWrite=StaticAssetCache.begin(url,connection.getContentLengthLong(),
+                         connection.getHeaderField("Cache-Control"),connection.getHeaderField("Content-Encoding"),
+-                        connection.getHeaderField("Set-Cookie") != null,
++                        connection.getHeaderField("Set-Cookie") != null ||
++                        (cookie != null && !cookie.isEmpty() && !explicitlyPublic(connection.getHeaderField("Cache-Control"))),
+                         Math.max(connection.getHeaderFieldLong("Age",0),Math.max(0,(System.currentTimeMillis()-connection.getHeaderFieldDate("Date",System.currentTimeMillis()))/1000)));
+                 }
+                 if (size != null) response.append("Content-Length: ").append(Long.parseLong(size)).append("\r\n");
+@@ -208,6 +239,7 @@ public final class RuntimeTransport {
+                     }
+                 }
+                 output.flush();
++                PlayTrace.record(audioPath,"COMPLETE",status,copied);
+                 AudioResourceLog.record(audioPath,"COMPLETE",status,copied);
+                 if (cacheWrite != null) {cacheWrite.finish();cacheWrite=null;}
+                 // Paths contain no query/token; cookie/header values are never logged.
+@@ -215,6 +247,7 @@ public final class RuntimeTransport {
+                 return;
+             }
+         } catch (Exception ex) {
++            PlayTrace.record(audioPath,"ERROR",0,0);
+             AudioResourceLog.record(audioPath,"ERROR",0,0);
+             // HTTP failure is returned to the requesting loader.
+             if (!responseStarted) try { reply(socket.getOutputStream(), 502, "Falha ao carregar recurso"); }
+@@ -226,6 +259,11 @@ public final class RuntimeTransport {
+         }
+     }
+ 
++    private static boolean explicitlyPublic(String control) {
++        if (control == null) return false;
++        for (String part:control.split(",")) if ("public".equalsIgnoreCase(part.trim())) return true;
++        return false;
++    }
+     static URL resolve(URL base, String target) throws IOException {
+         if (!target.startsWith("/") || target.startsWith("//") || target.indexOf('\\') >= 0)
+             throw new IOException("invalid target");
+@@ -242,6 +280,7 @@ public final class RuntimeTransport {
+         if (to.getUserInfo() != null || !(to.getProtocol().equals("https") || to.getProtocol().equals("http"))) return false;
+         if (from.getProtocol().equals("https") && !to.getProtocol().equals("https")) return false;
+         if (sameOrigin(base, to)) return true;
++        if (KaguyaResources.official(base)) return false;
+         String host = to.getHost().toLowerCase(Locale.US);
+         return to.getProtocol().equals("https") && effectivePort(to) == 443 &&
+             (host.equals("oasgames.com") || host.endsWith(".oasgames.com") ||
+@@ -282,6 +321,7 @@ public final class RuntimeTransport {
+     }
+     private static String contentType(String path) {
+         String p = path.toLowerCase(Locale.US);
++        if (p.contains("/assets/scene/map/") && (p.endsWith(".map") || p.endsWith(".cfg"))) return "text/plain";
+         if (p.endsWith(".swf")) return "application/x-shockwave-flash";
+         if (p.endsWith(".xml")) return "application/xml";
+         if (p.endsWith(".png")) return "image/png";
+diff --git a/transport-src/br/davi/narutoair/portal/StaticAssetCache.java b/transport-src/br/davi/narutoair/portal/StaticAssetCache.java
+index 227bbfd..498ab75 100644
+--- a/transport-src/br/davi/narutoair/portal/StaticAssetCache.java
++++ b/transport-src/br/davi/narutoair/portal/StaticAssetCache.java
+@@ -11,11 +11,16 @@ public final class StaticAssetCache {
+     private static final long MAX_FILE = 8L * 1024 * 1024, MAX_TOTAL = 64L * 1024 * 1024;
+     private static final int MAX_FILES = 512, MAGIC = 0x4e414331;
+     private static File directory;
++    private static long knownBytes = -1;
++    private static int knownFiles;
+     private static final Pattern PATH = Pattern.compile(
+-        "^/PT_NarutoAlpha[0-9.]+Build[0-9]+/(assets|flash)/[A-Za-z0-9_./-]+\\.(png|jpg|jpeg|swf)$");
+-    public static synchronized void configure(File root) { directory = root; }
++        "^/PT_NarutoAlpha[0-9.]+Build[0-9]+/(?:(assets|flash)/[A-Za-z0-9_./-]+\\.(png|jpg|jpeg|swf)" +
++        "|assets/scene/map/[0-9]{1,10}/(?:MapInfo\\.map|_scene_(?:fg|mg|bg)\\.cfg))$");
++    public static synchronized void configure(File root) {
++        if (!Objects.equals(directory, root)) { directory = root; knownBytes = -1; }
++    }
+     static boolean eligible(URL url, String method, Map<String,String> headers, long bodyLength) {
+-        return method.equals("GET") && KaguyaResources.fullRequest(method,headers,bodyLength) &&
++        return url.getProtocol().equals("https") && method.equals("GET") && KaguyaResources.fullRequest(method,headers,bodyLength) &&
+             KaguyaResources.official(url) && url.getQuery() == null && PATH.matcher(url.getPath()).matches() &&
+             !url.getPath().contains("..") && !url.getPath().contains("//") &&
+             !bypass(headers.get("cache-control")) && !"no-cache".equalsIgnoreCase(headers.get("pragma"));
+@@ -40,8 +45,10 @@ public final class StaticAssetCache {
+     public static synchronized Hit read(URL url) {
+         if (directory == null) return null;
+         DataInputStream input = null;
++        File file = null;
+         try {
+-            File file = new File(directory,key(url));
++            file = new File(directory,key(url));
++            if (!file.isFile()) return null;
+             input = new DataInputStream(new BufferedInputStream(new FileInputStream(file)));
+             if (input.readInt() != MAGIC || input.readLong() <= System.currentTimeMillis()) throw new IOException("expired");
+             long length = input.readLong(); String type = input.readUTF();
+@@ -50,7 +57,7 @@ public final class StaticAssetCache {
+             return new Hit(input,length,type);
+         } catch (Exception miss) {
+             if (input != null) try { input.close(); } catch (IOException ignored) { }
+-            try { new File(directory,key(url)).delete(); } catch (Exception ignored) { }
++            if (file != null && file.delete()) knownBytes = -1;
+             return null;
+         }
+     }
+@@ -75,6 +82,7 @@ public final class StaticAssetCache {
+     }
+     private static String type(URL url) {
+         String path = url.getPath().toLowerCase(Locale.US);
++        if (path.endsWith(".map") || path.endsWith(".cfg")) return "text/plain";
+         return path.endsWith(".swf") ? "application/x-shockwave-flash" : path.endsWith(".png") ? "image/png" : "image/jpeg";
+     }
+     public static final class Writer {
+@@ -100,7 +108,13 @@ public final class StaticAssetCache {
+                 synchronized (StaticAssetCache.class) {
+                     // An old session may have been writing during reconfiguration.
+                     if (!target.getParentFile().equals(directory)) { temporary.delete();return; }
++                    long previous = target.length();
+                     if (!temporary.renameTo(target)) { temporary.delete();return; }
++                    if (knownBytes >= 0) {
++                        knownBytes += target.length() - previous;
++                        if (previous == 0) knownFiles++;
++                        if (knownBytes <= MAX_TOTAL && knownFiles <= MAX_FILES) return;
++                    }
+                     trim(directory);
+                 }
+             } catch (Exception optional) { abort(); }
+@@ -112,11 +126,26 @@ public final class StaticAssetCache {
+     }
+     private static void trim(File root) {
+         File[] files=root.listFiles(new FilenameFilter(){public boolean accept(File d,String n){return n.endsWith(".bin");}});
++        knownBytes = -1;
+         if (files == null) return;
+-        Arrays.sort(files,new Comparator<File>(){public int compare(File a,File b){return Long.compare(a.lastModified(),b.lastModified());}});
+-        long bytes=0;for(File file:files) bytes+=file.length();
++        long bytes=0;
++        for (File file:files) bytes+=file.length();
+         int count=files.length;
+-        for(File file:files) { if(bytes<=MAX_TOTAL && count<=MAX_FILES)break;long size=file.length();if(file.delete()){bytes-=size;count--;} }
++        if (count>MAX_FILES || bytes>MAX_TOTAL) {
++            // Snapshot timestamps once, then make room for the next batch of downloads.
++            final Map<File,Long> used=new HashMap<File,Long>();
++            for (File file:files) used.put(file,file.lastModified());
++            Arrays.sort(files,new Comparator<File>(){
++                public int compare(File a,File b){return Long.compare(used.get(a),used.get(b));}
++            });
++            for (File file:files) {
++                if(bytes<=MAX_TOTAL*7/8 && count<=MAX_FILES*7/8) break;
++                long size=file.length();
++                if(file.delete()){bytes-=size;count--;}
++            }
++        }
++        knownBytes=bytes;
++        knownFiles=count;
+         // Remove partial files left by process death, never concurrent active writes.
+         File[] parts=root.listFiles(new FilenameFilter(){public boolean accept(File d,String n){return n.endsWith(".part");}});
+         if(parts!=null)for(File part:parts)if(System.currentTimeMillis()-part.lastModified()>3600000)part.delete();
