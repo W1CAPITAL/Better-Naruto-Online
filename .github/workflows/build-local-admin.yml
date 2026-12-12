@@ -36,8 +36,8 @@ jobs:
           New-Item -ItemType Directory -Force package | Out-Null
           Copy-Item dist/BNO-Admin-Local.exe package/
           Copy-Item README.md package/
-          $files = git ls-files -- .
-          Compress-Archive -Path $files -DestinationPath package/BNO-Admin-Local-Source.zip
+          git archive --format=zip --output="$(Join-Path $PWD 'package/BNO-Admin-Local-Source.zip')" HEAD:local-admin
+          if ($LASTEXITCODE -ne 0) { throw "Source archive failed" }
           Get-ChildItem package -File | Get-FileHash -Algorithm SHA256 | ForEach-Object { $_.Hash + "  " + (Split-Path $_.Path -Leaf) } | Set-Content package/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:

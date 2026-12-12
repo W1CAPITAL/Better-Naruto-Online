@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from world import World, WorldError
 
@@ -98,9 +99,11 @@ class WorldTests(unittest.TestCase):
 
     def test_rejects_foreign_database(self):
         path=Path(self.temp.name)/'other.sqlite3'
-        with sqlite3.connect(path) as con: con.execute('create table users (id integer)')
+        with closing(sqlite3.connect(path)) as con:
+            con.execute('create table users (id integer)')
+            con.commit()
         with self.assertRaises(WorldError): World(path)
-        with sqlite3.connect(path) as con:
+        with closing(sqlite3.connect(path)) as con:
             self.assertEqual(con.execute('select name from sqlite_master where type="table"').fetchall(), [('users',)])
 
 

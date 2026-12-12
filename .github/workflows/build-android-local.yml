@@ -1,0 +1,33 @@
+name: Build independent Android local world
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-local/**'
+      - '.github/workflows/build-android-local.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android platform and tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Verify source package
+        run: |
+          echo '6d6428cadeb12d16085922763c6ef3b437dde3150b4005dade02b98f1436b63b  android-local/BNO-Mundo-Local-Android-1.0-SOURCE.zip' | sha256sum -c -
+          unzip -q android-local/BNO-Mundo-Local-Android-1.0-SOURCE.zip -d android-local/work
+      - name: Test, compile and sign the standalone APK
+        run: bash android-local/work/bno-android-local/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BNO-Mundo-Local-Android-debug
+          path: android-local/work/bno-android-local/dist/
+          if-no-files-found: error
