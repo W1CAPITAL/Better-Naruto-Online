@@ -9,7 +9,11 @@ def freeze(root, runtime, output):
     if sys.version_info[:2] != (3, 11):
         raise SystemExit('Use Python 3.11')
     raw = runtime.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != 'bdc4e07057e67ddf621b35fbee04d24bb9b1e70230053a25d9d6b080dee00ee6':
+    # The standalone STABLE file and the W1 repository build have distinct PE hashes.
+    if hashlib.sha256(raw).hexdigest() not in {
+        'bdc4e07057e67ddf621b35fbee04d24bb9b1e70230053a25d9d6b080dee00ee6',
+        'cc8bdc086acfc211663d6a865dca858e70e54cbdf938d0ec0fbcc5b08619056c',
+    }:
         raise SystemExit('Expected BNO STABLE 0.3.5 x64')
     old = CArchiveReader(str(runtime))
     pyz = old.open_embedded_archive('PYZ.pyz')
