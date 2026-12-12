@@ -19,7 +19,30 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Install Android platform and tools
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$RUNNER_TEMP/android-sdk}}"
+          if [[ ! -f "$sdk/platforms/android-35/android.jar" || ! -x "$sdk/build-tools/35.0.0/d8" ]]; then
+            manager="$(command -v sdkmanager || true)"
+            if [[ -z "$manager" ]]; then
+              manager="$(find "$sdk/cmdline-tools" -name sdkmanager -type f -print -quit 2>/dev/null || true)"
+            fi
+            if [[ -z "$manager" ]]; then
+              sdk="$RUNNER_TEMP/android-sdk"
+              mkdir -p "$sdk/cmdline-tools/latest" "$RUNNER_TEMP/android-cli"
+              curl --fail --location --retry 3 --max-time 180 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip --output "$RUNNER_TEMP/android-cli.zip"
+              unzip -q "$RUNNER_TEMP/android-cli.zip" -d "$RUNNER_TEMP/android-cli"
+              cp -a "$RUNNER_TEMP/android-cli/cmdline-tools/." "$sdk/cmdline-tools/latest/"
+              manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+            fi
+            set +o pipefail
+            yes | "$manager" --sdk_root="$sdk" --licenses >/dev/null
+            set -o pipefail
+            "$manager" --sdk_root="$sdk" "platforms;android-35" "build-tools;35.0.0"
+          fi
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
       - name: Verify source package
         run: |
           echo '6d6428cadeb12d16085922763c6ef3b437dde3150b4005dade02b98f1436b63b  android-local/BNO-Mundo-Local-Android-1.0-SOURCE.zip' | sha256sum -c -
