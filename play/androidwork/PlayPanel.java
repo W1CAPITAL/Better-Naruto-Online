@@ -93,7 +93,7 @@ public final class PlayPanel {
         });
     }
     public static void links(Object activity,Runnable w1,Runnable w2,Runnable support) {
-        new AlertDialog.Builder((Activity)activity).setTitle("Better Naruto Online • 1.3.22")
+        new AlertDialog.Builder((Activity)activity).setTitle("Better Naruto Online • 1.3.23")
             .setItems(new String[]{"GitHub W1","GitHub W2","Suporte"},(d,i)->(i==0?w1:i==1?w2:support).run()).show();
     }
     public static void confirmed(){recent=true;recentUntil=android.os.SystemClock.elapsedRealtime()+300000;}
@@ -120,7 +120,7 @@ public final class PlayPanel {
         if(restricted)return;
         final String url=view.getUrl(), page=stage(url);
         if(!page.equals(s.page)){s.page=page;s.last="";if(!page.isEmpty())PlayTrace.event(page);}
-        if(page.isEmpty()){title.setText("BNO • 1.3.22\nAguardando portal");return;}
+        if(page.isEmpty()){title.setText("BNO • 1.3.23\nAguardando portal");return;}
         if(PlayTrace.active())view.evaluateJavascript(
             "(function(){return window.performance&&performance.getEntriesByType?performance.getEntriesByType('resource').length:0})()",
             count->{if(sessions.get(key)==s && s.check==check && count!=null && count.matches("[0-9]{1,6}") && url.equals(view.getUrl()))PlayTrace.web(Integer.parseInt(count));});
@@ -140,7 +140,7 @@ public final class PlayPanel {
             if(!status.equals(s.status)){
                 s.status=status;if(stale)PlayTrace.event("SEM_RESPOSTA");
             }
-            title.setText("BNO • 1.3.22\n"+status);
+            title.setText("BNO • 1.3.23\n"+status);
             title.setTextColor(stale?0xffffb54a:signed?0xff80efbb:0xfffafafa);
         });
     }

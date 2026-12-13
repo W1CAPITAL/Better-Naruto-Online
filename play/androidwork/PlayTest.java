@@ -13,6 +13,9 @@ public class PlayTest {
     static final String ORIGIN="https://cdnnaruto-pt.oasgames.com";
     static final String BUILD="/PT_NarutoAlpha6.00Build300/";
     static final String MAP=BUILD+"assets/scene/map/10055/MapInfo.map";
+    static final String XML="/assets/user/ninja/propertyIcon/defConfig.xml";
+    static final String SHORT=BUILD+"assets/battle/effect/fixture-short.swf";
+    static final String SLOW=BUILD+"assets/battle/effect/fixture-timeout.swf";
     static Map<String,byte[]> all=new LinkedHashMap<>();
     static AtomicInteger tries=new AtomicInteger();
     static void require(boolean value,String reason){if(!value)throw new AssertionError(reason);}
@@ -24,11 +27,15 @@ public class PlayTest {
                 return new HttpURLConnection(url){
                     byte[] data=all.get(url.getPath());
                     public void connect(){}public void disconnect(){}public boolean usingProxy(){return false;}
-                    public int getResponseCode(){return data==null?404:MAP.equals(url.getPath()) && tries.incrementAndGet()==1?503:200;}
+                    public int getResponseCode()throws IOException{
+                        if(SLOW.equals(url.getPath()))throw new SocketTimeoutException("SECRET");
+                        if(SHORT.equals(url.getPath()))return 200;
+                        return data==null?404:MAP.equals(url.getPath()) && tries.incrementAndGet()==1?503:200;}
                     public String getContentType(){return url.getPath().endsWith(".map")?"text/plain":"application/octet-stream";}
-                    public long getContentLengthLong(){return data==null?0:data.length;}
+                    public long getContentLengthLong(){return SHORT.equals(url.getPath())?4:data==null?0:data.length;}
                     public String getHeaderField(String name){return name.equalsIgnoreCase("Content-Length")?""+getContentLengthLong():null;}
                     public InputStream getInputStream()throws IOException{
+                        if(SHORT.equals(url.getPath()))return new ByteArrayInputStream(new byte[2]);
                         if(data==null)throw new FileNotFoundException();
                         return new ByteArrayInputStream(data);
                     }
@@ -49,6 +56,33 @@ public class PlayTest {
             require(cut>0 && new String(payload,0,cut,ISO_8859_1).startsWith("HTTP/1.1 200"),"HTTP failed "+path);
             require(Arrays.equals(all.get(path),Arrays.copyOfRange(payload,cut+4,payload.length)),"resource corrupted");
         }
+    }
+    static void diagnostics()throws Exception{
+        PlayTrace.clear();
+        try(ServerSocket listener=new ServerSocket(0,8,InetAddress.getByName("127.0.0.1"))){
+            for(String path:new String[]{XML+"?token=SECRET",SHORT,SLOW}){
+                try(Socket client=send(listener,path)){client.getInputStream().readAllBytes();}
+            }
+        }
+        // Deterministic broken local output after the fixture has returned HTTP 200.
+        Socket downstream=new Socket(){
+            public InetAddress getInetAddress(){return InetAddress.getLoopbackAddress();}
+            public void setSoTimeout(int timeout){}
+            public InputStream getInputStream(){return new ByteArrayInputStream(("GET "+MAP+" HTTP/1.1\r\nHost: localhost\r\n\r\n").getBytes(ISO_8859_1));}
+            public OutputStream getOutputStream(){return new OutputStream(){
+                public void write(int value)throws IOException{throw new SocketException("SECRET");}
+            };}
+        };
+        RuntimeTransport.handle(new PortalContext(),downstream,ORIGIN,ORIGIN,"BNO-Test");
+        PlayTrace.event("TIPO_AIR_Error");PlayTrace.event("CONTEXTO_INDEFINIDA");PlayTrace.event("AVISO_AIR_0");
+        PlayTrace.event("TIPO_AIR_SECRET");PlayTrace.event("CONTEXTO_SECRET");
+        String json=PlayTrace.json();
+        for(String token:new String[]{XML,"\"http\":404","\"fase\":\"TRUNCATED\",\"http\":200,\"bytes\":2",
+             "\"fase\":\"TIMEOUT\"","\"fase\":\"OUTPUT_ERROR\",\"http\":200","\"eventosAIR\"","AVISO_AIR_0","TIPO_AIR_Error","CONTEXTO_INDEFINIDA"})
+            require(json.contains(token),"Missing "+token);
+        require(!json.contains("SECRET") && !PlayTrace.summary().contains("SECRET"),"raw diagnostic leak");
+        require(PlayTrace.summary().contains("Erros de entrega ao AIR: 1"),"downstream error not isolated");
+        System.out.println("PASS mission diagnostics, unversioned XML, HTTP, timeout, short reads, AIR write error, safe events.");
     }
     public static void main(String[] args)throws Exception{
         int adapted=0,wrapped=0,failed=0;
@@ -99,6 +133,7 @@ public class PlayTest {
         System.out.println("PASS "+all.size()+" individual transfers; "+maps.size()+" maps, "+maps.values().stream().mapToInt(List::size).sum()+" burst transfers. SWFs adapted="+adapted+" with legacy header="+wrapped+" failed="+failed);
         require(PlayTrace.json().contains("MapInfo.map"),"capture is empty");
         require(!PlayTrace.summary().contains("FILA_CHEIA"),"overloaded queue");
+        diagnostics();
         PlayTrace.event("login=SECRET");
         PlayTrace.record(MAP+"?ticket=SECRET","REQUEST",0,0);
         PlayTrace.record("/account/SECRET","COMPLETE",200,10);
@@ -106,7 +141,8 @@ public class PlayTest {
         require(!PlayTrace.summary().contains("SECRET")&&!PlayTrace.json().contains("SECRET"),"sensitive text");
         PlayTrace.clear();PlayTrace.toggle();
         PlayTrace.record(MAP,"REQUEST",0,0);
-        require(!PlayTrace.json().contains("MapInfo"),"paused");
+        PlayTrace.event("AVISO_AIR_0");
+        require(!PlayTrace.json().contains("MapInfo") && !PlayTrace.json().contains("AVISO_AIR_0"),"paused");
         PlayTrace.toggle();
         for(int i=0;i<2008;i++)PlayTrace.record(MAP,"COMPLETE",200,i);
         require(PlayTrace.json().contains("\"descartados\":8"),"bounded list");

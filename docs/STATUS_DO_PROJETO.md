@@ -1,4 +1,4 @@
-# Estado do projeto — 12/12/2026
+# Estado do projeto — 13/12/2026
 
 ## Publicação atual
 
@@ -11,7 +11,7 @@
 
 A edição Play começou com o EXE portátil 0.4.1 e o APK 1.3.21. As [versões preparadas na main](../release/versions.json) são publicadas juntas após a conferência dos arquivos. O instalador 0.3.5 e o ZIP 0.3.4 são anteriores à linha Play.
 
-O [Android Play 1.3.22](../play/androidwork/) corrige a entrega da sessão na janela de servidor e acrescenta logs copiáveis e inventário local. A reprodução offline passou em 663 transferências individuais, 239 transferências de mapas em lotes e 169 módulos SWF, 80 deles com cabeçalho legado. A validação em jogo no Windows e no Android ainda está pendente. [Instruções de publicação](../release/README.md).
+No Android 1.3.22, o aparelho confirmou a sessão e recebeu os dois descritores de mapa. Uma exceção do AIR na primeira missão provocou o encerramento da sessão pelo próprio aplicativo. O [Android Play 1.3.23](../play/androidwork/) preserva a sessão nesse caso e registra o aviso, o tipo de exceção e as últimas operações. O teste de regressão reproduziu a sequência dos eventos e simulou a exceção. A reprodução offline passou em 663 transferências individuais, 239 transferências de mapas em lotes e 169 módulos SWF, 80 deles com cabeçalho legado. A validação em jogo no Windows e no Android ainda está pendente. [Instruções de publicação](../release/README.md).
 
 ## Checkpoint 0.4.0 recuperado
 

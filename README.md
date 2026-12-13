@@ -9,7 +9,7 @@
 
 [Versões e notas da última publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest) · [Verificar SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/SHA256SUMS.txt) · [Histórico](https://github.com/W1CAPITAL/Better-Naruto-Online/releases)
 
-No Windows, abra o EXE portátil e selecione a pasta que contém `Naruto Online.exe` se o cliente não for encontrado. No Android, a **1.3.22** instala ao lado da 1.3.21. Abra o app com o número **1.3.22** e faça login. **Copiar logs** e **Scraper** ficam disponíveis no portal e nos controles do jogo. [Mudanças, testes e código do Android](play/androidwork/).
+No Windows, abra o EXE portátil e selecione a pasta que contém `Naruto Online.exe` se o cliente não for encontrado. No Android, a **1.3.23** instala ao lado da 1.3.22. Abra o app com o número **1.3.23** e faça login. Depois que o mapa chega, uma exceção do jogo gera um aviso em **Controles** e a sessão permanece aberta. **Copiar logs** e **Scraper** ficam disponíveis no portal e nos controles do jogo. [Mudanças, testes e código do Android](play/androidwork/).
 
 A edição Play é experimental. Login, primeira missão e troca de mapa ainda precisam de validação em dispositivos reais. [Instruções e arquivos](release/) · [Código da primeira edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/tree/45c79642bb14b0c7334fa4596d648400257492a5/play)
 

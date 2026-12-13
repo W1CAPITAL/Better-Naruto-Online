@@ -62,7 +62,7 @@ def rename(b,old,new,encoding="ascii"):
 def package(base,swf,merged,filename):
     # Fixed-width resource strings preserve the compiled manifest's pool offsets.
     old="c71bno2026"
-    new="c71bno1322"
+    new="c71bno1323"
     merged=rename(merged,old,new)
     merged=merged[:12]+hashlib.sha1(merged[32:]).digest()+merged[32:]
     merged=merged[:8]+struct.pack("<I",zlib.adler32(merged[12:]))+merged[12:]
@@ -74,13 +74,13 @@ def package(base,swf,merged,filename):
             if name=="classes.dex":b=merged
             elif name=="AndroidManifest.xml":
                 b=rename(b,old,new,"utf-16-le")
-                b=rename(b,"1.3.21 Better Naruto Online BR","1.3.22 Better Naruto Online BR","utf-16-le")
+                b=rename(b,"1.3.21 Better Naruto Online BR","1.3.23 Better Naruto Online BR","utf-16-le")
                 code=struct.pack("<II",0x10000008,1003021)
                 if b.count(code)!=1:raise ValueError("Código de versão incompatível")
-                b=b.replace(code,struct.pack("<II",0x10000008,1003022))
+                b=b.replace(code,struct.pack("<II",0x10000008,1003023))
             elif name=="resources.arsc":
                 b=rename(b,old,new,"utf-16-le")
-                b=rename(b,"Naruto Online BR - BNO Mobile","Naruto Online BR - BNO 1.3.22")
+                b=rename(b,"Naruto Online BR - BNO Mobile","Naruto Online BR - BNO 1.3.23")
             elif name=="assets/META-INF/AIR/application.xml":
                 b=(mobile/"NarutoAir-app.xml").read_bytes()
             elif name=="assets/NarutoAir.swf":b=swf
