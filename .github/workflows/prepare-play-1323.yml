@@ -1,0 +1,27 @@
+name: Preparar APK assinado 1.3.23
+on:
+  push:
+    branches: [build/play-1323-apk]
+    paths: ['play-staging/*.patch', '.github/workflows/prepare-play-1323.yml']
+permissions:
+  contents: write
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/build/play-1323-apk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar a diferença binária e verificar o APK antes de gravar na branch de preparação
+        run: |
+          set -euo pipefail
+          apk=release/BetterNarutoOnline.apk
+          echo "93f91dfbfeed405f0ef3a9909c9d7124b86635e016c11f0f0cd8eac193729493  $apk" | sha256sum -c -
+          git apply play-staging/1.3.23.patch
+          echo "5bb6ad8aa929bfce94fd1a9e6c95fc233d8873a6074b0d686fe4613c2395e516  $apk" | sha256sum -c -
+          test "$(git hash-object "$apk")" = "d697c15f8e4e9166a51e397d8a406b0c23f7cb4a"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$apk"
+          git commit -m 'Prepara APK Play 1.3.23 e verifica o SHA-256'
+          git push origin HEAD:refs/heads/build/play-1323-apk
