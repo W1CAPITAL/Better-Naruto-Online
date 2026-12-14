@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+from PIL import Image
 import re
 import sqlite3
 import stat
@@ -15,7 +16,8 @@ import zipfile
 import psutil
 
 from .cache_export import cache_items, cache_groups, inputs
-from .wardrobe import (LIMIT, WINTER, picture, jpeg, landscape, fit_background, icon,
+from . import motion
+from .wardrobe import (LIMIT, WINTER, EXTENDED, picture, jpeg, landscape, fit_background, icon,
                        paint, sprites, inflate, tags)
 
 PATTERNS = {
@@ -222,6 +224,9 @@ class Pack:
         def files(sub,ext):
             return {p.stem:p for p in sorted((root/sub).glob('*')) if p.suffix.lower() in ext and p.is_file()}
         self.winter = root/'Natal'
+        self.clips = files('Sequencias',('.zip',))
+        self.fabrics = files('Natal/Tecidos',('.png',))
+        self.borders = files('Natal/Molduras',('.png',))
         self.effects = files('Natal/Efeitos',('.zip',))
         self.costumes = files('Natal/Modelos',('.zip',))
         self.arenas = files('Arenas',('.jpg','.png','.jpeg'))
@@ -263,10 +268,34 @@ def original(db,folder,slot):
     return raw,row[0]
 
 
+def preview_base(folder,slot,backup):
+    if not backup.is_file():
+        return read_slot(folder,slot)
+    db = sqlite3.connect(backup.resolve().as_uri()+'?mode=ro',uri=True)
+    try:
+        return original(db,folder,slot)[1]
+    finally:
+        db.close()
+
+
 def change(slot,raw,pack,settings,donor):
     kind,key = slot.kind,slot.key
     theme = settings.get('tones',{}).get(key,settings.get('theme',0))
     swap = settings.get('swaps',{}).get(key)
+    custom = settings.get('edits',{}).get(slot.name)
+    if custom and kind in ACTORS:
+        digest, updates = custom
+        if sha256(raw).digest()!=digest:
+            raise ValueError('O modelo mudou. Reabra a animação.')
+        if swap or theme not in (0, WINTER, EXTENDED):
+            raise ValueError('Escolha Original ou Natal sem trocar o modelo')
+        path = pack.costumes.get(f'{kind}-{key}') if theme else None
+        base = model(path) if path else None
+        if theme==EXTENDED and not base and kind in ('Vila','Luta') and key.startswith(('10','11','13','19')):
+            tile = pack.fabrics.get(str(int(key)%6))
+            if tile:
+                base = motion.embroidery(raw,limited(tile))
+        return motion.compose(raw,base,updates)
     if kind=='Efeito':
         if settings.get('effects') and key in pack.effects:
             src = model(pack.effects[key])
@@ -311,17 +340,37 @@ def change(slot,raw,pack,settings,donor):
         choice = settings.get('tracks',{}).get(key,settings.get('music',SAME))
         if choice!=SAME:
             return music(limited(pack.tracks[choice]),len(raw)),0,0
-    elif theme==WINTER and kind in ACTORS:
+    elif theme in (WINTER,EXTENDED) and kind in ACTORS:
         path = pack.costumes.get(f'{kind}-{swap or key}')
         if path:
-            return paint(raw,0,model(path))
+            source = model(path)
+            if not swap:
+                frames,actions = sprites(raw)
+                if source[1]!=actions or frames.keys()!=source[0].keys():
+                    raise ValueError('Traje de outra versão do modelo')
+            return paint(raw,0,source)
+        if not swap and theme==EXTENDED and kind in ('Vila','Luta') and key.startswith(('10','11','13','19')):
+            swatch = pack.fabrics.get(str(int(key)%6))
+            if swatch:
+                src = motion.embroidery(raw,limited(swatch))
+                if src:
+                    return paint(raw,0,src)
         if swap:
             src = donor(kind,swap)
             if not src:
                 raise ValueError('Modelo ausente nesta categoria')
             return paint(raw,0,src)
         return None
-    elif theme==WINTER and kind in ('Retrato','Veste'):
+    elif theme in (WINTER,EXTENDED) and kind in ('Retrato','Veste'):
+        if kind=='Retrato' and not swap:
+            im = picture(raw).convert('RGBA')
+            path = pack.borders.get('%dx%d'%im.size)
+            if path:
+                frame = picture(limited(path)).convert('RGBA')
+                if frame.size!=im.size:
+                    raise ValueError('Moldura incompatível')
+                out = Image.alpha_composite(im,frame)
+                return icon(raw,0,motion.encode(out)),0,0
         path = pack.winter/kind/f'{swap or key}.png'
         if path.is_file():
             return icon(raw,0,limited(path)),0,0

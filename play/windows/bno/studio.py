@@ -3,6 +3,7 @@ from collections import Counter
 import json
 from pathlib import Path
 import queue
+from . import action_editor
 import sys
 import tkinter as tk
 from tkinter import filedialog,messagebox,ttk
@@ -10,7 +11,7 @@ from PIL import Image,ImageTk,ImageOps
 from . import cosmetics as fx
 from .cache_export import cache_location
 from .core import user_data_dir
-from .wardrobe import WINTER,THEMES,MAPS,grade,picture,sprites
+from .wardrobe import WINTER,EXTENDED,THEMES,MAPS,grade,picture,sprites
 
 ALL = 'Todos'
 MIX = 'Luta e vila'
@@ -33,6 +34,7 @@ class Studio:
         self.folder = None
         self.busy = False
         self.seq = 0
+        self.edits = {}
         self.preview_job = None
         self.message = tk.StringVar(value='Procurando recursos locais…')
         self.info = tk.StringVar()
@@ -42,6 +44,7 @@ class Studio:
         self.profile.pack(side='left')
         self.button(top,'Atualizar',self.refresh).pack(side='left',padx=6)
         self.button(top,'Localizar cache',self.browse).pack(side='left')
+        self.button(top,'Animações',self.animations).pack(side='left',padx=6)
         self.button(top,'Jogar online',app.on_play,'primary').pack(side='right')
         self.label(self.host,var=self.info,color='cyan').pack(anchor='w',pady=(5,6))
         foot = self.line(self.host,'bottom')
@@ -87,6 +90,14 @@ class Studio:
         self.queue_text = tk.StringVar(value='Sem troca de modelo')
         self.label(right,var=self.queue_text,color='cyan',wrap=340).pack(anchor='w',pady=(3,0))
         self.refresh()
+
+    def animations(self):
+        if self.busy:
+            return
+        if not any(s.kind in fx.ACTORS for s in self.rows):
+            self.message.set('Carregue uma luta ou vila no cliente e atualize o cache.')
+            return
+        action_editor.Editor(self,user_data_dir()/'arte.sqlite3')
 
     def style(self):
         c = self.c
@@ -273,7 +284,7 @@ class Studio:
 
     def actor(self,key,kind,mode):
         kinds = [kind]+[v for v in fx.ACTORS if v!=kind] if kind in fx.ACTORS else []
-        if mode==WINTER:
+        if mode in (WINTER,EXTENDED):
             mode=0
             path=self.pack.costumes.get(f'{kind}-{key}')
             if path:
@@ -357,6 +368,7 @@ class Studio:
         if self.busy:
             return
         self.pending = {'swaps':{},'tones':{},'arenas':{ALL:fx.SAME},'tracks':{ALL:fx.SAME}}
+        self.edits.clear()
         self.effects.set(False)
         self.maps.current(0)
         self.theme.current(0)
@@ -370,6 +382,7 @@ class Studio:
         labels = {'swaps':'Modelo','tones':'Cor','arenas':'Fundo','tracks':'Faixa'}
         rules = ['Efeitos • '+('Natal' if self.effects.get() else 'Manter'),'Mapas • '+self.maps.get(),'Traje geral • '+self.theme.get()]+[f'{labels[group]}  {k}  →  {THEMES[v] if group=="tones" else v}'
                  for group,items in self.pending.items() for k,v in items.items()]
+        rules.extend('Animação   '+key.rsplit('/',1)[-1]+'   •   '+str(len(v[1]))+' poses' for key,v in self.edits.items())
         win = tk.Toplevel(self.host)
         win.title('BNO   /   Relatório de arte')
         win.geometry('515x430')
@@ -396,7 +409,7 @@ class Studio:
         job = {k:v.copy() for k,v in self.pending.items()}
         job['arena'] = job['arenas'].pop(ALL,fx.SAME)
         job['music'] = job['tracks'].pop(ALL,fx.SAME)
-        job.update(theme=self.theme.current(),map=self.maps.current(),effects=self.effects.get())
+        job.update(edits=self.edits.copy(),theme=self.theme.current(),map=self.maps.current(),effects=self.effects.get())
         title = 'Restaurar os originais' if restore else 'Aplicar as mudanças'
         msg = ('Recupera os recursos do perfil que ainda correspondem à cópia alterada.'
                if restore else 'Altera os arquivos de imagem e áudio selecionados no cache deste perfil. '
@@ -431,6 +444,8 @@ class Studio:
                 self.message.set(str(err) if isinstance(err,(ValueError,RuntimeError)) else
                                  'Falha ao acessar o cache. Feche o jogo, atualize e confira a pasta.')
             else:
+                if restore:
+                    self.edits.clear()
                 stats,details = value
                 self.log = [*(f'{k}   {v}' for k,v in stats.items()),'',*details]
                 msg = ('Restaurados' if restore else 'Alterados')+f"   {stats['Total']} arquivos   /   {stats['Ignorados']} ignorados"

@@ -7,9 +7,10 @@ from xml.etree import ElementTree
 from PIL import Image, ImageFilter, ImageOps, ImageEnhance
 
 LIMIT = 32 << 20
-THEMES = ('Original', 'Aurora', 'Índigo', 'Carmesim', 'Natal')
+THEMES = ('Original', 'Aurora', 'Índigo', 'Carmesim', 'Natal', 'Natal +')
 MAPS = ('Original', 'Entardecer', 'Luar', 'Primavera', 'Natal • novos mapas')
 WINTER = 4
+EXTENDED = 5
 PNG = b'\x89PNG\r\n\x1a\n'
 
 
@@ -280,6 +281,8 @@ def paint(data, mode, source=None):
             png = frames[key]
             if not mode and key not in mapping:
                 continue
+            if not mode and key in mapping and source[0][mapping[key]]==png:
+                continue
             im = picture(png)
             exact = None
             if key in mapping:
@@ -287,7 +290,8 @@ def paint(data, mode, source=None):
                 alt = picture(candidate)
                 if not mode and not colors and alt.size == im.size and min(im.size)>=8 and candidate.startswith(PNG):
                     exact = candidate
-                if min(*alt.size,*im.size)>=8:
+                    replaced += 1
+                elif min(*alt.size,*im.size)>=8:
                     im = ImageOps.pad(alt.convert('RGBA'),im.size,Image.Resampling.LANCZOS,
                                       color=(0,0,0,0),centering=(.5,1.0))
                     replaced += 1

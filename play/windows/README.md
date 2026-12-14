@@ -1,4 +1,4 @@
-# BNO Play 0.5.9 para Windows
+# BNO Play 0.6.0 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
 
@@ -9,6 +9,16 @@ Use Windows 10 ou 11 x64 com o cliente oficial. A versão pública contém o lau
 Para abrir diretamente o cliente configurado, execute `BetterNarutoOnline.exe --online`. Para iniciar a sessão integrada com os efeitos de batalha e o contador, use `BetterNarutoOnline.exe --online --batalha`. Esse segundo atalho habilita a captura da janela integrada desde a abertura, incluindo a tela de login. Se preferir ativar o vídeo depois de entrar, use a abertura normal.
 
 Selecione **Jogar dentro do launcher** e clique em **Jogar online**. Esse modo começa em tela cheia em perfis novos. O launcher conserva a preferência de janela separada de versões anteriores. Faça login e escolha seu servidor pelo cliente. O BNO também procura a janela quando o cliente já está em execução. Se estiver minimizada, o BNO tenta restaurá-la. Se só aparecerem os registros da sessão, use **Buscar janela**. Depois de alguns segundos sem uma janela visível, **Tentar nova abertura** pede outra abertura ao executável da mesma instalação. O BNO não encerra o processo anterior. O próprio cliente pode recusar uma segunda instância.
+
+## Animações no editor visual
+
+Em **Visual e música → Animações**, selecione o ID e a ação. Compare a imagem original com a prévia e avance quadro a quadro. A velocidade vale somente para a prévia. O leitor MME usa os intervalos e pontos de registro originais. A rotação é aproximada. Sons, interpolação e composição de efeitos externos continuam a cargo do cliente.
+
+**Exportar poses** cria um ZIP de trabalho com PNGs numerados pelo identificador público da imagem e um arquivo de referência `poses.json`. Para trocar artes, conserve os nomes, as medidas e esse arquivo. **Ler ZIP editado** valida a assinatura do modelo de origem e importa somente as imagens alteradas. Mudanças nos tempos do JSON são ignoradas. As sequências opcionais de `Arte/Sequencias` contêm uma ação em `acoes.json` e PNGs. **Testar nesta ação** distribui a sequência pelo número de poses do destino. Ações com imagens simultâneas exigem edição individual. O mesmo desenho pode aparecer em várias habilidades.
+
+Clique em **Usar prévia**, depois **Voltar → Aplicar ao cache**. A fila fica em memória. Use o traje Original, Natal ou Natal + e mantenha o substituto em Manter para o ID editado. **Desfazer modelo** só limpa a fila desse recurso. **Restaurar tudo** usa a cópia do cache anterior à aplicação.
+
+**Natal +** permite experimentar bordados em mais modelos humanos de luta ou vila que aparecerem no cache. Requer amostras de tecido locais em `Arte/Natal/Tecidos`. A máscara estima o tecido pela cor e posição. Pode atingir cabelo ou acessórios. O tema Natal comum dá prioridade aos trajes preparados e deixa modelos ausentes intactos. Molduras opcionais de retrato são selecionadas pelo tamanho exato da imagem.
 
 ## Natal
 
