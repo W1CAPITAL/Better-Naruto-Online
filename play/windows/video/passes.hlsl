@@ -2,6 +2,9 @@
 Texture2D<float4> current : register(t0);
 Texture2D<float4> prior : register(t1);
 Texture2D<float4> flow : register(t2);
+Texture2D<float4> backdrop : register(t3);
+Texture2D<float4> moon : register(t4);
+Texture2D<float4> original : register(t5);
 SamplerState edge : register(s0);
 cbuffer Params : register(b0) {
     float2 src;
@@ -9,6 +12,7 @@ cbuffer Params : register(b0) {
     float grade;
     float phase;
     float2 reserved;
+    float4 arena;
 };
 
 struct Screen {
@@ -101,13 +105,56 @@ float3 battle(float2 uv,float3 rgb) {
     return lerp(rgb,saturate(col),weight);
 }
 
+// Compact sample grid used only while an arena pack is active.
+float4 landmarks(Screen s) : SV_Target {
+    int2 at = int2((2*int2(s.pos.xy)+1)*int2(src)/(2*int2(dest)));
+    return current.Load(int3(at,0));
+}
+
+// One pass at window resolution. Split-toning and a filmic S-curve are
+// independent of the optional background and motion interpolation.
+float3 film(float3 col,float strength) {
+    float y=luma(col);
+    float3 curve=lerp(col,smoothstep(0.,1.,col),.17+.22*strength);
+    float grey=luma(curve);
+    curve=lerp(grey.xxx,curve,1.10+strength*.14);
+    float3 cool=float3(.016,.032,.069)*(1.-y);
+    float3 amber=float3(.075,.034,.004)*y;
+    return saturate(curve+(cool+amber)*(.36+strength*.64));
+}
+
+float3 projectArena(Screen s,float3 graded) {
+    if (arena.z<1) return graded;
+    int2 at=int2(s.pos.xy)-int2(arena.xy);
+    if (any(at<0) || any(at>=int2(arena.zw))) return graded;
+    float3 base=backdrop.Load(int3(at,0)).rgb;
+    float3 live=original.Load(int3(int2(s.pos.xy),0)).rgb;
+    float3 diff=abs(base-live);
+    float error=max(diff.x,max(diff.y,diff.z));
+    // Only paint matching background pixels. Opaque sprites, damage
+    // numbers and buttons are protected by their color difference.
+    float weight=1.-smoothstep(11./255.,29./255.,error);
+    if(weight<=0.) return graded;
+    float2 uv=(float2(at)+.5)/arena.zw;
+    float3 replacement=moon.SampleLevel(edge,uv,0).rgb;
+    // Retain small local light variations from the original scene.
+    return lerp(graded,saturate(replacement+(live-base)*.42),weight);
+}
+
 float4 picture(Screen s) : SV_Target {
     float3 rgb = current.SampleLevel(edge,s.uv,0).rgb;
     if (grade > 3.5) {
         if (reserved.x>0.5 && s.uv.x<0.5)
             return float4(prior.SampleLevel(edge,s.uv,0).rgb,1);
         if (reserved.x>0.5 && abs(s.pos.x-dest.x*.5)<1.) return float4(1,.74,.28,1);
-        rgb=battle(s.uv,rgb);
+        if(grade>4.5) {
+            // A fast native profile avoids optical flow and multi-tap FX.
+            rgb=film(rgb,reserved.y);
+        } else {
+            rgb=battle(s.uv,rgb);
+            if(reserved.y>.5) rgb=film(rgb,1.);
+        }
+        rgb=projectArena(s,rgb);
     } else if (grade > 2.5) {
         // Native resolution, no optical flow or upscaling. One 5-tap
         // contrast pass for lower-power PCs. Clamp thin edges to the source.

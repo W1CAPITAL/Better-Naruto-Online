@@ -38,14 +38,14 @@ def main():
     if not env.exists():
         raise SystemExit("Visual Studio com C++ x64 e Windows SDK é necessário.")
     cmds = [f'@call "{env}" -arch=x64 -host_arch=x64 >nul || exit /b 1']
-    for entry in ("fullscreenVS", "picture", "enlarge", "sharpen", "vectors", "midpoint", "changed"):
+    for entry in ("fullscreenVS", "picture", "enlarge", "sharpen", "vectors", "midpoint", "changed", "landmarks"):
         profile = "vs_5_0" if entry == "fullscreenVS" else "ps_5_0"
         flag = "/DAMD_PASS=1" if entry in ("enlarge", "sharpen") else ""
         cmds.append(f'fxc /nologo /O3 /T {profile} /E {entry} {flag} /I "{build}" '
                     f'/Fo "{out / entry}.cso" "{ROOT / "video/passes.hlsl"}" || exit /b 1')
     cmds.append('cl /nologo /std:c++20 /permissive- /O2 /EHsc /MT /utf-8 '
                 f'"{ROOT / "video/display.cpp"}" /Fe:"{out / "BnoDisplay.exe"}" '
-                '/link d3d11.lib dxgi.lib user32.lib gdi32.lib windowsapp.lib winmm.lib || exit /b 1')
+                '/link d3d11.lib dxgi.lib user32.lib gdi32.lib ole32.lib windowscodecs.lib windowsapp.lib winmm.lib || exit /b 1')
     (build / "make.cmd").write_text("\n".join(cmds) + "\n", encoding="mbcs")
     subprocess.run(["cmd.exe","/d","/c","make.cmd"], cwd=build, check=True)
     subprocess.run([out / "BnoDisplay.exe", "--test"], check=True, timeout=45)

@@ -31,6 +31,7 @@ using namespace winrt::Windows::Graphics;
 using namespace winrt::Windows::Graphics::Capture;
 using Clock = std::chrono::steady_clock;
 namespace fs = std::filesystem;
+#include "arena.h"
 
 struct Surface {
     unsigned w = 0, h = 0;
@@ -60,6 +61,13 @@ struct Screen {
     bool flowReady=false;
     bool fx=false, split=false;
     Surface candidate, probe;
+    bool cinema=false,strong=false,pack=false,pendingGrid=false;
+    Surface grid,base,moon;
+    ArenaMatch match;
+    ArenaImage reference;
+    double nextCheck=0;
+    com_ptr<ID3D11Texture2D> stagingGrid;
+    com_ptr<ID3D11PixelShader> landmarks;
     com_ptr<ID3D11PixelShader> changed;
     com_ptr<ID3D11Query> difference;
 
@@ -121,7 +129,7 @@ struct Screen {
         pixel("vectors",vectors);
         pixel("midpoint",midpoint);
         D3D11_BUFFER_DESC cb{};
-        cb.ByteWidth=32; cb.BindFlags=D3D11_BIND_CONSTANT_BUFFER;
+        cb.ByteWidth=48; cb.BindFlags=D3D11_BIND_CONSTANT_BUFFER;
         check_hresult(device->CreateBuffer(&cb,nullptr,params.put()));
         D3D11_SAMPLER_DESC sd{};
         sd.Filter=D3D11_FILTER_MIN_MAG_MIP_LINEAR;
@@ -138,6 +146,9 @@ struct Screen {
 
         allocate(source,w,h);
         fx=(flags&64)!=0;
+        cinema=(flags&512)!=0;
+        strong=(flags&1024)!=0;
+        if (cinema) pixel("landmarks",landmarks);
         split=fx && (flags&128);
         if (smooth) {
             allocate(next,w,h);
@@ -159,9 +170,70 @@ struct Screen {
         }
     }
 
+    void prepareArena(const ArenaImage& replacement) {
+        auto upload=[&](Surface& surface,const ArenaImage& img) {
+            allocate(surface,img.width,img.height);
+            context->UpdateSubresource(surface.data.get(),0,nullptr,img.pixels.data(),4*img.width,0);
+        };
+        upload(base,reference);
+        upload(moon,replacement);
+        allocate(grid,ArenaMatch::cols,ArenaMatch::rows);
+        D3D11_TEXTURE2D_DESC desc{};
+        grid.data->GetDesc(&desc);
+        desc.BindFlags=0; desc.Usage=D3D11_USAGE_STAGING;
+        desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
+        check_hresult(device->CreateTexture2D(&desc,nullptr,stagingGrid.put()));
+        pack=true;
+    }
+
+    void loadArena(const fs::path& dir) {
+        try {
+            reference.read(dir/L"Base.jpg",true);
+            ArenaImage replacement;
+            replacement.read(dir/L"Luar.png",false);
+            prepareArena(replacement);
+            printf("ARENA READY\n");
+        } catch (...) {
+            printf("ARENA MISSING\n");
+        }
+        fflush(stdout);
+    }
+
+    // Submit a tiny asynchronous read occasionally. Never wait for the GPU
+    // on the live path. Only the fixed reference is retained on the CPU.
+    void registerScene(double now,bool testing=false) {
+        if (!pack) return;
+        if (pendingGrid) {
+            D3D11_MAPPED_SUBRESOURCE m{};
+            HRESULT hr=context->Map(stagingGrid.get(),0,D3D11_MAP_READ,
+                                   testing?0:D3D11_MAP_FLAG_DO_NOT_WAIT,&m);
+            if (hr==DXGI_ERROR_WAS_STILL_DRAWING) return;
+            check_hresult(hr);
+            bool before=match.active();
+            match=ArenaMatch::locate(static_cast<const std::uint8_t*>(m.pData),m.RowPitch,
+                                     source.w,source.h,reference.pixels.data(),base.w,base.h);
+            context->Unmap(stagingGrid.get(),0);
+            pendingGrid=false;
+            if (before!=match.active()) {
+                printf("ARENA %s\n",match.active()?"ON":"READY");
+                fflush(stdout);
+            }
+        }
+        if (now>=nextCheck) {
+            draw(grid,source,landmarks);
+            context->CopyResource(stagingGrid.get(),grid.data.get());
+            pendingGrid=true;
+            nextCheck=now+.4;
+        }
+    }
+
     void draw(Surface& dst,Surface& src,com_ptr<ID3D11PixelShader> const& ps,bool grade=false,
               Surface* older=nullptr,Surface* flow=nullptr,float phase=.5f) {
-        const float sizes[8]={float(src.w),float(src.h),float(dst.w),float(dst.h),grade?(fx?4.f:(lite?3.f:(remaster?2.f:1.f))):0.f,phase,split?1.f:0.f,0.f};
+        bool on=grade && pack && match.active() && dst.w==source.w && dst.h==source.h;
+        float treatment=fx ? ((cinema && !fsr) ? 5.f : 4.f) : (lite?3.f:(remaster?2.f:1.f));
+        const float sizes[12]={float(src.w),float(src.h),float(dst.w),float(dst.h),
+            grade?treatment:0.f,phase,split?1.f:0.f,strong?1.f:0.f,
+            float(match.x),float(match.y),on?float(base.w):0.f,on?float(base.h):0.f};
         context->UpdateSubresource(params.get(),0,nullptr,sizes,0,0);
         const D3D11_VIEWPORT vp={0,0,float(dst.w),float(dst.h),0,1};
         context->RSSetViewports(1,&vp);
@@ -169,16 +241,18 @@ struct Screen {
         context->OMSetRenderTargets(1,&rtv,nullptr);
         context->PSSetShader(ps.get(),nullptr,0);
         ID3D11ShaderResourceView* inputs[]={src.read.get(),older?older->read.get():nullptr,
-                                          flow?flow->read.get():nullptr};
-        context->PSSetShaderResources(0,3,inputs);
+                                          flow?flow->read.get():nullptr,
+                                          on?base.read.get():nullptr,on?moon.read.get():nullptr,
+                                          on?source.read.get():nullptr};
+        context->PSSetShaderResources(0,6,inputs);
         context->Draw(3,0);
-        ID3D11ShaderResourceView* empty[3]{};
-        context->PSSetShaderResources(0,3,empty);
+        ID3D11ShaderResourceView* empty[6]{};
+        context->PSSetShaderResources(0,6,empty);
         context->OMSetRenderTargets(0,nullptr,nullptr);
     }
 
     // Return 0 only when the sample grid is identical. A busy GPU gets one
-    // short yield. If the result is late, keep this frame and count it as
+    // non-blocking check. If the result is late, count this frame as
     // unverified rather than blocking live display or losing input feedback.
     int distinct(bool testing=false) {
         context->Begin(difference.get());
@@ -186,7 +260,7 @@ struct Screen {
         context->End(difference.get());
         UINT64 n=0;
         HRESULT result=context->GetData(difference.get(),&n,sizeof(n),0);
-        for(int retry=0;result==S_FALSE && retry<(testing?100:1);++retry) {
+        for(int retry=0;result==S_FALSE && retry<(testing?100:0);++retry) {
             Sleep(1);
             result=context->GetData(difference.get(),&n,sizeof(n),D3D11_ASYNC_GETDATA_DONOTFLUSH);
         }
@@ -219,7 +293,7 @@ struct Screen {
         if (swap) check_hresult(swap->Present(0,0));
     }
 
-    // Pixel readback is used only by the offscreen synthetic WARP test.
+    // Single-pixel test probe, never used with a real window.
     int sample(Surface& s,int x,int y) {
         if (swap) throw std::logic_error("offline only");
         D3D11_TEXTURE2D_DESC d{};
@@ -337,6 +411,49 @@ int offline() {
         if(inputs!=31 || duplicates!=30 || interpolated!=30 || submitted!=61) return 38;
         printf("PASS WARP initial frame + 30 changes, %d repeats, %d generated, %d outputs\n",duplicates,interpolated,submitted-1);
     }
+    {
+        RenderBudget limit;
+        if (limit.exceeded(.03,2) || limit.exceeded(.01,0) || limit.exceeded(.91,32) ||
+            limit.exceeded(.7,14) || !limit.exceeded(.77,11) || limit.exceeded(.3,15)) return 42;
+        Screen arena(nullptr,320,200,64|512,true);
+        auto& ref=arena.reference;
+        ref.width=320;ref.height=200;
+        ref.pixels.resize(320*200*4);
+        ArenaImage moon=ref;
+        for(int i=0;i<320*200;++i) {
+            ref.pixels[i*4]=10+(i%320)/3;
+            ref.pixels[i*4+1]=32+(i/320);
+            ref.pixels[i*4+2]=165;
+            ref.pixels[i*4+3]=255;
+            moon.pixels[i*4]=210;
+            moon.pixels[i*4+1]=90;
+            moon.pixels[i*4+2]=20;
+            moon.pixels[i*4+3]=255;
+        }
+        arena.prepareArena(moon);
+        auto frame=ref.pixels;
+        for(int j=84;j<124;++j)
+            for(int i=100;i<200;++i) frame[(j*320+i)*4+2]=254;
+        arena.context->UpdateSubresource(arena.source.data.get(),0,nullptr,frame.data(),320*4,0);
+        arena.registerScene(0,true);
+        arena.registerScene(.01,true);
+        if (!arena.match.active()) return 43;
+        arena.process();
+        int background=arena.sample(arena.output,75,108);
+        int foreground=arena.sample(arena.output,138,108);
+        printf("WARP arena RGB background %d actor %d\n",background,foreground);
+        if (abs(background-20)>3 || foreground<230) return 44;
+        arena.split=true;
+        arena.process();
+        if (arena.sample(arena.output,75,108)<155 || arena.sample(arena.output,250,108)>25) return 45;
+        float blank[]={0,0,0,1};
+        arena.context->ClearRenderTargetView(arena.source.write.get(),blank);
+        arena.registerScene(1,true);
+        arena.registerScene(1.1,true);
+        if (arena.match.active()) return 46;
+        printf("PASS arena background, foreground and scene exit, load fallback\n");
+    }
+
     // Translation of a hard silhouette. The intermediate edge must move,
     // rather than just reporting an extra presentation of the latest frame.
     {
@@ -460,7 +577,7 @@ void passMouse(HWND layer,bool live) {
     SetWindowLongPtrW(layer,GWL_EXSTYLE,live ? style | WS_EX_TRANSPARENT : style & ~LONG_PTR(WS_EX_TRANSPARENT));
 }
 
-int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int rate=2, bool pauseOnStart=false, bool exercise=false, int fps=60) {
+int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int rate=2, bool pauseOnStart=false, bool exercise=false, int fps=60,const wchar_t* arenaDir=nullptr) {
     if (!validHost(host,pid) || !GraphicsCaptureSession::IsSupported()) return 2;
     auto factory=winrt::get_activation_factory<GraphicsCaptureItem,IGraphicsCaptureItemInterop>();
     GraphicsCaptureItem item{nullptr};
@@ -472,9 +589,10 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
     HWND layer=CreateWindowExW(WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_LAYERED,
         L"STATIC",L"BNO Display",WS_POPUP,r.left,r.top,size.Width,size.Height,
         nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
-    if (!layer || !SetLayeredWindowAttributes(layer,0,255,LWA_ALPHA)) return 4;
+    if (!layer || !SetLayeredWindowAttributes(layer,0,254,LWA_ALPHA)) return 4;
     // The only captured item is the host, never this independent output window.
     Screen gpu(layer,size.Width,size.Height,flags,test);
+    if (gpu.cinema && arenaDir) gpu.loadArena(arenaDir);
     com_ptr<::IInspectable> interop;
     check_hresult(CreateDirect3D11DeviceFromDXGIDevice(gpu.device.as<IDXGIDevice>().get(),interop.put()));
     auto device=interop.as<winrt::Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice>();
@@ -496,6 +614,9 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
     int announced=-1;
     auto tick=Clock::now(), stats=tick, previous=tick;
     auto signalFrame=tick;
+    unsigned received=0;
+    double busy=0.;
+    RenderBudget budget;
     unsigned captured=0,shown=0,extra=0,duplicates=0,uncertain=0;
     bool visible=false, have=false;
     int result=0;
@@ -524,7 +645,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             printf("LIMIT %d\n",announced);
             fflush(stdout);
             tick=stats=now;
-            captured=shown=extra=duplicates=uncertain=0;
+            captured=shown=extra=duplicates=uncertain=received=0; busy=0.;
         }
         const auto period=replay.mode==Playback::Live ? pace.period()
                             : std::chrono::nanoseconds(16666667);
@@ -548,7 +669,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             pace.clear();
             signalFrame=previous=stats=now;
             hud.hide();
-            captured=shown=extra=duplicates=uncertain=0;
+            captured=shown=extra=duplicates=uncertain=received=0; busy=0.;
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
             continue;
         }
@@ -604,6 +725,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
                 com_ptr<ID3D11Texture2D> texture;
                 check_hresult(access->GetInterface(__uuidof(ID3D11Texture2D),texture.put_void()));
                 signalFrame=now;
+                received+=arrivals;
                 const bool compare=gpu.smooth && have && replay.mode==Playback::Live;
                 Surface& input=compare ? gpu.candidate : gpu.source;
                 gpu.context->CopyResource(input.data.get(),texture.get());
@@ -618,6 +740,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
                     } else {
                         if (change<0) ++uncertain;
                         if (compare) std::swap(gpu.source,gpu.candidate);
+                        gpu.registerScene(seconds);
                         gpu.process();
                         ++captured;
                         if (gpu.smooth && have && (arrivals>=3 || (pace.pending() && !pace.target)))
@@ -634,7 +757,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             hud.hide();
             history.show(gpu,replay,seconds);
             stats=previous=now;
-            shown=captured=extra=duplicates=uncertain=0;
+            shown=captured=extra=duplicates=uncertain=received=0; busy=0.;
             continue;
         }
         if (pace.pending()) {
@@ -667,9 +790,9 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
                 passMouse(layer,false);
                 pace.clear();
             }
-        } else if (!pace.target) {
-            WaitForSingleObject(ready->get(),12);
         }
+        busy+=std::chrono::duration<double>(Clock::now()-now).count();
+        if(!pace.target && !pace.pending()) WaitForSingleObject(ready->get(),12);
         hud.visibility(visible && !(bar && IsWindowVisible(bar)),r);
         if (now-signalFrame>std::chrono::seconds(have?2:5)) {
             if (!have) { result=5; break; }
@@ -681,13 +804,15 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         double elapsed=std::chrono::duration<double>(now-stats).count();
         if (elapsed>=1.0) {
             bool limited=gpu.smooth && !guard.allow(seconds);
-            hud.update(flags,pace.target,shown/elapsed,extra/elapsed,limited);
+            hud.update(flags,pace.target,shown/elapsed,extra/elapsed,limited,gpu.match.active());
+            printf("LOAD %.1f %.1f\n",received/elapsed,100.*busy/elapsed);
+            if (!test && budget.exceeded(busy/elapsed,shown/elapsed)) { result=9; break; }
             printf("%.1f %.1f %.1f %u %u %u %u %d %.1f %.1f\n",captured/elapsed,extra/elapsed,shown/elapsed,
                    gpu.fsr?gpu.crisp.w:gpu.source.w,gpu.fsr?gpu.crisp.h:gpu.source.h,
                    gpu.output.w,gpu.output.h,int(limited),duplicates/elapsed,uncertain/elapsed);
             fflush(stdout);
             stats=now;
-            captured=shown=extra=duplicates=uncertain=0;
+            captured=shown=extra=duplicates=uncertain=received=0; busy=0.;
         }
     }
     ShowWindow(layer,SW_HIDE);
@@ -712,11 +837,11 @@ int wmain(int argc, wchar_t** argv) {
             DestroyWindow(host);
             return result;
         }
-        if (argc!=8) return 1;
+        if (argc!=8 && argc!=9) return 1;
         return project(reinterpret_cast<HWND>(_wcstoui64(argv[1],nullptr,10)),
                        wcstoul(argv[2],nullptr,10),_wtoi(argv[3]),false,
                        reinterpret_cast<HWND>(_wcstoui64(argv[4],nullptr,10)),
-                       _wtoi(argv[5]),_wtoi(argv[6])!=0,false,_wtoi(argv[7]));
+                       _wtoi(argv[5]),_wtoi(argv[6])!=0,false,_wtoi(argv[7]),argc==9?argv[8]:nullptr);
     } catch (const winrt::hresult_error& e) {
         fwprintf(stderr,L"HRESULT %08x %ls\n",static_cast<unsigned>(e.code().value),e.message().c_str());
         return 6;

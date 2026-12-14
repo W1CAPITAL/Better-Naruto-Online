@@ -53,12 +53,12 @@ public:
         shown=!!SetWindowPos(handle,HWND_TOPMOST,(area.left+area.right-370)/2,area.top+8,370,23,
                              SWP_SHOWWINDOW|SWP_NOACTIVATE);
     }
-    void update(int flags,int target,double output,double generated,bool limited) {
+    void update(int flags,int target,double output,double generated,bool limited,bool matched=false) {
         if (!enabled || !handle) return;
         wchar_t title[144]{},cap[20]{};
         if (target) swprintf_s(cap,L"%d",target);
         else wcscpy_s(cap,L"livre");
-        const wchar_t* preset=(flags&128)?L"Original / FX":(flags&64)?((flags&8)?L"FX UHD":L"Batalha"):
+        const wchar_t* preset=(flags&128)?L"Original / FX":matched?L"Luar":(flags&512)?L"Cinema":(flags&64)?((flags&8)?L"FX UHD":L"Batalha"):
                               (flags&32)?L"Leve":(flags&8)?L"Até 4K":L"BNO";
         swprintf_s(title,L"%ls  |  Meta %ls  |  Saída %.0f FPS  |  %.0f ger./s%ls",preset,cap,output,generated,
                    limited?L"  |  Pausa FG":L"");

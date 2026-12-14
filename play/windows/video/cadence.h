@@ -71,3 +71,13 @@ struct LatencyGuard {
     }
     bool allow(double now) const { return now>=resumeAt; }
 };
+
+// An idle loading picture can have very few changes. Only fall back when
+// the renderer itself also spends most of two consecutive windows busy.
+struct RenderBudget {
+    unsigned strikes=0;
+    bool exceeded(double busy,double output) {
+        strikes=busy>.62 && output<20. ? strikes+1 : 0;
+        return strikes>=2;
+    }
+};
