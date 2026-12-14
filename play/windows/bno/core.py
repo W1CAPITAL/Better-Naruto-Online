@@ -58,6 +58,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "last_page": "dashboard",
     "show_startup_tips": True,
     "embed_game": True,
+    "auto_festival": True,
     "auto_fullscreen": True,
     "video_detail": True,
     "video_color": False,

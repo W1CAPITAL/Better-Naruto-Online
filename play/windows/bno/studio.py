@@ -446,12 +446,16 @@ class Studio:
             else:
                 if restore:
                     self.edits.clear()
+                # A manual theme or restore is an explicit preference.
+                if restore or value[0]['Total']:
+                    self.app.auto_festival.set(False)
+                    self.app._save_settings()
                 stats,details = value
                 self.log = [*(f'{k}   {v}' for k,v in stats.items()),'',*details]
                 msg = ('Restaurados' if restore else 'Alterados')+f"   {stats['Total']} arquivos   /   {stats['Ignorados']} ignorados"
                 if not restore:
                     msg += f"   /   {stats['Poses trocadas']} poses trocadas"
-                self.message.set(msg+'   •   Veja o relatório.')
+                self.message.set(msg+('   •   Automático desligado.' if not self.app.auto_festival.get() else '   •   Veja o relatório.'))
                 self.app._log(msg)
             self.refresh(keep=True)
         self.app._background(lambda:fx.apply(folder,rows,user_data_dir()/'arte.sqlite3',pack,job,

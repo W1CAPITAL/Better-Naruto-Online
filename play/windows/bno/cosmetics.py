@@ -1,4 +1,4 @@
-"""Opt-in, reversible media overrides for the Windows client's local disk cache."""
+"""Reversible media overrides for the Windows client's local disk cache."""
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -16,7 +16,8 @@ import zipfile
 import psutil
 
 from .cache_export import cache_items, cache_groups, inputs
-from . import motion
+from . import motion, festival, panorama
+from xml.etree.ElementTree import ParseError
 from .wardrobe import (LIMIT, WINTER, EXTENDED, picture, jpeg, landscape, fit_background, icon,
                        paint, sprites, inflate, tags)
 
@@ -224,6 +225,11 @@ class Pack:
         def files(sub,ext):
             return {p.stem:p for p in sorted((root/sub).glob('*')) if p.suffix.lower() in ext and p.is_file()}
         self.winter = root/'Natal'
+        self.panoramas = files('Natal/Panoramas',('.jpg','.png'))
+        self.cast = files('Natal/Atores',('.zip',))
+        self.portraits = files('Natal/Retrato',('.png',))
+        self.layout = {}
+        self.last_map = (None,None)
         self.clips = files('Sequencias',('.zip',))
         self.fabrics = files('Natal/Tecidos',('.png',))
         self.borders = files('Natal/Molduras',('.png',))
@@ -328,7 +334,12 @@ def change(slot,raw,pack,settings,donor):
                 raise ValueError('Identificador de mapa inválido')
             path = pack.winter/'Mapas'/key/Path(slot.name).name
             if not path.is_file():
-                raise ValueError('Bloco sem arte de Natal')
+                box = pack.layout.get(slot.name)
+                if key not in pack.panoramas or (not box and not slot.name.endswith('/sceneMap.jpg')):
+                    raise ValueError('Bloco sem arte ou coordenadas de Natal')
+                if pack.last_map[0]!=key:
+                    pack.last_map = key,picture(limited(pack.panoramas[key])).convert('RGB')
+                return panorama.render(raw,pack.last_map[1],box),0,0
             data = limited(path)
             im = picture(data)
             if im.format!='JPEG' or im.size!=picture(raw).size:
@@ -341,6 +352,12 @@ def change(slot,raw,pack,settings,donor):
         if choice!=SAME:
             return music(limited(pack.tracks[choice]),len(raw)),0,0
     elif theme in (WINTER,EXTENDED) and kind in ACTORS:
+        if not swap and key in pack.cast:
+            try:
+                return festival.adapt(raw,slot,model(pack.cast[key]))
+            except ValueError:
+                if f'{kind}-{key}' not in pack.costumes:
+                    raise
         path = pack.costumes.get(f'{kind}-{swap or key}')
         if path:
             source = model(path)
@@ -362,6 +379,9 @@ def change(slot,raw,pack,settings,donor):
             return paint(raw,0,src)
         return None
     elif theme in (WINTER,EXTENDED) and kind in ('Retrato','Veste'):
+        if kind=='Retrato' and not swap and key in pack.portraits:
+            frame = pack.borders.get('%dx%d'%picture(raw).size)
+            return festival.portrait(raw,limited(pack.portraits[key]),limited(frame) if frame else None),0,0
         if kind=='Retrato' and not swap:
             im = picture(raw).convert('RGBA')
             path = pack.borders.get('%dx%d'%im.size)
@@ -401,12 +421,18 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
     fresh = scan(folder)
     if len(fresh)!=1 or fresh[0]!=(folder,shown):
         raise ValueError('A lista mudou. Clique em Atualizar antes de continuar.')
+    if not restore and settings.get('map')==WINTER and pack.panoramas:
+        missing = {s.key for s in shown if s.kind=='Mapa' and s.key in pack.panoramas and
+                   not (pack.winter/'Mapas'/s.key/Path(s.name).name).is_file()}
+        pack.layout = panorama.layouts(folder,missing) if missing else {}
     saved = backup.parent
     saved.mkdir(exist_ok=True,parents=True)
     db = sqlite3.connect(backup)
     try:
         db.execute('create table if not exists originals(k blob,applied blob,old blob,'
                    'checksum blob,primary key(k,applied))')
+        db.execute('create table if not exists prepared(k blob, digest blob, version text, primary key(k,digest))')
+        stamp = settings.get('automatic') if not restore else None
         db.execute('pragma synchronous=FULL')
         with exclusive(folder/'index'):
             ensure_idle()
@@ -422,6 +448,10 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
             size = 0
             for i,s in enumerate(shown):
                 progress(i+1,len(shown),s.kind)
+                if stamp and db.execute('select 1 from prepared where k=? and digest=? and version=?',
+                                        (backup_id(folder,s),s.digest,stamp)).fetchone():
+                    stats['Em dia'] += 1
+                    continue
                 current,base = original(db,folder,s)
                 try:
                     if restore:
@@ -437,7 +467,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         raise ValueError('O modelo não preservou os dados da animação')
                     if s.kind in ('Arena','Barreira','Mapa','Veste','Retrato') and picture(new).size!=picture(base).size:
                         raise ValueError('Dimensões diferentes')
-                except (ValueError,KeyError,IndexError,struct.error,OSError,zipfile.BadZipFile) as e:
+                except (ValueError,KeyError,IndexError,struct.error,OSError,ParseError,zipfile.BadZipFile) as e:
                     stats['Ignorados'] += 1
                     reason = str(e) if isinstance(e,ValueError) and len(str(e))<=60 else type(e).__name__
                     details.append(f'{s.kind} {s.key} • ignorado ({reason})')
@@ -472,6 +502,10 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                 if failed:
                     raise RuntimeError('Gravação interrompida. Use Restaurar antes de jogar.') from err
                 raise
+            if stamp:
+                with db:
+                    db.executemany('insert or replace into prepared values (?,?,?)',
+                        ((backup_id(folder,s),sha256(new).digest(),stamp) for s,_,_,new in staged))
             stats['Total'] = len(staged)
             return stats,details
     finally:

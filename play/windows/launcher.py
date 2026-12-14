@@ -32,7 +32,7 @@ from bno.core import (
 from bno.windows import NativeWindowEmbedder, native_dpi
 from bno.presentation import Presentation
 from bno.session import Session
-from bno import inventory_view, studio
+from bno import inventory_view, studio, automatic
 COLORS = {
     "background": "#091321",
     "sidebar": "#0D1A2B",
@@ -106,6 +106,7 @@ class BetterNarutoLauncher:
         self.embedder = None
         self.embed_game = tk.BooleanVar(value=self.settings["embed_game"])
         self.embedding = False
+        self.auto_festival = tk.BooleanVar(value=self.settings["auto_festival"])
         self.editing_media = False
         self.launching = False
         self.poll_job = self.embed_job = None
@@ -663,6 +664,12 @@ class BetterNarutoLauncher:
         card.pack(fill="x", pady=(0, 14))
         tk.Label(card, text="Preferencias do launcher", bg=COLORS["panel"], fg=COLORS["text"], font=("Segoe UI", 13, "bold")).pack(anchor="w")
         tk.Label(card, text="As preferencias ficam no perfil local do Windows. Nenhuma senha ou sessao do jogo e salva pelo Better Naruto Online.", bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 9), wraplength=870, justify="left").pack(anchor="w", pady=(6, 15))
+        tk.Checkbutton(card, text="Aplicar Natal automaticamente antes de jogar online", variable=self.auto_festival,
+                       command=self._save_settings, bg=COLORS["panel"], fg=COLORS["text"],
+                       selectcolor=COLORS["panel_alt"], activebackground=COLORS["panel"],
+                       activeforeground=COLORS["text"], font=("Segoe UI",10)).pack(anchor="w")
+        tk.Label(card, text="Para voltar ao original, use Visual e música → Restaurar tudo.",
+                 bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI",9)).pack(anchor="w",pady=(2,11))
         tk.Label(card, text="Pasta do jogo", bg=COLORS["panel"], fg=COLORS["muted_2"], font=("Segoe UI", 8, "bold")).pack(anchor="w")
         row = tk.Frame(card, bg=COLORS["panel"])
         row.pack(fill="x", pady=(7, 0))
@@ -682,6 +689,7 @@ class BetterNarutoLauncher:
     def _save_settings(self):
         self.settings["install_path"] = self.install_path.get().strip()
         self.settings["embed_game"] = bool(self.embed_game.get())
+        self.settings["auto_festival"] = bool(self.auto_festival.get())
         try:
             self.settings_store.save(self.settings)
             return True
@@ -801,11 +809,22 @@ class BetterNarutoLauncher:
             self._log(f"Antes da abertura • BNO {__version__} • Cliente {self.client_version}")
         self._log("Início solicitado")
         self.embedding = bool(self.embed_game.get()) and os.name == "nt"
-        self.status_text.set("Iniciando o cliente…")
+        auto = self.auto_festival.get() and not reopen
+        self.status_text.set("Preparando o cache de Natal…" if auto else "Iniciando o cliente…")
         self._save_settings()
+        report = []
+
+        def start():
+            if auto:
+                report.append(automatic.before_play(path,studio.asset_root()))
+            if reopen:
+                return self.game_launcher.launch(path,reopen=True)
+            return self.game_launcher.launch(path)
 
         def launched(result, error):
             self.launching = False
+            for line in report:
+                self._log(line)
             if error or not result.process_id:
                 self.status_text.set("Confira o cliente")
                 self._log("Falha ao iniciar o cliente")
@@ -837,8 +856,7 @@ class BetterNarutoLauncher:
                 self.embedding = False
             self.poll_job = self.root.after(1400, self._watch_game)
 
-        self._background(lambda: self.game_launcher.launch(path, reopen=True) if reopen
-                         else self.game_launcher.launch(path), launched)
+        self._background(start, launched)
 
     def on_scan(self):
         if self.current_page != "installation":

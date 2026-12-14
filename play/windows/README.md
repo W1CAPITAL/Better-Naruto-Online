@@ -1,4 +1,4 @@
-# BNO Play 0.6.1 para Windows
+# BNO Play 0.6.2 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
 
@@ -22,7 +22,9 @@ Clique em **Usar prévia**, depois **Voltar → Aplicar ao cache**. A fila fica 
 
 ## Natal
 
-O editor detecta o pacote opcional privado em `Arte/Natal`. Com o cliente fechado, escolha **Natal** e **Aplicar ao cache**. Os cenários usam o prefixo `Natal ID ` em `Arte/Arenas`. Cada mapa usa JPEGs pelo nome do bloco em `Arte/Natal/Mapas/ID`. Os modelos em `Arte/Natal/Modelos` contêm somente PNGs e ações por pose. A opção de efeitos lê as mesmas ações e os mesmos IDs de quadro de cada efeito local, preservando as fases de aplicação e remoção. Barreiras de técnicas com JPEG próprio são incluídas em **Natal por cenário**. O editor mantém os tempos do cliente e as dimensões dos quadros. **Restaurar tudo** recupera os originais conhecidos.
+Se a pasta de arte privada `Arte/Natal` acompanha o programa, **Jogar online** aplica o tema antes da abertura do cliente. A opção vem marcada em Configurações. A primeira visita baixa os recursos ausentes. O launcher processa os arquivos novos na abertura seguinte. O log informa quantos itens foram preparados. Gravar um ajuste manual ou restaurar o cache desativa a aplicação automática para preservar a escolha.
+
+O tema usa os arquivos de `Mapas` por identificador de conteúdo. Para os demais, cruza os blocos com MapInfo e a grade do mesmo mapa e da mesma versão antes de recortar `Panoramas/<id>.jpg`. Um desenho de cenário pode diferir das áreas caminháveis. Nenhuma colisão é editada. Em `Atores`, os pacotes numerados contêm PNGs e a lista de poses. O cliente conserva as durações e camadas dos SWFs. Efeitos simultâneos e poses sem correspondência podem exibir o desenho anterior. `Retrato` fornece rostos individuais. As artes e as músicas são distribuídas separadamente do código.
 
 Na janela integrada, o botão **Natal** de tela cheia usa `Cenarios/Natal/Base.jpg` e `Luar.png` como referência e arte de alta resolução, respectivamente. A projeção depende da correspondência do fundo e da resolução da tela. A cor do personagem é preservada até que se escolha contraste adicional. As artes ficam fora do executável.
 
