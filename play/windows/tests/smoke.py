@@ -142,8 +142,8 @@ def exercise_replay():
         for line in helper.stdout:
             if line.startswith("LIMIT "):
                 limits.append(int(line.split()[1]))
-                if len(limits)<4:
-                    helper.stdin.write("bcu"[len(limits)-1])
+                if len(limits)<6:
+                    helper.stdin.write("debcu"[len(limits)-1])
                     helper.stdin.flush()
                 continue
             if not line.startswith("VIEW "):
@@ -152,14 +152,14 @@ def exercise_replay():
             state = (int(mode), int(rate))
             if not states or states[-1] != state:
                 states.append(state)
-            if state==(1,2) and len(limits)==4:
+            if state==(1,2) and len(limits)==6:
                 time.sleep(.45)
                 helper.stdin.write("3p")
                 helper.stdin.flush()
                 limits.append("sent")
         assert helper.wait(timeout=5) == 0, states
-        assert limits == [60,90,120,0,"sent"], limits
-        print("PASS • Windows FPS commands",limits[:4])
+        assert limits == [60,30,45,90,120,0,"sent"], limits
+        print("PASS • Windows FPS commands",limits[:6])
         assert states[-3:] == [(1, 2), (2, 3), (0, 3)], states
         print("PASS • Windows live capture, pause, IPC, 3x and automatic return", states)
 

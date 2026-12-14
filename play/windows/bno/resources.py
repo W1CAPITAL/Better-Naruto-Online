@@ -67,6 +67,8 @@ class Inventory:
     failures: int = 0
     failed_keys: set[str] = field(default_factory=set)
     discarded: int = 0
+    location: Path | None = field(default=None, repr=False)
+    fingerprints: dict[str,bytes] = field(default_factory=dict, repr=False)
 
     def read(self, path: Path) -> Inventory:
         if path.is_file() and path.suffix.lower() == '.json':
@@ -102,6 +104,10 @@ class Inventory:
                     self.found[key] = ('Recuperado' if key in self.failed_keys else 'Recebido', size)
             return self
 
+        from .cache_export import scan
+        if (path.is_dir() or path.suffix.lower()=='.zip') and scan(self,path):
+            return self
+        self.location=path
         def consume(rows):
             for name, size in rows:
                 key = reference_key(name, self.index)
