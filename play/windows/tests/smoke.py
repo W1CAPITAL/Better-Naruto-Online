@@ -75,28 +75,68 @@ with tempfile.TemporaryDirectory() as profile:
     root = tk.Tk()
     errors=[]
     root.report_callback_exception = lambda *args: errors.append(str(args[1]))
-    app = BetterNarutoLauncher(root)
+    from unittest.mock import patch
+    with patch.object(sys, "argv", ["BNO", "--offline"]), \
+         patch("launcher.discover_installation",side_effect=AssertionError("unneeded online discovery")), \
+         patch("socket.socket",side_effect=AssertionError("network call")):
+        app = BetterNarutoLauncher(root)
+        root.update()
+        assert app.current_page=="offline" and app.offline
     for name in PAGE_TITLES:
         app.show_page(name)
         root.update()
         assert app.content.winfo_ismapped(), name
-        if name == "training":
-            from types import SimpleNamespace
-            t = app.training
-            t.zone("campo")
-            t.jump(SimpleNamespace(x=0,y=t.canvas.winfo_height()-1))
-            assert t.player["x"] == 0 and t.player["y"] == 300
-            t.speed(2)
-            t.key(SimpleNamespace(keysym="Right"))
-            assert t.player["x"] == 2
-            t.level.set("83")
-            t.edit_level()
-            assert t.world.get(t.who)["level"] == 83
-            t.level.set("-20")
-            t.edit_level()
-            assert t.world.get(t.who)["level"] == 83
-            t.cancel()
-            t.paint()
+        if name == "offline":
+            from bno.campaign import Slots
+            o = app.offline
+            def settle(t=.1):
+                until = time.monotonic()+t
+                while o.job or o.resize_job or time.monotonic()<until:
+                    root.update()
+                    time.sleep(.01)
+                    assert time.monotonic()<until+8,errors
+            def click(x,y,button=1):
+                px,py=o.points(x,y)
+                o.canvas.event_generate(f"<Button-{button}>",x=px,y=py)
+                root.update()
+                settle()
+            settle()
+            assert o.page=="intro",errors
+            click(985,37)
+            click(897,32)
+            click(897,32)
+            assert o.game.speed==3 and not o.game.sound
+            click(240,515)
+            assert o.page=="fight"
+            click(170,596)
+            assert Slots(o.slots.path.parent).game.battle.turn==2
+            click(1152,112)
+            assert app.current_page=="dashboard"
+            app.show_page("offline")
+            root.update()
+            settle()
+            click(170,596)
+            click(1087,606)
+            assert o.page=="result" and o.game.coins==55
+            click(299,541)
+            assert o.page=="map" and o.stage==1
+            click(108,238,3)
+            assert o.game.coins==75
+            click(1050,668)
+            click(972,296)
+            assert o.game.gear[0]==1 and o.game.coins==15
+            click(1112,166)
+            click(1080,31)
+            click(579,290)
+            assert o.slots.slot==2 and o.game.cleared==0
+            o.select(1)
+            assert o.game.cleared==1
+            o.fullscreen()
+            settle()
+            o.fullscreen()
+            settle()
+            assert not o.zoom
+            print("PASS • offline intro, turn, pause, resume, loot, shop, slots and F11")
         if name == "resources":
             end=time.monotonic()+20
             while not app.inventory and time.monotonic() < end:

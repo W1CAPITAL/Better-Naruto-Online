@@ -185,6 +185,9 @@ def draw_icon(name: str) -> Image.Image:
 
 
 def main() -> None:
+    import shutil
+    for name in ("actors", "valley", "arenas"):
+        shutil.copyfile(ROOT / "art" / (name+".webp"), ASSETS / (name+".webp"))
     from terrain import generate
     generate(ASSETS)
     logo = make_logo()

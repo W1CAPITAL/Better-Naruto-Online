@@ -51,13 +51,13 @@ COLORS = {
 PAGE_TITLES = {
     "dashboard": "Painel principal",
     "game": "Naruto Online",
-    "training": "Treino local",
+    "offline": "Campanha offline",
     "resources": "Recursos",
     "events": "Agenda de eventos",
     "installation": "Instalação do jogo",
     "settings": "Configurações",
 }
-PERSISTENT_PAGES = {"game"}
+PERSISTENT_PAGES = {"game", "offline"}
 
 
 def resource_path(relative: str) -> Path:
@@ -112,21 +112,30 @@ class BetterNarutoLauncher:
         self.brand_image = None
         self.hero_image = None
 
+        direct = "--offline" in sys.argv
+        start_page = "offline" if direct else self.settings.get("last_page","dashboard")
+        self.online_pending = start_page in ("offline","training")
+        if not self.online_pending:
+            self._locate_client()
+
+        self._load_visual_assets()
+        self._build_shell()
+        self.full_requested = False
+        self.view = Presentation(self, COLORS, resource_path("assets/video/BnoDisplay.exe"))
+        self.offline = None
+        self.show_page(start_page)
+        if not self.online_pending:
+            self._refresh_install_status()
+        self.root.protocol("WM_DELETE_WINDOW", self.close)
+        self.root.after(15000, self._check_event_reminders)
+
+    def _locate_client(self):
         saved_path = self.install_path.get().strip()
         if not saved_path or not (Path(saved_path) / "Naruto Online.exe").is_file():
             found = discover_installation()
             if found:
                 self.install_path.set(str(found))
                 self._save_settings()
-
-        self._load_visual_assets()
-        self._build_shell()
-        self.full_requested = False
-        self.view = Presentation(self, COLORS, resource_path("assets/video/BnoDisplay.exe"))
-        self.show_page(self.settings.get("last_page", "dashboard"))
-        self._refresh_install_status()
-        self.root.protocol("WM_DELETE_WINDOW", self.close)
-        self.root.after(15000, self._check_event_reminders)
 
     def _load_visual_assets(self):
         brand = Image.open(resource_path("assets/brand_mark.png")).convert("RGBA")
@@ -164,7 +173,7 @@ class BetterNarutoLauncher:
         nav_items = [
             ("dashboard", "Painel", "dashboard"),
             ("game", "Jogo", "play"),
-            ("training", "Treino local", "map"),
+            ("offline", "Jogar offline", "map"),
             ("resources", "Recursos", "search"),
             ("events", "Eventos", "calendar"),
             ("installation", "Instalação", "folder"),
@@ -178,8 +187,8 @@ class BetterNarutoLauncher:
         spacer = tk.Frame(self.sidebar, bg=COLORS["sidebar"])
         spacer.pack(fill="both", expand=True)
         tk.Frame(self.sidebar, bg=COLORS["border"], height=1).pack(fill="x", padx=18, pady=(0, 14))
-        tk.Label(self.sidebar, text="BRASIL  /  PORTAL OFICIAL", bg=COLORS["sidebar"], fg=COLORS["cyan"], font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20)
-        tk.Label(self.sidebar, text="Faça login e escolha o servidor na janela do jogo.", bg=COLORS["sidebar"], fg=COLORS["muted_2"], font=("Segoe UI", 8), wraplength=190, justify="left").pack(anchor="w", padx=20, pady=(5, 12))
+        tk.Label(self.sidebar, text="BRASIL  /  BNO PLAY", bg=COLORS["sidebar"], fg=COLORS["cyan"], font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20)
+        tk.Label(self.sidebar, text="A campanha solo funciona sem internet e sem login.", bg=COLORS["sidebar"], fg=COLORS["muted_2"], font=("Segoe UI", 8), wraplength=190, justify="left").pack(anchor="w", padx=20, pady=(5, 12))
         tk.Label(self.sidebar, text=f"BUILD {__version__}", bg=COLORS["sidebar"], fg=COLORS["muted_2"], font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20, pady=(0, 20))
 
         self.main = tk.Frame(self.shell, bg=COLORS["background"])
@@ -258,10 +267,27 @@ class BetterNarutoLauncher:
             frame.pack_forget()
 
     def show_page(self, page: str):
+        if page == "training":
+            page = "offline"
         if page not in PAGE_TITLES:
             page = "dashboard"
         if page != "game":
             self.view.set_full(False)
+        if self.current_page == "offline" and page!="offline":
+            if self.offline:
+                self.offline.leave()
+            self.sidebar.pack(side="left",fill="y",before=self.main)
+            self.topbar.pack(fill="x",before=self.content_area)
+            self.footer.pack(fill="x")
+            self.content_area.configure(padx=30,pady=5)
+            if self.online_pending:
+                self.online_pending = False
+                self._locate_client()
+                self._refresh_install_status()
+        if page=="offline":
+            for panel in (self.sidebar,self.topbar,self.footer):
+                panel.pack_forget()
+            self.content_area.configure(padx=0,pady=0)
         self.current_page = page
         self.settings["last_page"] = "dashboard" if page == "game" else page
         self._save_settings()
@@ -283,7 +309,7 @@ class BetterNarutoLauncher:
             render = {
                 "dashboard": self._render_dashboard,
                 "game": self._render_game,
-                "training": self._render_training,
+                "offline": self._render_offline,
                 "resources": lambda: inventory_view.render(self, COLORS, resource_path("assets/catalog.tsv.gz")),
                 "events": self._render_events,
                 "installation": self._render_installation,
@@ -292,6 +318,8 @@ class BetterNarutoLauncher:
             render()
         self.content = self.page_frames[page]
         self.content.pack(fill="both", expand=True)
+        if page=="offline" and self.offline:
+            self.offline.enter()
 
     def _render_dashboard(self):
         compact = self.root.winfo_screenheight() < 865
@@ -300,19 +328,19 @@ class BetterNarutoLauncher:
         hero.pack(fill="x", pady=(0, 19))
         hero.create_image(0, 0, image=self.hero_image, anchor="nw")
         hero.create_text(44, 43, text="BETTER NARUTO ONLINE", anchor="w", fill=COLORS["gold"], font=("Segoe UI", 10, "bold"))
-        hero.create_text(44, 107, text="Naruto Online\nServidor brasileiro", anchor="w", fill=COLORS["text"], font=("Segoe UI", 25, "bold"))
-        hero.create_text(46, 211-offset, text="Use a instalação original do jogo para entrar na sua conta.", anchor="w", fill="#C2D0DD", font=("Segoe UI", 10))
-        toggle = tk.Checkbutton(hero, text="Jogar dentro do launcher", variable=self.embed_game,
+        hero.create_text(44, 107, text="Naruto Online\ne campanha solo", anchor="w", fill=COLORS["text"], font=("Segoe UI", 25, "bold"))
+        hero.create_text(46, 211-offset, text="Jogue a campanha offline ou entre no servidor brasileiro com seu cliente.", anchor="w", fill="#C2D0DD", font=("Segoe UI", 10))
+        toggle = tk.Checkbutton(hero, text="Jogar dentro do launcher (online)", variable=self.embed_game,
             command=self._save_settings, bg=COLORS["panel"], fg=COLORS["text"],
             activebackground=COLORS["panel"], activeforeground=COLORS["text"],
             selectcolor=COLORS["panel_alt"], bd=0, highlightthickness=0)
         hero.create_window(44, 248-offset, window=toggle, anchor="w")
-        video = self._button(hero, "VÍDEO E TELA", self.view.settings, "quiet")
-        hero.create_window(557, 294-offset, window=video, width=155, height=42)
-        play = self._button(hero, "INICIAR JOGO  ›", self.on_play, "primary")
-        hero.create_window(125, 294-offset, window=play, width=180, height=42)
-        locate = self._button(hero, "LOCALIZAR INSTALAÇÃO", self.on_browse, "quiet")
-        hero.create_window(347, 294-offset, window=locate, width=230, height=42)
+        direct = self._button(hero,"JOGAR OFFLINE   ›",lambda:self.show_page("offline"),"primary")
+        hero.create_window(139,294-offset,window=direct,width=190,height=42)
+        play = self._button(hero,"JOGAR ONLINE",self.on_play,"quiet")
+        hero.create_window(337,294-offset,window=play,width=179,height=42)
+        video = self._button(hero,"VÍDEO E TELA",self.view.settings,"quiet")
+        hero.create_window(517,294-offset,window=video,width=157,height=42)
 
         section = tk.Frame(self.content, bg=COLORS["background"])
         section.pack(fill="x")
@@ -338,14 +366,16 @@ class BetterNarutoLauncher:
         tk.Label(info, text="JANELA DO JOGO", bg=COLORS["background"], fg=COLORS["muted_2"], font=("Segoe UI", 8, "bold")).pack(anchor="w")
         tk.Label(info, text="No modo integrado, F11 alterna a tela cheia. Use F10 para ativar os filtros depois de entrar no jogo.", bg=COLORS["background"], fg=COLORS["muted"], font=("Segoe UI", 9), wraplength=930, justify="left").pack(anchor="w", pady=(5, 0))
 
-    def _render_training(self):
+    def _render_offline(self):
         import sqlite3
-        from bno.training import Training
+        from bno.training import OfflineGame
         try:
-            self.training = Training(self, COLORS, resource_path("assets"))
-        except (OSError, ValueError, sqlite3.Error):
-            tk.Label(self.content, text="Não foi possível abrir o perfil de treino local.",
-                     bg=COLORS["background"], fg=COLORS["gold"]).pack(anchor="w")
+            self.offline = OfflineGame(self, resource_path("assets"))
+        except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:
+            tk.Label(self.content, text=f"Não foi possível abrir a campanha. {error}",
+                     bg=COLORS["background"], fg=COLORS["gold"]).pack(pady=25)
+            self._button(self.content,"VOLTAR AO PAINEL",lambda:self.show_page("dashboard")).pack()
+            self.offline = None
 
     def _render_game(self):
         header = tk.Frame(self.content, bg=COLORS["background"])
@@ -609,7 +639,7 @@ class BetterNarutoLauncher:
         self.scan_generation += 1
         generation = self.scan_generation
         if not path:
-            self.status_text.set("Localize a instalação")
+            self.status_text.set("Offline disponível")
             return
         self.status_text.set("Verificando instalação…")
         def finished(report, error):
@@ -788,6 +818,8 @@ class BetterNarutoLauncher:
             return
         self.view.set_full(False)
         self.view.stop()
+        if self.offline:
+            self.offline.leave()
         self._save_settings()
         if self.embedder:
             self.embedder.detach()
@@ -795,7 +827,7 @@ class BetterNarutoLauncher:
 
 
 def main():
-    if not getattr(sys, "frozen", False) and not (Path(__file__).resolve().parent / "assets" / "hero_background.png").is_file():
+    if not getattr(sys, "frozen", False) and not resource_path("assets/actors.webp").is_file():
         subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "scripts" / "generate_assets.py")], check=True)
     if not getattr(sys, "frozen", False) and not resource_path("assets/catalog.tsv.gz").is_file():
         subprocess.run([sys.executable, str(resource_path("scripts/build_index.py"))], check=True)
