@@ -1,5 +1,5 @@
 // Optional presentation helper. Processes only the launcher's visible window,
-// in GPU memory. The transparent window never accepts clicks or activation.
+// in GPU memory. Only the live view passes mouse clicks to the host.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -44,7 +44,7 @@ struct Screen {
     com_ptr<ID3D11VertexShader> vertex;
     com_ptr<ID3D11PixelShader> picture, enlarge, sharpen, vectors, midpoint;
     Surface source, big, crisp, last, next, motion, output;
-    bool fsr, color, smooth;
+    bool fsr, color, smooth, remaster;
 
     static std::vector<char> shader(const char* name) {
         wchar_t path[32768]{};
@@ -67,7 +67,7 @@ struct Screen {
     }
 
     Screen(HWND window,unsigned w,unsigned h,int flags,bool test=false)
-        : fsr(flags&1),color(flags&2),smooth(flags&4) {
+        : fsr(flags&1),color(flags&2),smooth(flags&4),remaster(flags&16) {
         const D3D_FEATURE_LEVEL level = D3D_FEATURE_LEVEL_11_0;
         check_hresult(D3D11CreateDevice(nullptr,test?D3D_DRIVER_TYPE_WARP:D3D_DRIVER_TYPE_HARDWARE,
             nullptr,D3D11_CREATE_DEVICE_BGRA_SUPPORT,&level,1,D3D11_SDK_VERSION,
@@ -134,7 +134,7 @@ struct Screen {
 
     void draw(Surface& dst,Surface& src,com_ptr<ID3D11PixelShader> const& ps,bool grade=false,
               Surface* older=nullptr,Surface* flow=nullptr) {
-        const float sizes[8]={float(src.w),float(src.h),float(dst.w),float(dst.h),grade?1.f:0.f};
+        const float sizes[8]={float(src.w),float(src.h),float(dst.w),float(dst.h),grade?(remaster?2.f:1.f):0.f};
         context->UpdateSubresource(params.get(),0,nullptr,sizes,0,0);
         const D3D11_VIEWPORT vp={0,0,float(dst.w),float(dst.h),0,1};
         context->RSSetViewports(1,&vp);
@@ -184,6 +184,43 @@ struct Screen {
     }
 };
 
+#include "replay.h"
+
+bool testReplay(Screen& gpu) {
+    VideoHistory history;
+    Playback clock;
+    clock.command('p',0.);
+    // Overwrite older frames. Check color and order after wrap-around.
+    for (int i=0;i<150;i++) {
+        float c=i/200.f;
+        float gray[]={c,c,c,1};
+        gpu.context->ClearRenderTargetView(gpu.source.write.get(),gray);
+        history.append(gpu,i*.1);
+        if (history.frames.size()>VideoHistory::limit || history.show(gpu,clock,i*.1)) return false;
+    }
+    if (history.frames.size()<90 || history.frames.front().time<4.89) return false;
+    clock.command('p',15.);
+    if (!history.show(gpu,clock,15.) || clock.cursor < 5.) return false;
+    int first=gpu.sample(gpu.output,32,18);
+    clock.advance(16.);
+    if (!history.show(gpu,clock,16.) || std::abs(clock.cursor-7.)>.11 ||
+            gpu.sample(gpu.output,32,18) <= first) return false;
+    clock.command('3',16.);
+    clock.advance(17.);
+    if (std::abs(clock.cursor-10.)>.11) return false;
+    clock.command('p',17.);
+    clock.advance(18.);
+    if (clock.mode!=Playback::Reading || std::abs(clock.cursor-10.)>.11) return false;
+    clock.command('p',18.);
+    clock.advance(22.2);
+    if (clock.mode!=Playback::Live) return false;
+    clock.command('p',23.);
+    clock.command('l',24.);
+    history.clear();
+    printf("PASS replay: 150 frames, pause, 2x/3x, catch-up and live reset\n");
+    return history.frames.empty() && clock.mode==Playback::Live;
+}
+
 int offline() {
     Screen gpu(nullptr,64,36,15,true);
     auto frame=[&](float value) {
@@ -203,6 +240,11 @@ int offline() {
     frame(.9f);
     gpu.present(true);
     if (gpu.sample(gpu.output,32,18)<218) return 13;
+    if (!testReplay(gpu)) return 14;
+    gpu.remaster=true;
+    int neutral=frame(.50f);
+    if (neutral<120 || neutral>136) return 15;
+    printf("PASS remaster: RGB midgray %d\n",neutral);
     return 0;
 }
 
@@ -211,7 +253,23 @@ bool validHost(HWND hwnd, DWORD pid) {
     return IsWindow(hwnd) && GetWindowThreadProcessId(hwnd,&owner) && owner==pid;
 }
 
-int project(HWND host, DWORD pid, int flags, bool test) {
+// Read only the launcher's private command pipe. No access to the client's input.
+void pollCommands(Playback& replay,double now) {
+    HANDLE pipe=GetStdHandle(STD_INPUT_HANDLE);
+    DWORD bytes=0;
+    if (!pipe || pipe==INVALID_HANDLE_VALUE || !PeekNamedPipe(pipe,nullptr,0,nullptr,&bytes,nullptr) || !bytes) return;
+    char keys[32];
+    DWORD n=0;
+    if (ReadFile(pipe,keys,std::min<DWORD>(bytes,sizeof keys),&n,nullptr))
+        for (DWORD i=0;i<n;i++) replay.command(keys[i],now);
+}
+
+void passMouse(HWND layer,bool live) {
+    auto style=GetWindowLongPtrW(layer,GWL_EXSTYLE);
+    SetWindowLongPtrW(layer,GWL_EXSTYLE,live ? style | WS_EX_TRANSPARENT : style & ~LONG_PTR(WS_EX_TRANSPARENT));
+}
+
+int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int rate=2, bool pauseOnStart=false, bool exercise=false) {
     if (!validHost(host,pid) || !GraphicsCaptureSession::IsSupported()) return 2;
     auto factory=winrt::get_activation_factory<GraphicsCaptureItem,IGraphicsCaptureItemInterop>();
     GraphicsCaptureItem item{nullptr};
@@ -239,6 +297,13 @@ int project(HWND host, DWORD pid, int flags, bool test) {
     unsigned captured=0,shown=0,extra=0;
     bool visible=false, have=false, pending=false;
     int result=0;
+    Playback replay;
+    replay.rate=rate==3 ? 3 : 2;
+    VideoHistory history;
+    auto origin=tick, signal=tick;
+    int lastMode=-1, lastRate=0;
+    bool freshLive=false;
+    bool sawPause=false, sawResume=false;
     timeBeginPeriod(1);
     while (validHost(host,pid) && IsWindow(layer)) {
         MSG msg{};
@@ -249,16 +314,58 @@ int project(HWND host, DWORD pid, int flags, bool test) {
         const auto now=Clock::now();
         if (now<tick) { std::this_thread::sleep_until(tick); continue; }
         tick=(now-tick>period?now:tick)+period;
-        RECT rect{};
-        if (!GetWindowRect(host,&rect) || !EqualRect(&r,&rect)) { result=3; break; }
-        if (!test && (GetAncestor(GetForegroundWindow(),GA_ROOT)!=host || IsIconic(host) ||
-                      !IsWindowVisible(host))) {
+        double seconds=std::chrono::duration<double>(now-origin).count();
+        const auto before=replay.mode;
+        replay.advance(seconds);
+        if (!test || exercise) pollCommands(replay,seconds);
+        auto active=GetAncestor(GetForegroundWindow(),GA_ROOT);
+        const bool toolbar=bar && active==bar && validHost(bar,pid);
+        if (!test && ((active!=host && !toolbar) || IsIconic(host) || !IsWindowVisible(host))) {
+            replay.command('l',seconds);
+            history.clear();
+            passMouse(layer,true);
+            lastMode=-1;
+            if (!flags) break;
+            pauseOnStart=false;
             if (visible) ShowWindow(layer,SW_HIDE);
             visible=have=pending=false;
             previous=stats=now;
             captured=shown=extra=0;
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
             continue;
+        }
+        RECT rect{};
+        if (!GetWindowRect(host,&rect) || !EqualRect(&r,&rect)) { result=3; break; }
+        if (!have && replay.mode!=Playback::Live) {
+            pauseOnStart=true;
+            replay.command('l',seconds);
+        }
+        if (before==Playback::Live && replay.mode!=Playback::Live && have) {
+            history.append(gpu,seconds);
+            passMouse(layer,false);
+            pending=false;
+        }
+        freshLive=before!=Playback::Live && replay.mode==Playback::Live;
+        if (freshLive) {
+            history.clear();
+            passMouse(layer,true);
+            // Immediately uncover the actual game, never allow clicks on old pixels.
+            ShowWindow(layer,SW_HIDE);
+            visible=have=pending=false;
+            previous=now;
+        }
+        if (lastMode!=replay.mode || lastRate!=replay.rate ||
+                (replay.mode!=Playback::Live && now-signal>std::chrono::milliseconds(200))) {
+            printf("VIEW %d %d %.1f\n",int(replay.mode),replay.rate,
+                   std::min(VideoHistory::horizon,std::max(0.,seconds-replay.cursor)));
+            fflush(stdout);
+            signal=now; lastMode=replay.mode; lastRate=replay.rate;
+        }
+        if (exercise) {
+            if (seconds>12) { result=16; break; }
+            if (replay.mode==Playback::Reading) sawPause=true;
+            if (sawPause && replay.mode==Playback::CatchingUp && replay.rate==3) sawResume=true;
+            if (sawResume && replay.mode==Playback::Live) break;
         }
         bool middle=false;
         bool draw=pending;
@@ -278,13 +385,23 @@ int project(HWND host, DWORD pid, int flags, bool test) {
                 check_hresult(access->GetInterface(__uuidof(ID3D11Texture2D),texture.put_void()));
                 gpu.context->CopyResource(gpu.source.data.get(),texture.get());
                 frame.Close();
-                gpu.process();
-                ++captured;
-                middle=gpu.smooth && have && now-previous<std::chrono::milliseconds(125);
-                previous=now;
-                pending=middle;
-                have=draw=true;
+                if (replay.mode!=Playback::Live) {
+                    history.append(gpu,seconds);
+                } else {
+                    gpu.process();
+                    ++captured;
+                    middle=gpu.smooth && have && now-previous<std::chrono::milliseconds(125);
+                    previous=now;
+                    pending=middle;
+                    have=draw=true;
+                }
             }
+        }
+        if (replay.mode!=Playback::Live) {
+            history.show(gpu,replay,seconds);
+            stats=previous=now;
+            shown=captured=extra=0;
+            continue;
         }
         if (draw) {
             gpu.present(middle);
@@ -295,7 +412,14 @@ int project(HWND host, DWORD pid, int flags, bool test) {
                                   SWP_SHOWWINDOW|SWP_NOACTIVATE)) { result=4; break; }
                 visible=true;
             }
-            if (test) break;
+            if (test && !exercise) break;
+            if (pauseOnStart) {
+                pauseOnStart=false;
+                replay.command('p',seconds);
+                history.append(gpu,seconds);
+                passMouse(layer,false);
+                pending=false;
+            }
         }
         if (now-previous>std::chrono::seconds(have?2:5)) {
             if (!have) { result=5; break; }
@@ -325,16 +449,19 @@ int wmain(int argc, wchar_t** argv) {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
         if (argc==2 && !wcscmp(argv[1],L"--test")) return offline();
-        if (argc==2 && !wcscmp(argv[1],L"--window-test")) {
+        const bool exercise=argc==2 && !wcscmp(argv[1],L"--playback-test");
+        if (exercise || (argc==2 && !wcscmp(argv[1],L"--window-test"))) {
             HWND host=CreateWindowExW(0,L"STATIC",L"Test",WS_POPUP|WS_VISIBLE,0,0,320,240,
                                       nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
-            int result=project(host,GetCurrentProcessId(),7,true);
+            int result=project(host,GetCurrentProcessId(),exercise ? 27 : 7,true,nullptr,2,exercise,exercise);
             DestroyWindow(host);
             return result;
         }
-        if (argc!=4) return 1;
+        if (argc!=7) return 1;
         return project(reinterpret_cast<HWND>(_wcstoui64(argv[1],nullptr,10)),
-                       wcstoul(argv[2],nullptr,10),_wtoi(argv[3]),false);
+                       wcstoul(argv[2],nullptr,10),_wtoi(argv[3]),false,
+                       reinterpret_cast<HWND>(_wcstoui64(argv[4],nullptr,10)),
+                       _wtoi(argv[5]),_wtoi(argv[6])!=0);
     } catch (const winrt::hresult_error& e) {
         fwprintf(stderr,L"HRESULT %08x %ls\n",static_cast<unsigned>(e.code().value),e.message().c_str());
         return 6;

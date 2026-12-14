@@ -1,6 +1,45 @@
-# BNO Play 0.5.0 para Windows
+# BNO Play 0.5.1 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
+
+## Jogar online
+
+Use Windows 10 ou 11 x64 com o cliente oficial. A versão pública contém o launcher da W1. Coloque o EXE ao lado da pasta `Naruto Online` ou indique a pasta que contém `Naruto Online.exe` em **Instalação → Procurar**. Se houver uma instalação salva disponível, ela terá preferência.
+
+Para abrir diretamente o cliente configurado, execute `BetterNarutoOnline.exe --online`.
+
+Selecione **Jogar dentro do launcher** e clique em **Jogar online**. Esse modo começa em tela cheia em perfis novos. O launcher conserva a preferência de janela separada de versões anteriores. Faça login e escolha seu servidor pelo cliente. Se o cliente já estiver aberto, use **Jogo online → Tela cheia** para pedir a integração da janela da mesma instalação.
+
+## Tela cheia e imagem
+
+| Controle | Efeito |
+|---|---|
+| F11 | Alterna entre o painel e a tela cheia sem fechar o cliente. |
+| Centro da borda superior | Mostra a barra com os atalhos e as medidas do filtro. |
+| F6 em tela cheia | Liga ou desliga o Remaster 4K. Use após o login. |
+| F7 em tela cheia | Pausa a imagem para ler ou inicia a retomada. O jogo e o áudio continuam. |
+| F8 em tela cheia | Alterna a velocidade da retomada entre 2× e 3× e salva a preferência. |
+| F9 em tela cheia | Descarta o trecho pendente e volta imediatamente ao vivo. |
+| F10 em tela cheia | Liga ou desliga o processamento de vídeo. Ative após o login. |
+| Painel → Vídeo e leitura | Escolhe os filtros e a abertura automática em tela cheia. |
+| Jogo online → Vídeo | Permite aplicar os filtros na sessão atual. |
+
+O launcher remove o menu, a barra superior, as margens e o rodapé ao entrar em tela cheia. O site do jogo ainda controla sua própria barra superior, o tamanho da cena e a rolagem. Se o cliente não aceitar a integração, use a janela separada.
+
+### Filtros experimentais
+
+O auxiliar requer Windows 10 versão 2004 ou posterior, captura de janela disponível e GPU com Direct3D 11 nível 11.0. F6, F7 e F10 usam a captura da janela integrada do BNO. As imagens ficam na memória do dispositivo, sem gravação em disco ou envio a servidores. A projeção conserva as coordenadas do mouse. O Windows pode sinalizar a captura com uma borda. Quando o BNO perde o foco, a camada de saída fica oculta.
+
+Durante a pausa, a imagem permanece na resolução da janela. O vídeo para a retomada usa até 120 amostras de até 640 × 360 pixels em memória gráfica. Após 10 segundos, os quadros mais antigos podem ser descartados. A camada de vídeo bloqueia cliques sobre a imagem atrasada. O teclado continua ativo. Ao trocar de aplicativo, voltar ao vivo ou sair da tela cheia, o auxiliar descarta o histórico. A retomada termina quando a imagem alcança o presente.
+
+- **Remaster 4K** combina a ampliação proporcional com nitidez, cor e um filtro que limita halos nos contornos. Respeita a opção de gerar quadros intermediários.
+- **Nitidez** aplica o RCAS da AMD na resolução da tela.
+- **Até 4K** usa FSR 1 EASU e RCAS numa superfície proporcional de até 3840 × 2160. Se o monitor for menor, o resultado volta ao tamanho físico da janela. Em resolução nativa igual ou maior, aplica somente a nitidez. Essa opção vem desligada e pode elevar o consumo de GPU.
+- **Quadros intermediários** alterna uma imagem estimada e uma capturada. O filtro procura deslocamentos locais entre pares de amostras. A meta de apresentação é de 60 FPS, a partir de até 30 amostras/s. Interpolação pode introduzir atraso e artefatos. Desmarque essa opção se a origem já for fluida.
+- **Cor** ajusta a saturação e o contraste da imagem final.
+- A barra indica apresentações por segundo, amostras capturadas, quadros estimados e resolução interna. Esses números não medem os FPS do motor. A taxa observada depende do hardware e da cena.
+
+Se aparecer uma tela preta, atraso ou um menu desalinhado, use F10 para voltar à imagem original. F11 também encerra o filtro. O assistente usa [Windows Graphics Capture](https://learn.microsoft.com/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow) e os [shaders FP32 da AMD](THIRD_PARTY_NOTICES.md). O processamento visual não muda o relógio da partida, os arquivos do jogo ou as texturas online. Não há integração com DLSS ou Lossless Scaling.
 
 ## Jogar offline
 
@@ -25,38 +64,9 @@ No Windows 10 ou 11 x64, abra **BetterNarutoOnline.exe → Jogar offline → Ini
 
 **Como continuar.** O jogo grava cada turno, compra e recompensa em `%APPDATA%\BetterNarutoOnline\lanternas.sqlite3`. Use **Pausar e sair** ou feche a janela. Ao abrir a campanha de novo, a luta continua do último turno salvo. **Recuar ao mapa** encerra a luta atual. O banco do antigo treino permanece intacto. Os dados de teste não são importados para a história.
 
-## Jogar online
-
-Use Windows 10 ou 11 x64 com o cliente oficial. A versão pública contém o launcher da W1. Coloque o EXE ao lado da pasta `Naruto Online` ou indique a pasta que contém `Naruto Online.exe` em **Instalação → Procurar**. Se houver uma instalação salva disponível, ela terá preferência.
-
-Selecione **Jogar dentro do launcher** e clique em **Jogar online**. Esse modo começa em tela cheia em perfis novos. O launcher conserva a preferência de janela separada de versões anteriores. Faça login e escolha seu servidor pelo cliente. Se o cliente já estiver aberto, use **Jogo → Tela cheia** para pedir a integração da janela da mesma instalação.
-
-## Tela cheia e imagem
-
-| Controle | Efeito |
-|---|---|
-| F11 | Alterna entre o painel e a tela cheia sem fechar o cliente. |
-| Centro da borda superior | Mostra a barra com os atalhos e as medidas do filtro. |
-| F10 em tela cheia | Liga ou desliga o processamento de vídeo. Ative após o login. |
-| Painel → Vídeo e tela | Escolhe os filtros e a abertura automática em tela cheia. |
-| Jogo → Vídeo | Permite aplicar os filtros na sessão atual. |
-
-O launcher remove o menu, a barra superior, as margens e o rodapé ao entrar em tela cheia. O site do jogo ainda controla sua própria barra superior, o tamanho da cena e a rolagem. Se o cliente não aceitar a integração, use a janela separada.
-
-### Filtros experimentais
-
-O auxiliar requer Windows 10 versão 2004 ou posterior, captura de janela disponível e GPU com Direct3D 11 nível 11.0. O F10 inicia a captura apenas da janela do BNO. As imagens ficam na memória do dispositivo, sem gravação em disco ou envio a servidores. A projeção conserva as coordenadas do mouse. O Windows pode sinalizar a captura com uma borda. Quando o BNO perde o foco, a camada de saída fica oculta.
-
-- **Nitidez** aplica o RCAS da AMD na resolução da tela.
-- **Até 4K** usa FSR 1 EASU e RCAS numa superfície proporcional de até 3840 × 2160. Se o monitor for menor, o resultado volta ao tamanho físico da janela. Em resolução nativa igual ou maior, aplica somente a nitidez. Essa opção vem desligada e pode elevar o consumo de GPU.
-- **Quadros intermediários** alterna uma imagem estimada e uma capturada. O filtro procura deslocamentos locais entre pares de amostras. A meta de apresentação é de 60 FPS, a partir de até 30 amostras/s. Interpolação pode introduzir atraso e artefatos. Desmarque essa opção se a origem já for fluida.
-- **Cor** ajusta a saturação e o contraste da imagem final.
-- A barra indica apresentações por segundo, amostras capturadas, quadros estimados e resolução interna. Esses números não medem os FPS do motor. A taxa observada depende do hardware e da cena.
-
-Se aparecer uma tela preta, atraso ou um menu desalinhado, use F10 para voltar à imagem original. F11 também encerra o filtro. O assistente usa [Windows Graphics Capture](https://learn.microsoft.com/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow) e os [shaders FP32 da AMD](THIRD_PARTY_NOTICES.md). O processamento visual não muda o relógio da partida, os arquivos do jogo ou as texturas online. Não há integração com DLSS ou Lossless Scaling.
-
 ## Diagnóstico
 
+- **Instalação** separa as versões do BNO, do arquivo `Naruto Online.exe` e do CEF. A versão do arquivo pode diferir da versão dos recursos carregados. O BNO confere o arquivo ao iniciar, 30 segundos depois e ao detectar a reinicialização do cliente.
 - **Instalação** verifica a presença e o tamanho não nulo de 16 componentes, incluindo o processo auxiliar do navegador e o plugin Flash. A verificação não autentica os binários.
 - **Jogo** exibe a linha do tempo da sessão. Use **Copiar logs** ou **Salvar TXT** mesmo depois que o cliente fechar. A lista conserva os últimos 120 eventos enquanto o BNO está aberto. O código de saída depende do processo observado.
 - A linha do tempo acompanha a janela e o processo no Windows. Login, seleção do servidor, renderização do mapa e resultado da batalha pertencem ao cliente oficial.
@@ -89,4 +99,4 @@ python -m unittest discover -s tests -v
 python tests/smoke.py
 ```
 
-O teste gráfico percorre sete telas, alterna a tela cheia em uma janela Win32 de teste e confere a abertura offline, uma batalha, a pausa, a loja e a troca de perfis. O build valida o FSR e a interpolação no Direct3D WARP com imagens sintéticas. Ele não abre o cliente do jogo. A validação da primeira missão do modo online em conta real permanece pendente. O teste separado da campanha solo bloqueia a criação de conexões e reabre o banco de dados a cada turno até a primeira vitória na torre.
+O teste gráfico percorre sete telas, alterna a tela cheia em uma janela Win32 de teste e confere a abertura offline, uma batalha, a pausa, a loja e a troca de perfis. O teste de vídeo confere a pausa, a retomada em 3× e o retorno automático ao vivo por meio do canal de comandos do auxiliar. O build valida o FSR e a interpolação no Direct3D WARP com imagens sintéticas. Ele não abre o cliente do jogo. A validação da primeira missão do modo online em conta real permanece pendente. O teste separado da campanha solo bloqueia a criação de conexões e reabre o banco de dados a cada turno até a primeira vitória na torre.

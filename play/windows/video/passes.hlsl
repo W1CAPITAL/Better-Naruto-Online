@@ -56,7 +56,26 @@ float luma(float3 rgb) { return dot(rgb,float3(0.2126,0.7152,0.0722)); }
 
 float4 picture(Screen s) : SV_Target {
     float3 rgb = current.SampleLevel(edge,s.uv,0).rgb;
-    if (grade > 0.5) {
+    if (grade > 1.5) {
+        // Output-space details for the online window. Suppress halos on text
+        // and thin ink contours by bounding the result to neighboring colors.
+        float2 dx = float2(1.0 / dest.x,0);
+        float2 dy = float2(0,1.0 / dest.y);
+        float3 a = current.SampleLevel(edge,s.uv-dx,0).rgb;
+        float3 b = current.SampleLevel(edge,s.uv+dx,0).rgb;
+        float3 c = current.SampleLevel(edge,s.uv-dy,0).rgb;
+        float3 d = current.SampleLevel(edge,s.uv+dy,0).rgb;
+        float3 low = min(rgb,min(min(a,b),min(c,d)));
+        float3 high = max(rgb,max(max(a,b),max(c,d)));
+        float rangeY = luma(high-low);
+        float strength = smoothstep(0.025,0.10,rangeY)*(1-smoothstep(0.20,0.5,rangeY));
+        float detail = luma(rgb-(a+b+c+d)*0.25);
+        rgb = clamp(rgb + strength * detail * 0.46,low,high);
+        float y = luma(rgb);
+        float saturation = max(rgb.r,max(rgb.g,rgb.b))-min(rgb.r,min(rgb.g,rgb.b));
+        rgb = lerp(y.xxx,rgb,1.0 + 0.22*(1.0-saturation));
+        rgb += (smoothstep(0,1,y)-y)*0.12;
+    } else if (grade > 0.5) {
         // Preserve the luminance of neutral UI elements.
         float y = luma(rgb);
         rgb = lerp(y.xxx,rgb,1.19);

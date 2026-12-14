@@ -63,6 +63,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "video_color": False,
     "video_smooth": True,
     "video_4k": False,
+    "video_remaster": False,
+    "catchup_3x": False,
 }
 
 ALLOWED_SETTINGS = frozenset(DEFAULT_SETTINGS)
@@ -121,10 +123,45 @@ class InstallationReport:
     cef_version: str
     dotnet_target: str
     executable_sha256: str
+    client_version: str = "Não informada"
 
     @property
     def file_count(self) -> int:
         return len(self.existing_required)
+
+
+def client_file_version(path):
+    """Read only fixed version metadata. Do not run or load the game."""
+    import struct
+    marker = "VS_VERSION_INFO\0".encode("utf-16-le")
+    # The key in a VS_VERSIONINFO resource follows a six-byte header.
+    # Scan in chunks and allow records that straddle a chunk boundary.
+    try:
+        with Path(path).open("rb") as source:
+            overlap = b""
+            for _ in range(512):
+                chunk = source.read(131072)
+                if not chunk:
+                    break
+                window = overlap + chunk
+                start = 0
+                while True:
+                    i = window.find(marker,start)
+                    if i < 0:
+                        break
+                    start = i + len(marker)
+                    if i<6 or len(window)<start+54:
+                        continue
+                    length, size, kind = struct.unpack_from("<HHH",window,i-6)
+                    if length<92 or size!=52 or kind:
+                        continue
+                    signature, version, ms, ls = struct.unpack_from("<4I",window,start+2)
+                    if signature==0xFEEF04BD and version==0x10000:
+                        return f"{ms>>16}.{ms&65535}.{ls>>16}.{ls&65535}"
+                overlap = window[-100:]
+    except OSError:
+        pass
+    return "Não informada"
 
 
 class InstallationScanner:
@@ -167,6 +204,7 @@ class InstallationScanner:
             cef_version=cef_version,
             dotnet_target=dotnet_target,
             executable_sha256=exe_hash,
+            client_version=client_file_version(root / GAME_EXE),
         )
 
     @staticmethod
@@ -419,6 +457,7 @@ def build_diagnostic_report(report: InstallationReport) -> str:
         "Pasta da instalação omitida por privacidade.",
         f"Arquivos obrigatorios encontrados: {report.file_count}/{len(REQUIRED_FILES)}",
         f"Tamanho dos arquivos verificados: {report.total_bytes / (1024 * 1024):.2f} MiB",
+        f"Versão do arquivo {GAME_EXE} • {report.client_version}",
         f"CEF {report.cef_version}",
         f".NET {report.dotnet_target}",
         f"SHA-256 do executavel: {report.executable_sha256 or 'Nao calculado'}",

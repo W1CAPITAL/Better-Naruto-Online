@@ -1,7 +1,7 @@
 {
   "windows": {
-    "version": "0.5.0",
-    "sha256": "ec008c207fcc338c7010483784c9fcb9f6854f68e32564ac6e7bd1d9b11a3bbe"
+    "version": "0.5.1",
+    "sha256": "4c8dd522c35998bc234d55d2268d59a19769c3cb2667c68cf4e2ebcd0d53f3c8"
   },
   "android": {
     "version": "1.3.23",

@@ -9,6 +9,7 @@ import tkinter as tk
 from .windows import GameKeys
 
 OPTIONS = (
+    ("video_remaster", "Remaster online 4K   ·   nitidez, contornos e cor"),
     ("video_detail", "Nitidez adaptativa   ·   AMD RCAS"),
     ("video_4k", "Ampliar internamente até 4K   ·   FSR 1"),
     ("video_smooth", "Gerar quadros intermediários   ·   meta de 60 FPS"),
@@ -17,6 +18,8 @@ OPTIONS = (
 
 
 def flags(options):
+    if options.get("video_remaster", False):
+        return 27 | (int(options["video_smooth"]) << 2)
     return (int(options["video_detail"] or options["video_4k"]) |
             (int(options["video_color"]) << 1) | (int(options["video_smooth"]) << 2) |
             (int(options["video_4k"]) << 3))
@@ -27,6 +30,14 @@ def measure(stream, proc):
     with stream:
         for line in stream:
             try:
+                if line.startswith(b"VIEW "):
+                    _, mode, rate, delay = line.split()
+                    state = int(mode), int(rate), float(delay)
+                    if state[0] in (0,1,2) and state[1] in (2,3) and 0 <= state[2] <= 10:
+                        proc.view_state = state
+                        if state[0]:
+                            proc.was_delayed = True
+                    continue
                 frames, extra, total, w, h = map(float, line.split())
                 proc.metrics = (f"Saída {total:.0f} FPS   •   {frames:.0f} capturados + {extra:.0f} gerados/s"
                                 f"   •   filtro {w:.0f} × {h:.0f}")
@@ -41,7 +52,10 @@ class Presentation:
         self.full = False
         self.bar = self.proc = self.dialog = None
         self.hint_until = 0.
-        self.metrics = tk.StringVar(value="Imagem original")
+        self.rate = 3 if app.settings.get("catchup_3x",False) else 2
+        self.metrics = tk.StringVar(value="Ao vivo   •   Imagem original")
+        self.pause_label = tk.StringVar(value="F7  Pausar imagem")
+        self.speed_label = tk.StringVar(value=f"F8  Retomar {self.rate}×")
         self.root.after(65, self.poll)
         if os.name != "nt":
             self.root.bind("<F11>", lambda e: self.toggle())
@@ -54,21 +68,23 @@ class Presentation:
         d = self.dialog = tk.Toplevel(self.root)
         d.withdraw()
         d.transient(self.root)
-        d.title("Vídeo do jogo")
+        d.title("Jogo online • Imagem e leitura")
         d.configure(bg=c["panel"], padx=23, pady=20)
         d.resizable(False, False)
         def label(s, size=10, color="muted", pad=6):
             tk.Label(d, text=s, font=("Segoe UI",size,"bold" if size > 10 else "normal"),
                      fg=c[color], bg=c["panel"], wraplength=490, justify="left").pack(anchor="w", pady=(0,pad))
-        label("Tela cheia e vídeo", 16, "text")
-        label("Use F11 no cliente integrado. Depois do login, F10 liga ou desliga os filtros sem reiniciar o jogo.", pad=12)
+        label("Imagem do jogo online", 16, "text")
+        label("No modo integrado, use F11 para tela cheia. Após o login, F6 liga o Remaster 4K e F10 alterna o perfil selecionado aqui.", pad=12)
         opts = {}
         for key, name in (("auto_fullscreen", "Abrir em tela cheia ao integrar o cliente"),) + OPTIONS:
             opts[key] = tk.BooleanVar(value=self.app.settings[key])
             tk.Checkbutton(d, text=name, variable=opts[key], anchor="w", fg=c["text"], bg=c["panel"],
                            activebackground=c["panel"], activeforeground=c["gold"], selectcolor=c["background"],
                            font=("Segoe UI",10,"bold"), highlightthickness=0, bd=0).pack(fill="x", pady=(0,9))
-        label("O filtro usa somente a janela do BNO em memória. O modo 4K aumenta o uso da GPU e mantém a resolução do monitor. A interpolação usa até 30 amostras/s e pode gerar rastros ou atraso.", 9, pad=14)
+        label("O Remaster combina 4K interno, nitidez e cor. Usa mais GPU e mantém a resolução do monitor. A interpolação pode causar atraso.", 9, pad=10)
+        label("Leitura de diálogos", 12, "gold")
+        label("F7 pausa ou retoma a imagem. F8 alterna a retomada entre 2× e 3×. F9 volta ao vivo. O jogo e o áudio continuam. Os últimos 10 s da pausa ficam em memória, sem gravação em disco.", 9, pad=12)
         row = tk.Frame(d, bg=c["panel"])
         row.pack(fill="x")
 
@@ -124,7 +140,7 @@ class Presentation:
             a.content_area.configure(padx=0,pady=0)
             a.game_host.configure(highlightthickness=0)
             root.attributes("-fullscreen",True)
-            self.hint_until = time.monotonic() + 3.2
+            self.hint_until = time.monotonic() + 5.0
         else:
             self.full = False
             self.stop()
@@ -162,9 +178,20 @@ class Presentation:
             b.attributes("-topmost",True)
             b.configure(bg=self.c["panel"],padx=5,pady=5)
             tk.Label(b,textvariable=self.metrics,fg=self.c["cyan"],bg=self.c["panel"],
-                     font=("Segoe UI",9,"bold")).pack(side="left",padx=10)
-            self.app._button(b,"F10  •  FILTROS",self.toggle_effects,"quiet").pack(side="left",padx=(0,5))
-            self.app._button(b,"F11  •  SAIR",self.toggle,"primary").pack(side="left")
+                     font=("Segoe UI",-14,"bold")).pack(padx=9,pady=(2,5))
+            row=tk.Frame(b,bg=self.c["panel"])
+            row.pack()
+            for title,command,kind in (("F6  Remaster 4K",self.remaster,"quiet"),
+                                      (self.pause_label,self.pause_video,"primary"),
+                                      (self.speed_label,self.change_rate,"quiet"),
+                                      ("F9  Ao vivo",self.live,"quiet"),
+                                      ("F10  Filtros",self.toggle_effects,"quiet"),
+                                      ("F11  Sair",self.toggle,"quiet")):
+                button=self.app._button(row,"" if isinstance(title,tk.Variable) else title,command,kind)
+                if isinstance(title,tk.Variable):
+                    button.configure(textvariable=title)
+                button.configure(font=("Segoe UI",-14,"bold"),padx=10,pady=7)
+                button.pack(side="left",padx=2)
         self.bar.update_idletasks()
         left = self.root.winfo_rootx() + (self.root.winfo_width()-self.bar.winfo_reqwidth())//2
         position = f"+{left}+{self.root.winfo_rooty()}"
@@ -183,24 +210,41 @@ class Presentation:
             active, keys = self.keys.poll(self.root, self.bar)
             if active and 0x7A in keys:
                 self.toggle()
-            if self.full and active and 0x79 in keys:
-                self.toggle_effects()
             if not self.full:
                 return
+            if active:
+                for vk,command in ((0x78,self.live),(0x79,self.toggle_effects),(0x76,self.pause_video),
+                                   (0x77,self.change_rate),(0x75,self.remaster)):
+                    if vk in keys:
+                        command()
+                        break
+            delayed = False
             if self.proc:
                 result = self.proc.poll()
                 if result is not None:
-                    self.proc = None
-                    self.fail(result)
-                elif self.proc.metrics:
-                    self.metrics.set(self.proc.metrics)
+                    self.stop()
+                    if result:
+                        self.fail(result)
+                else:
+                    mode,rate,lag = self.proc.view_state
+                    delayed = mode!=0
+                    if delayed:
+                        state="Imagem pausada" if mode==1 else f"Retomando {rate}×"
+                        self.metrics.set(f"{state}   •   {lag:.1f} s de vídeo   •   Jogo e som continuam ao vivo")
+                    elif self.proc.only_reading and self.proc.was_delayed:
+                        self.stop()
+                    elif self.proc.metrics:
+                        self.metrics.set(self.proc.title+"   •   "+self.proc.metrics)
+            label="F7  Retomar" if self.proc and self.proc.view_state[0]==1 else "F7  Pausar imagem"
+            if label!=self.pause_label.get():
+                self.pause_label.set(label)
             x, y = self.root.winfo_pointerxy()
             on_edge = (0 <= y-self.root.winfo_rooty() < 6 and
                        abs(x-self.root.winfo_rootx()-self.root.winfo_width()/2) < 160)
             over_bar = (self.bar and self.bar.winfo_ismapped() and
                         0 <= y-self.bar.winfo_rooty() < self.bar.winfo_height() and
                         0 <= x-self.bar.winfo_rootx() < self.bar.winfo_width())
-            self._bar(active and (time.monotonic() < self.hint_until or on_edge or over_bar))
+            self._bar(active and (delayed or time.monotonic() < self.hint_until or on_edge or over_bar))
         finally:
             delay = 36 if self.app.game_window_hwnd and self.app.current_page == "game" else 180
             self.root.after(delay, self.poll)
@@ -211,29 +255,75 @@ class Presentation:
         self.app._log(msg)
         self.hint_until = time.monotonic() + 4
 
-    def start(self):
+    def start(self, mode=None, reading=False):
         if not self.full or self.proc or not self.app.game_window_hwnd:
             return
         self.hint_until = time.monotonic() + 3.5
-        mode = flags(self.app.settings)
-        if not mode:
-            self.metrics.set("Selecione filtros em Vídeo")
+        if mode is None:
+            mode = flags(self.app.settings)
+        if not mode and not reading:
+            self.metrics.set("Selecione filtros em Vídeo ou pressione F6")
             return
         if os.name != "nt" or not self.binary.is_file():
             self.fail("EXE")
             return
-        self.metrics.set("Iniciando filtros…")
+        self.metrics.set("Abrindo imagem do jogo online…")
+        self._bar(True)
+        self.root.update_idletasks()
+        args=[str(self.binary),str(self.keys.owner(self.root)),str(os.getpid()),str(mode),
+              str(self.keys.owner(self.bar)),str(self.rate),str(int(reading))]
         try:
-            proc = subprocess.Popen([str(self.binary),str(self.keys.owner(self.root)),str(os.getpid()),str(mode)],
-                                    cwd=self.binary.parent, creationflags=subprocess.CREATE_NO_WINDOW,
-                                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            proc = subprocess.Popen(args, cwd=self.binary.parent, creationflags=subprocess.CREATE_NO_WINDOW,
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         except OSError:
             self.fail("Windows")
             return
-        self.proc = proc
         proc.metrics = None
+        proc.view_state = (0,self.rate,0.)
+        proc.was_delayed = False
+        proc.mode = mode
+        proc.only_reading = reading
+        proc.title = "Remaster 4K" if mode & 16 else ("Leitura" if reading else "Vídeo")
+        self.proc = proc
         threading.Thread(target=measure,args=(proc.stdout,proc),daemon=True).start()
-        self.app._log("Filtros solicitados • " + ", ".join(v for k,v in OPTIONS if self.app.settings[k]))
+        self.app._log(f"Imagem online • {proc.title} • perfil {mode}")
+
+    def command(self,key):
+        if self.proc:
+            try:
+                self.proc.stdin.write(key)
+                self.proc.stdin.flush()
+            except (OSError,ValueError):
+                self.stop()
+                self.fail("vídeo")
+        self.hint_until = time.monotonic()+2.5
+
+    def pause_video(self):
+        if not self.proc:
+            self.start(mode=0,reading=True)
+        else:
+            self.command(b"p")
+
+    def live(self):
+        if self.proc and self.proc.only_reading:
+            self.stop()
+        else:
+            self.command(b"l")
+
+    def change_rate(self):
+        self.rate=3 if self.rate==2 else 2
+        self.app.settings["catchup_3x"] = self.rate==3
+        self.app._save_settings()
+        self.speed_label.set(f"F8  Retomar {self.rate}×")
+        self.command(str(self.rate).encode("ascii"))
+        if not self.proc:
+            self.metrics.set(f"F7 pausa a imagem  •  Retomada em {self.rate}× até alcançar o jogo")
+
+    def remaster(self):
+        active = self.proc and bool(self.proc.mode & 16)
+        self.stop()
+        if not active:
+            self.start(flags(dict(self.app.settings,video_remaster=True)))
 
     def stop(self):
         if self.proc:
@@ -246,7 +336,12 @@ class Presentation:
                     proc.wait(timeout=.5)
                 except (OSError, subprocess.TimeoutExpired):
                     pass
-        self.metrics.set("Imagem original")
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+        self.metrics.set("Ao vivo   •   Imagem original")
+        self.pause_label.set("F7  Pausar imagem")
         self.hint_until = time.monotonic() + 2
 
     def toggle_effects(self):

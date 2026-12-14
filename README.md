@@ -9,9 +9,9 @@
 
 [Versões e notas da última publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest) · [Verificar SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/SHA256SUMS.txt) · [Histórico](https://github.com/W1CAPITAL/Better-Naruto-Online/releases)
 
-No [Windows Play 0.5.0](play/windows/), clique em **Jogar offline** para abrir **A última lanterna**, a campanha original do BNO. As 12 missões, os três perfis e a torre funcionam sem cliente oficial, internet ou login.
+No [Windows Play 0.5.1](play/windows/), selecione **Jogar online**. Use F11 para abrir em tela cheia e, após o login, F6 para ativar o Remaster com escala interna até 4K. Para ler um diálogo, pressione F7. O jogo e o som continuam ao vivo. Pressione F7 novamente para rever até 10 segundos de imagem em 2× ou 3×. F8 troca a velocidade da retomada e F9 volta ao vivo.
 
-Para abrir o serviço oficial, escolha **Jogar online** e use o cliente instalado. F11 alterna a tela cheia. F10 alterna os filtros do modo online. Em **Jogo**, copie ou salve os logs. Em **Recursos**, compare pastas, ZIPs e relatórios do Android com o índice mobile.
+Em **Instalação**, confira separadamente a versão do BNO e a do executável do cliente. Em **Jogo online**, copie ou salve os logs. Em **Recursos**, compare pastas, ZIPs e relatórios do Android com o índice mobile. A campanha original **A última lanterna** continua disponível pelo menu lateral.
 
 No Android, a **1.3.23** instala ao lado da 1.3.22. Abra o app com o número **1.3.23** e faça login. Depois que o mapa chega, uma exceção do jogo gera um aviso em **Controles** e a sessão permanece aberta. **Copiar logs** e **Scraper** ficam disponíveis no portal e nos controles do jogo. [Mudanças, testes e código do Android](play/androidwork/).
 

@@ -9,7 +9,7 @@
 
 Os links apontam para o último par publicado. Os arquivos desta pasta representam o par preparado nesta revisão. Confira os números no [manifesto](versions.json). Os instaladores com número no nome e o ZIP portátil 0.3.4 são versões antigas.
 
-O [EXE portátil 0.5.0](../play/windows/) inclui a campanha original **A última lanterna**. Selecione **Jogar offline** para iniciar ou continuar a aventura neste PC. Para acessar Naruto Online, use **Jogar online** com a sua instalação do cliente oficial.
+No [EXE portátil 0.5.1](../play/windows/) escolha **Jogar online** e use sua instalação do cliente oficial. Em tela cheia, após o login, F6 liga o Remaster até 4K. F7 pausa a imagem e permite retomar os últimos 10 segundos em 2× ou 3×. O jogo e o áudio continuam ao vivo. Abra **Vídeo e leitura** para ajustar a imagem e **Instalação** para conferir a versão do cliente.
 
 No Android, a 1.3.23 tem assinatura e pacote próprios e pode ser instalada ao lado da 1.3.22. Faça login novamente. Se a primeira missão parar, abra **Controles → Copiar logs** antes de voltar aos servidores. [Diagnóstico, scraper e código](../play/androidwork/). Abra na horizontal e selecione o servidor habitual no portal brasileiro. A edição é experimental.
 
