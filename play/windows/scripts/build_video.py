@@ -38,8 +38,8 @@ def main():
     if not env.exists():
         raise SystemExit("Visual Studio com C++ x64 e Windows SDK é necessário.")
     cmds = [f'@call "{env}" -arch=x64 -host_arch=x64 >nul || exit /b 1']
-    for entry in ("triangle", "picture", "enlarge", "sharpen", "vectors", "midpoint"):
-        profile = "vs_5_0" if entry == "triangle" else "ps_5_0"
+    for entry in ("fullscreenVS", "picture", "enlarge", "sharpen", "vectors", "midpoint"):
+        profile = "vs_5_0" if entry == "fullscreenVS" else "ps_5_0"
         flag = "/DAMD_PASS=1" if entry in ("enlarge", "sharpen") else ""
         cmds.append(f'fxc /nologo /O3 /T {profile} /E {entry} {flag} /I "{build}" '
                     f'/Fo "{out / entry}.cso" "{ROOT / "video/passes.hlsl"}" || exit /b 1')

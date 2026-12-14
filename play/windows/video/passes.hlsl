@@ -15,7 +15,7 @@ struct Screen {
     float2 uv : TEXCOORD;
 };
 
-Screen triangle(uint vertex : SV_VertexID) {
+Screen fullscreenVS(uint vertex : SV_VertexID) {
     Screen s;
     s.uv = float2((vertex << 1) & 2, vertex & 2);
     s.pos = float4(s.uv * float2(2,-2) + float2(-1,1),0,1);

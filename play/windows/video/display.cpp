@@ -90,7 +90,7 @@ struct Screen {
             check_hresult(device->CreateRenderTargetView(output.data.get(),nullptr,output.write.put()));
         } else allocate(output,w,h);
 
-        auto vs=shader("triangle");
+        auto vs=shader("fullscreenVS");
         check_hresult(device->CreateVertexShader(vs.data(),vs.size(),nullptr,vertex.put()));
         auto pixel=[&](const char* name,com_ptr<ID3D11PixelShader>& dest) {
             auto bytes=shader(name);
