@@ -24,6 +24,7 @@
 #include <vector>
 #include <memory>
 #include "cadence.h"
+#include "display_hud.h"
 using winrt::com_ptr;
 using winrt::check_hresult;
 using namespace winrt::Windows::Graphics;
@@ -57,6 +58,10 @@ struct Screen {
     Surface source, big, crisp, last, next, motion, output;
     bool fsr, color, smooth, remaster, lite;
     bool flowReady=false;
+    bool fx=false, split=false;
+    Surface candidate, probe;
+    com_ptr<ID3D11PixelShader> changed;
+    com_ptr<ID3D11Query> difference;
 
     static std::vector<char> shader(const char* name) {
         wchar_t path[32768]{};
@@ -132,7 +137,16 @@ struct Screen {
         context->PSSetConstantBuffers(0,1,&buffer);
 
         allocate(source,w,h);
-        if (smooth) allocate(next,w,h);
+        fx=(flags&64)!=0;
+        split=fx && (flags&128);
+        if (smooth) {
+            allocate(next,w,h);
+            allocate(candidate,w,h);
+            allocate(probe,std::min(w,256u),std::min(h,144u));
+            pixel("changed",changed);
+            D3D11_QUERY_DESC desc{D3D11_QUERY_OCCLUSION,0};
+            check_hresult(device->CreateQuery(&desc,difference.put()));
+        }
         if (smooth) {
             allocate(last,w,h);
             allocate(motion,(w+7)/8,(h+7)/8,DXGI_FORMAT_R16G16B16A16_FLOAT);
@@ -147,7 +161,7 @@ struct Screen {
 
     void draw(Surface& dst,Surface& src,com_ptr<ID3D11PixelShader> const& ps,bool grade=false,
               Surface* older=nullptr,Surface* flow=nullptr,float phase=.5f) {
-        const float sizes[8]={float(src.w),float(src.h),float(dst.w),float(dst.h),grade?(lite?3.f:(remaster?2.f:1.f)):0.f,phase};
+        const float sizes[8]={float(src.w),float(src.h),float(dst.w),float(dst.h),grade?(fx?4.f:(lite?3.f:(remaster?2.f:1.f))):0.f,phase,split?1.f:0.f,0.f};
         context->UpdateSubresource(params.get(),0,nullptr,sizes,0,0);
         const D3D11_VIEWPORT vp={0,0,float(dst.w),float(dst.h),0,1};
         context->RSSetViewports(1,&vp);
@@ -163,6 +177,23 @@ struct Screen {
         context->OMSetRenderTargets(0,nullptr,nullptr);
     }
 
+    // Return 0 only when the sample grid is identical. A busy GPU gets one
+    // short yield. If the result is late, keep this frame and count it as
+    // unverified rather than blocking live display or losing input feedback.
+    int distinct(bool testing=false) {
+        context->Begin(difference.get());
+        draw(probe,candidate,changed,false,&source);
+        context->End(difference.get());
+        UINT64 n=0;
+        HRESULT result=context->GetData(difference.get(),&n,sizeof(n),0);
+        for(int retry=0;result==S_FALSE && retry<(testing?100:1);++retry) {
+            Sleep(1);
+            result=context->GetData(difference.get(),&n,sizeof(n),D3D11_ASYNC_GETDATA_DONOTFLUSH);
+        }
+        check_hresult(result);
+        return result==S_OK ? int(n!=0) : -1;
+    }
+
     void process() {
         flowReady=false;
         if (smooth) std::swap(last,next);
@@ -171,10 +202,10 @@ struct Screen {
         // No intermediate native-size allocation or extra blit without
         // interpolation. In FPS-only mode preserve the source without a shader.
         Surface& dest=smooth ? next : output;
-        if (!fsr && !color && !lite)
+        if (!fsr && !color && !lite && !fx)
             context->CopyResource(dest.data.get(),source.data.get());
         else
-            draw(dest,fsr?crisp:source,picture,color || lite);
+            draw(dest,fsr?crisp:source,picture,color || lite || fx,split?&source:nullptr);
     }
 
     void present(float phase) {
@@ -188,7 +219,7 @@ struct Screen {
         if (swap) check_hresult(swap->Present(0,0));
     }
 
-    // Readback is used only by the offscreen synthetic WARP test.
+    // Pixel readback is used only by the offscreen synthetic WARP test.
     int sample(Surface& s,int x,int y) {
         if (swap) throw std::logic_error("offline only");
         D3D11_TEXTURE2D_DESC d{};
@@ -262,6 +293,50 @@ int offline() {
         if (value<90 || value>114 || (preset==32 && (quick.next.w || quick.motion.w || quick.crisp.w))) return 33;
     }
     printf("PASS direct, lite, 4K geometry, 30/45 Hz, automatic latency guard\n");
+    {
+        Screen combat(nullptr,96,54,68,true);
+        float dark[]={.14f,.16f,.19f,1.f};
+        combat.context->ClearRenderTargetView(combat.source.write.get(),dark);
+        combat.context->ClearRenderTargetView(combat.candidate.write.get(),dark);
+        if (combat.distinct(true)!=0) return 34;
+        float brighter[]={.40f,.40f,.40f,1.f};
+        combat.context->ClearRenderTargetView(combat.candidate.write.get(),brighter);
+        if (combat.distinct(true)!=1) return 35;
+        combat.split=true;
+        combat.process();
+        combat.present(1.f);
+        int original=combat.sample(combat.output,24,24);
+        int f1=combat.sample(combat.output,72,24),f2=combat.sample(combat.output,74,24);
+        if (abs(original-36)>1 || abs(f1-f2)<3 || abs(combat.sample(combat.output,72,1)-36)>1) return 36;
+        printf("PASS GPU repeat, change, FX split %d / weave %d and %d, HUD preserved\n",original,f1,f2);
+        // Replay a 30 Hz input delivered twice per animation frame.
+        combat.split=false;
+        combat.fx=false;
+        Cadence testPace(60);
+        int inputs=0,duplicates=0,interpolated=0,submitted=0;
+        for(int i=0;i<61;++i) {
+            float v=.2f+.01f*((i+1)/2);
+            float tex[]={v,v,v,1.f};
+            combat.context->ClearRenderTargetView(combat.candidate.write.get(),tex);
+            int delta=i==0 ? 1 : combat.distinct(true);
+            if (delta<0) return 37;
+            if (!delta) ++duplicates;
+            else {
+                std::swap(combat.candidate,combat.source);
+                combat.process();
+                testPace.plan(i!=0,2./60.);
+                ++inputs;
+            }
+            if(testPace.pending()) {
+                float phase=testPace.next();
+                combat.present(phase);
+                ++submitted;
+                if (phase<1.f) ++interpolated;
+            }
+        }
+        if(inputs!=31 || duplicates!=30 || interpolated!=30 || submitted!=61) return 38;
+        printf("PASS WARP initial frame + 30 changes, %d repeats, %d generated, %d outputs\n",duplicates,interpolated,submitted-1);
+    }
     Screen gpu(nullptr,64,36,15,true);
     auto frame=[&](float value) {
         float gray[]={value,value,value,1};
@@ -347,14 +422,17 @@ bool validHost(HWND hwnd, DWORD pid) {
 }
 
 // Read only the launcher's private command pipe. No access to the client's input.
-void pollCommands(Playback& replay,Cadence& pace,double now) {
+void pollCommands(Playback& replay,Cadence& pace,double now,DisplayHud& hud) {
     HANDLE pipe=GetStdHandle(STD_INPUT_HANDLE);
     DWORD bytes=0;
     if (!pipe || pipe==INVALID_HANDLE_VALUE || !PeekNamedPipe(pipe,nullptr,0,nullptr,&bytes,nullptr) || !bytes) return;
     char keys[32];
     DWORD n=0;
     if (ReadFile(pipe,keys,std::min<DWORD>(bytes,sizeof keys),&n,nullptr))
-        for (DWORD i=0;i<n;i++) if (!pace.select(keys[i])) replay.command(keys[i],now);
+        for (DWORD i=0;i<n;i++) {
+            if (keys[i]=='h') hud.toggle();
+            else if (!pace.select(keys[i])) replay.command(keys[i],now);
+        }
 }
 
 void passMouse(HWND layer,bool live) {
@@ -393,10 +471,12 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
     });
     session.StartCapture();
     Cadence pace(fps);
+    DisplayHud hud(!(flags&256) && !test && flags);
     LatencyGuard guard;
     int announced=-1;
     auto tick=Clock::now(), stats=tick, previous=tick;
-    unsigned captured=0,shown=0,extra=0;
+    auto signalFrame=tick;
+    unsigned captured=0,shown=0,extra=0,duplicates=0,uncertain=0;
     bool visible=false, have=false;
     int result=0;
     Playback replay;
@@ -418,13 +498,13 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         double seconds=std::chrono::duration<double>(now-origin).count();
         const auto before=replay.mode;
         replay.advance(seconds);
-        if (!test || exercise) pollCommands(replay,pace,seconds);
+        if (!test || exercise) pollCommands(replay,pace,seconds,hud);
         if (announced!=pace.target) {
             announced=pace.target;
             printf("LIMIT %d\n",announced);
             fflush(stdout);
             tick=stats=now;
-            captured=shown=extra=0;
+            captured=shown=extra=duplicates=uncertain=0;
         }
         const auto period=replay.mode==Playback::Live ? pace.period()
                             : std::chrono::nanoseconds(16666667);
@@ -446,8 +526,9 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             if (visible) ShowWindow(layer,SW_HIDE);
             visible=have=false;
             pace.clear();
-            previous=stats=now;
-            captured=shown=extra=0;
+            signalFrame=previous=stats=now;
+            hud.hide();
+            captured=shown=extra=duplicates=uncertain=0;
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
             continue;
         }
@@ -470,7 +551,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             ShowWindow(layer,SW_HIDE);
             visible=have=false;
             pace.clear();
-            previous=now;
+            signalFrame=previous=now;
         }
         if (lastMode!=replay.mode || lastRate!=replay.rate ||
                 (replay.mode!=Playback::Live && now-signal>std::chrono::milliseconds(200))) {
@@ -502,26 +583,38 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
                 auto access=frame.Surface().as<::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
                 com_ptr<ID3D11Texture2D> texture;
                 check_hresult(access->GetInterface(__uuidof(ID3D11Texture2D),texture.put_void()));
-                gpu.context->CopyResource(gpu.source.data.get(),texture.get());
+                signalFrame=now;
+                const bool compare=gpu.smooth && have && replay.mode==Playback::Live;
+                Surface& input=compare ? gpu.candidate : gpu.source;
+                gpu.context->CopyResource(input.data.get(),texture.get());
                 frame.Close();
                 if (replay.mode!=Playback::Live) {
                     history.append(gpu,seconds);
                 } else {
-                    gpu.process();
-                    ++captured;
-                    if (gpu.smooth && have && (arrivals>1 || (pace.pending() && pace.target==0)))
-                        guard.overload(seconds);
-                    const bool flow=gpu.smooth && have && guard.allow(seconds);
-                    pace.plan(flow,std::chrono::duration<double>(now-previous).count(),arrivals);
-                    previous=now;
-                    have=true;
+                    int change=compare ? gpu.distinct() : 1;
+                    if (!change) {
+                        // A duplicate must not replace a pending generated phase.
+                        ++duplicates;
+                    } else {
+                        if (change<0) ++uncertain;
+                        if (compare) std::swap(gpu.source,gpu.candidate);
+                        gpu.process();
+                        ++captured;
+                        if (gpu.smooth && have && (arrivals>=3 || (pace.pending() && !pace.target)))
+                            guard.overload(seconds);
+                        const bool flow=gpu.smooth && have && guard.allow(seconds);
+                        pace.plan(flow,std::chrono::duration<double>(now-previous).count());
+                        previous=now;
+                        have=true;
+                    }
                 }
             }
         }
         if (replay.mode!=Playback::Live) {
+            hud.hide();
             history.show(gpu,replay,seconds);
             stats=previous=now;
-            shown=captured=extra=0;
+            shown=captured=extra=duplicates=uncertain=0;
             continue;
         }
         if (pace.pending()) {
@@ -550,20 +643,24 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         } else if (!pace.target) {
             WaitForSingleObject(ready->get(),12);
         }
-        if (now-previous>std::chrono::seconds(have?2:5)) {
+        hud.visibility(visible && !(bar && IsWindowVisible(bar)),r);
+        if (now-signalFrame>std::chrono::seconds(have?2:5)) {
             if (!have) { result=5; break; }
             if (visible) ShowWindow(layer,SW_HIDE);
             visible=have=false;
-            previous=now;
+            signalFrame=previous=now;
+            hud.hide();
         }
         double elapsed=std::chrono::duration<double>(now-stats).count();
         if (elapsed>=1.0) {
-            printf("%.1f %.1f %.1f %u %u %u %u %d\n",captured/elapsed,extra/elapsed,shown/elapsed,
+            bool limited=gpu.smooth && !guard.allow(seconds);
+            hud.update(flags,pace.target,shown/elapsed,extra/elapsed,limited);
+            printf("%.1f %.1f %.1f %u %u %u %u %d %.1f %.1f\n",captured/elapsed,extra/elapsed,shown/elapsed,
                    gpu.fsr?gpu.crisp.w:gpu.source.w,gpu.fsr?gpu.crisp.h:gpu.source.h,
-                   gpu.output.w,gpu.output.h,int(gpu.smooth && !guard.allow(seconds)));
+                   gpu.output.w,gpu.output.h,int(limited),duplicates/elapsed,uncertain/elapsed);
             fflush(stdout);
             stats=now;
-            captured=shown=extra=0;
+            captured=shown=extra=duplicates=uncertain=0;
         }
     }
     ShowWindow(layer,SW_HIDE);
