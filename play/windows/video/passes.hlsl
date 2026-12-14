@@ -107,7 +107,7 @@ float3 battle(float2 uv,float3 rgb) {
 
 // Compact sample grid used only while an arena pack is active.
 float4 landmarks(Screen s) : SV_Target {
-    int2 at = int2((2*int2(s.pos.xy)+1)*int2(src)/(2*int2(dest)));
+    uint2 at = (2u*uint2(s.pos.xy)+1u)*uint2(src)/(2u*uint2(dest));
     return current.Load(int3(at,0));
 }
 

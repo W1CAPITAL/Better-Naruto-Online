@@ -31,12 +31,14 @@ struct ArenaMatch {
             float s=total>120/(stride*stride)?count/(24.f*total):0.f;
             if(s>best.score) best={left,top,s};
         };
+        test(cx,cy,2);
         for(int j=-120;j<=120;j+=8)
             for(int i=-160;i<=160;i+=8) test(cx+i,cy+j,2);
         if (best.score<.09f) return {};
         cx=best.x;
         cy=best.y;
         best={};
+        test(cx,cy,1);
         for(int j=-8;j<=8;++j)
             for(int i=-8;i<=8;++i) test(cx+i,cy+j,1);
         return best;

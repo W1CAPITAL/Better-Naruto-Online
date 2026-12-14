@@ -177,6 +177,18 @@ struct Screen {
         };
         upload(base,reference);
         upload(moon,replacement);
+        if (fsr && big.w) {
+            // Prepare the new art once with the same FSR shaders. The native Arena path skips this.
+            auto [tw,th]=filterSize(moon.w,moon.h,true);
+            if (tw>moon.w || th>moon.h) {
+                Surface scaled,finished;
+                allocate(scaled,tw,th);
+                allocate(finished,tw,th);
+                draw(scaled,moon,enlarge);
+                draw(finished,scaled,sharpen);
+                moon=std::move(finished);
+            }
+        }
         allocate(grid,ArenaMatch::cols,ArenaMatch::rows);
         D3D11_TEXTURE2D_DESC desc{};
         grid.data->GetDesc(&desc);
@@ -252,7 +264,7 @@ struct Screen {
     }
 
     // Return 0 only when the sample grid is identical. A busy GPU gets one
-    // non-blocking check. If the result is late, count this frame as
+    // short yield. If the result is late, count this frame as
     // unverified rather than blocking live display or losing input feedback.
     int distinct(bool testing=false) {
         context->Begin(difference.get());
@@ -260,7 +272,7 @@ struct Screen {
         context->End(difference.get());
         UINT64 n=0;
         HRESULT result=context->GetData(difference.get(),&n,sizeof(n),0);
-        for(int retry=0;result==S_FALSE && retry<(testing?100:0);++retry) {
+        for(int retry=0;result==S_FALSE && retry<(testing?100:1);++retry) {
             Sleep(1);
             result=context->GetData(difference.get(),&n,sizeof(n),D3D11_ASYNC_GETDATA_DONOTFLUSH);
         }
@@ -641,6 +653,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         replay.advance(seconds);
         if (!test || exercise) pollCommands(replay,pace,seconds,hud);
         if (announced!=pace.target) {
+            budget={};
             announced=pace.target;
             printf("LIMIT %d\n",announced);
             fflush(stdout);
@@ -662,6 +675,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             history.clear();
             passMouse(layer,true);
             lastMode=-1;
+            budget={};
             if (!flags) break;
             pauseOnStart=false;
             if (visible) ShowWindow(layer,SW_HIDE);
@@ -755,6 +769,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         }
         if (replay.mode!=Playback::Live) {
             hud.hide();
+            budget={};
             history.show(gpu,replay,seconds);
             stats=previous=now;
             shown=captured=extra=duplicates=uncertain=received=0; busy=0.;
@@ -829,6 +844,18 @@ int wmain(int argc, wchar_t** argv) {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
         if (argc==2 && !wcscmp(argv[1],L"--test")) return offline();
+        if (argc==3 && !wcscmp(argv[1],L"--arena-test")) {
+            Screen demo(nullptr,320,200,64|512,true);
+            demo.loadArena(argv[2]);
+            if (!demo.pack || demo.base.w!=320 || demo.base.h!=200) return 47;
+            demo.context->CopyResource(demo.source.data.get(),demo.base.data.get());
+            demo.registerScene(0,true);
+            demo.registerScene(.1,true);
+            demo.process();
+            if(!demo.match.active() || abs(demo.sample(demo.output,159,115)-24)>1) return 48;
+            printf("PASS WIC JPEG reference and PNG replacement on the Windows video path\n");
+            return 0;
+        }
         const bool exercise=argc==2 && !wcscmp(argv[1],L"--playback-test");
         if (exercise || (argc==2 && !wcscmp(argv[1],L"--window-test"))) {
             HWND host=CreateWindowExW(0,L"STATIC",L"Test",WS_POPUP|WS_VISIBLE,0,0,320,240,

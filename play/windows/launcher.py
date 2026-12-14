@@ -129,7 +129,8 @@ class BetterNarutoLauncher:
         self.full_requested = False
         self.view = Presentation(self, COLORS, resource_path("assets/video/BnoDisplay.exe"))
         self.view.auto_battle = not direct and "--online" in sys.argv and "--batalha" in sys.argv
-        if self.view.auto_battle:
+        self.view.auto_arena = not direct and "--online" in sys.argv and "--luar" in sys.argv
+        if self.view.auto_battle or self.view.auto_arena:
             self.full_requested = True
             self.embed_game.set(True)
         self.offline = None
@@ -200,7 +201,7 @@ class BetterNarutoLauncher:
         spacer.pack(fill="both", expand=True)
         tk.Frame(self.sidebar, bg=COLORS["border"], height=1).pack(fill="x", padx=18, pady=(0, 14))
         tk.Label(self.sidebar, text="BRASIL  /  BNO PLAY", bg=COLORS["sidebar"], fg=COLORS["cyan"], font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20)
-        tk.Label(self.sidebar, text="F11 abre a tela cheia. Use Batalha + FPS na barra superior ou F6 para efeitos até 4K.", bg=COLORS["sidebar"], fg=COLORS["muted_2"], font=("Segoe UI", 8), wraplength=190, justify="left").pack(anchor="w", padx=20, pady=(5, 12))
+        tk.Label(self.sidebar, text="F11 abre a tela cheia. Escolha Arena Luar ou Direto na barra superior.", bg=COLORS["sidebar"], fg=COLORS["muted_2"], font=("Segoe UI", 8), wraplength=190, justify="left").pack(anchor="w", padx=20, pady=(5, 12))
         tk.Label(self.sidebar, text=f"BUILD {__version__}", bg=COLORS["sidebar"], fg=COLORS["muted_2"], font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20, pady=(0, 20))
 
         self.main = tk.Frame(self.shell, bg=COLORS["background"])
@@ -428,7 +429,8 @@ class BetterNarutoLauncher:
 
     def _log(self, event):
         self.session.note(event)
-        self._display_session()
+        if not self.game_window_hwnd:
+            self._display_session()
 
     def _need_window(self):
         self.status_text.set("Sem janela visível")
@@ -464,7 +466,7 @@ class BetterNarutoLauncher:
             if self.embedding and self.game_launcher.running():
                 self.game_embed_attempts = 0
                 self.embed_job = self.root.after(300, self._try_embed_game_window)
-        if self.game_launcher.running() or attached:
+        if attached or self.game_launcher.running():
             if not self.embedding and self.embedder:
                 try:
                     hwnd = self.embedder.find_window(self.game_process_id)

@@ -1,5 +1,6 @@
 """Presentation of an embedded client. No account or network interfaces."""
 import os
+import sys
 from pathlib import Path
 import subprocess
 import threading
@@ -21,7 +22,10 @@ def fps_name(value):
 
 # The live quick profiles always enable interpolation, even when the
 # previous choice was Lite or an older saved filter without generation.
+CINEMA = 512
+CONTRAST = 1024
 BATTLE = 64
+ARENA = BATTLE | CINEMA
 SPLIT = 128
 SMOOTH = 4
 LITE = 32
@@ -31,6 +35,8 @@ UHD_FPS = BATTLE_FPS | 27
 def profile_name(mode):
     if mode & SPLIT:
         return "Esquerda original • Direita FX"
+    if mode & CINEMA:
+        return "Cinema +" if mode & CONTRAST else "Cinema"
     if mode & BATTLE:
         return "Batalha + UHD" if mode & 8 else "Batalha"
     if mode & LITE:
@@ -61,6 +67,15 @@ def measure(stream, proc):
     with stream:
         for line in stream:
             try:
+                if line.startswith(b"ARENA "):
+                    value=line.strip().split()[-1]
+                    if value in (b"READY",b"MISSING",b"ON"):
+                        proc.arena={b"READY":"Procurando cenário",b"MISSING":"Sem pacote",b"ON":"Luar"}[value]
+                    continue
+                if line.startswith(b"LOAD "):
+                    _,received,busy=line.split()
+                    proc.load=f"Captura {float(received):.1f}/s • tempo ocupado no vídeo {float(busy):.0f}%"
+                    continue
                 if line.startswith(b"LIMIT "):
                     value = int(line.split(maxsplit=1)[1])
                     if value in FPS_COMMANDS:
@@ -99,6 +114,7 @@ class Presentation:
         self.bar = self.proc = self.dialog = None
         self.hint_until = 0.
         self.auto_battle = False
+        self.auto_arena = False
         self.launch_job = None
         self.show_hud = app.settings.get("video_hud", True)
         self.hud_label = tk.StringVar(value="Ocultar FPS" if self.show_hud else "Mostrar FPS")
@@ -137,7 +153,19 @@ class Presentation:
         self.start(mode=mode)
 
     def battle(self):
-        self.activate(BATTLE_FPS)
+        style = getattr(self.proc,"mode",0) & (CINEMA|CONTRAST)
+        self.activate(BATTLE_FPS | style)
+
+    def arena(self):
+        # Keep this profile inexpensive even when the previous target was
+        # uncapped. The user can enable motion afterwards with Batalha + FPS.
+        if self.fps.get() not in (30,45,60):
+            self.fps.set(60)
+        self.activate(ARENA)
+
+    def contrast(self):
+        current=getattr(self.proc,"mode",0)
+        self.activate((current if current & BATTLE else ARENA) ^ CONTRAST)
 
     def compare(self):
         mode = getattr(self.proc, "mode", 0)
@@ -195,10 +223,10 @@ class Presentation:
             tk.Label(d, text=s, font=("Segoe UI",size,"bold" if size > 10 else "normal"),
                      fg=c[color], bg=c["panel"], wraplength=490, justify="left").pack(anchor="w", pady=(0,pad))
         label("FPS e imagem do jogo online", 15, "text")
-        label("Em tela cheia, Batalha aplica efeitos e gera quadros. Comparar mostra a imagem original à esquerda e os efeitos à direita. Direto desliga o vídeo.", 9, pad=8)
+        label("Em tela cheia, Arena Luar usa o pacote Cenarios e aplica cor sem gerar quadros. Contraste ± muda a intensidade. Direto desliga o vídeo.", 9, pad=8)
         opts = {"video_fps":tk.IntVar(value=self.fps.get())}
         self._fps_row(d,opts["video_fps"])
-        label("Na barra ao vivo, 60 FPS ou mais ligam a interpolação. O contador mede a saída do BNO. A velocidade da partida continua igual.", 9, pad=10)
+        label("Para baixar a carga, escolha Arena Luar sem clicar na taxa. Na barra, 60 ou mais também ligam a interpolação. Se houver sobrecarga, o vídeo pode desligar.", 9, pad=10)
         for key, name in (("auto_fullscreen", "Abrir em tela cheia ao integrar o cliente"),) + OPTIONS:
             opts[key] = tk.BooleanVar(value=self.app.settings[key])
             tk.Checkbutton(d, text=name, variable=opts[key], anchor="w", fg=c["text"], bg=c["panel"],
@@ -264,7 +292,7 @@ class Presentation:
             a.game_host.configure(highlightthickness=0)
             root.attributes("-fullscreen",True)
             self.hint_until = time.monotonic() + 6.0
-            if self.auto_battle:
+            if self.auto_battle or self.auto_arena:
                 self.launch_job = root.after(750,self._launch_battle)
         else:
             self.full = False
@@ -293,7 +321,10 @@ class Presentation:
     def _launch_battle(self):
         self.launch_job = None
         if self.full and not self.proc:
-            self.battle()
+            if getattr(self,"auto_arena",False):
+                self.arena()
+            else:
+                self.battle()
 
     def _bar(self, visible):
         if not visible:
@@ -312,15 +343,19 @@ class Presentation:
             self._fps_row(b, self.fps, live=True)
             row=tk.Frame(b,bg=self.c["panel"])
             row.pack()
-            for title,command,kind in (("Batalha + FPS",self.battle,"primary"),
+            for title,command,kind in (("Arena Luar",self.arena,"primary"),
+                                       ("Contraste ±",self.contrast,"quiet"),
+                                       ("Batalha + FPS",self.battle,"quiet"),
                                        ("Comparar",self.compare,"quiet"),
                                        ("F6  FX até 4K",self.remaster,"quiet"),
-                                       (self.hud_label,self.toggle_hud,"quiet"),
+
                                        ("F10  Filtros",self.toggle_effects,"quiet"),
                                        ("F11  Sair",self.toggle,"quiet"),
                                       (self.pause_label,self.pause_video,"quiet"),
                                       (self.speed_label,self.change_rate,"quiet"),
                                       ("F9  Ao vivo",self.live,"quiet"),
+                                      (self.hud_label,self.toggle_hud,"quiet"),
+                                      ("Fechar só o BNO",lambda:self.root.after_idle(self.app.close),"quiet"),
                                       ):
                 if title is self.pause_label:
                     row = tk.Frame(b,bg=self.c["panel"])
@@ -377,8 +412,13 @@ class Presentation:
                             self.app._log(self.proc.title+" • meta "+fps_name(self.fps.get())+" • "+self.proc.metrics)
                             if self.proc.counters and self.proc.mode & SMOOTH:
                                 self.app._log(self.proc.counters)
+                            if self.proc.load:
+                                self.app._log(self.proc.load+(" • "+self.proc.arena if self.proc.arena else ""))
                             self.proc.next_log=now+10.
-                        text=self.proc.title+"   •   "+self.proc.metrics
+                        label=self.proc.title
+                        if self.proc.arena and not self.proc.mode & SPLIT:
+                            label+= " • "+self.proc.arena
+                        text=label+"   •   "+self.proc.metrics
                         if self.metrics.get()!=text:
                             self.metrics.set(text)
                     elif self.proc.limit is not None and not self.proc.only_reading:
@@ -398,7 +438,8 @@ class Presentation:
             self.root.after(delay, self.poll)
 
     def fail(self, result):
-        msg = f"Filtros indisponíveis ({result})  •  imagem original"
+        msg = ("Vídeo desligado por sobrecarga • imagem original" if result==9 else
+               f"Filtros indisponíveis ({result})  •  imagem original")
         self.metrics.set(msg)
         self.app._log(msg)
         self.hint_until = time.monotonic() + 4
@@ -421,6 +462,9 @@ class Presentation:
         launch_flags = mode | (0 if self.show_hud or reading else 256)
         args=[str(self.binary),str(self.keys.owner(self.root)),str(os.getpid()),str(launch_flags),
               str(self.keys.owner(self.bar)),str(self.rate),str(int(reading)),str(self.fps.get())]
+        if mode & CINEMA:
+            directory=Path(sys.executable).parent if getattr(sys,"frozen",False) else Path(__file__).resolve().parents[1]
+            args.append(str(directory/"Cenarios"))
         try:
             proc = subprocess.Popen(args, cwd=self.binary.parent, creationflags=subprocess.CREATE_NO_WINDOW,
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -429,6 +473,8 @@ class Presentation:
             return
         proc.metrics = None
         proc.counters = None
+        proc.arena = ""
+        proc.load = ""
         proc.next_log = 0.
         proc.limit = None
         proc.view_state = (0,self.rate,0.)
@@ -472,10 +518,11 @@ class Presentation:
             self.metrics.set(f"F7 pausa a imagem  •  Retomada em {self.rate}× até alcançar o jogo")
 
     def remaster(self):
+        style = getattr(self.proc,"mode",0) & (CINEMA|CONTRAST)
         active = self.proc and bool(self.proc.mode & 8)
         self.stop()
         if not active:
-            self.start(mode=UHD_FPS)
+            self.start(mode=UHD_FPS | style)
 
     def stop(self):
         if self.launch_job is not None:

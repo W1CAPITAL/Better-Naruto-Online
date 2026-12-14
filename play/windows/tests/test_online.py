@@ -160,3 +160,31 @@ class OnlineVideoTests(unittest.TestCase):
         view.toggle_hud()
         self.assertFalse(view.app.settings["video_hud"])
         self.assertEqual(proc.stdin.getvalue(),b"h")
+
+    def test_arena_low_cost_and_toggles(self):
+        view=Presentation.__new__(Presentation)
+        view.proc=None
+        view.fps=Mock()
+        view.fps.get.return_value=0
+        view.activate=Mock()
+        view.arena()
+        view.fps.set.assert_called_once_with(60)
+        view.activate.assert_called_with(576)
+        view.proc=SimpleNamespace(mode=576)
+        view.contrast()
+        view.activate.assert_called_with(1600)
+        view.proc.mode=1600
+        view.battle()
+        view.activate.assert_called_with(1604)
+        view.stop,view.start=Mock(),Mock()
+        view.remaster()
+        view.start.assert_called_with(mode=1631)
+
+    def test_arena_and_load_reports(self):
+        proc=SimpleNamespace()
+        measure(io.BytesIO(b"ARENA READY\nARENA ON\nLOAD 59.2 18.3\n"),proc)
+        self.assertEqual(proc.arena,"Luar")
+        self.assertIn("59.2/s",proc.load)
+        self.assertIn("18%",proc.load)
+        measure(io.BytesIO(b"ARENA MISSING\n"),proc)
+        self.assertEqual(proc.arena,"Sem pacote")

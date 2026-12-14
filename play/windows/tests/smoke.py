@@ -54,7 +54,15 @@ def exercise_fullscreen(app):
                 start.assert_called_with(mode=196)
                 app.view.remaster()
                 start.assert_called_with(mode=95)
-            print("PASS • battle 68, split 196, UHD 95")
+                app.view.auto_arena=True
+                app.view.fps.set(120)
+                app.view._launch_battle()
+                start.assert_called_with(mode=576)
+                assert app.view.fps.get()==60
+                app.view.contrast()
+                start.assert_called_with(mode=1600)
+                app.view.auto_arena=False
+            print("PASS • battle 68, split 196, UHD 95, arena 576 and contrast 1600")
         app.view.change_rate()
         assert app.view.rate == (3 if _ == 0 else 2)
         app.view.toggle()
@@ -176,6 +184,14 @@ def exercise_replay():
 
 native_dpi()
 if os.name == "nt":
+    import subprocess
+    from PIL import Image
+    with tempfile.TemporaryDirectory() as pack:
+        folder=Path(pack)
+        Image.new("RGB",(320,200),(188,124,40)).save(folder/"Base.jpg")
+        Image.new("RGB",(640,400),(24,100,222)).save(folder/"Luar.png")
+        helper=Path(__file__).resolve().parents[1]/"assets/video/BnoDisplay.exe"
+        subprocess.run([helper,"--arena-test",folder],check=True,timeout=15)
     exercise_replay()
 with tempfile.TemporaryDirectory() as profile:
     os.environ['APPDATA'] = os.environ['XDG_CONFIG_HOME'] = profile
