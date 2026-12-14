@@ -1,5 +1,5 @@
 #define AppName "Better Naruto Online"
-#define AppVersion "0.5.3"
+#define AppVersion "0.5.4"
 #define AppPublisher "W1 CAPITAL"
 #define AppExeName "BetterNarutoOnline.exe"
 

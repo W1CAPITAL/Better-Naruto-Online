@@ -66,7 +66,7 @@ class OnlineVideoTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             store=SettingsStore(Path(folder) / "settings.json")
             self.assertEqual(fps_value(store.load()["video_fps"]),60)
-            for value in (0,60,90,120):
+            for value in (0,30,45,60,90,120):
                 store.save(dict(DEFAULT_SETTINGS,video_fps=value))
                 self.assertEqual(fps_value(store.load()["video_fps"]),value)
         for invalid in (-1, False, True, 240, "0", None, []):
@@ -90,3 +90,20 @@ class OnlineVideoTests(unittest.TestCase):
         measure(io.BytesIO(b"LIMIT 0\nLIMIT -1\n30 90 120 1366 768\n"),view.proc)
         self.assertEqual(view.proc.limit,0)
         self.assertIn("120 FPS",view.proc.metrics)
+
+    def test_low_latency_and_display_metrics(self):
+        proc=SimpleNamespace()
+        measure(io.BytesIO(b"24 0 24 3840 2160 1366 768 1\n"),proc)
+        self.assertIn("3840 × 2160",proc.metrics)
+        self.assertIn("tela 1366 × 768",proc.metrics)
+        self.assertIn("Fluxo direto",proc.metrics)
+        view = Presentation.__new__(Presentation)
+        view.app=Mock(settings={})
+        view.fps,view.stop,view.start=Mock(),Mock(),Mock()
+        view.fps.get.return_value=120
+        view.proc=None
+        view.light()
+        view.fps.set.assert_called_with(60)
+        view.start.assert_called_with(mode=32)
+        view.remaster()
+        view.start.assert_called_with(mode=27)

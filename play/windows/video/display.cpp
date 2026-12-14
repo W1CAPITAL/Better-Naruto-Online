@@ -6,6 +6,7 @@
 #include <timeapi.h>
 #include <d3d11.h>
 #include <dxgi.h>
+#include <dxgi1_2.h>
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Graphics.Capture.h>
@@ -37,6 +38,14 @@ struct Surface {
     com_ptr<ID3D11RenderTargetView> write;
 };
 
+std::pair<unsigned,unsigned> filterSize(unsigned w,unsigned h,bool upscale) {
+    if (!upscale || w>=3840 || h>=2160) return {w,h};
+    // Panels such as 1366 x 768 are within one source pixel of 16:9.
+    if (std::abs(double(w)-double(h)*16./9.)<=1.) return {3840,2160};
+    double scale=std::min(3840./w,2160./h);
+    return {unsigned(std::round(w*scale)),unsigned(std::round(h*scale))};
+}
+
 struct Screen {
     com_ptr<ID3D11Device> device;
     com_ptr<ID3D11DeviceContext> context;
@@ -46,7 +55,7 @@ struct Screen {
     com_ptr<ID3D11VertexShader> vertex;
     com_ptr<ID3D11PixelShader> picture, enlarge, sharpen, vectors, midpoint;
     Surface source, big, crisp, last, next, motion, output;
-    bool fsr, color, smooth, remaster;
+    bool fsr, color, smooth, remaster, lite;
     bool flowReady=false;
 
     static std::vector<char> shader(const char* name) {
@@ -70,12 +79,14 @@ struct Screen {
     }
 
     Screen(HWND window,unsigned w,unsigned h,int flags,bool test=false)
-        : fsr(flags&1),color(flags&2),smooth(flags&4),remaster(flags&16) {
+        : fsr(flags&1),color(flags&2),smooth(flags&4),remaster(flags&16),lite(flags&32) {
         const D3D_FEATURE_LEVEL level = D3D_FEATURE_LEVEL_11_0;
         check_hresult(D3D11CreateDevice(nullptr,test?D3D_DRIVER_TYPE_WARP:D3D_DRIVER_TYPE_HARDWARE,
             nullptr,D3D11_CREATE_DEVICE_BGRA_SUPPORT,&level,1,D3D11_SDK_VERSION,
             device.put(),nullptr,context.put()));
         if (window) {
+            // Limit GPU work ahead of user input, including when uncapped.
+            if (auto queue=device.try_as<IDXGIDevice1>()) queue->SetMaximumFrameLatency(1);
             com_ptr<IDXGIAdapter> adapter;
             com_ptr<IDXGIFactory> factory;
             check_hresult(device.as<IDXGIDevice>()->GetAdapter(adapter.put()));
@@ -121,15 +132,14 @@ struct Screen {
         context->PSSetConstantBuffers(0,1,&buffer);
 
         allocate(source,w,h);
-        allocate(next,w,h);
+        if (smooth) allocate(next,w,h);
         if (smooth) {
             allocate(last,w,h);
-            allocate(motion,(w+3)/4,(h+3)/4,DXGI_FORMAT_R16G16B16A16_FLOAT);
+            allocate(motion,(w+7)/8,(h+7)/8,DXGI_FORMAT_R16G16B16A16_FLOAT);
         }
         if (fsr) {
-            double scale=(flags&8) ? std::max(1.,std::min(3840./w,2160./h)) : 1.;
-            if (test) scale=2.;
-            unsigned bx=unsigned(std::round(w*scale)), by=unsigned(std::round(h*scale));
+            auto [bx,by]=filterSize(w,h,(flags&8)!=0);
+            if (test) { bx=w*2; by=h*2; }
             if (bx>w || by>h) allocate(big,bx,by);
             allocate(crisp,bx,by);
         }
@@ -137,7 +147,7 @@ struct Screen {
 
     void draw(Surface& dst,Surface& src,com_ptr<ID3D11PixelShader> const& ps,bool grade=false,
               Surface* older=nullptr,Surface* flow=nullptr,float phase=.5f) {
-        const float sizes[8]={float(src.w),float(src.h),float(dst.w),float(dst.h),grade?(remaster?2.f:1.f):0.f,phase};
+        const float sizes[8]={float(src.w),float(src.h),float(dst.w),float(dst.h),grade?(lite?3.f:(remaster?2.f:1.f)):0.f,phase};
         context->UpdateSubresource(params.get(),0,nullptr,sizes,0,0);
         const D3D11_VIEWPORT vp={0,0,float(dst.w),float(dst.h),0,1};
         context->RSSetViewports(1,&vp);
@@ -158,7 +168,13 @@ struct Screen {
         if (smooth) std::swap(last,next);
         if (big.w) draw(big,source,enlarge);
         if (fsr) draw(crisp,big.w?big:source,sharpen);
-        draw(next,fsr?crisp:source,picture,color);
+        // No intermediate native-size allocation or extra blit without
+        // interpolation. In FPS-only mode preserve the source without a shader.
+        Surface& dest=smooth ? next : output;
+        if (!fsr && !color && !lite)
+            context->CopyResource(dest.data.get(),source.data.get());
+        else
+            draw(dest,fsr?crisp:source,picture,color || lite);
     }
 
     void present(float phase) {
@@ -166,7 +182,7 @@ struct Screen {
             if (!flowReady) draw(motion,next,vectors,false,&last);
             flowReady=true;
             draw(output,next,midpoint,false,&last,&motion,phase);
-        } else {
+        } else if (smooth) {
             context->CopyResource(output.data.get(),next.data.get());
         }
         if (swap) check_hresult(swap->Present(0,0));
@@ -227,6 +243,25 @@ bool testReplay(Screen& gpu) {
 }
 
 int offline() {
+    if (filterSize(1366,768,true)!=std::pair{3840u,2160u} ||
+        filterSize(1600,1200,true)!=std::pair{2880u,2160u} ||
+        filterSize(1366,768,false)!=std::pair{1366u,768u}) return 30;
+    Cadence limits;
+    if (!limits.select('d') || limits.target!=30 ||
+        !limits.select('e') || limits.target!=45) return 31;
+    LatencyGuard guard;
+    guard.overload(10.);
+    if (guard.allow(11.) || !guard.allow(11.51)) return 32;
+    for (int preset : {32,27,4}) {
+        Screen quick(nullptr,64,36,preset,true);
+        float gray[]={.4f,.4f,.4f,1.f};
+        quick.context->ClearRenderTargetView(quick.source.write.get(),gray);
+        quick.process();
+        quick.present(1.f);
+        int value=quick.sample(quick.output,32,18);
+        if (value<90 || value>114 || (preset==32 && (quick.next.w || quick.motion.w || quick.crisp.w))) return 33;
+    }
+    printf("PASS direct, lite, 4K geometry, 30/45 Hz, automatic latency guard\n");
     Screen gpu(nullptr,64,36,15,true);
     auto frame=[&](float value) {
         float gray[]={value,value,value,1};
@@ -358,6 +393,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
     });
     session.StartCapture();
     Cadence pace(fps);
+    LatencyGuard guard;
     int announced=-1;
     auto tick=Clock::now(), stats=tick, previous=tick;
     unsigned captured=0,shown=0,extra=0;
@@ -394,6 +430,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
                             : std::chrono::nanoseconds(16666667);
         if (!period.count()) tick=now;
         else if (now-tick>=period) {
+            if (pace.pending() && gpu.smooth) guard.overload(seconds);
             pace.skipLate();
             tick=now+period;
         } else tick+=period;
@@ -448,7 +485,9 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             if (sawPause && replay.mode==Playback::CatchingUp && replay.rate==3) sawResume=true;
             if (sawResume && replay.mode==Playback::Live) break;
         }
-        if (!pace.pending()) {
+        // Always drain the capture queue. A newer source takes priority
+        // over synthetic phases of the preceding image.
+        {
             Direct3D11CaptureFrame frame{nullptr};
             unsigned arrivals=0;
             for (int i=0;i<3;++i) {
@@ -470,7 +509,10 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
                 } else {
                     gpu.process();
                     ++captured;
-                    pace.plan(gpu.smooth && have,std::chrono::duration<double>(now-previous).count(),arrivals);
+                    if (gpu.smooth && have && (arrivals>1 || (pace.pending() && pace.target==0)))
+                        guard.overload(seconds);
+                    const bool flow=gpu.smooth && have && guard.allow(seconds);
+                    pace.plan(flow,std::chrono::duration<double>(now-previous).count(),arrivals);
                     previous=now;
                     have=true;
                 }
@@ -487,6 +529,11 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             gpu.present(phase);
             ++shown;
             if (phase<1.f) ++extra;
+            if (gpu.smooth && !pace.target && phase<1.f &&
+                Clock::now()-now>std::chrono::milliseconds(9)) {
+                guard.overload(seconds);
+                pace.skipLate();
+            }
             if (!visible) {
                 if (!SetWindowPos(layer,HWND_TOPMOST,r.left,r.top,size.Width,size.Height,
                                   SWP_SHOWWINDOW|SWP_NOACTIVATE)) { result=4; break; }
@@ -511,8 +558,9 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         }
         double elapsed=std::chrono::duration<double>(now-stats).count();
         if (elapsed>=1.0) {
-            printf("%.1f %.1f %.1f %u %u\n",captured/elapsed,extra/elapsed,shown/elapsed,
-                   gpu.fsr?gpu.crisp.w:gpu.source.w,gpu.fsr?gpu.crisp.h:gpu.source.h);
+            printf("%.1f %.1f %.1f %u %u %u %u %d\n",captured/elapsed,extra/elapsed,shown/elapsed,
+                   gpu.fsr?gpu.crisp.w:gpu.source.w,gpu.fsr?gpu.crisp.h:gpu.source.h,
+                   gpu.output.w,gpu.output.h,int(gpu.smooth && !guard.allow(seconds)));
             fflush(stdout);
             stats=now;
             captured=shown=extra=0;

@@ -9,7 +9,9 @@
 
 [Versões e notas da última publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest) · [Verificar SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/SHA256SUMS.txt) · [Histórico](https://github.com/W1CAPITAL/Better-Naruto-Online/releases)
 
-No [Windows Play 0.5.3](play/windows/) marque **Jogar dentro do launcher** e clique em **Jogar online**. Se o cliente já estiver aberto, o BNO procura a janela e tenta restaurá-la. Em tela cheia (F11), após o login, leve o mouse ao centro da borda superior e escolha **60, 90, 120 FPS ou Sem limite**. Com os filtros desligados, a escolha liga apenas a geração de quadros. Se o vídeo já estiver ativo, você troca a taxa sem perder os filtros. F10 desliga o vídeo.
+No [Windows Play 0.5.4](play/windows/) marque **Jogar dentro do launcher** e clique em **Jogar online**. Se já houver uma janela do cliente, o BNO tenta restaurá-la. Após o login, em tela cheia (F11), leve o mouse ao centro da borda superior. Escolha **Direto** para reduzir a carga ou **Leve** e **45** para aplicar nitidez na resolução da tela. O vídeo oferece metas de 30, 45, 60, 90 e 120 FPS e a opção **Sem limite**. F6 amplia a imagem internamente até 4K. F10 alterna os filtros.
+
+Em **Recursos → Cache PC**, use **Exportar ZIP** para salvar os arquivos reconhecidos ou **Imagens** para selecionar somente JPEG e PNG. A busca também filtra a exportação.
 
 Em **Instalação**, confira separadamente a versão do BNO e a do executável do cliente. Em **Jogo online**, copie ou salve os logs. Em **Recursos**, compare pastas, ZIPs e relatórios do Android com o índice mobile. A campanha original **A última lanterna** continua disponível pelo menu lateral.
 

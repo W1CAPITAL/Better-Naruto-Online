@@ -1,0 +1,104 @@
+import hashlib
+import json
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+import zipfile
+
+from bno.cache_export import export_zip
+from bno.resources import Inventory
+
+KEY="PT_NarutoAlpha6.00Build300/assets/scene/map/10054/ImgItem/tile.jpg"
+OTHER="PT_NarutoAlpha9.44Build300/flash/scene.swf"
+INDEX={KEY:5,OTHER:4}
+HOST="https://cdnnaruto-pt.oasgames.com/"
+
+
+def example(path,body=b"image",status=200,url=HOST+KEY+"?sid=PRIVATE",retired=0):
+    root=path/"Browers"/"Cache"/"account@example.invalid"/"Cache"
+    root.mkdir(parents=True,exist_ok=True)
+    (root.parent/"Cookies").write_bytes(b"private content")
+    head=bytearray(368+8*4)
+    head[:4]=b"\xc3\xca\x03\xc1"
+    struct.pack_into("<I",head,28,8)
+    ptr=0xa0010000
+    struct.pack_into("<I",head,368,ptr)
+    (root/"index").write_bytes(head)
+    d=bytearray(8192+512)
+    d[:4]=b"\xc3\xca\x04\xc1"
+    struct.pack_into("<I",d,12,256)
+    headers=f"HTTP/1.1 {status} Test\0Set-Cookie: PRIVATE".encode()
+    key=url.encode()
+    assert len(key)<=160
+    struct.pack_into("<18I",d,8192,0,ptr,0,0,0,retired,0,0,len(key),0,len(headers),
+                     len(body),0,0,ptr+1,0x80000007,0,0)
+    d[8288:8288+len(key)]=key
+    d[8448:8448+len(headers)]=headers
+    (root/"data_1").write_bytes(d)
+    (root/"f_000007").write_bytes(body)
+
+
+class CacheExportTest(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path=Path(temp.name)
+        self.data=self.path/"Naruto Online"
+        self.out=self.path/"result.zip"
+
+    def test_export_cache_folder_and_archive(self):
+        example(self.data)
+        archive=self.path/"in.zip"
+        with zipfile.ZipFile(archive,"w") as z:
+            for item in self.data.rglob("*"):
+                if item.is_file():
+                    z.write(item,item.relative_to(self.data))
+        for path in (self.data,archive):
+            inv=Inventory(INDEX).read(path)
+            self.assertEqual(inv.source,"Cache do PC")
+            self.assertEqual(export_zip(inv,self.out),(1,0))
+            with zipfile.ZipFile(self.out) as z:
+                self.assertEqual(set(z.namelist()),{"resources/"+KEY,"inventario.json"})
+                self.assertEqual(z.read("resources/"+KEY),b"image")
+                doc=json.loads(z.read("inventario.json"))
+                self.assertEqual(doc["itens"][0]["sha256"],hashlib.sha256(b"image").hexdigest())
+            for forbidden in (b"PRIVATE",b"account@",b"Cookies"):
+                self.assertNotIn(forbidden,self.out.read_bytes())
+
+    def test_cache_filters(self):
+        for opts in (dict(status=404),dict(retired=1),dict(body=b"<html>err"),
+                     dict(url=HOST+"unlisted"),dict(url="https://other.invalid/"+KEY)):
+            example(self.data,**opts)
+            self.assertEqual(Inventory(INDEX).read(self.data).found,{})
+
+    def test_modified_entry_does_not_overwrite_output(self):
+        example(self.data)
+        inv=Inventory(INDEX).read(self.data)
+        example(self.data,body=b"other")
+        self.out.write_bytes(b"existing")
+        with self.assertRaises(ValueError):
+            export_zip(inv,self.out)
+        self.assertEqual(self.out.read_bytes(),b"existing")
+
+    def test_zip_and_folder_filters(self):
+        self.data.mkdir()
+        archive=self.path/"in.zip"
+        with zipfile.ZipFile(archive,"w") as z:
+            for name,data in [(KEY,b"image"),(OTHER,b"code"),("Cookies",b"ignored")]:
+                p=self.data/name
+                p.parent.mkdir(exist_ok=True,parents=True)
+                p.write_bytes(data)
+                z.writestr(name,data)
+            z.writestr("../"+KEY,b"wrong")
+        for p in (self.data,archive):
+            inv=Inventory(INDEX).read(p)
+            self.assertEqual(export_zip(inv,self.out,images=True),(1,0))
+            with zipfile.ZipFile(self.out) as z:
+                self.assertEqual(z.read("resources/"+KEY),b"image")
+                self.assertNotIn("resources/"+OTHER,z.namelist())
+            self.assertEqual(export_zip(inv,self.out,".swf"),(1,0))
+        with self.assertRaises(ValueError):
+            export_zip(Inventory(INDEX).read(archive),archive)
+        with self.assertRaises(ValueError):
+            export_zip(Inventory(INDEX),self.out)

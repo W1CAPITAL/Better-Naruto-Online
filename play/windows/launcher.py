@@ -337,7 +337,7 @@ class BetterNarutoLauncher:
         hero.create_image(0, 0, image=self.hero_image, anchor="nw")
         hero.create_text(44, 43, text="BETTER NARUTO ONLINE", anchor="w", fill=COLORS["gold"], font=("Segoe UI", 10, "bold"))
         hero.create_text(44, 107, text="Naruto Online\nServidor brasileiro", anchor="w", fill=COLORS["text"], font=("Segoe UI", 25, "bold"))
-        hero.create_text(46, 211-offset, text="Após o login, escolha os FPS no topo da tela. F11 alterna a tela cheia.", anchor="w", fill="#C2D0DD", font=("Segoe UI", 10))
+        hero.create_text(46, 211-offset, text="Se houver atraso, escolha Direto ou Leve na barra superior. F11 alterna a tela cheia.", anchor="w", fill="#C2D0DD", font=("Segoe UI", 10))
         toggle = tk.Checkbutton(hero, text="Jogar dentro do launcher (online)", variable=self.embed_game,
             command=self._save_settings, bg=COLORS["panel"], fg=COLORS["text"],
             activebackground=COLORS["panel"], activeforeground=COLORS["text"],

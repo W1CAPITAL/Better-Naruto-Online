@@ -1,4 +1,4 @@
-# BNO Play 0.5.3 para Windows
+# BNO Play 0.5.4 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
 
@@ -13,10 +13,10 @@ Selecione **Jogar dentro do launcher** e clique em **Jogar online**. Esse modo c
 ## Ajustar os FPS durante a partida
 
 1. Com o jogo integrado, entre em tela cheia com F11 e faça login.
-2. Leve o mouse ao centro da borda superior. Clique em **60**, **90**, **120** ou **Sem limite**. Com o vídeo desligado, esse clique ativa apenas a geração de quadros. Com o vídeo ligado, a troca preserva o perfil atual.
-3. Confira a saída medida na barra. Se o PC ficar lento, volte a 60 ou desative o vídeo com F10. A preferência de taxa fica salva para a próxima vez que ativar o vídeo.
+2. Leve o mouse ao centro da borda superior. Se houver atraso, escolha **Direto** para desligar a captura e os filtros. Para aplicar apenas nitidez na resolução da janela, escolha **Leve** e clique em **45**. Se o PC continuar lento, teste **30** ou volte a **Direto**.
+3. Com o vídeo desligado, **30** e **45** iniciam o modo Leve. **60**, **90**, **120** e **Sem limite** iniciam a geração de quadros. Com o vídeo ativo, trocar a taxa mantém o perfil. A preferência de taxa fica salva.
 
-Os valores indicam metas de saída do BNO. O modo **Sem limite** remove o intervalo fixo entre apresentações. Ele acompanha a chegada de imagens e calcula de um a cinco quadros intermediários por par conforme o intervalo de captura. Para espaçar os quadros regularmente, prefira uma das três taxas fixas. O desempenho varia com a captura, a GPU e a taxa de atualização da tela. Aumentar a saída não acelera a partida.
+Os valores indicam metas de saída do BNO. **Sem limite** remove o intervalo fixo entre apresentações. Para espaçar os quadros regularmente, prefira uma taxa fixa. O modo Leve não gera quadros extras. A taxa observada depende da captura, da GPU e da tela. O relógio da partida permanece igual.
 
 ## Tela cheia e imagem
 
@@ -24,7 +24,7 @@ Os valores indicam metas de saída do BNO. O modo **Sem limite** remove o interv
 |---|---|
 | F11 | Alterna entre o painel e a tela cheia sem fechar o cliente. |
 | Centro da borda superior | Mostra a barra com os atalhos e as medidas do filtro. |
-| F6 em tela cheia | Liga ou desliga o Remaster 4K. Use após o login. |
+| F6 em tela cheia | Liga ou desliga a ampliação até 4K sem interpolação. Use após o login. |
 | F7 em tela cheia | Pausa a imagem para ler ou inicia a retomada. O jogo e o áudio continuam. |
 | F8 em tela cheia | Alterna a velocidade da retomada entre 2× e 3× e salva a preferência. |
 | F9 em tela cheia | Descarta o trecho pendente e volta imediatamente ao vivo. |
@@ -45,7 +45,7 @@ Durante a pausa, a imagem permanece na resolução da janela. O vídeo para a re
 - **Até 4K** usa FSR 1 EASU e RCAS numa superfície proporcional de até 3840 × 2160. Se o monitor for menor, o resultado volta ao tamanho físico da janela. Em resolução nativa igual ou maior, aplica somente a nitidez. Essa opção vem desligada e pode elevar o consumo de GPU.
 - **Quadros intermediários** estima o movimento uma vez por par de imagens. Nos modos de taxa fixa, interpola até cinco quadros por intervalo conforme a cadência de captura. Com 24 capturas por segundo e meta de 120 FPS, o BNO calcula quatro imagens intermediárias e apresenta a quinta imagem da fonte. O teste em Direct3D WARP confere cinco fases distintas e o simulador confere a distribuição dos quadros ao longo de um minuto. A contagem simulada não mede o desempenho de uma partida. Podem ocorrer atraso e distorções.
 - **Cor** ajusta a saturação e o contraste da imagem final.
-- A barra indica apresentações por segundo, amostras capturadas, quadros estimados e resolução interna. Esses números não medem os FPS do motor. A taxa observada depende do hardware e da cena.
+- A barra separa a resolução do filtro da resolução da área de exibição e informa as taxas de captura, geração e saída. A contagem de saída mede as apresentações do auxiliar. Quando há sobrecarga, o aviso **Fluxo direto** indica que a interpolação está suspensa por pelo menos 1,5 segundo. O vídeo ao vivo descarta etapas de interpolação antigas quando uma nova captura chega.
 
 Se aparecer uma tela preta, atraso ou um menu desalinhado, use F10 para voltar à imagem original. F11 também encerra o filtro. O assistente usa [Windows Graphics Capture](https://learn.microsoft.com/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow) e os [shaders FP32 da AMD](THIRD_PARTY_NOTICES.md). O processamento visual não muda o relógio da partida, os arquivos do jogo ou as texturas online. Não há integração com DLSS ou Lossless Scaling.
 
@@ -83,13 +83,17 @@ No Windows 10 ou 11 x64, abra **BetterNarutoOnline.exe → Jogar offline → Ini
 
 **Recursos** abre uma referência pesquisável do catálogo mobile PT 9.44 Build 300. Há 57.806 caminhos e 8.344.500.149 bytes declarados. Cada caminho conserva sua versão de origem. O índice contém apenas nomes e tamanhos. A versão para PC pode usar outro inventário.
 
-Use **Pasta** para comparar uma árvore de arquivos que mantenha os diretórios de versão. Use **ZIP ou JSON** para abrir uma captura local ou o relatório de transferências do BNO para Android. A leitura do ZIP consulta os metadados sem extrair ou executar seu conteúdo. Há um limite de 150 mil entradas por pasta ou ZIP. O limite do JSON é de 4 MiB e 20 mil registros.
+1. Abra **Cache PC** para localizar o cache em blocos do cliente. Se necessário, use **Pasta** e selecione a pasta `Browers/Cache` ou abra uma cópia pelo botão **ZIP ou JSON**. Se o Windows bloquear o acesso, feche o cliente e tente novamente.
+2. Busque um caminho como `assets/scene/map/` para restringir a seleção. **Exportar ZIP** salva os arquivos disponíveis em todas as páginas filtradas. **Imagens** limita a seleção a JPEG e PNG. O ZIP preserva os caminhos de versão e inclui `inventario.json` com tamanhos e hashes SHA-256. Se o cache mudar entre a leitura e a exportação, o BNO ignora os dados alterados. Atualize a leitura para tentar novamente.
+3. A leitura do cache considera respostas HTTP 200 do CDN PT com caminhos no índice e até 32 MiB por arquivo. O ZIP não inclui cookies, cabeçalhos ou parâmetros de URL. O BNO não baixa itens ausentes e pode deixar de reconhecer outros formatos de cache.
+
+Também é possível abrir uma árvore de arquivos com as pastas de versão, uma captura ZIP ou um relatório de transferências do Android. O catálogo e o relatório JSON permitem exportar apenas metadados. Há um limite de 150 mil entradas por pasta ou ZIP. O limite do JSON é de 4 MiB e 20 mil registros.
 
 - **Identificados** mostra os caminhos reconhecidos. O total de bytes usa um único registro por caminho e versão.
 - **Falhas** inclui arquivos que falharam em algum momento. **Recuperados** separa os que depois tiveram resposta HTTP 200 com dados.
 - **Sem registro** significa que a seleção não trouxe evidência sobre o item. Um arquivo compactado ou um cache com nomes transformados pode não ser reconhecido.
 - Uma diferença de tamanho pode indicar uma versão ou representação diferente. A igualdade também não garante integridade. O leitor de recursos não altera a pasta do jogo.
-- Dê dois cliques em uma linha para ver o caminho completo. **Exportar JSON** inclui todas as páginas do filtro atual. O relatório usa somente os nomes da referência e contagens locais.
+- Dê dois cliques em uma linha para ver o caminho completo. **JSON** inclui todas as páginas do filtro atual. O relatório usa somente os nomes da referência e contagens locais.
 
 ## Compilar
 

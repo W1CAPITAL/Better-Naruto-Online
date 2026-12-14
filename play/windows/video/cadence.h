@@ -11,7 +11,7 @@ struct Cadence {
     double remainder = 0;
     void clear() { slots=index=0; remainder=0; }
     explicit Cadence(int fps=60) {
-        if (fps==0 || fps==90 || fps==120) target=fps;
+        if (fps==0 || fps==30 || fps==45 || fps==90 || fps==120) target=fps;
     }
     std::chrono::nanoseconds period() const {
         return std::chrono::nanoseconds(target ? (1000000000LL+target/2)/target : 0);
@@ -19,6 +19,8 @@ struct Cadence {
     bool select(char key) {
         int fps;
         switch (key) {
+            case 'd': fps=30; break;
+            case 'e': fps=45; break;
             case 'a': fps=60; break;
             case 'b': fps=90; break;
             case 'c': fps=120; break;
@@ -56,4 +58,16 @@ struct Cadence {
     bool pending() const { return index<slots; }
     float next() { return float(++index)/slots; }
     void skipLate() { if (pending()) index=slots-1; }
+};
+
+// When the renderer misses its budget, bypass optical flow immediately.
+// Require a steady interval before enabling interpolation again.
+struct LatencyGuard {
+    double resumeAt=0;
+    unsigned skips=0;
+    void overload(double now) {
+        resumeAt=now+1.5;
+        ++skips;
+    }
+    bool allow(double now) const { return now>=resumeAt; }
 };
