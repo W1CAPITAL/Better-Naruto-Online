@@ -9,7 +9,7 @@
 
 [Versões e notas da última publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest) · [Verificar SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/SHA256SUMS.txt) · [Histórico](https://github.com/W1CAPITAL/Better-Naruto-Online/releases)
 
-No [Windows Play 0.5.1](play/windows/), selecione **Jogar online**. Use F11 para abrir em tela cheia e, após o login, F6 para ativar o Remaster com escala interna até 4K. Para ler um diálogo, pressione F7. O jogo e o som continuam ao vivo. Pressione F7 novamente para rever até 10 segundos de imagem em 2× ou 3×. F8 troca a velocidade da retomada e F9 volta ao vivo.
+No [Windows Play 0.5.2](play/windows/) marque **Jogar dentro do launcher** e clique em **Jogar online**. Se o cliente já estiver aberto, o BNO procura a janela e tenta restaurá-la. Em tela cheia (F11), após o login, leve o mouse ao centro da borda superior e escolha **60, 90, 120 FPS ou Sem limite**. A escolha liga a geração de quadros com os filtros desligados. Se o vídeo já estiver ativo, você troca a taxa sem perder os filtros. F10 desliga o vídeo.
 
 Em **Instalação**, confira separadamente a versão do BNO e a do executável do cliente. Em **Jogo online**, copie ou salve os logs. Em **Recursos**, compare pastas, ZIPs e relatórios do Android com o índice mobile. A campanha original **A última lanterna** continua disponível pelo menu lateral.
 

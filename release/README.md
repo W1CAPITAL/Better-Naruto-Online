@@ -9,7 +9,7 @@
 
 Os links apontam para o último par publicado. Os arquivos desta pasta representam o par preparado nesta revisão. Confira os números no [manifesto](versions.json). Os instaladores com número no nome e o ZIP portátil 0.3.4 são versões antigas.
 
-No [EXE portátil 0.5.1](../play/windows/) escolha **Jogar online** e use sua instalação do cliente oficial. Em tela cheia, após o login, F6 liga o Remaster até 4K. F7 pausa a imagem e permite retomar os últimos 10 segundos em 2× ou 3×. O jogo e o áudio continuam ao vivo. Abra **Vídeo e leitura** para ajustar a imagem e **Instalação** para conferir a versão do cliente.
+O [EXE portátil 0.5.2](../play/windows/) recupera a janela do cliente já aberto. Selecione **Jogar online**. Em tela cheia, leve o mouse ao centro da borda superior e escolha **60, 90, 120 FPS ou Sem limite**. Para voltar à imagem original, pressione F10. Em **FPS e imagem** você pode ajustar a taxa e os filtros antes de entrar.
 
 No Android, a 1.3.23 tem assinatura e pacote próprios e pode ser instalada ao lado da 1.3.22. Faça login novamente. Se a primeira missão parar, abra **Controles → Copiar logs** antes de voltar aos servidores. [Diagnóstico, scraper e código](../play/androidwork/). Abra na horizontal e selecione o servidor habitual no portal brasileiro. A edição é experimental.
 

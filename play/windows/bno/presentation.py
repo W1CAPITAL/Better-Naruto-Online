@@ -8,11 +8,22 @@ import tkinter as tk
 
 from .windows import GameKeys
 
+FPS_COMMANDS = {60:b"a", 90:b"b", 120:b"c", 0:b"u"}
+
+
+def fps_value(value):
+    return value if type(value) is int and value in FPS_COMMANDS else 60
+
+
+def fps_name(value):
+    return f"{value} FPS" if value else "Sem limite"
+
+
 OPTIONS = (
     ("video_remaster", "Remaster online 4K   ·   nitidez, contornos e cor"),
     ("video_detail", "Nitidez adaptativa   ·   AMD RCAS"),
     ("video_4k", "Ampliar internamente até 4K   ·   FSR 1"),
-    ("video_smooth", "Gerar quadros intermediários   ·   meta de 60 FPS"),
+    ("video_smooth", "Gerar quadros intermediários"),
     ("video_color", "Cor mais intensa   ·   contraste e saturação"),
 )
 
@@ -30,6 +41,12 @@ def measure(stream, proc):
     with stream:
         for line in stream:
             try:
+                if line.startswith(b"LIMIT "):
+                    value = int(line.split(maxsplit=1)[1])
+                    if value in FPS_COMMANDS:
+                        proc.limit = value
+                        proc.metrics = None
+                    continue
                 if line.startswith(b"VIEW "):
                     _, mode, rate, delay = line.split()
                     state = int(mode), int(rate), float(delay)
@@ -53,12 +70,42 @@ class Presentation:
         self.bar = self.proc = self.dialog = None
         self.hint_until = 0.
         self.rate = 3 if app.settings.get("catchup_3x",False) else 2
+        self.fps = tk.IntVar(value=fps_value(app.settings.get("video_fps")))
         self.metrics = tk.StringVar(value="Ao vivo   •   Imagem original")
         self.pause_label = tk.StringVar(value="F7  Pausar imagem")
         self.speed_label = tk.StringVar(value=f"F8  Retomar {self.rate}×")
         self.root.after(65, self.poll)
         if os.name != "nt":
             self.root.bind("<F11>", lambda e: self.toggle())
+
+    def _fps_row(self,parent,option,live=False):
+        c=self.c
+        row=tk.Frame(parent,bg=c["panel"])
+        row.pack(pady=(1,7), anchor="center" if live else "w")
+        tk.Label(row,text="FPS de saída",fg=c["cyan"],bg=c["panel"],
+                 font=("Segoe UI",-14,"bold")).pack(side="left",padx=(2,10))
+        for value in FPS_COMMANDS:
+            tk.Radiobutton(row, text=str(value) if value else "Sem limite",
+                           variable=option, value=value, indicatoron=False,
+                           command=self.change_fps if live else None,
+                           font=("Segoe UI",-14,"bold"), fg=c["text"], bg=c["panel_alt"],
+                           activebackground=c["border"], activeforeground=c["text"],
+                           selectcolor="#156471", relief="flat", offrelief="flat",
+                           highlightthickness=0, bd=0, cursor="hand2", padx=13, pady=6
+                           ).pack(side="left",padx=2)
+
+    def change_fps(self):
+        value=fps_value(self.fps.get())
+        self.app.settings["video_fps"]=value
+        self.app._save_settings()
+        self.app._log("FPS de saída • " + fps_name(value))
+        if not self.proc:
+            # Quick start with interpolation alone, without upscaling or grading.
+            self.start(mode=4)
+        elif not self.proc.only_reading:
+            self.command(FPS_COMMANDS[value])
+            self.metrics.set("Ajustando saída • "+fps_name(value))
+        self.hint_until=time.monotonic()+4
 
     def settings(self):
         if self.dialog is not None and self.dialog.winfo_exists():
@@ -68,28 +115,31 @@ class Presentation:
         d = self.dialog = tk.Toplevel(self.root)
         d.withdraw()
         d.transient(self.root)
-        d.title("Jogo online • Imagem e leitura")
-        d.configure(bg=c["panel"], padx=23, pady=20)
+        d.title("Jogo online • FPS e imagem")
+        d.configure(bg=c["panel"], padx=23, pady=16)
         d.resizable(False, False)
         def label(s, size=10, color="muted", pad=6):
             tk.Label(d, text=s, font=("Segoe UI",size,"bold" if size > 10 else "normal"),
                      fg=c[color], bg=c["panel"], wraplength=490, justify="left").pack(anchor="w", pady=(0,pad))
-        label("Imagem do jogo online", 16, "text")
-        label("No modo integrado, use F11 para tela cheia. Após o login, F6 liga o Remaster 4K e F10 alterna o perfil selecionado aqui.", pad=12)
-        opts = {}
+        label("FPS e imagem do jogo online", 15, "text")
+        label("Em tela cheia, clique na taxa desejada na barra superior para ligar só a geração de quadros. F10 alterna os filtros escolhidos aqui.", 9, pad=8)
+        opts = {"video_fps":tk.IntVar(value=self.fps.get())}
+        self._fps_row(d,opts["video_fps"])
+        label("A taxa depende do PC e da tela. Sem limite pode aumentar o uso de GPU, o atraso e a instabilidade.", 9, pad=10)
         for key, name in (("auto_fullscreen", "Abrir em tela cheia ao integrar o cliente"),) + OPTIONS:
             opts[key] = tk.BooleanVar(value=self.app.settings[key])
             tk.Checkbutton(d, text=name, variable=opts[key], anchor="w", fg=c["text"], bg=c["panel"],
                            activebackground=c["panel"], activeforeground=c["gold"], selectcolor=c["background"],
-                           font=("Segoe UI",10,"bold"), highlightthickness=0, bd=0).pack(fill="x", pady=(0,9))
-        label("O Remaster combina 4K interno, nitidez e cor. Usa mais GPU e mantém a resolução do monitor. A interpolação pode causar atraso.", 9, pad=10)
+                           font=("Segoe UI",10,"bold"), highlightthickness=0, bd=0).pack(fill="x", pady=(0,6))
+        label("F6 liga o Remaster com escala interna até 4K. F11 alterna a tela cheia.", 9, pad=10)
         label("Leitura de diálogos", 12, "gold")
-        label("F7 pausa ou retoma a imagem. F8 alterna a retomada entre 2× e 3×. F9 volta ao vivo. O jogo e o áudio continuam. Os últimos 10 s da pausa ficam em memória, sem gravação em disco.", 9, pad=12)
+        label("F7 pausa ou retoma a imagem com até 10 s de histórico. F8 troca a retomada entre 2× e 3×. F9 volta ao vivo. O jogo e o som continuam.", 9, pad=12)
         row = tk.Frame(d, bg=c["panel"])
         row.pack(fill="x")
 
         def save(start=False):
             self.app.settings.update({k:v.get() for k,v in opts.items()})
+            self.fps.set(opts["video_fps"].get())
             self.app._save_settings()
             d.destroy()
             self.stop()
@@ -179,6 +229,7 @@ class Presentation:
             b.configure(bg=self.c["panel"],padx=5,pady=5)
             tk.Label(b,textvariable=self.metrics,fg=self.c["cyan"],bg=self.c["panel"],
                      font=("Segoe UI",-14,"bold")).pack(padx=9,pady=(2,5))
+            self._fps_row(b, self.fps, live=True)
             row=tk.Frame(b,bg=self.c["panel"])
             row.pack()
             for title,command,kind in (("F6  Remaster 4K",self.remaster,"quiet"),
@@ -235,6 +286,8 @@ class Presentation:
                         self.stop()
                     elif self.proc.metrics:
                         self.metrics.set(self.proc.title+"   •   "+self.proc.metrics)
+                    elif self.proc.limit is not None and not self.proc.only_reading:
+                        self.metrics.set(self.proc.title+"   •   "+fps_name(self.proc.limit)+"   •   Medindo saída…")
             label="F7  Retomar" if self.proc and self.proc.view_state[0]==1 else "F7  Pausar imagem"
             if label!=self.pause_label.get():
                 self.pause_label.set(label)
@@ -271,7 +324,7 @@ class Presentation:
         self._bar(True)
         self.root.update_idletasks()
         args=[str(self.binary),str(self.keys.owner(self.root)),str(os.getpid()),str(mode),
-              str(self.keys.owner(self.bar)),str(self.rate),str(int(reading))]
+              str(self.keys.owner(self.bar)),str(self.rate),str(int(reading)),str(self.fps.get())]
         try:
             proc = subprocess.Popen(args, cwd=self.binary.parent, creationflags=subprocess.CREATE_NO_WINDOW,
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -279,14 +332,15 @@ class Presentation:
             self.fail("Windows")
             return
         proc.metrics = None
+        proc.limit = None
         proc.view_state = (0,self.rate,0.)
         proc.was_delayed = False
         proc.mode = mode
         proc.only_reading = reading
-        proc.title = "Remaster 4K" if mode & 16 else ("Leitura" if reading else "Vídeo")
+        proc.title = "Remaster 4K" if mode & 16 else ("Leitura" if reading else ("Só FPS" if mode==4 else "Vídeo"))
         self.proc = proc
         threading.Thread(target=measure,args=(proc.stdout,proc),daemon=True).start()
-        self.app._log(f"Imagem online • {proc.title} • perfil {mode}")
+        self.app._log(f"Imagem online • {proc.title} • perfil {mode} • {fps_name(self.fps.get())}")
 
     def command(self,key):
         if self.proc:

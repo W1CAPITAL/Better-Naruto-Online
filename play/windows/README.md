@@ -1,4 +1,4 @@
-# BNO Play 0.5.1 para Windows
+# BNO Play 0.5.2 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
 
@@ -8,7 +8,15 @@ Use Windows 10 ou 11 x64 com o cliente oficial. A versão pública contém o lau
 
 Para abrir diretamente o cliente configurado, execute `BetterNarutoOnline.exe --online`.
 
-Selecione **Jogar dentro do launcher** e clique em **Jogar online**. Esse modo começa em tela cheia em perfis novos. O launcher conserva a preferência de janela separada de versões anteriores. Faça login e escolha seu servidor pelo cliente. Se o cliente já estiver aberto, use **Jogo online → Tela cheia** para pedir a integração da janela da mesma instalação.
+Selecione **Jogar dentro do launcher** e clique em **Jogar online**. Esse modo começa em tela cheia em perfis novos. O launcher conserva a preferência de janela separada de versões anteriores. Faça login e escolha seu servidor pelo cliente. O BNO também procura a janela quando o cliente já está em execução. Se estiver minimizada, o BNO tenta restaurá-la. Se só aparecerem os registros da sessão, use **Buscar janela**. Depois de alguns segundos sem uma janela visível, **Tentar nova abertura** pede outra abertura ao executável da mesma instalação. O BNO não encerra o processo anterior. O próprio cliente pode recusar uma segunda instância.
+
+## Ajustar os FPS durante a partida
+
+1. Com o jogo integrado, entre em tela cheia com F11 e faça login.
+2. Leve o mouse ao centro da borda superior. Clique em **60**, **90**, **120** ou **Sem limite**. Com o vídeo desligado, esse clique ativa apenas a geração de quadros. Com o vídeo ligado, a troca preserva o perfil atual.
+3. Confira a saída medida na barra. Se o PC ficar lento, volte a 60 ou desative o vídeo com F10. A preferência de taxa fica salva para a próxima vez que ativar o vídeo.
+
+Os valores indicam metas de saída do BNO. O modo **Sem limite** remove o intervalo fixo entre apresentações. Ele acompanha a chegada de imagens e gera um quadro intermediário por par quando a interpolação está ativa. Em cenas lentas, 120 FPS pode dar um resultado mais fluido. O desempenho varia com a captura, a GPU e a taxa de atualização da tela. Aumentar a saída não acelera a partida.
 
 ## Tela cheia e imagem
 
@@ -21,21 +29,21 @@ Selecione **Jogar dentro do launcher** e clique em **Jogar online**. Esse modo c
 | F8 em tela cheia | Alterna a velocidade da retomada entre 2× e 3× e salva a preferência. |
 | F9 em tela cheia | Descarta o trecho pendente e volta imediatamente ao vivo. |
 | F10 em tela cheia | Liga ou desliga o processamento de vídeo. Ative após o login. |
-| Painel → Vídeo e leitura | Escolhe os filtros e a abertura automática em tela cheia. |
-| Jogo online → Vídeo | Permite aplicar os filtros na sessão atual. |
+| Painel → FPS e imagem | Escolhe a taxa de saída, os filtros e a abertura automática em tela cheia. |
+| Jogo online → FPS e vídeo | Permite aplicar os filtros na sessão atual. |
 
 O launcher remove o menu, a barra superior, as margens e o rodapé ao entrar em tela cheia. O site do jogo ainda controla sua própria barra superior, o tamanho da cena e a rolagem. Se o cliente não aceitar a integração, use a janela separada.
 
 ### Filtros experimentais
 
-O auxiliar requer Windows 10 versão 2004 ou posterior, captura de janela disponível e GPU com Direct3D 11 nível 11.0. F6, F7 e F10 usam a captura da janela integrada do BNO. As imagens ficam na memória do dispositivo, sem gravação em disco ou envio a servidores. A projeção conserva as coordenadas do mouse. O Windows pode sinalizar a captura com uma borda. Quando o BNO perde o foco, a camada de saída fica oculta.
+O auxiliar requer Windows 10 versão 2004 ou posterior, captura de janela disponível e GPU com Direct3D 11 nível 11.0. Os botões de FPS e as teclas F6, F7 e F10 usam a captura da janela integrada do BNO. As imagens ficam na memória do dispositivo, sem gravação em disco ou envio a servidores. A projeção conserva as coordenadas do mouse. O Windows pode sinalizar a captura com uma borda. Quando o BNO perde o foco, a camada de saída fica oculta.
 
 Durante a pausa, a imagem permanece na resolução da janela. O vídeo para a retomada usa até 120 amostras de até 640 × 360 pixels em memória gráfica. Após 10 segundos, os quadros mais antigos podem ser descartados. A camada de vídeo bloqueia cliques sobre a imagem atrasada. O teclado continua ativo. Ao trocar de aplicativo, voltar ao vivo ou sair da tela cheia, o auxiliar descarta o histórico. A retomada termina quando a imagem alcança o presente.
 
 - **Remaster 4K** combina a ampliação proporcional com nitidez, cor e um filtro que limita halos nos contornos. Respeita a opção de gerar quadros intermediários.
 - **Nitidez** aplica o RCAS da AMD na resolução da tela.
 - **Até 4K** usa FSR 1 EASU e RCAS numa superfície proporcional de até 3840 × 2160. Se o monitor for menor, o resultado volta ao tamanho físico da janela. Em resolução nativa igual ou maior, aplica somente a nitidez. Essa opção vem desligada e pode elevar o consumo de GPU.
-- **Quadros intermediários** alterna uma imagem estimada e uma capturada. O filtro procura deslocamentos locais entre pares de amostras. A meta de apresentação é de 60 FPS, a partir de até 30 amostras/s. Interpolação pode introduzir atraso e artefatos. Desmarque essa opção se a origem já for fluida.
+- **Quadros intermediários** estima o movimento uma vez por par de imagens. Nos modos de taxa fixa, interpola até três quadros por intervalo conforme a cadência de captura. Por exemplo, com uma origem estável de 30 FPS, o filtro pode produzir um quadro adicional para 60, dois para 90 ou três para 120. Podem ocorrer atraso e distorções.
 - **Cor** ajusta a saturação e o contraste da imagem final.
 - A barra indica apresentações por segundo, amostras capturadas, quadros estimados e resolução interna. Esses números não medem os FPS do motor. A taxa observada depende do hardware e da cena.
 

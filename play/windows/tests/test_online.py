@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from bno.core import DEFAULT_SETTINGS, SettingsStore, client_file_version
-from bno.presentation import Presentation, flags, measure
+from bno.presentation import Presentation, flags, measure, fps_value
 
 
 class OnlineVideoTests(unittest.TestCase):
@@ -61,3 +61,32 @@ class OnlineVideoTests(unittest.TestCase):
         view.proc, view.start = None, Mock()
         view.pause_video()
         view.start.assert_called_once_with(mode=0, reading=True)
+
+    def test_fps_preference(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store=SettingsStore(Path(folder) / "settings.json")
+            self.assertEqual(fps_value(store.load()["video_fps"]),60)
+            for value in (0,60,90,120):
+                store.save(dict(DEFAULT_SETTINGS,video_fps=value))
+                self.assertEqual(fps_value(store.load()["video_fps"]),value)
+        for invalid in (-1, False, True, 240, "0", None, []):
+            self.assertEqual(fps_value(invalid),60)
+
+    def test_fps_only_and_live_switch(self):
+        view = Presentation.__new__(Presentation)
+        view.fps,view.start,view.metrics = Mock(),Mock(),Mock()
+        view.app = Mock(settings={})
+        view.proc=None
+        view.fps.get.return_value=90
+        view.change_fps()
+        view.start.assert_called_once_with(mode=4)
+        view.proc=SimpleNamespace(only_reading=False,stdin=io.BytesIO())
+        for target in (60,90,120,0):
+            view.fps.get.return_value=target
+            view.change_fps()
+            self.assertEqual(view.app.settings["video_fps"],target)
+        self.assertEqual(view.proc.stdin.getvalue(),b"abcu")
+        view.start.assert_called_once()
+        measure(io.BytesIO(b"LIMIT 0\nLIMIT -1\n30 90 120 1366 768\n"),view.proc)
+        self.assertEqual(view.proc.limit,0)
+        self.assertIn("120 FPS",view.proc.metrics)

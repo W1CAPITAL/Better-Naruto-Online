@@ -54,6 +54,17 @@ class PlayerTest(TestCase):
             self.assertTrue(game.running())
             start.assert_not_called()
 
+    def test_user_requested_new_window(self):
+        game = core.GameLauncher()
+        with mock.patch.object(core,"find_running_game_process",return_value=20) as find, \
+             mock.patch.object(core.subprocess,"Popen") as popen:
+            popen.return_value.pid=84
+            result=game.launch(self.client,reopen=True)
+            self.assertTrue(result.started)
+            self.assertEqual(result.process_id,84)
+            find.assert_not_called()
+            popen.assert_called_once_with([str(self.client/core.GAME_EXE)],cwd=str(self.client),shell=False)
+
     def test_normal_launch(self):
         game = core.GameLauncher()
         with mock.patch.object(core, 'find_running_game_process', return_value=None), mock.patch.object(core.subprocess,'Popen') as popen:

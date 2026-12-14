@@ -72,6 +72,65 @@ def exercise_fullscreen(app):
     app.game_window_hwnd = None
 
 
+def exercise_reconnect(app):
+    # A separate Win32 process exists before the user clicks Play. It starts
+    # without a visible window, then exposes a minimized window for recovery.
+    import subprocess
+    from unittest.mock import Mock
+    from bno.core import LaunchResult
+    program = """
+import tkinter as tk
+import sys
+w=tk.Tk()
+w.withdraw()
+w.geometry('480x320')
+w.title('BNO test client')
+w.update()
+print('ready',flush=True)
+sys.stdin.readline()
+w.deiconify()
+w.update()
+w.iconify()
+w.after(16000,w.destroy)
+w.mainloop()
+"""
+    child=subprocess.Popen([sys.executable,"-c",program],stdin=subprocess.PIPE,
+                           stdout=subprocess.PIPE,text=True,creationflags=subprocess.CREATE_NO_WINDOW)
+    def until(condition,timeout=9):
+        end=time.monotonic()+timeout
+        while not condition():
+            app.root.update()
+            time.sleep(.01)
+            assert time.monotonic()<end,app.session.text()
+    try:
+        assert child.stdout.readline().strip()=="ready"
+        app.game_launcher=Mock()
+        app.game_launcher.launch.return_value=LaunchResult(False,"existing",child.pid)
+        app.install_path.set(str(Path(__file__).resolve().parent))
+        app.embed_game.set(True)
+        app.settings["auto_fullscreen"]=False
+        app.on_play()
+        until(lambda: app.game_process_id==child.pid)
+        assert app.embedding
+        until(lambda: app.recovery.winfo_ismapped())
+        assert not app.game_window_hwnd
+        child.stdin.write("show\n")
+        child.stdin.flush()
+        until(lambda: app.game_window_hwnd is not None)
+        app.root.update()
+        assert app.embedder.is_attached()
+        assert not app.recovery.winfo_ismapped()
+        assert app.status_text.get()=="Cliente aberto",app.session.text()
+        app.game_launcher.launch.assert_called_once()
+        print("PASS • existing process, missing window, recovery and Windows integration")
+    finally:
+        if app.embedder:
+            app.embedder.detach()
+        app.game_process_id=app.game_window_hwnd=None
+        child.terminate()
+        child.wait(timeout=5)
+
+
 def exercise_replay():
     # The helper owns a test HWND. No game, desktop or account is captured.
     import subprocess
@@ -79,18 +138,28 @@ def exercise_replay():
     with subprocess.Popen([exe, "--playback-test"], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, text=True) as helper:
         states = []
+        limits = []
         for line in helper.stdout:
+            if line.startswith("LIMIT "):
+                limits.append(int(line.split()[1]))
+                if len(limits)<4:
+                    helper.stdin.write("bcu"[len(limits)-1])
+                    helper.stdin.flush()
+                continue
             if not line.startswith("VIEW "):
                 continue
             _, mode, rate, lag = line.split()
             state = (int(mode), int(rate))
             if not states or states[-1] != state:
                 states.append(state)
-                if state == (1, 2):
-                    time.sleep(.6)
-                    helper.stdin.write("3p")
-                    helper.stdin.flush()
+            if state==(1,2) and len(limits)==4:
+                time.sleep(.45)
+                helper.stdin.write("3p")
+                helper.stdin.flush()
+                limits.append("sent")
         assert helper.wait(timeout=5) == 0, states
+        assert limits == [60,90,120,0,"sent"], limits
+        print("PASS • Windows FPS commands",limits[:4])
         assert states[-3:] == [(1, 2), (2, 3), (0, 3)], states
         print("PASS • Windows live capture, pause, IPC, 3x and automatic return", states)
 
@@ -173,6 +242,8 @@ with tempfile.TemporaryDirectory() as profile:
             assert app.inventory and len(app.inventory.index)==57806,errors
     app.show_page("game")
     exercise_fullscreen(app)
+    if os.name == "nt":
+        exercise_reconnect(app)
     app.on_copy_diagnostic()
     root.update()
     assert "BNO Play" in root.clipboard_get()

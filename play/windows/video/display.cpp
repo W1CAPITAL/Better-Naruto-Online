@@ -21,6 +21,8 @@
 #include <stdexcept>
 #include <thread>
 #include <vector>
+#include <memory>
+#include "cadence.h"
 using winrt::com_ptr;
 using winrt::check_hresult;
 using namespace winrt::Windows::Graphics;
@@ -45,6 +47,7 @@ struct Screen {
     com_ptr<ID3D11PixelShader> picture, enlarge, sharpen, vectors, midpoint;
     Surface source, big, crisp, last, next, motion, output;
     bool fsr, color, smooth, remaster;
+    bool flowReady=false;
 
     static std::vector<char> shader(const char* name) {
         wchar_t path[32768]{};
@@ -133,8 +136,8 @@ struct Screen {
     }
 
     void draw(Surface& dst,Surface& src,com_ptr<ID3D11PixelShader> const& ps,bool grade=false,
-              Surface* older=nullptr,Surface* flow=nullptr) {
-        const float sizes[8]={float(src.w),float(src.h),float(dst.w),float(dst.h),grade?(remaster?2.f:1.f):0.f};
+              Surface* older=nullptr,Surface* flow=nullptr,float phase=.5f) {
+        const float sizes[8]={float(src.w),float(src.h),float(dst.w),float(dst.h),grade?(remaster?2.f:1.f):0.f,phase};
         context->UpdateSubresource(params.get(),0,nullptr,sizes,0,0);
         const D3D11_VIEWPORT vp={0,0,float(dst.w),float(dst.h),0,1};
         context->RSSetViewports(1,&vp);
@@ -151,16 +154,18 @@ struct Screen {
     }
 
     void process() {
+        flowReady=false;
         if (smooth) std::swap(last,next);
         if (big.w) draw(big,source,enlarge);
         if (fsr) draw(crisp,big.w?big:source,sharpen);
         draw(next,fsr?crisp:source,picture,color);
     }
 
-    void present(bool middle) {
-        if (middle) {
-            draw(motion,next,vectors,false,&last);
-            draw(output,next,midpoint,false,&last,&motion);
+    void present(float phase) {
+        if (phase<1.f) {
+            if (!flowReady) draw(motion,next,vectors,false,&last);
+            flowReady=true;
+            draw(output,next,midpoint,false,&last,&motion,phase);
         } else {
             context->CopyResource(output.data.get(),next.data.get());
         }
@@ -227,18 +232,35 @@ int offline() {
         float gray[]={value,value,value,1};
         gpu.context->ClearRenderTargetView(gpu.source.write.get(),gray);
         gpu.process();
-        gpu.present(false);
+        gpu.present(1.f);
         return gpu.sample(gpu.output,32,18);
     };
     int a=frame(.40f);
     int b=frame(.46f);
-    gpu.present(true);
+    gpu.present(.5f);
     int m=gpu.sample(gpu.output,32,18);
     int big=gpu.sample(gpu.big,127,71);
     printf("WARP RGB %d -> %d -> %d / FSR %ux%u edge %d\n",a,m,b,gpu.big.w,gpu.big.h,big);
     if (a<85 || m<=a || m>=b || b>135 || gpu.big.w!=128 || abs(big-117)>3) return 12;
+    for (int target : {60,90,120,0}) {
+        Cadence pace(target);
+        if ((target==0)!=(pace.period().count()==0)) return 17;
+        if (target && std::abs(pace.period().count()*target-1000000000LL)>60) return 18;
+        pace.plan(true,1./30);
+        int prev=a, outputs=0;
+        while (pace.pending()) {
+            gpu.present(pace.next());
+            int c=gpu.sample(gpu.output,32,18);
+            if (c<=prev || c>b) return 19;
+            prev=c;
+            ++outputs;
+        }
+        if (prev!=b || outputs!=(target ? target/30 : 2)) return 20;
+        printf("PASS target %d, %d presentations per 30 Hz pair, period %lld ns\n",
+               target,outputs,(long long)pace.period().count());
+    }
     frame(.9f);
-    gpu.present(true);
+    gpu.present(.5f);
     if (gpu.sample(gpu.output,32,18)<218) return 13;
     if (!testReplay(gpu)) return 14;
     gpu.remaster=true;
@@ -254,14 +276,14 @@ bool validHost(HWND hwnd, DWORD pid) {
 }
 
 // Read only the launcher's private command pipe. No access to the client's input.
-void pollCommands(Playback& replay,double now) {
+void pollCommands(Playback& replay,Cadence& pace,double now) {
     HANDLE pipe=GetStdHandle(STD_INPUT_HANDLE);
     DWORD bytes=0;
     if (!pipe || pipe==INVALID_HANDLE_VALUE || !PeekNamedPipe(pipe,nullptr,0,nullptr,&bytes,nullptr) || !bytes) return;
     char keys[32];
     DWORD n=0;
     if (ReadFile(pipe,keys,std::min<DWORD>(bytes,sizeof keys),&n,nullptr))
-        for (DWORD i=0;i<n;i++) replay.command(keys[i],now);
+        for (DWORD i=0;i<n;i++) if (!pace.select(keys[i])) replay.command(keys[i],now);
 }
 
 void passMouse(HWND layer,bool live) {
@@ -269,7 +291,7 @@ void passMouse(HWND layer,bool live) {
     SetWindowLongPtrW(layer,GWL_EXSTYLE,live ? style | WS_EX_TRANSPARENT : style & ~LONG_PTR(WS_EX_TRANSPARENT));
 }
 
-int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int rate=2, bool pauseOnStart=false, bool exercise=false) {
+int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int rate=2, bool pauseOnStart=false, bool exercise=false, int fps=60) {
     if (!validHost(host,pid) || !GraphicsCaptureSession::IsSupported()) return 2;
     auto factory=winrt::get_activation_factory<GraphicsCaptureItem,IGraphicsCaptureItemInterop>();
     GraphicsCaptureItem item{nullptr};
@@ -291,11 +313,19 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         winrt::Windows::Graphics::DirectX::DirectXPixelFormat::B8G8R8A8UIntNormalized,3,size);
     auto session=pool.CreateCaptureSession(item);
     session.IsCursorCaptureEnabled(false);
+    // Wake on a new sample in uncapped mode. A bounded wait when idle keeps
+    // toolbar commands responsive without a CPU busy loop or a fixed FPS cap.
+    auto ready=std::make_shared<winrt::handle>(CreateEventW(nullptr,FALSE,FALSE,nullptr));
+    if (!ready->get()) winrt::throw_last_error();
+    auto notify=pool.FrameArrived(winrt::auto_revoke,[ready](auto const&,auto const&){
+        SetEvent(ready->get());
+    });
     session.StartCapture();
-    const auto period=std::chrono::nanoseconds(16666667);
+    Cadence pace(fps);
+    int announced=-1;
     auto tick=Clock::now(), stats=tick, previous=tick;
     unsigned captured=0,shown=0,extra=0;
-    bool visible=false, have=false, pending=false;
+    bool visible=false, have=false;
     int result=0;
     Playback replay;
     replay.rate=rate==3 ? 3 : 2;
@@ -313,11 +343,24 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         }
         const auto now=Clock::now();
         if (now<tick) { std::this_thread::sleep_until(tick); continue; }
-        tick=(now-tick>period?now:tick)+period;
         double seconds=std::chrono::duration<double>(now-origin).count();
         const auto before=replay.mode;
         replay.advance(seconds);
-        if (!test || exercise) pollCommands(replay,seconds);
+        if (!test || exercise) pollCommands(replay,pace,seconds);
+        if (announced!=pace.target) {
+            announced=pace.target;
+            printf("LIMIT %d\n",announced);
+            fflush(stdout);
+            tick=stats=now;
+            captured=shown=extra=0;
+        }
+        const auto period=replay.mode==Playback::Live ? pace.period()
+                            : std::chrono::nanoseconds(16666667);
+        if (!period.count()) tick=now;
+        else if (now-tick>=period) {
+            pace.skipLate();
+            tick=now+period;
+        } else tick+=period;
         auto active=GetAncestor(GetForegroundWindow(),GA_ROOT);
         const bool toolbar=bar && active==bar && validHost(bar,pid);
         if (!test && ((active!=host && !toolbar) || IsIconic(host) || !IsWindowVisible(host))) {
@@ -328,7 +371,8 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             if (!flags) break;
             pauseOnStart=false;
             if (visible) ShowWindow(layer,SW_HIDE);
-            visible=have=pending=false;
+            visible=have=false;
+            pace.clear();
             previous=stats=now;
             captured=shown=extra=0;
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -343,7 +387,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         if (before==Playback::Live && replay.mode!=Playback::Live && have) {
             history.append(gpu,seconds);
             passMouse(layer,false);
-            pending=false;
+            pace.clear();
         }
         freshLive=before!=Playback::Live && replay.mode==Playback::Live;
         if (freshLive) {
@@ -351,7 +395,8 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             passMouse(layer,true);
             // Immediately uncover the actual game, never allow clicks on old pixels.
             ShowWindow(layer,SW_HIDE);
-            visible=have=pending=false;
+            visible=have=false;
+            pace.clear();
             previous=now;
         }
         if (lastMode!=replay.mode || lastRate!=replay.rate ||
@@ -367,14 +412,13 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             if (sawPause && replay.mode==Playback::CatchingUp && replay.rate==3) sawResume=true;
             if (sawResume && replay.mode==Playback::Live) break;
         }
-        bool middle=false;
-        bool draw=pending;
-        pending=false;
-        if (!draw) {
+        if (!pace.pending()) {
             Direct3D11CaptureFrame frame{nullptr};
+            unsigned arrivals=0;
             for (int i=0;i<3;++i) {
                 auto fresh=pool.TryGetNextFrame();
                 if (!fresh) break;
+                ++arrivals;
                 frame=std::move(fresh);
             }
             if (frame) {
@@ -390,10 +434,9 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
                 } else {
                     gpu.process();
                     ++captured;
-                    middle=gpu.smooth && have && now-previous<std::chrono::milliseconds(125);
+                    pace.plan(gpu.smooth && have,std::chrono::duration<double>(now-previous).count(),arrivals);
                     previous=now;
-                    pending=middle;
-                    have=draw=true;
+                    have=true;
                 }
             }
         }
@@ -403,10 +446,11 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             shown=captured=extra=0;
             continue;
         }
-        if (draw) {
-            gpu.present(middle);
+        if (pace.pending()) {
+            float phase=pace.next();
+            gpu.present(phase);
             ++shown;
-            if (middle) ++extra;
+            if (phase<1.f) ++extra;
             if (!visible) {
                 if (!SetWindowPos(layer,HWND_TOPMOST,r.left,r.top,size.Width,size.Height,
                                   SWP_SHOWWINDOW|SWP_NOACTIVATE)) { result=4; break; }
@@ -418,8 +462,10 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
                 replay.command('p',seconds);
                 history.append(gpu,seconds);
                 passMouse(layer,false);
-                pending=false;
+                pace.clear();
             }
+        } else if (!pace.target) {
+            WaitForSingleObject(ready->get(),12);
         }
         if (now-previous>std::chrono::seconds(have?2:5)) {
             if (!have) { result=5; break; }
@@ -438,6 +484,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
     }
     ShowWindow(layer,SW_HIDE);
     timeEndPeriod(1);
+    notify.revoke();
     session.Close();
     pool.Close();
     DestroyWindow(layer);
@@ -457,11 +504,11 @@ int wmain(int argc, wchar_t** argv) {
             DestroyWindow(host);
             return result;
         }
-        if (argc!=7) return 1;
+        if (argc!=8) return 1;
         return project(reinterpret_cast<HWND>(_wcstoui64(argv[1],nullptr,10)),
                        wcstoul(argv[2],nullptr,10),_wtoi(argv[3]),false,
                        reinterpret_cast<HWND>(_wcstoui64(argv[4],nullptr,10)),
-                       _wtoi(argv[5]),_wtoi(argv[6])!=0);
+                       _wtoi(argv[5]),_wtoi(argv[6])!=0,false,_wtoi(argv[7]));
     } catch (const winrt::hresult_error& e) {
         fwprintf(stderr,L"HRESULT %08x %ls\n",static_cast<unsigned>(e.code().value),e.message().c_str());
         return 6;

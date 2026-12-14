@@ -91,6 +91,7 @@ class BetterNarutoLauncher:
         self.inventory = None
         self.game_path = ""
         self.last_window = None
+        self.missing_checks = 0
         self.client_version = None
         self.install_path = tk.StringVar(value=self.settings.get("install_path", ""))
         self.status_text = tk.StringVar(value="Procurando instalacao do jogo...")
@@ -336,7 +337,7 @@ class BetterNarutoLauncher:
         hero.create_image(0, 0, image=self.hero_image, anchor="nw")
         hero.create_text(44, 43, text="BETTER NARUTO ONLINE", anchor="w", fill=COLORS["gold"], font=("Segoe UI", 10, "bold"))
         hero.create_text(44, 107, text="Naruto Online\nServidor brasileiro", anchor="w", fill=COLORS["text"], font=("Segoe UI", 25, "bold"))
-        hero.create_text(46, 211-offset, text="Depois do login, use F6 para o Remaster 4K e F7 para pausar a imagem.", anchor="w", fill="#C2D0DD", font=("Segoe UI", 10))
+        hero.create_text(46, 211-offset, text="Após o login, escolha os FPS no topo da tela. F11 alterna a tela cheia.", anchor="w", fill="#C2D0DD", font=("Segoe UI", 10))
         toggle = tk.Checkbutton(hero, text="Jogar dentro do launcher (online)", variable=self.embed_game,
             command=self._save_settings, bg=COLORS["panel"], fg=COLORS["text"],
             activebackground=COLORS["panel"], activeforeground=COLORS["text"],
@@ -344,7 +345,7 @@ class BetterNarutoLauncher:
         hero.create_window(44, 248-offset, window=toggle, anchor="w")
         play = self._button(hero,"JOGAR ONLINE   ›",self.on_play,"primary")
         hero.create_window(139,294-offset,window=play,width=190,height=42)
-        video = self._button(hero,"VÍDEO E LEITURA",self.view.settings,"quiet")
+        video = self._button(hero,"FPS E IMAGEM",self.view.settings,"quiet")
         hero.create_window(338,294-offset,window=video,width=181,height=42)
         install = self._button(hero,"INSTALAÇÃO",lambda:self.show_page("installation"),"quiet")
         hero.create_window(519,294-offset,window=install,width=154,height=42)
@@ -391,7 +392,7 @@ class BetterNarutoLauncher:
         self.game_button = self._button(header, "INICIAR JOGO", self.on_play, "primary")
         self.game_button.pack(side="left")
         self._button(header, "TELA CHEIA  F11", self.view.toggle, "quiet").pack(side="left", padx=7)
-        self._button(header, "VÍDEO", self.view.settings, "quiet").pack(side="left")
+        self._button(header, "FPS E VÍDEO", self.view.settings, "quiet").pack(side="left")
         self._button(header, "COPIAR LOGS", self.on_copy_diagnostic, "quiet").pack(side="left", padx=7)
         self._button(header, "SALVAR TXT", self.on_save_diagnostic, "quiet").pack(side="left")
         tk.Label(header, textvariable=self.game_status, bg=COLORS["background"], fg=COLORS["muted"],
@@ -402,6 +403,10 @@ class BetterNarutoLauncher:
         self.game_placeholder = tk.Frame(self.game_host,bg=COLORS["panel"],padx=18,pady=16)
         tk.Label(self.game_placeholder, text="REGISTROS DA SESSÃO", bg=COLORS["panel"],
                  fg=COLORS["gold"], font=("Segoe UI",10,"bold")).pack(anchor="w")
+        self.recovery = tk.Frame(self.game_placeholder,bg=COLORS["panel"])
+        self._button(self.recovery, "TENTAR NOVA ABERTURA", self._reopen_client, "primary").pack(side="left")
+        tk.Label(self.recovery,text="O processo está ativo, mas não há janela visível. O BNO não vai encerrar o processo.",
+                 bg=COLORS["panel"], fg=COLORS["muted"], wraplength=385, justify="left").pack(side="left", padx=12)
         self.timeline = tk.Text(self.game_placeholder, bg=COLORS["panel"], fg=COLORS["text"],
                                 font=("Consolas",10),wrap="word",relief="flat", padx=0, pady=12)
         self.timeline.pack(fill="both",expand=True)
@@ -421,6 +426,29 @@ class BetterNarutoLauncher:
         self.session.note(event)
         self._display_session()
 
+    def _need_window(self):
+        self.status_text.set("Sem janela visível")
+        self.game_status.set("Buscando a janela do jogo…")
+        self.game_button.configure(text="BUSCAR JANELA")
+        if not self.recovery.winfo_manager():
+            self._log("Processo ativo sem janela visível • nova abertura disponível")
+            self.recovery.pack(fill="x", before=self.timeline, pady=(10,0))
+
+    def _reopen_client(self):
+        if self.launching or self.game_window_hwnd or not self.game_process_id:
+            return
+        if self.embedder and self.embedder.find_window(self.game_process_id):
+            self.on_play()
+            return
+        for job in (self.embed_job, self.poll_job):
+            if job is not None:
+                self.root.after_cancel(job)
+        self.embed_job = self.poll_job = None
+        self.game_process_id = None
+        self.recovery.pack_forget()
+        self._log("Nova abertura solicitada pelo usuário")
+        self.on_play(reopen=True)
+
     def _watch_game(self):
         self.poll_job = None
         attached = self.game_window_hwnd and self.embedder and self.embedder.is_attached()
@@ -436,6 +464,21 @@ class BetterNarutoLauncher:
             if not self.embedding and self.embedder:
                 try:
                     hwnd = self.embedder.find_window(self.game_process_id)
+                    if not hwnd:
+                        self.missing_checks += 1
+                        if self.missing_checks >= 2:
+                            self._need_window()
+                    else:
+                        self.missing_checks = 0
+                        self.recovery.pack_forget()
+                        if self.last_window != hwnd:
+                            self.game_button.configure(text="VOLTAR AO JOGO")
+                            self.status_text.set("Cliente aberto")
+                            self.game_status.set("Cliente em janela separada.")
+                            if self.embed_game.get() and self.game_embed_attempts >= 60:
+                                self.embedding = True
+                                self.game_embed_attempts = 0
+                                self.embed_job = self.root.after(100, self._try_embed_game_window)
                     if hwnd != self.last_window:
                         self.last_window = hwnd
                         self._log("Janela do cliente visível" if hwnd else "Aguardando janela do cliente")
@@ -466,6 +509,7 @@ class BetterNarutoLauncher:
                 return
             self.game_process_id = self.game_window_hwnd = self.last_window = None
             self.embedding = False
+            self.recovery.pack_forget()
             self.game_button.configure(text="INICIAR JOGO")
             self.game_status.set("Cliente encerrado. Os logs estão disponíveis.")
             self.status_text.set("Pronto para iniciar")
@@ -477,12 +521,20 @@ class BetterNarutoLauncher:
             return
         try:
             hwnd = self.embedder.find_window(self.game_process_id)
+            if hwnd and self.game_embed_attempts < 5 and self.embedder.restore_minimized(hwnd):
+                if self.game_embed_attempts == 0:
+                    self._log("Restaurando a janela minimizada")
+                self.game_embed_attempts += 1
+                self.embed_job = self.root.after(300, self._try_embed_game_window)
+                return
             if hwnd:
                 self.game_host.update_idletasks()
                 self.embedder.attach(hwnd, self.game_host.winfo_id(), self.game_host.winfo_width(), self.game_host.winfo_height())
                 self.game_window_hwnd = hwnd
                 if hasattr(self, "game_placeholder") and self.game_placeholder.winfo_exists():
                     self.game_placeholder.place_forget()
+                self.recovery.pack_forget()
+                self.status_text.set("Cliente aberto")
                 self.game_status.set("F11 para tela cheia.")
                 self._log("Janela integrada")
                 self.game_button.configure(text="JOGO ABERTO")
@@ -492,17 +544,24 @@ class BetterNarutoLauncher:
                 return
         except Exception as exc:
             self.embedding = False
-            self._log("Integração indisponível. Janela separada mantida.")
+            self._log(f"Integração indisponível • {type(exc).__name__} • Windows {getattr(exc,'winerror',0)}")
+            self.game_button.configure(text="BUSCAR JANELA")
             self.game_status.set("Use a janela do cliente.")
+            try:
+                self.embedder.focus(self.game_process_id)
+            except OSError:
+                pass
             return
         self.game_embed_attempts += 1
+        if self.game_embed_attempts == 8:
+            self._need_window()
         if self.game_embed_attempts < 60:
             self.game_status.set(f"Aguardando a janela oficial ({self.game_embed_attempts}/60)...")
             self.embed_job = self.root.after(500, self._try_embed_game_window)
         else:
             self.embedding = False
             self._log("Janela não localizada em 30 segundos")
-            self.game_status.set("Use a janela separada do cliente.")
+            self._need_window()
 
     def _resize_embedded_game(self, _event=None):
         if self.embedder and self.game_window_hwnd and hasattr(self, "game_host") and self.game_host.winfo_exists():
@@ -687,19 +746,28 @@ class BetterNarutoLauncher:
                     self._refresh_install_status()
         self._background(lambda:client_file_version(Path(path)/GAME_EXE),finish)
 
-    def on_play(self):
+    def on_play(self, *, reopen=False):
         if self.launching:
             return
         if self.game_process_id:
             self.show_page("game")
             if not self.game_window_hwnd and self.embedder and self.game_launcher.running():
+                if self.embed_game.get() or self.full_requested:
+                    if self.embed_job is not None:
+                        self.root.after_cancel(self.embed_job)
+                    self.embedding = True
+                    self.game_embed_attempts = 0
+                    self._try_embed_game_window()
+                    return
                 try:
-                    if not self.embedder.focus(self.game_process_id):
+                    if not self.embedder.find_window(self.game_process_id):
+                        self._need_window()
+                    elif not self.embedder.focus(self.game_process_id):
                         self.game_status.set("Use Alt+Tab para voltar ao jogo.")
                 except OSError:
                     self.game_status.set("Use Alt+Tab para voltar ao jogo.")
             return
-        path = self.install_path.get().strip()
+        path = self.game_path if reopen else self.install_path.get().strip()
         if not path:
             self.show_page("installation")
             self.on_browse()
@@ -707,6 +775,9 @@ class BetterNarutoLauncher:
             if not path:
                 return
         self.launching = True
+        self.last_window = None
+        self.missing_checks = 0
+        self.game_embed_attempts = 0
         self.game_path = path
         self.client_version = None
         if self.current_report and self.current_report.root==Path(path):
@@ -730,17 +801,19 @@ class BetterNarutoLauncher:
             self.root.after(30000,self._check_client_version)
             self.show_page("game")
             self.game_button.configure(text="VOLTAR AO JOGO")
-            self._log("Processo do cliente iniciado" if result.started else "Cliente já aberto • sessão reutilizada")
-            self.status_text.set("Cliente aberto")
+            self._log("Processo do cliente iniciado" if result.started else "Processo existente • buscando janela")
+            self.status_text.set("Buscando janela…")
             for label in (self.status_label, self.status_dot):
                 label.configure(fg=COLORS["green"])
             self.game_status.set("Faça login e escolha o servidor no cliente.")
-            self.embedding = self.embedding and (result.started or self.full_requested)
+            # Reusing a running client still requires finding and attaching
+            # its window. A PID alone is not a successful integration.
             try:
                 self.embedder = NativeWindowEmbedder()
                 if self.embedding:
                     self.game_embed_attempts = 0
-                    self.embed_job = self.root.after(500, self._try_embed_game_window)
+                    self._log("Procurando a janela para integração")
+                    self.embed_job = self.root.after(500 if result.started else 100, self._try_embed_game_window)
                 elif not result.started:
                     self.on_play()
             except OSError:
@@ -748,7 +821,8 @@ class BetterNarutoLauncher:
                 self.embedding = False
             self.poll_job = self.root.after(1400, self._watch_game)
 
-        self._background(lambda: self.game_launcher.launch(path), launched)
+        self._background(lambda: self.game_launcher.launch(path, reopen=True) if reopen
+                         else self.game_launcher.launch(path), launched)
 
     def on_scan(self):
         if self.current_page != "installation":

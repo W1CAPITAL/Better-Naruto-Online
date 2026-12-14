@@ -7,7 +7,8 @@ cbuffer Params : register(b0) {
     float2 src;
     float2 dest;
     float grade;
-    float3 reserved;
+    float phase;
+    float2 reserved;
 };
 
 struct Screen {
@@ -123,10 +124,12 @@ float4 midpoint(Screen s) : SV_Target {
     float3 earlier = prior.SampleLevel(edge,s.uv,0).rgb;
     if (max(max(abs(latest.r-earlier.r),abs(latest.g-earlier.g)),abs(latest.b-earlier.b)) < 0.012)
         return float4(latest,1);
-    float2 offset = v.xy / src;
-    float3 a = prior.SampleLevel(edge,s.uv-offset,0).rgb;
-    float3 b = current.SampleLevel(edge,s.uv+offset,0).rgb;
+    // The flow is measured at the midpoint. Project to the requested
+    // fractional time for halves, thirds and quarters of this image pair.
+    float2 offset = 2.0 * v.xy / src;
+    float3 a = prior.SampleLevel(edge,s.uv-offset*phase,0).rgb;
+    float3 b = current.SampleLevel(edge,s.uv+offset*(1.0-phase),0).rgb;
     // Reject dubious matches, e.g. after a scene cut or at disocclusions.
     float reject = smoothstep(0.07,0.24,max(v.w,luma(abs(a-b))));
-    return float4(lerp((a+b)*0.5,latest,reject),1);
+    return float4(lerp(lerp(a,b,phase),latest,reject),1);
 }
