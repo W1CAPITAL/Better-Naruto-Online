@@ -337,6 +337,26 @@ int offline() {
         if(inputs!=31 || duplicates!=30 || interpolated!=30 || submitted!=61) return 38;
         printf("PASS WARP initial frame + 30 changes, %d repeats, %d generated, %d outputs\n",duplicates,interpolated,submitted-1);
     }
+    // Translation of a hard silhouette. The intermediate edge must move,
+    // rather than just reporting an extra presentation of the latest frame.
+    {
+        Screen slide(nullptr,96,56,4,true);
+        auto stripe=[&](int left) {
+            std::vector<unsigned> pixels(96*56,0xff151515);
+            for(int y=8;y<48;++y)
+                for(int x=left;x<left+40;++x) pixels[y*96+x]=0xffeaeaea;
+            slide.context->UpdateSubresource(slide.source.data.get(),0,nullptr,pixels.data(),96*4,0);
+            slide.process();
+        };
+        stripe(24);
+        stripe(32);
+        slide.present(.25f);
+        int early=slide.sample(slide.output,28,28);
+        slide.present(.75f);
+        int late=slide.sample(slide.output,28,28);
+        printf("WARP moving edge at x=28: %d -> %d\n",early,late);
+        if (early<165 || late>85) return 39;
+    }
     Screen gpu(nullptr,64,36,15,true);
     auto frame=[&](float value) {
         float gray[]={value,value,value,1};
@@ -471,7 +491,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
     });
     session.StartCapture();
     Cadence pace(fps);
-    DisplayHud hud(!(flags&256) && !test && flags);
+    DisplayHud hud(!(flags&256) && !exercise && flags);
     LatencyGuard guard;
     int announced=-1;
     auto tick=Clock::now(), stats=tick, previous=tick;
@@ -632,7 +652,14 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
                                   SWP_SHOWWINDOW|SWP_NOACTIVATE)) { result=4; break; }
                 visible=true;
             }
-            if (test && !exercise) break;
+            if (test && !exercise) {
+                hud.visibility(true,r);
+                hud.update(flags,60,60.,30.,false);
+                if (!hud.visible()) result=40;
+                hud.toggle();
+                if (hud.visible()) result=41;
+                break;
+            }
             if (pauseOnStart) {
                 pauseOnStart=false;
                 replay.command('p',seconds);
@@ -681,7 +708,7 @@ int wmain(int argc, wchar_t** argv) {
         if (exercise || (argc==2 && !wcscmp(argv[1],L"--window-test"))) {
             HWND host=CreateWindowExW(0,L"STATIC",L"Test",WS_POPUP|WS_VISIBLE,0,0,320,240,
                                       nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
-            int result=project(host,GetCurrentProcessId(),exercise ? 27 : 7,true,nullptr,2,exercise,exercise);
+            int result=project(host,GetCurrentProcessId(),exercise ? 27 : 68,true,nullptr,2,exercise,exercise);
             DestroyWindow(host);
             return result;
         }

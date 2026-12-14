@@ -34,6 +34,7 @@ public:
         if (shown) ShowWindow(handle,SW_HIDE);
         shown=false;
     }
+    bool visible() const { return shown && IsWindowVisible(handle); }
     void toggle() { enabled=!enabled; if (!enabled) hide(); }
     void visibility(bool visible,const RECT& area) {
         if (!enabled || !visible) { hide(); return; }

@@ -128,6 +128,10 @@ class BetterNarutoLauncher:
         self._build_shell()
         self.full_requested = False
         self.view = Presentation(self, COLORS, resource_path("assets/video/BnoDisplay.exe"))
+        self.view.auto_battle = not direct and "--online" in sys.argv and "--batalha" in sys.argv
+        if self.view.auto_battle:
+            self.full_requested = True
+            self.embed_game.set(True)
         self.offline = None
         self.show_page(start_page)
         if not self.online_pending:
@@ -196,7 +200,7 @@ class BetterNarutoLauncher:
         spacer.pack(fill="both", expand=True)
         tk.Frame(self.sidebar, bg=COLORS["border"], height=1).pack(fill="x", padx=18, pady=(0, 14))
         tk.Label(self.sidebar, text="BRASIL  /  BNO PLAY", bg=COLORS["sidebar"], fg=COLORS["cyan"], font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20)
-        tk.Label(self.sidebar, text="No jogo integrado, F11 alterna a tela cheia e F6 liga o remaster.", bg=COLORS["sidebar"], fg=COLORS["muted_2"], font=("Segoe UI", 8), wraplength=190, justify="left").pack(anchor="w", padx=20, pady=(5, 12))
+        tk.Label(self.sidebar, text="F11 abre a tela cheia. Use Batalha + FPS na barra superior ou F6 para efeitos até 4K.", bg=COLORS["sidebar"], fg=COLORS["muted_2"], font=("Segoe UI", 8), wraplength=190, justify="left").pack(anchor="w", padx=20, pady=(5, 12))
         tk.Label(self.sidebar, text=f"BUILD {__version__}", bg=COLORS["sidebar"], fg=COLORS["muted_2"], font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20, pady=(0, 20))
 
         self.main = tk.Frame(self.shell, bg=COLORS["background"])
