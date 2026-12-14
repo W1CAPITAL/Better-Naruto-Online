@@ -275,4 +275,4 @@ with tempfile.TemporaryDirectory() as profile:
     assert "BNO Play" in root.clipboard_get()
     app.close()
     assert not errors,errors
-    print("PASS • all seven views, offline index and clipboard")
+    print("PASS • all eight views, offline index and clipboard")

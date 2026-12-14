@@ -1,0 +1,383 @@
+"""Editor for local art used by the online client."""
+from collections import Counter
+import json
+from pathlib import Path
+import queue
+import sys
+import tkinter as tk
+from tkinter import filedialog,messagebox,ttk
+from PIL import Image,ImageTk,ImageOps
+from . import cosmetics as fx
+from .cache_export import cache_location
+from .core import user_data_dir
+from .wardrobe import THEMES,MAPS,grade,picture,sprites
+
+ALL = 'Todos'
+MIX = 'Luta e vila'
+CATEGORIES = (MIX,'Luta','Vila','Veste','Ficha','Retrato')
+
+
+def asset_root():
+    base = Path(sys.executable).parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parents[1]
+    return base/'Arte'
+
+
+class Studio:
+    def __init__(self,app,colors):
+        self.app,self.c,self.host = app,colors,app.content
+        self.base = cache_location(app.install_path.get())
+        self.pack = fx.Pack(asset_root())
+        self.pending = {'swaps':{},'arenas':{},'tracks':{}}
+        self.profiles,self.rows,self.log = [],[],[]
+        self.photos = []
+        self.folder = None
+        self.busy = False
+        self.seq = 0
+        self.preview_job = None
+        self.message = tk.StringVar(value='Procurando recursos locais…')
+        self.info = tk.StringVar()
+        self.style()
+        top = self.line(self.host)
+        self.profile = self.combo(top,[],self.select_profile,24)
+        self.profile.pack(side='left')
+        self.button(top,'Atualizar',self.refresh).pack(side='left',padx=6)
+        self.button(top,'Localizar cache',self.browse).pack(side='left')
+        self.button(top,'Jogar online',app.on_play,'primary').pack(side='right')
+        self.label(self.host,var=self.info,color='cyan').pack(anchor='w',pady=(5,6))
+        foot = self.line(self.host,'bottom')
+        self.button(foot,'Aplicar ao cache',self.commit,'primary').pack(side='left')
+        self.button(foot,'Restaurar tudo',lambda:self.commit(True)).pack(side='left',padx=7)
+        self.button(foot,'Relatório',self.report).pack(side='left')
+        self.button(foot,'Limpar escolhas',self.reset).pack(side='right')
+        self.label(self.host,var=self.message,color='muted',wrap=705).pack(side='bottom',anchor='w',pady=6)
+        box = tk.Frame(self.host,bg=colors['background'])
+        box.pack(fill='both',expand=True)
+        box.grid_columnconfigure((0,1),weight=1,uniform='card')
+        box.grid_rowconfigure(0,weight=1)
+        left = self.card(box,0,'01    Cenários e trilha')
+        right = self.card(box,1,'02    Ninjas e vestes')
+        self.scene_from,self.scene_to = self.pair(left,'Fundo de batalha',self.scene_change)
+        self.scene_to.configure(values=[fx.SAME,fx.AUTO,*self.pack.arenas])
+        self.scene_to.set(fx.AUTO if self.pack.arenas else fx.SAME)
+        self.arena_canvas = self.canvas(left,113)
+        self.maps = self.single(left,'Mapas e vilas',MAPS)
+        self.maps.current(1)
+        self.song_from,self.song = self.pair(left,'Música do jogo',self.song_change)
+        self.song.configure(values=[fx.SAME,*self.pack.tracks])
+        self.song.set(fx.SAME)
+        self.label(left,'Use Todos ou escolha o código de uma cena ou faixa.',color='muted',wrap=330).pack(anchor='w',pady=5)
+        self.theme = self.single(right,'Cores de todos os personagens e trajes',THEMES,self.preview)
+        self.theme.current(1)
+        self.group = self.single(right,'Ver modelos por categoria',CATEGORIES,self.load_actors)
+        self.src,self.dest = self.pair(right,'Trocar aparência    •    original → substituto',self.actor_change)
+        self.actor_canvas = self.canvas(right,115)
+        self.queue_text = tk.StringVar(value='Sem troca de modelo')
+        self.label(right,var=self.queue_text,color='cyan',wrap=340).pack(anchor='w',pady=(3,0))
+        self.refresh()
+
+    def style(self):
+        c = self.c
+        st = ttk.Style(self.host)
+        st.configure('Bno.TCombobox',padding=4,arrowsize=14)
+        st.map('Bno.TCombobox',fieldbackground=[('readonly','#F0F5FA')],
+               foreground=[('readonly',c['background'])],
+               selectforeground=[('readonly',c['background'])],
+               selectbackground=[('readonly','#F0F5FA')])
+
+    def card(self,box,col,title):
+        card = self.app._card(box,padx=14,pady=10)
+        card.grid(row=0,column=col,sticky='nsew',padx=(0,5) if not col else (5,0))
+        self.label(card,title,'gold',11,True).pack(anchor='w')
+        return card
+
+    def line(self,box,side='top'):
+        frame = tk.Frame(box,bg=box['bg'])
+        frame.pack(side=side,fill='x')
+        return frame
+
+    def button(self,parent,text,command,kind='quiet'):
+        btn = self.app._button(parent,text,command,kind)
+        btn.config(padx=11,pady=8)
+        return btn
+
+    def label(self,box,text='',color='text',size=9,bold=False,var=None,wrap=0):
+        return tk.Label(box,text=text,textvariable=var,bg=box['bg'],fg=self.c[color],
+                        wraplength=wrap,justify='left',anchor='w',
+                        font=('Segoe UI',size,'bold' if bold else 'normal'))
+
+    def combo(self,box,values,fn=None,width=10):
+        w = ttk.Combobox(box,values=values,width=width,state='readonly',style='Bno.TCombobox',
+                         font=('Segoe UI',10),height=14)
+        if values:
+            w.current(0)
+        if fn:
+            w.bind('<<ComboboxSelected>>',fn)
+        return w
+
+    def single(self,box,title,values,fn=None):
+        self.label(box,title).pack(anchor='w',pady=(5,2))
+        w = self.combo(box,values,fn)
+        w.pack(fill='x')
+        return w
+
+    def pair(self,box,title,fn):
+        self.label(box,title).pack(anchor='w',pady=(5,2))
+        row = self.line(box)
+        a,b = self.combo(row,[],fn,11),self.combo(row,[],fn,15)
+        a.pack(side='left',fill='x',expand=True,padx=(0,6))
+        b.pack(side='left',fill='x',expand=True)
+        return a,b
+
+    def canvas(self,box,h):
+        c = tk.Canvas(box,height=h,width=10,bg=self.c['background'],highlightthickness=0)
+        c.pack(fill='x',pady=(6,0))
+        c.bind('<Configure>',self.preview)
+        return c
+
+    def browse(self):
+        if self.busy:
+            return
+        folder = filedialog.askdirectory(title='Pasta Browers/Cache ou pasta Cache do perfil')
+        if folder:
+            self.base = Path(folder)
+            self.refresh()
+
+    def refresh(self,keep=False):
+        if self.busy:
+            return
+        self.seq += 1
+        ticket = self.seq
+        base = self.base
+        self.pack = fx.Pack(asset_root())
+        self.song.configure(values=[fx.SAME,*self.pack.tracks])
+        self.scene_to.configure(values=[fx.SAME,fx.AUTO,*self.pack.arenas])
+        self.rows = []
+        self.folder = None
+        if not keep:
+            self.message.set('Lendo apenas os recursos gráficos e de áudio…')
+        def done(result,err):
+            if not self.host.winfo_exists() or ticket!=self.seq:
+                return
+            old_folder = self.profile.current()
+            self.profiles = result or []
+            names = [f'Perfil {i+1}   •   {len(rows)} arquivos' for i,(_,rows) in enumerate(self.profiles)]
+            self.profile.configure(values=names)
+            self.profile.set(names[old_folder if 0<=old_folder<len(names) else 0] if names else 'Cache não localizado')
+            self.select_profile(keep=keep)
+            if err:
+                self.message.set('Falha ao ler o cache. Selecione a pasta Cache do cliente.')
+        self.app._background(lambda:fx.scan(base),done)
+
+    def select_profile(self,event=None,keep=False):
+        if self.busy:
+            return
+        if event is not None:
+            self.reset()
+        i = self.profile.current()
+        self.folder,self.rows = self.profiles[i] if 0<=i<len(self.profiles) else (None,[])
+        counts = Counter(s.kind for s in self.rows)
+        self.info.set(f"{counts['Arena']} fundos   /   {counts['Mapa']} imagens de mapas   /   {counts['Luta']} modelos de luta   /   "
+                      f"{counts['Vila']} na vila   /   {counts['Música']} faixas")
+        for w,kind in ((self.scene_from,'Arena'),(self.song_from,'Música')):
+            w.configure(values=[ALL,*sorted({s.key for s in self.rows if s.kind==kind})])
+            w.current(0)
+        if not keep:
+            self.message.set(('Feche o cliente antes de aplicar. O BNO guarda os originais para restauração.'
+                              if self.rows else 'Entre no jogo, visite a vila e uma luta, feche o cliente e clique em Atualizar.'))
+        self.scene_change()
+        self.song_change()
+        self.load_actors()
+
+    def assign(self,event,src,dst,field):
+        choices = self.pending[field]
+        if event is not None and event.widget is dst:
+            if src.get()==ALL:
+                choices.clear()
+            choices[src.get()] = dst.get()
+        else:
+            dst.set(choices.get(src.get(),choices.get(ALL,dst.get() if src.get()==ALL else fx.SAME)))
+
+    def scene_change(self,event=None):
+        self.assign(event,self.scene_from,self.scene_to,'arenas')
+        if ALL not in self.pending['arenas']:
+            self.pending['arenas'][ALL] = self.scene_to.get()
+        self.preview()
+
+    def song_change(self,event=None):
+        self.assign(event,self.song_from,self.song,'tracks')
+        self.pending['tracks'].setdefault(ALL,fx.SAME)
+
+    def load_actors(self,event=None):
+        category = self.group.get()
+        kinds = ('Vila','Luta') if category==MIX else (category,)
+        self.sources = {s.key:s for s in self.rows if s.kind in kinds and
+                        (s.key.startswith('13') if category=='Veste' else True)}
+        if category=='Veste':
+            self.sources.update({s.key:s for s in self.rows if s.key.startswith('13') and s.kind in fx.ACTORS})
+        ids = sorted(self.sources)
+        self.src.configure(values=ids)
+        self.src.set('13104402' if '13104402' in ids else ids[0] if ids else '')
+        self.actor_change()
+
+    def actor_change(self,event=None):
+        src = self.src.get()
+        if event is not None and event.widget is self.dest:
+            if self.dest.get()==fx.SAME:
+                self.pending['swaps'].pop(src,None)
+            elif src:
+                self.pending['swaps'][src] = self.dest.get()
+        else:
+            cat = self.group.get()
+            kinds = {s.kind for s in self.rows if s.key==src}
+            if cat in fx.ACTORS:
+                kinds = {cat}
+            ids = {k for kind,k in self.pack.models if kind in kinds}
+            ids.update(s.key for s in self.rows if s.kind in kinds and s.kind in fx.ACTORS)
+            if cat=='Retrato':
+                ids = set(self.pack.faces)
+            if cat=='Veste':
+                ids = {k for k in ids if k.startswith('13')}
+                if 'Veste' in kinds:
+                    ids.update(self.pack.outfits)
+            self.dest.configure(values=[fx.SAME,*sorted(ids-{src})])
+            self.dest.set(self.pending['swaps'].get(src,fx.SAME))
+        count = len(self.pending['swaps'])
+        self.queue_text.set(f'{count} troca(s) por ID • Só as poses compatíveis mudam.' if count
+                            else 'Escolha dois IDs. A troca vale em todas as categorias compatíveis.')
+        self.preview()
+
+    def preview(self,event=None):
+        if self.preview_job:
+            self.host.after_cancel(self.preview_job)
+        self.preview_job = self.host.after(70,self.draw)
+
+    def actor(self,key,kind,mode):
+        kinds = [kind]+[v for v in fx.ACTORS if v!=kind] if kind in fx.ACTORS else []
+        for k in kinds:
+            slot = next((s for s in self.rows if s.key==key and s.kind==k),None)
+            if slot:
+                frames,actions = sprites(fx.read_slot(self.folder,slot))
+            elif (k,key) in self.pack.models:
+                frames,actions = fx.model(self.pack.models[k,key])
+            else:
+                continue
+            seq = actions.get('C_idle') or actions.get('idle_0') or next(iter(actions.values()))
+            return grade(picture(frames[seq[0]]),mode)
+        p = self.pack.faces.get(key) or self.pack.outfits.get(key)
+        if p:
+            return grade(picture(fx.limited(p)),mode)
+        slot = self.sources.get(key)
+        if slot:
+            return grade(picture(fx.read_slot(self.folder,slot)),mode)
+
+    def draw(self):
+        self.preview_job = None
+        self.photos = []
+        def put(canvas,x,y,im,limit):
+            if im is None:
+                return
+            im = ImageOps.contain(im.convert('RGBA'),limit,Image.Resampling.LANCZOS)
+            photo = ImageTk.PhotoImage(im)
+            self.photos.append(photo)
+            canvas.create_image(x,y,image=photo)
+        a,b = self.arena_canvas,self.actor_canvas
+        for v in (a,b):
+            v.delete('all')
+        w = max(50,a.winfo_width())
+        try:
+            code = self.scene_from.get()
+            if code==ALL:
+                code = next((s.key for s in self.rows if s.kind=='Arena'),'30013')
+            name = self.pack.scene(code,self.scene_to.get())
+            if name in self.pack.arenas:
+                im = picture(fx.limited(self.pack.arenas[name]))
+                photo = ImageTk.PhotoImage(ImageOps.fit(im.convert('RGB'),(w,113)))
+                self.photos.append(photo)
+                a.create_image(w//2,56,image=photo)
+            a.create_rectangle(0,88,w,114,fill='#091321',outline='')
+            a.create_text(10,101,anchor='w',text=f'{code}   /   {name}',fill=self.c['cyan'],font=('Segoe UI',9,'bold'))
+            w = max(50,b.winfo_width())
+            key = self.src.get()
+            if not key:
+                b.create_text(w//2,55,text='Nenhum modelo nesta categoria',fill=self.c['muted'])
+                return
+            kind = self.sources[key].kind
+            dst = self.dest.get() if self.dest.get()!=fx.SAME else key
+            put(b,w//4,46,self.actor(key,kind,0),(max(1,w//2-22),86))
+            put(b,w*3//4,46,self.actor(dst,kind,self.theme.current()),(max(1,w//2-22),86))
+            for x,t in ((w//4,key),(w*3//4,dst)):
+                b.create_text(x,102,text=t,fill=self.c['muted'],font=('Segoe UI',9))
+            b.create_text(w//2,52,text='→',font=('Segoe UI',17),fill=self.c['gold'])
+        except Exception:
+            b.create_text(w//2,55,text='Prévia indisponível',fill=self.c['muted'])
+
+    def reset(self):
+        self.pending = {'swaps':{},'arenas':{ALL:fx.SAME},'tracks':{ALL:fx.SAME}}
+        self.maps.current(0)
+        self.theme.current(0)
+        self.scene_change()
+        self.song_change()
+        self.actor_change()
+        self.message.set('Seleção limpa. Use Restaurar tudo para retirar as mudanças já gravadas.')
+
+    def report(self):
+        text = self.log or [f'{s.kind}   {s.key}' for s in self.rows]
+        rules = [f'{k}  →  {v}' for g in self.pending.values() for k,v in g.items()]
+        win = tk.Toplevel(self.host)
+        win.title('BNO   /   Relatório de arte')
+        win.geometry('515x430')
+        box = tk.Text(win,bg=self.c['background'],fg=self.c['text'],font=('Consolas',10),padx=15,pady=12)
+        box.pack(expand=True,fill='both')
+        box.insert('1.0','\n'.join(['ESCOLHAS ATUAIS',*rules,'','ÚLTIMA OPERAÇÃO OU INVENTÁRIO',*text]))
+        box.config(state='disabled')
+
+    def commit(self,restore=False):
+        if self.busy or self.app.launching or not self.rows:
+            self.message.set('Aguarde a leitura ou localize o cache do cliente fechado.')
+            return
+        try:
+            fx.ensure_idle()
+        except ValueError as err:
+            self.message.set(str(err))
+            return
+        job = {k:v.copy() for k,v in self.pending.items()}
+        job['arena'] = job['arenas'].pop(ALL,fx.SAME)
+        job['music'] = job['tracks'].pop(ALL,fx.SAME)
+        job.update(theme=self.theme.current(),map=self.maps.current())
+        title = 'Restaurar os originais' if restore else 'Aplicar as mudanças'
+        msg = ('Recupera os recursos do perfil que ainda correspondem à cópia alterada.'
+               if restore else 'Altera os arquivos de imagem e áudio selecionados no cache deste perfil. '
+               'O BNO guarda uma cópia antes de gravar. O cliente pode baixar o original outra vez. '
+               'A música pode ser cortada para caber. Confira as regras do jogo antes de usar.')
+        if not messagebox.askokcancel(title,msg+'\n\nMantenha o jogo fechado até o fim.',parent=self.host):
+            return
+        self.profile.configure(state='disabled')
+        self.app.editing_media = self.busy = True
+        folder,rows,pack = self.folder,self.rows,self.pack
+        q = queue.SimpleQueue()
+        def show():
+            while not q.empty():
+                n,total,label = q.get()
+                self.message.set(f'{label}   •   {n} de {total}   /   Deixe o cliente fechado.')
+            if self.busy:
+                self.host.after(115,show)
+        show()
+        def done(value,err):
+            self.profile.configure(state='readonly')
+            self.app.editing_media = self.busy = False
+            while not q.empty():
+                q.get()
+            if err:
+                self.message.set(str(err) if isinstance(err,(ValueError,RuntimeError)) else
+                                 'Falha ao acessar o cache. Feche o jogo, atualize e confira a pasta.')
+            else:
+                stats,details = value
+                self.log = [*(f'{k}   {v}' for k,v in stats.items()),'',*details]
+                msg = ('Restaurados' if restore else 'Alterados')+f"   {stats['Total']} arquivos   /   {stats['Ignorados']} ignorados"
+                if not restore:
+                    msg += f"   /   {stats['Poses trocadas']} poses trocadas"
+                self.message.set(msg+'   •   Veja o relatório.')
+                self.app._log(msg)
+            self.refresh(keep=True)
+        self.app._background(lambda:fx.apply(folder,rows,user_data_dir()/'arte.sqlite3',pack,job,
+                                            restore,lambda *v:q.put(v)),done)

@@ -1,0 +1,367 @@
+"""Opt-in, reversible media overrides for the Windows client's local disk cache."""
+from collections import Counter
+from contextlib import contextmanager
+from dataclasses import dataclass
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import stat
+import struct
+import zipfile
+
+import psutil
+
+from .cache_export import cache_items, cache_groups, inputs
+from .wardrobe import (LIMIT, picture, jpeg, landscape, fit_background, icon,
+                       paint, sprites, inflate, tags)
+
+PATTERNS = {
+    'Arena': r'battle/scene/([0-9]+)\.jpg',
+    'Mapa': r'scene/map/([0-9]+)/(?:ImgItem/[a-fA-F0-9]{32}|sceneMap)\.jpg',
+    'Luta': r'battle/role/(?:left|right)/([0-9]{8})\.swf',
+    'Vila': r'role/npc/scene/npcres/([0-9]{8})_outdoor\.swf',
+    'Ficha': r'user/ninja/ninjaImg/([0-9]{8})\.swf',
+    'Retrato': r'battle/role/head_[0-9]+_[0-9]+/([0-9]{8})(?:/[0-9]+)?\.png',
+    'Veste': r'fashion/([0-9]{8})\.png',
+    'Música': r'sound/scene/SE/([a-zA-Z0-9_-]+)\.mp3',
+}
+ACTORS = ('Luta','Vila','Ficha')
+AUTO = 'Variar por cenário'
+SAME = 'Manter'
+PRESETS = {'10022':'Bosque do rio','30013':'Festival noturno',
+           '300143':'Pinheiros na neve','30104':'Rio de lava'}
+
+
+def classify(name):
+    parts = re.fullmatch(r'PT_NarutoAlpha[0-9.]+Build[0-9]+/assets/(.+)',name)
+    if parts:
+        for kind,pattern in PATTERNS.items():
+            m = re.fullmatch(pattern,parts[1])
+            if m:
+                return kind,m[1]
+    return None
+
+
+class Media:
+    def __contains__(self, name):
+        return bool(classify(name))
+
+
+@dataclass(frozen=True)
+class Slot:
+    name: str
+    kind: str
+    key: str
+    file: str
+    offset: int
+    size: int
+    digest: bytes
+
+
+def valid_file(path):
+    s = path.lstat()
+    if not stat.S_ISREG(s.st_mode) or s.st_nlink != 1 or (
+            getattr(s,'st_file_attributes',0)&stat.FILE_ATTRIBUTE_REPARSE_POINT):
+        raise ValueError('Arquivo redirecionado ou compartilhado')
+    return s.st_size
+
+
+def scan(root):
+    profiles = []
+    if root is None or not root.is_dir():
+        return profiles
+    with inputs(root) as (names,get):
+        for group in cache_groups(names):
+            folder = root.joinpath(*group['index'].split('/')[1:-1])
+            if not folder.resolve().is_relative_to(root.resolve()):
+                continue
+            rows = []
+            for name,raw,file,offset in cache_items(group,names,get,Media(),locations=True):
+                kind,key = classify(name)
+                rows.append(Slot(name,kind,key,file,offset,len(raw),sha256(raw).digest()))
+            ordered = sorted(rows,key=lambda a:(a.file,a.offset))
+            if any(a.file==b.file and a.offset+a.size>b.offset for a,b in zip(ordered,ordered[1:])):
+                raise ValueError('Blocos sobrepostos no cache')
+            if rows:
+                profiles.append((folder,ordered))
+    return sorted(profiles,key=lambda p:-len(p[1]))
+
+
+def ensure_idle():
+    for proc in psutil.process_iter(['name']):
+        if (proc.info.get('name') or '').casefold() in ('naruto online.exe','narutoonline.exe'):
+            raise ValueError('Feche o cliente do jogo antes de aplicar ou restaurar.')
+
+
+@contextmanager
+def exclusive(path,write=False):
+    valid_file(path)
+    if os.name=='nt':
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+        api = ctypes.WinDLL('kernel32',use_last_error=True)
+        fn = api.CreateFileW
+        fn.restype = wintypes.HANDLE
+        fn.argtypes = (wintypes.LPCWSTR,wintypes.DWORD,wintypes.DWORD,
+                       wintypes.LPVOID,wintypes.DWORD,wintypes.DWORD,wintypes.HANDLE)
+        handle = fn(str(path),0xc0000000 if write else 0x80000000,0,None,3,0,None)
+        if handle==wintypes.HANDLE(-1).value:
+            raise OSError('Cache em uso. Feche o cliente e tente novamente.')
+        try:
+            fd = msvcrt.open_osfhandle(handle,os.O_BINARY|(os.O_RDWR if write else os.O_RDONLY))
+        except BaseException:
+            api.CloseHandle(wintypes.HANDLE(handle))
+            raise
+    else:
+        import fcntl
+        fd = os.open(path,(os.O_RDWR if write else os.O_RDONLY)|os.O_NOFOLLOW)
+        try:
+            fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BaseException:
+            os.close(fd)
+            raise
+    with os.fdopen(fd,'r+b' if write else 'rb') as stream:
+        yield stream
+
+
+def read_slot(folder,slot):
+    p = folder/slot.file
+    if valid_file(p)<slot.offset+slot.size:
+        raise ValueError('O cache mudou. Releia os recursos.')
+    with p.open('rb') as f:
+        f.seek(slot.offset)
+        data = f.read(slot.size)
+    if sha256(data).digest()!=slot.digest:
+        raise ValueError('O cliente atualizou o arquivo. Releia o cache.')
+    return data
+
+
+def checked_write(folder,slot,before,after):
+    if len(before)!=len(after) or len(before)!=slot.size or slot.file=='index':
+        raise ValueError('Tamanho incompatível')
+    with exclusive(folder/slot.file,True) as f:
+        f.seek(slot.offset)
+        if f.read(slot.size)!=before:
+            raise ValueError('O conteúdo do cache mudou')
+        def write(data):
+            f.seek(slot.offset)
+            if f.write(data)!=len(data):
+                raise OSError('Gravação incompleta')
+            f.flush()
+            os.fsync(f.fileno())
+            f.seek(slot.offset)
+            if f.read(len(data))!=data:
+                raise OSError('Falha na conferência')
+        try:
+            write(after)
+        except BaseException:
+            write(before)
+            raise
+
+
+def music(raw,size):
+    # Cut at complete MPEG Layer III frames, never concatenate partial frames.
+    pos = 0
+    if raw[:3]==b'ID3':
+        if len(raw)<10 or max(raw[6:10])>=128:
+            raise ValueError('Cabeçalho ID3 inválido')
+        pos = 10+sum(x<<(7*(3-i)) for i,x in enumerate(raw[6:10]))
+    start = pos
+    while pos+4<=len(raw):
+        a,b,c,d = raw[pos:pos+4]
+        v = (b>>3)&3
+        r = (c>>2)&3
+        if a!=255 or b&0xe6!=0xe2 or v==1 or r==3 or c>>4 in (0,15):
+            break
+        rates = ((0,32,40,48,56,64,80,96,112,128,160,192,224,256,320) if v==3 else
+                 (0,8,16,24,32,40,48,56,64,80,96,112,128,144,160))
+        hz = (44100,48000,32000)[r]//{3:1,2:2,0:4}[v]
+        n = (144000 if v==3 else 72000)*rates[c>>4]//hz + ((c>>1)&1)
+        if pos+n>len(raw) or pos+n-start>size:
+            break
+        pos += n
+    if pos-start<4096:
+        raise ValueError('MP3 sem quadros suficientes')
+    return raw[start:pos]+bytes(size-(pos-start))
+
+
+def limited(p):
+    if not 0<valid_file(p)<=LIMIT:
+        raise ValueError('Arte acima do limite')
+    return p.read_bytes()
+
+
+def model(f):
+    # This package format contains only still images and action-to-index lists.
+    with zipfile.ZipFile(f) as z:
+        if len(z.infolist())>2050 or sum(i.file_size for i in z.infolist())>LIMIT:
+            raise ValueError('Modelo muito grande')
+        actions = json.loads(z.read('acoes.json'))
+        if not isinstance(actions,dict) or any(not isinstance(v,list) or
+                not all(type(i)==int and i>=0 for i in v) for v in actions.values()):
+            raise ValueError('Lista de poses inválida')
+        frames = {int(n[:-4]):z.read(n) for n in z.namelist() if re.fullmatch(r'[0-9]+\.png',n)}
+        if not frames or any(i not in frames for seq in actions.values() for i in seq):
+            raise ValueError('Faltam poses')
+        return frames,actions
+
+
+class Pack:
+    def __init__(self,root):
+        def files(sub,ext):
+            return {p.stem:p for p in sorted((root/sub).glob('*')) if p.suffix.lower() in ext and p.is_file()}
+        self.arenas = files('Arenas',('.jpg','.png','.jpeg'))
+        self.tracks = files('Trilhas',('.mp3',))
+        self.faces = files('Retratos',('.png',))
+        self.outfits = files('Vestes',('.png',))
+        self.models = {}
+        for key,path in files('Modelos',('.zip',)).items():
+            kind,_,code = key.partition('-')
+            if kind in ACTORS and re.fullmatch('[0-9]{8}|OSSIA',code):
+                self.models[kind,code]=path
+
+    def scene(self,key,choice):
+        if choice==AUTO:
+            if not self.arenas:
+                raise ValueError('Adicione fundos à pasta Arte/Arenas')
+            name = PRESETS.get(key)
+            return name if name in self.arenas else sorted(self.arenas)[int(key)%len(self.arenas)]
+        return choice
+
+
+def backup_id(folder,slot):
+    return sha256((str(folder.resolve())+'\n'+slot.name).encode('utf-8')).digest()
+
+
+def original(db,folder,slot):
+    raw = read_slot(folder,slot)
+    row = db.execute('select old,checksum from originals where k=? and applied=?',
+                     (backup_id(folder,slot),slot.digest)).fetchone()
+    if row is None:
+        return raw,raw
+    if sha256(row[0]).digest()!=row[1] or len(row[0])!=len(raw):
+        raise ValueError('Cópia de segurança inválida')
+    return raw,row[0]
+
+
+def change(slot,raw,pack,settings,donor):
+    kind,key = slot.kind,slot.key
+    theme = settings.get('theme',0)
+    swap = settings.get('swaps',{}).get(key)
+    if kind=='Arena':
+        choice = settings.get('arenas',{}).get(key,settings.get('arena',SAME))
+        if choice==SAME:
+            return None
+        name = pack.scene(key,choice)
+        return jpeg(fit_background(raw,limited(pack.arenas[name])),len(raw)),0,0
+    if kind=='Mapa':
+        mode = settings.get('map',0)
+        if mode:
+            return jpeg(landscape(picture(raw),mode),len(raw)),0,0
+    elif kind=='Música':
+        choice = settings.get('tracks',{}).get(key,settings.get('music',SAME))
+        if choice!=SAME:
+            return music(limited(pack.tracks[choice]),len(raw)),0,0
+    elif kind in ACTORS and (theme or swap):
+        src = donor(kind,swap) if swap else None
+        if swap and not src and not theme:
+            raise ValueError('Modelo ausente nesta categoria')
+        return paint(raw,theme,src)
+    elif kind in ('Retrato','Veste') and (theme or swap):
+        dest = pack.faces if kind=='Retrato' else pack.outfits
+        src = limited(dest[swap]) if swap in dest else None
+        if not src and not theme:
+            raise ValueError('Retrato ausente')
+        return icon(raw,theme,src),0,0
+    return None
+
+
+def unchanged_logic(before,after):
+    def other(data):
+        return [(t,d) for t,_,_,d in tags(inflate(data)) if t!=35]
+    return other(before)==other(after)
+
+
+def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:None):
+    ensure_idle()
+    fresh = scan(folder)
+    if len(fresh)!=1 or fresh[0]!=(folder,shown):
+        raise ValueError('A lista mudou. Clique em Atualizar antes de continuar.')
+    saved = backup.parent
+    saved.mkdir(exist_ok=True,parents=True)
+    db = sqlite3.connect(backup)
+    try:
+        db.execute('create table if not exists originals(k blob,applied blob,old blob,'
+                   'checksum blob,primary key(k,applied))')
+        db.execute('pragma synchronous=FULL')
+        with exclusive(folder/'index'):
+            ensure_idle()
+            stats = Counter()
+            details = []
+            staged = []
+            sources = {(s.kind,s.key):s for s in shown if s.kind in ACTORS}
+            def donor(kind,code):
+                if (kind,code) in sources:
+                    return sprites(original(db,folder,sources[kind,code])[1])
+                file = pack.models.get((kind,code))
+                return model(file) if file else None
+            size = 0
+            for i,s in enumerate(shown):
+                progress(i+1,len(shown),s.kind)
+                current,base = original(db,folder,s)
+                try:
+                    if restore:
+                        result = (base,0,0)
+                    else:
+                        result = change(s,base,pack,settings,donor)
+                    if not result or current==result[0]:
+                        continue
+                    new,count,swapped = result
+                    if len(new)!=s.size:
+                        raise ValueError('Tamanho inválido')
+                    if s.kind in ACTORS and not unchanged_logic(base,new):
+                        raise ValueError('O modelo não preservou os dados da animação')
+                    if s.kind in ('Arena','Mapa','Veste','Retrato') and picture(new).size!=picture(base).size:
+                        raise ValueError('Dimensões diferentes')
+                except (ValueError,KeyError,IndexError,struct.error,OSError,zipfile.BadZipFile) as e:
+                    stats['Ignorados'] += 1
+                    details.append(f'{s.kind} {s.key} • ignorado ({type(e).__name__})')
+                    continue
+                size += len(new)
+                if size>200<<20:
+                    raise ValueError('Selecione menos grupos por vez. Limite de 200 MiB por operação.')
+                staged.append((s,current,base,new))
+                stats[s.kind] += 1
+                stats['Quadros'] += count
+                stats['Poses trocadas'] += swapped
+                details.append(f'{s.kind} {s.key} • {count} quadros • {swapped} trocas' if count else f'{s.kind} {s.key}')
+            ensure_idle()
+            if not restore:
+                with db:
+                    db.executemany('insert or replace into originals values(?,?,?,?)',
+                        ((backup_id(folder,s),sha256(new).digest(),base,sha256(base).digest())
+                         for s,old,base,new in staged))
+            written = []
+            try:
+                for i,(s,old,base,new) in enumerate(staged):
+                    progress(i+1,len(staged),'Gravando')
+                    checked_write(folder,s,old,new)
+                    written.append((s,old,new))
+            except BaseException as err:
+                failed = 0
+                for s,old,new in reversed(written):
+                    try:
+                        checked_write(folder,s,new,old)
+                    except Exception:
+                        failed += 1
+                if failed:
+                    raise RuntimeError('Gravação interrompida. Use Restaurar antes de jogar.') from err
+                raise
+            stats['Total'] = len(staged)
+            return stats,details
+    finally:
+        db.close()

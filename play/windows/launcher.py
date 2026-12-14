@@ -32,7 +32,7 @@ from bno.core import (
 from bno.windows import NativeWindowEmbedder, native_dpi
 from bno.presentation import Presentation
 from bno.session import Session
-from bno import inventory_view
+from bno import inventory_view, studio
 COLORS = {
     "background": "#091321",
     "sidebar": "#0D1A2B",
@@ -53,6 +53,7 @@ COLORS = {
 PAGE_TITLES = {
     "dashboard": "Painel principal",
     "game": "Naruto Online",
+    "studio": "Visual e música",
     "offline": "Campanha offline",
     "resources": "Recursos",
     "events": "Agenda de eventos",
@@ -105,6 +106,7 @@ class BetterNarutoLauncher:
         self.embedder = None
         self.embed_game = tk.BooleanVar(value=self.settings["embed_game"])
         self.embedding = False
+        self.editing_media = False
         self.launching = False
         self.poll_job = self.embed_job = None
         self.scan_generation = 0
@@ -134,7 +136,7 @@ class BetterNarutoLauncher:
             self.full_requested = True
             self.embed_game.set(True)
         self.offline = None
-        self.show_page(start_page)
+        self.show_page("studio" if "--visual" in sys.argv else start_page)
         if not self.online_pending:
             self._refresh_install_status()
         if "--online" in sys.argv and not direct:
@@ -186,6 +188,7 @@ class BetterNarutoLauncher:
         nav_items = [
             ("dashboard", "Painel", "dashboard"),
             ("game", "Jogo online", "play"),
+            ("studio", "Visual e música", "combo"),
             ("offline", "Jogar offline", "map"),
             ("resources", "Recursos", "search"),
             ("events", "Eventos", "calendar"),
@@ -241,7 +244,7 @@ class BetterNarutoLauncher:
             relief="flat",
             borderwidth=0,
             padx=13,
-            pady=12,
+            pady=8,
             cursor="hand2",
             font=("Segoe UI", 10, "bold"),
             highlightthickness=0,
@@ -280,6 +283,9 @@ class BetterNarutoLauncher:
             frame.pack_forget()
 
     def show_page(self, page: str):
+        if self.editing_media:
+            self.status_text.set("Aguarde a edição do cache…")
+            return
         if page == "training":
             page = "offline"
         if page not in PAGE_TITLES:
@@ -322,6 +328,7 @@ class BetterNarutoLauncher:
             render = {
                 "dashboard": self._render_dashboard,
                 "game": self._render_game,
+                "studio": lambda: studio.Studio(self,COLORS),
                 "offline": self._render_offline,
                 "resources": lambda: inventory_view.render(self, COLORS, resource_path("assets/catalog.tsv.gz")),
                 "events": self._render_events,
@@ -753,6 +760,9 @@ class BetterNarutoLauncher:
         self._background(lambda:client_file_version(Path(path)/GAME_EXE),finish)
 
     def on_play(self, *, reopen=False):
+        if self.editing_media:
+            self.status_text.set("Aguarde a edição do cache…")
+            return
         if self.launching:
             return
         if self.game_process_id:
@@ -921,6 +931,9 @@ class BetterNarutoLauncher:
         self.root.after(15000, self._check_event_reminders)
 
     def close(self):
+        if self.editing_media:
+            self.status_text.set("Aguarde a edição do cache…")
+            return
         if self.launching:
             self.status_text.set("Aguardando a abertura do cliente…")
             return

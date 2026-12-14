@@ -74,7 +74,7 @@ def inputs(path):
             yield names,get
 
 
-def cache_items(group,names,get,index,choose=None):
+def cache_items(group,names,get,index,choose=None,*,locations=False):
     # Read only the index, entry blocks and matching HTTP 200 response bodies.
     def read(key,limit):
         name=group.get(key)
@@ -153,6 +153,19 @@ def cache_items(group,names,get,index,choose=None):
                 continue
             data=address(fields[15],fields[11])
             if not data:
+                continue
+            if locations:
+                # Only already validated, uncompressed, fixed-size media slots.
+                if not data.startswith(b'\x1f\x8b'):
+                    a=fields[15]
+                    kind=(a>>28)&7
+                    if kind in UNITS:
+                        filename='data_'+str((a>>16)&255)
+                        offset=8192+UNITS[kind]*(a&65535)
+                    else:
+                        filename='f_%06x'%(a&0x0fffffff)
+                        offset=0
+                    yield name,data,filename,offset
                 continue
             if data.startswith(b'\x1f\x8b'):
                 try:

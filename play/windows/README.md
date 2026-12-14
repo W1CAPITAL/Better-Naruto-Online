@@ -1,4 +1,4 @@
-# BNO Play 0.5.5 para Windows
+# BNO Play 0.5.7 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
 
@@ -9,6 +9,36 @@ Use Windows 10 ou 11 x64 com o cliente oficial. A versão pública contém o lau
 Para abrir diretamente o cliente configurado, execute `BetterNarutoOnline.exe --online`. Para iniciar a sessão integrada com os efeitos de batalha e o contador, use `BetterNarutoOnline.exe --online --batalha`. Esse segundo atalho habilita a captura da janela integrada desde a abertura, incluindo a tela de login. Se preferir ativar o vídeo depois de entrar, use a abertura normal.
 
 Selecione **Jogar dentro do launcher** e clique em **Jogar online**. Esse modo começa em tela cheia em perfis novos. O launcher conserva a preferência de janela separada de versões anteriores. Faça login e escolha seu servidor pelo cliente. O BNO também procura a janela quando o cliente já está em execução. Se estiver minimizada, o BNO tenta restaurá-la. Se só aparecerem os registros da sessão, use **Buscar janela**. Depois de alguns segundos sem uma janela visível, **Tentar nova abertura** pede outra abertura ao executável da mesma instalação. O BNO não encerra o processo anterior. O próprio cliente pode recusar uma segunda instância.
+
+## Visual e música
+
+Abra o editor com `BetterNarutoOnline.exe --visual`. Visite uma vila e uma luta no cliente PT antes de usar. Feche o cliente, atualize a lista e escolha o perfil. A edição é opcional e local. Verifique as regras do serviço antes de aplicar.
+
+- **Variar por cenário** escolhe uma arte para cada fundo de batalha disponível. Para fixar uma escolha, selecione um ID e uma imagem. A última seleção em **Todos** substitui as escolhas individuais.
+- **Mapas e vilas** muda a iluminação das imagens de mapa, inclusive minimapas. A geometria e os caminhos continuam originais.
+- **Cores** altera a paleta dos quadros de personagens, fichas e retratos compatíveis. Escolha dois IDs para substituir poses que compartilhem o mesmo nome de ação. As escolhas acumulam por ID em todas as categorias compatíveis. **Relatório** mostra as escolhas. **Limpar escolhas** reinicia o formulário sem tocar no disco.
+- **Música** substitui faixas em MP3 já carregadas. Pode haver corte, repetição antecipada ou silêncio. O tamanho de cada recurso fica fixo.
+- **Aplicar ao cache** grava apenas mídias locais reconhecidas. **Restaurar tudo** reverte as alterações ainda reconhecidas neste perfil, usando `%APPDATA%/BetterNarutoOnline/arte.sqlite3`. Downloads novos prevalecem. Evite abrir o cliente ou desligar o computador durante a gravação.
+- **Jogar online** inicia o cliente. Não precisa ligar a captura, a interpolação ou a Arena Luar. Se um recurso for baixado de novo, repita a edição depois de fechar o cliente. As escolhas ficam no formulário até sair desta página.
+
+O editor guarda o tamanho de cada entrada e as dimensões de cada imagem. Confere a identidade dos blocos não gráficos de cada animação antes de gravar e pula arquivos incompatíveis. O cliente pode rejeitar ou atualizar alterações. Podem ocorrer recortes e poses desencontradas. Em caso de falha, restaure os originais. Os efeitos de vídeo em 4K continuam opcionais e independentes. O editor não converte os personagens em arte 4K nativa.
+
+O pacote de arte é privado. A versão de código aceita imagens JPG ou PNG em `Arte/Arenas`, MP3 em `Arte/Trilhas`, PNGs por ID em `Arte/Retratos` e `Arte/Vestes`, e pacotes de quadros em `Arte/Modelos` ao lado do EXE. Um pacote de quadros usa o nome `Luta-12345678.zip`, `Vila-12345678.zip` ou `Ficha-12345678.zip`, com arquivos PNG numerados e um objeto `acoes.json` que associa nomes de poses a listas de números. Nenhum executável externo é necessário para o editor.
+
+## Arena Luar
+
+Na barra de tela cheia, escolha **Arena Luar** para usar o perfil Cinema na resolução da janela. O perfil começa com um único passe de cor, sem ampliação ou geração de quadros. **Contraste ±** alterna a intensidade. Para comparar, clique em **Comparar** uma vez e confira as duas metades da tela. Clique novamente para voltar.
+
+O EXE público aceita um pacote de imagens seu na pasta `Cenarios` ao lado do launcher. O repositório não distribui os arquivos do cliente. Cada pacote contém dois arquivos.
+
+- `Base.jpg` é o fundo JPEG original sem elementos da interface, na escala que o jogo usa. Por exemplo, use a busca por `assets/battle/scene/` em **Recursos → Cache PC** para encontrar uma imagem disponível e exportar uma cópia.
+- `Luar.png` é uma nova arte PNG de proporções semelhantes. Cada arquivo deve ter até 40 MiB, dimensões de 160 × 90 a 4096 × 4096 e até 10 milhões de pixels.
+
+O BNO compara uma grade de 40 × 24 pontos da imagem ao vivo com a referência aproximadamente a cada 400 ms, na memória local. A leitura da grade é assíncrona. O indicador muda de **Cinema** para **Luar** quando há correspondência. Só os pixels semelhantes ao fundo entram na troca. Escala diferente de 1:1, movimento da câmera, sombras ou transparências podem impedir o encaixe ou deixar partes da imagem anterior. O BNO não muda os arquivos do cliente nem cria mapas acessíveis no servidor.
+
+Use `BetterNarutoOnline.exe --online --luar` para iniciar com o perfil ativo desde o login. Para começar a captura depois do login, use o EXE sem parâmetros e ative o perfil pela barra. **Direto** desliga os filtros. **Fechar só o BNO** restaura a janela do cliente e fecha o launcher.
+
+O registro mostra a taxa recebida e a parcela do tempo em que a rotina de vídeo está ocupada. Essa parcela inclui a espera pela apresentação da imagem e não representa o uso total da GPU. Se a saída ficar abaixo de 20 FPS e a rotina ocupar mais de 62% do intervalo em duas medições consecutivas, o BNO desliga os filtros e mantém a partida aberta.
 
 ## Ajustar os FPS durante a partida
 
@@ -24,7 +54,7 @@ O contador fica no alto da tela quando a barra se recolhe. Ele mostra a meta, a 
 |---|---|
 | F11 | Alterna entre o painel e a tela cheia sem fechar o cliente. |
 | Centro da borda superior | Mostra a barra com os atalhos e as medidas do filtro. |
-| Batalha + FPS | Aplica os efeitos na resolução da janela e liga a geração de quadros. |
+| Batalha + FPS | Liga a geração de quadros. Se o perfil Arena Luar estiver ativo, preserva a troca de fundo. |
 | Mostrar FPS ou Ocultar FPS | Alterna o contador de saída. A preferência fica salva. |
 | F6 em tela cheia | Liga os efeitos de batalha e a interpolação com escala interna até 4K. Pressione novamente para desligar o vídeo. |
 | F7 em tela cheia | Pausa a imagem para ler ou inicia a retomada. O jogo e o áudio continuam. |
