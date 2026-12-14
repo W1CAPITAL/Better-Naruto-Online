@@ -83,7 +83,7 @@ float4 vectors(Screen s) : SV_Target {
     float error = cost(s.uv,best);
     float initial = error;
     if (initial > 0.012) {
-        [loop] for (int stepSize = 4; stepSize != 0; stepSize /= 2) {
+        [loop] for (int stepSize = 4; stepSize != 0; stepSize >>= 1) {
             float2 seed = best;
             [loop] for (int j=-1;j<=1;++j) {
                 [loop] for (int i=-1;i<=1;++i) {

@@ -43,7 +43,7 @@ def main():
         flag = "/DAMD_PASS=1" if entry in ("enlarge", "sharpen") else ""
         cmds.append(f'fxc /nologo /O3 /T {profile} /E {entry} {flag} /I "{build}" '
                     f'/Fo "{out / entry}.cso" "{ROOT / "video/passes.hlsl"}" || exit /b 1')
-    cmds.append('cl /nologo /std:c++17 /permissive- /O2 /EHsc /MT /utf-8 '
+    cmds.append('cl /nologo /std:c++20 /permissive- /O2 /EHsc /MT /utf-8 '
                 f'"{ROOT / "video/display.cpp"}" /Fe:"{out / "BnoDisplay.exe"}" '
                 '/link d3d11.lib dxgi.lib user32.lib windowsapp.lib winmm.lib || exit /b 1')
     (build / "make.cmd").write_text("\n".join(cmds) + "\n", encoding="mbcs")
