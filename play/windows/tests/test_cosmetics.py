@@ -91,3 +91,19 @@ class StudioTest(TestCase):
         with mock.patch.object(fx.psutil,'process_iter',return_value=[proc]):
             with self.assertRaises(ValueError):
                 fx.ensure_idle()
+
+    def test_fixed_mp3_slot(self):
+        frame = b"\xff\xf3\x80\x70"+bytes(204)
+        stream = frame*50
+        for space in (7104,8209,12000):
+            result = fx.music(stream,space)
+            self.assertEqual(len(result),space)
+            size = sum(x<<(7*(3-i)) for i,x in enumerate(result[6:10]))
+            audio = result[size+10:]
+            self.assertTrue(len(audio)>4096 and audio==frame*(len(audio)//len(frame)))
+
+    def test_actor_override(self):
+        source = fx.Slot('unused','Vila','12345678','f_000002',0,100,b'')
+        with mock.patch.object(fx,'paint',return_value=(b'',1,0)) as paint:
+            fx.change(source,b'item',None,{'theme':1,'tones':{'12345678':3}},None)
+            paint.assert_called_once_with(b'item',3,None)

@@ -249,6 +249,8 @@ def fixed_stream(raw, size):
 
 def paint(data, mode, source=None):
     frames, actions = sprites(data)
+    if len(frames)==1 and not picture(next(iter(frames.values()))).convert('RGBA').getbbox():
+        raise ValueError('Imagem totalmente transparente')
     mapping = correspondence(actions,source[1]) if source else {}
     if source and not mapping:
         raise ValueError('Sem poses compatíveis')

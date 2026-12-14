@@ -181,12 +181,16 @@ def music(raw,size):
                  (0,8,16,24,32,40,48,56,64,80,96,112,128,144,160))
         hz = (44100,48000,32000)[r]//{3:1,2:2,0:4}[v]
         n = (144000 if v==3 else 72000)*rates[c>>4]//hz + ((c>>1)&1)
-        if pos+n>len(raw) or pos+n-start>size:
+        if pos+n>len(raw) or pos+n-start>size-20:
             break
         pos += n
     if pos-start<4096:
         raise ValueError('MP3 sem quadros suficientes')
-    return raw[start:pos]+bytes(size-(pos-start))
+    # A leading ID3v2.3 padding area keeps zeroes out of the MPEG stream.
+    # Skip metadata from the source file (including any artwork).
+    padding = size-(pos-start)-10
+    syncsafe = bytes((padding>>shift)&127 for shift in (21,14,7,0))
+    return b'ID3\x03\0\0'+syncsafe+bytes(padding)+raw[start:pos]
 
 
 def limited(p):
@@ -250,7 +254,7 @@ def original(db,folder,slot):
 
 def change(slot,raw,pack,settings,donor):
     kind,key = slot.kind,slot.key
-    theme = settings.get('theme',0)
+    theme = settings.get('tones',{}).get(key,settings.get('theme',0))
     swap = settings.get('swaps',{}).get(key)
     if kind=='Arena':
         choice = settings.get('arenas',{}).get(key,settings.get('arena',SAME))
@@ -323,13 +327,14 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                     new,count,swapped = result
                     if len(new)!=s.size:
                         raise ValueError('Tamanho inválido')
-                    if s.kind in ACTORS and not unchanged_logic(base,new):
+                    if s.kind in ACTORS and not unchanged_logic(current,new):
                         raise ValueError('O modelo não preservou os dados da animação')
                     if s.kind in ('Arena','Mapa','Veste','Retrato') and picture(new).size!=picture(base).size:
                         raise ValueError('Dimensões diferentes')
                 except (ValueError,KeyError,IndexError,struct.error,OSError,zipfile.BadZipFile) as e:
                     stats['Ignorados'] += 1
-                    details.append(f'{s.kind} {s.key} • ignorado ({type(e).__name__})')
+                    reason = str(e) if isinstance(e,ValueError) and len(str(e))<=60 else type(e).__name__
+                    details.append(f'{s.kind} {s.key} • ignorado ({reason})')
                     continue
                 size += len(new)
                 if size>200<<20:

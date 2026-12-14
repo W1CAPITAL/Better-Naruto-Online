@@ -27,7 +27,7 @@ class Studio:
         self.app,self.c,self.host = app,colors,app.content
         self.base = cache_location(app.install_path.get())
         self.pack = fx.Pack(asset_root())
-        self.pending = {'swaps':{},'arenas':{},'tracks':{}}
+        self.pending = {'swaps':{},'tones':{},'arenas':{},'tracks':{}}
         self.profiles,self.rows,self.log = [],[],[]
         self.photos = []
         self.folder = None
@@ -66,7 +66,12 @@ class Studio:
         self.song.configure(values=[fx.SAME,*self.pack.tracks])
         self.song.set(fx.SAME)
         self.label(left,'Use Todos ou escolha o código de uma cena ou faixa.',color='muted',wrap=330).pack(anchor='w',pady=5)
-        self.theme = self.single(right,'Cores de todos os personagens e trajes',THEMES,self.preview)
+        self.label(right,'Paleta geral                    /    Cor só para o ID original').pack(anchor='w',pady=(5,2))
+        line = self.line(right)
+        self.theme = self.combo(line,THEMES,self.preview,13)
+        self.theme.pack(side='left',fill='x',expand=True,padx=(0,6))
+        self.tone = self.combo(line,['Usar geral',*THEMES],self.actor_change,14)
+        self.tone.pack(side='left',fill='x',expand=True)
         self.theme.current(1)
         self.group = self.single(right,'Ver modelos por categoria',CATEGORIES,self.load_actors)
         self.src,self.dest = self.pair(right,'Trocar aparência    •    original → substituto',self.actor_change)
@@ -173,6 +178,7 @@ class Studio:
             return
         if event is not None:
             self.reset()
+            self.log = []
         i = self.profile.current()
         self.folder,self.rows = self.profiles[i] if 0<=i<len(self.profiles) else (None,[])
         counts = Counter(s.kind for s in self.rows)
@@ -221,7 +227,12 @@ class Studio:
 
     def actor_change(self,event=None):
         src = self.src.get()
-        if event is not None and event.widget is self.dest:
+        if event is not None and event.widget is self.tone:
+            if not src or not self.tone.current():
+                self.pending['tones'].pop(src,None)
+            else:
+                self.pending['tones'][src] = self.tone.current()-1
+        elif event is not None and event.widget is self.dest:
             if self.dest.get()==fx.SAME:
                 self.pending['swaps'].pop(src,None)
             elif src:
@@ -241,6 +252,7 @@ class Studio:
                     ids.update(self.pack.outfits)
             self.dest.configure(values=[fx.SAME,*sorted(ids-{src})])
             self.dest.set(self.pending['swaps'].get(src,fx.SAME))
+        self.tone.current(1+self.pending['tones'].get(src,-1))
         count = len(self.pending['swaps'])
         self.queue_text.set(f'{count} troca(s) por ID • Só as poses compatíveis mudam.' if count
                             else 'Escolha dois IDs. A troca vale em todas as categorias compatíveis.')
@@ -304,7 +316,7 @@ class Studio:
             kind = self.sources[key].kind
             dst = self.dest.get() if self.dest.get()!=fx.SAME else key
             put(b,w//4,46,self.actor(key,kind,0),(max(1,w//2-22),86))
-            put(b,w*3//4,46,self.actor(dst,kind,self.theme.current()),(max(1,w//2-22),86))
+            put(b,w*3//4,46,self.actor(dst,kind,self.pending['tones'].get(key,self.theme.current())),(max(1,w//2-22),86))
             for x,t in ((w//4,key),(w*3//4,dst)):
                 b.create_text(x,102,text=t,fill=self.c['muted'],font=('Segoe UI',9))
             b.create_text(w//2,52,text='→',font=('Segoe UI',17),fill=self.c['gold'])
@@ -312,7 +324,9 @@ class Studio:
             b.create_text(w//2,55,text='Prévia indisponível',fill=self.c['muted'])
 
     def reset(self):
-        self.pending = {'swaps':{},'arenas':{ALL:fx.SAME},'tracks':{ALL:fx.SAME}}
+        if self.busy:
+            return
+        self.pending = {'swaps':{},'tones':{},'arenas':{ALL:fx.SAME},'tracks':{ALL:fx.SAME}}
         self.maps.current(0)
         self.theme.current(0)
         self.scene_change()
@@ -322,7 +336,9 @@ class Studio:
 
     def report(self):
         text = self.log or [f'{s.kind}   {s.key}' for s in self.rows]
-        rules = [f'{k}  →  {v}' for g in self.pending.values() for k,v in g.items()]
+        labels = {'swaps':'Modelo','tones':'Cor','arenas':'Fundo','tracks':'Faixa'}
+        rules = [f'{labels[group]}  {k}  →  {THEMES[v] if group=="tones" else v}'
+                 for group,items in self.pending.items() for k,v in items.items()]
         win = tk.Toplevel(self.host)
         win.title('BNO   /   Relatório de arte')
         win.geometry('515x430')
@@ -330,6 +346,11 @@ class Studio:
         box.pack(expand=True,fill='both')
         box.insert('1.0','\n'.join(['ESCOLHAS ATUAIS',*rules,'','ÚLTIMA OPERAÇÃO OU INVENTÁRIO',*text]))
         box.config(state='disabled')
+
+    def set_controls(self,state):
+        for w in (self.scene_from,self.scene_to,self.song_from,self.song,self.maps,self.theme,
+                  self.tone,self.group,self.src,self.dest):
+            w.configure(state=state)
 
     def commit(self,restore=False):
         if self.busy or self.app.launching or not self.rows:
@@ -352,10 +373,15 @@ class Studio:
         if not messagebox.askokcancel(title,msg+'\n\nMantenha o jogo fechado até o fim.',parent=self.host):
             return
         self.profile.configure(state='disabled')
+        self.host.focus_set()
         self.app.editing_media = self.busy = True
+        self.host.grab_set()
+        self.set_controls('disabled')
         folder,rows,pack = self.folder,self.rows,self.pack
         q = queue.SimpleQueue()
         def show():
+            if not self.busy:
+                return
             while not q.empty():
                 n,total,label = q.get()
                 self.message.set(f'{label}   •   {n} de {total}   /   Deixe o cliente fechado.')
@@ -363,6 +389,8 @@ class Studio:
                 self.host.after(115,show)
         show()
         def done(value,err):
+            self.host.grab_release()
+            self.set_controls('readonly')
             self.profile.configure(state='readonly')
             self.app.editing_media = self.busy = False
             while not q.empty():

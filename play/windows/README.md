@@ -1,4 +1,4 @@
-# BNO Play 0.5.7 para Windows
+# BNO Play 0.5.8 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
 
@@ -16,7 +16,7 @@ Abra o editor com `BetterNarutoOnline.exe --visual`. Visite uma vila e uma luta 
 
 - **Variar por cenário** escolhe uma arte para cada fundo de batalha disponível. Para fixar uma escolha, selecione um ID e uma imagem. A última seleção em **Todos** substitui as escolhas individuais.
 - **Mapas e vilas** muda a iluminação das imagens de mapa, inclusive minimapas. A geometria e os caminhos continuam originais.
-- **Cores** altera a paleta dos quadros de personagens, fichas e retratos compatíveis. Escolha dois IDs para substituir poses que compartilhem o mesmo nome de ação. As escolhas acumulam por ID em todas as categorias compatíveis. **Relatório** mostra as escolhas. **Limpar escolhas** reinicia o formulário sem tocar no disco.
+- **Paleta geral** altera a paleta dos quadros de personagens, fichas e retratos compatíveis. **Cor só para o ID original** personaliza a cor de um personagem ou traje específico. Escolha dois IDs para substituir poses que compartilhem o mesmo nome de ação. As escolhas acumulam por ID em todas as categorias compatíveis. **Relatório** mostra as escolhas. **Limpar escolhas** reinicia o formulário sem tocar no disco.
 - **Música** substitui faixas em MP3 já carregadas. Pode haver corte, repetição antecipada ou silêncio. O tamanho de cada recurso fica fixo.
 - **Aplicar ao cache** grava apenas mídias locais reconhecidas. **Restaurar tudo** reverte as alterações ainda reconhecidas neste perfil, usando `%APPDATA%/BetterNarutoOnline/arte.sqlite3`. Downloads novos prevalecem. Evite abrir o cliente ou desligar o computador durante a gravação.
 - **Jogar online** inicia o cliente. Não precisa ligar a captura, a interpolação ou a Arena Luar. Se um recurso for baixado de novo, repita a edição depois de fechar o cliente. As escolhas ficam no formulário até sair desta página.
