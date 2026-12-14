@@ -1,4 +1,5 @@
 """Compare MME poses and stage local PNG edits for the existing cache transaction."""
+import math
 import sqlite3
 import time
 import tkinter as tk
@@ -91,6 +92,7 @@ class Editor:
 
     def load(self,*_):
         self.raw = None
+        self.sizing = None
         self.canvas.delete('all')
         self.action.set('')
         self.action.configure(values=[])
@@ -165,6 +167,20 @@ class Editor:
         self.images = []
         self.canvas.create_line(w//2,0,w//2,h,fill='#285172')
         ids = []
+        if getattr(self,'sizing',None)!=(id(layers),w,h):
+            xs,ys = [],[]
+            for _,_,num,dx,dy,ax,ay,sx,sy,deg,_ in layers:
+                png = self.before[self.ids[num]]
+                iw,ih = int.from_bytes(png[16:20],'big'),int.from_bytes(png[20:24],'big')
+                c,s = math.cos(math.radians(deg)),math.sin(math.radians(deg))
+                for u in (ax,ax+iw):
+                    for v in (ay,ay+ih):
+                        xs.append(dx+c*sx*u-s*sy*v)
+                        ys.append(dy+s*sx*u+c*sy*v)
+            self.scale = min((h-64)/max(55,max(ys)-min(ys)),(w/2-34)/max(55,max(xs)-min(xs)),4)
+            self.left,self.bottom = (max(xs)+min(xs))*.5,max(ys)
+            self.sizing = (id(layers),w,h)
+        scale = self.scale
         for x,title,frames in [(w//4,'ORIGINAL',self.before),(w*3//4,'PRÉVIA',self.after)]:
             self.canvas.create_text(x,19,text=title,fill='#93e4dc',font=('Segoe UI',10,'bold'))
             self.canvas.create_line(x-w//5,h-34,x+w//5,h-34,fill='#43607e')
@@ -174,8 +190,6 @@ class Editor:
                 if num not in ids:
                     ids.append(num)
                 im = picture(frames[self.ids[num]]).convert('RGBA')
-                # The preview approximates rotation about the image center. Client timing stays intact.
-                scale = min((h-64)/195,(w/2-38)/265,2)
                 iw,ih = round(abs(im.width*scale*sx)),round(abs(im.height*scale*sy))
                 if not min(iw,ih) or max(iw,ih)>1800:
                     continue
@@ -190,8 +204,10 @@ class Editor:
                     im = im.rotate(-deg,expand=True)
                 photo = ImageTk.PhotoImage(im)
                 self.images.append(photo)
-                self.canvas.create_image(x+(dx+ax*sx)*scale+iw/2*(1 if sx>0 else -1),
-                    h-34+(dy+ay*sy)*scale+ih/2*(1 if sy>0 else -1),image=photo)
+                c,s = math.cos(math.radians(deg)),math.sin(math.radians(deg))
+                u,v = ax*sx*scale+math.copysign(iw/2,sx),ay*sy*scale+math.copysign(ih/2,sy)
+                self.canvas.create_image(x+(dx-self.left)*scale+c*u-s*v,
+                    h-34+(dy-self.bottom)*scale+s*u+c*v,image=photo)
         self.timecode.set(f'{self.fps:g} FPS   /   {self.index+1} de {length}   /   PNG '+', '.join(map(str,ids))[:42])
 
     def export(self):
