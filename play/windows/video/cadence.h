@@ -31,7 +31,9 @@ struct Cadence {
         }
         return true;
     }
-    // One to four presentations per pair, including the new source frame.
+    // Five slots are needed for 24 -> 120. Allow one more for uneven
+    // delivery (e.g. alternating 33 ms and 50 ms on a 60 Hz desktop).
+    static constexpr int maxSlots=6;
     // Preserve fractional cadence (e.g. 60 -> 90). Skip interpolation on
     // discontinuities. If captures were queued, use their average interval.
     void plan(bool interpolate,double seconds,unsigned arrivals=1) {
@@ -39,11 +41,15 @@ struct Cadence {
         if (!interpolate || seconds<=0 || seconds>=.125) {
             slots=1;
             remainder=0;
-        } else if (!target) {
-            slots=2; // no presentation timer; one midpoint per pair
         } else {
-            double desired=std::clamp(seconds*target/std::max(1u,arrivals),1.,4.);
-            slots=std::clamp(int(std::round(desired+remainder)),1,4);
+            // Uncapped has no presentation clock. For slower sources give
+            // each pair as many phases as the highest preset. For faster
+            // sources keep at least a midpoint instead of imposing a ceiling.
+            const int minimum=target ? 1 : 2;
+            const double interval=seconds/std::max(1u,arrivals);
+            const double desired=std::clamp(interval*(target ? target : 120),
+                                            double(minimum),double(maxSlots));
+            slots=std::clamp(int(std::round(desired+remainder)),minimum,maxSlots);
             remainder=std::clamp(remainder+desired-slots,-.5,.5);
         }
     }

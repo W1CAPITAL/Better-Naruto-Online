@@ -1,4 +1,4 @@
-# BNO Play 0.5.2 para Windows
+# BNO Play 0.5.3 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
 
@@ -16,7 +16,7 @@ Selecione **Jogar dentro do launcher** e clique em **Jogar online**. Esse modo c
 2. Leve o mouse ao centro da borda superior. Clique em **60**, **90**, **120** ou **Sem limite**. Com o vídeo desligado, esse clique ativa apenas a geração de quadros. Com o vídeo ligado, a troca preserva o perfil atual.
 3. Confira a saída medida na barra. Se o PC ficar lento, volte a 60 ou desative o vídeo com F10. A preferência de taxa fica salva para a próxima vez que ativar o vídeo.
 
-Os valores indicam metas de saída do BNO. O modo **Sem limite** remove o intervalo fixo entre apresentações. Ele acompanha a chegada de imagens e gera um quadro intermediário por par quando a interpolação está ativa. Em cenas lentas, 120 FPS pode dar um resultado mais fluido. O desempenho varia com a captura, a GPU e a taxa de atualização da tela. Aumentar a saída não acelera a partida.
+Os valores indicam metas de saída do BNO. O modo **Sem limite** remove o intervalo fixo entre apresentações. Ele acompanha a chegada de imagens e calcula de um a cinco quadros intermediários por par conforme o intervalo de captura. Para espaçar os quadros regularmente, prefira uma das três taxas fixas. O desempenho varia com a captura, a GPU e a taxa de atualização da tela. Aumentar a saída não acelera a partida.
 
 ## Tela cheia e imagem
 
@@ -43,7 +43,7 @@ Durante a pausa, a imagem permanece na resolução da janela. O vídeo para a re
 - **Remaster 4K** combina a ampliação proporcional com nitidez, cor e um filtro que limita halos nos contornos. Respeita a opção de gerar quadros intermediários.
 - **Nitidez** aplica o RCAS da AMD na resolução da tela.
 - **Até 4K** usa FSR 1 EASU e RCAS numa superfície proporcional de até 3840 × 2160. Se o monitor for menor, o resultado volta ao tamanho físico da janela. Em resolução nativa igual ou maior, aplica somente a nitidez. Essa opção vem desligada e pode elevar o consumo de GPU.
-- **Quadros intermediários** estima o movimento uma vez por par de imagens. Nos modos de taxa fixa, interpola até três quadros por intervalo conforme a cadência de captura. Por exemplo, com uma origem estável de 30 FPS, o filtro pode produzir um quadro adicional para 60, dois para 90 ou três para 120. Podem ocorrer atraso e distorções.
+- **Quadros intermediários** estima o movimento uma vez por par de imagens. Nos modos de taxa fixa, interpola até cinco quadros por intervalo conforme a cadência de captura. Com 24 capturas por segundo e meta de 120 FPS, o BNO calcula quatro imagens intermediárias e apresenta a quinta imagem da fonte. O teste em Direct3D WARP confere cinco fases distintas e o simulador confere a distribuição dos quadros ao longo de um minuto. A contagem simulada não mede o desempenho de uma partida. Podem ocorrer atraso e distorções.
 - **Cor** ajusta a saturação e o contraste da imagem final.
 - A barra indica apresentações por segundo, amostras capturadas, quadros estimados e resolução interna. Esses números não medem os FPS do motor. A taxa observada depende do hardware e da cena.
 

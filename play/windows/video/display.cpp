@@ -255,10 +255,46 @@ int offline() {
             prev=c;
             ++outputs;
         }
-        if (prev!=b || outputs!=(target ? target/30 : 2)) return 20;
+        if (prev!=b || outputs!=(target ? target/30 : 4)) return 20;
         printf("PASS target %d, %d presentations per 30 Hz pair, period %lld ns\n",
                target,outputs,(long long)pace.period().count());
     }
+    // Exercise five distinct time positions on the GPU, including the
+    // source frame. Reusing a midpoint for the extra slots must fail.
+    for (int target : {120,0}) {
+        Cadence pace(target);
+        pace.plan(true,1./24);
+        int prev=a, outputs=0;
+        while (pace.pending()) {
+            gpu.present(pace.next());
+            const int c=gpu.sample(gpu.output,32,18);
+            if (c<=prev || c>b) return 21;
+            prev=c;
+            ++outputs;
+        }
+        if (prev!=b || outputs!=5) return 22;
+    }
+    for (int target : {60,90,120,0}) {
+        Cadence pace(target);
+        int count=0;
+        for (int i=0;i<24*60;i++) {
+            pace.plan(true,1./24);
+            count+=pace.slots;
+        }
+        if (count!=60*(target ? target : 120)) return 23;
+        printf("PASS 24 Hz source, preset %d: %d scheduled outputs over 60 simulated seconds\n",
+               target,count);
+    }
+    Cadence uneven(120);
+    uneven.plan(true,2./60);
+    if (uneven.slots!=4) return 24;
+    uneven.plan(true,3./60);
+    if (uneven.slots!=6) return 25;
+    uneven.skipLate();
+    if (uneven.next()!=1.f || uneven.pending()) return 26;
+    uneven.plan(true,.2);
+    if (uneven.slots!=1) return 27;
+    printf("PASS WARP: five distinct phases, uneven 24 Hz, late frame and reset\n");
     frame(.9f);
     gpu.present(.5f);
     if (gpu.sample(gpu.output,32,18)<218) return 13;
