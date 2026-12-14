@@ -1,4 +1,4 @@
-# BNO Play 0.5.8 para Windows
+# BNO Play 0.5.9 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
 
@@ -10,12 +10,18 @@ Para abrir diretamente o cliente configurado, execute `BetterNarutoOnline.exe --
 
 Selecione **Jogar dentro do launcher** e clique em **Jogar online**. Esse modo começa em tela cheia em perfis novos. O launcher conserva a preferência de janela separada de versões anteriores. Faça login e escolha seu servidor pelo cliente. O BNO também procura a janela quando o cliente já está em execução. Se estiver minimizada, o BNO tenta restaurá-la. Se só aparecerem os registros da sessão, use **Buscar janela**. Depois de alguns segundos sem uma janela visível, **Tentar nova abertura** pede outra abertura ao executável da mesma instalação. O BNO não encerra o processo anterior. O próprio cliente pode recusar uma segunda instância.
 
+## Natal
+
+O editor detecta o pacote opcional privado em `Arte/Natal`. Com o cliente fechado, escolha **Natal** e **Aplicar ao cache**. Os cenários usam o prefixo `Natal ID ` em `Arte/Arenas`. Cada mapa usa JPEGs pelo nome do bloco em `Arte/Natal/Mapas/ID`. Os modelos em `Arte/Natal/Modelos` contêm somente PNGs e ações por pose. A opção de efeitos lê as mesmas ações e os mesmos IDs de quadro de cada efeito local, preservando as fases de aplicação e remoção. Barreiras de técnicas com JPEG próprio são incluídas em **Natal por cenário**. O editor mantém os tempos do cliente e as dimensões dos quadros. **Restaurar tudo** recupera os originais conhecidos.
+
+Na janela integrada, o botão **Natal** de tela cheia usa `Cenarios/Natal/Base.jpg` e `Luar.png` como referência e arte de alta resolução, respectivamente. A projeção depende da correspondência do fundo e da resolução da tela. A cor do personagem é preservada até que se escolha contraste adicional. As artes ficam fora do executável.
+
 ## Visual e música
 
 Abra o editor com `BetterNarutoOnline.exe --visual`. Visite uma vila e uma luta no cliente PT antes de usar. Feche o cliente, atualize a lista e escolha o perfil. A edição é opcional e local. Verifique as regras do serviço antes de aplicar.
 
 - **Variar por cenário** escolhe uma arte para cada fundo de batalha disponível. Para fixar uma escolha, selecione um ID e uma imagem. A última seleção em **Todos** substitui as escolhas individuais.
-- **Mapas e vilas** muda a iluminação das imagens de mapa, inclusive minimapas. A geometria e os caminhos continuam originais.
+- **Mapas e vilas** oferece iluminação alternativa ou blocos redesenhados de Natal, inclusive minimapas. A geometria e os caminhos continuam originais.
 - **Paleta geral** altera a paleta dos quadros de personagens, fichas e retratos compatíveis. **Cor só para o ID original** personaliza a cor de um personagem ou traje específico. Escolha dois IDs para substituir poses que compartilhem o mesmo nome de ação. As escolhas acumulam por ID em todas as categorias compatíveis. **Relatório** mostra as escolhas. **Limpar escolhas** reinicia o formulário sem tocar no disco.
 - **Música** substitui faixas em MP3 já carregadas. Pode haver corte, repetição antecipada ou silêncio. O tamanho de cada recurso fica fixo.
 - **Aplicar ao cache** grava apenas mídias locais reconhecidas. **Restaurar tudo** reverte as alterações ainda reconhecidas neste perfil, usando `%APPDATA%/BetterNarutoOnline/arte.sqlite3`. Downloads novos prevalecem. Evite abrir o cliente ou desligar o computador durante a gravação.

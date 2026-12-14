@@ -147,7 +147,10 @@ float4 picture(Screen s) : SV_Target {
         if (reserved.x>0.5 && s.uv.x<0.5)
             return float4(prior.SampleLevel(edge,s.uv,0).rgb,1);
         if (reserved.x>0.5 && abs(s.pos.x-dest.x*.5)<1.) return float4(1,.74,.28,1);
-        if(grade>4.5) {
+        if(grade>5.5) {
+            // No color pass over the live cast, environment or HUD.
+            return float4(projectArena(s,rgb),1);
+        } else if(grade>4.5) {
             // A fast native profile avoids optical flow and multi-tap FX.
             rgb=film(rgb,reserved.y);
         } else {

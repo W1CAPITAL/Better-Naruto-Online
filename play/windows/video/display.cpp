@@ -61,7 +61,7 @@ struct Screen {
     bool flowReady=false;
     bool fx=false, split=false;
     Surface candidate, probe;
-    bool cinema=false,strong=false,pack=false,pendingGrid=false;
+    bool winter=false,cinema=false,strong=false,pack=false,pendingGrid=false;
     Surface grid,base,moon;
     ArenaMatch match;
     ArenaImage reference;
@@ -146,6 +146,7 @@ struct Screen {
 
         allocate(source,w,h);
         fx=(flags&64)!=0;
+        winter=(flags&2048)!=0;
         cinema=(flags&512)!=0;
         strong=(flags&1024)!=0;
         if (cinema) pixel("landmarks",landmarks);
@@ -242,7 +243,7 @@ struct Screen {
     void draw(Surface& dst,Surface& src,com_ptr<ID3D11PixelShader> const& ps,bool grade=false,
               Surface* older=nullptr,Surface* flow=nullptr,float phase=.5f) {
         bool on=grade && pack && match.active() && dst.w==source.w && dst.h==source.h;
-        float treatment=fx ? ((cinema && !fsr) ? 5.f : 4.f) : (lite?3.f:(remaster?2.f:1.f));
+        float treatment=winter && !strong ? 6.f : fx ? ((cinema && !fsr) ? 5.f : 4.f) : (lite?3.f:(remaster?2.f:1.f));
         const float sizes[12]={float(src.w),float(src.h),float(dst.w),float(dst.h),
             grade?treatment:0.f,phase,split?1.f:0.f,strong?1.f:0.f,
             float(match.x),float(match.y),on?float(base.w):0.f,on?float(base.h):0.f};

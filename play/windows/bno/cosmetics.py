@@ -15,11 +15,13 @@ import zipfile
 import psutil
 
 from .cache_export import cache_items, cache_groups, inputs
-from .wardrobe import (LIMIT, picture, jpeg, landscape, fit_background, icon,
+from .wardrobe import (LIMIT, WINTER, picture, jpeg, landscape, fit_background, icon,
                        paint, sprites, inflate, tags)
 
 PATTERNS = {
     'Arena': r'battle/scene/([0-9]+)\.jpg',
+    'Barreira': r'battle/enchantment/([0-9]{8})\.jpg',
+    'Efeito': r'battle/effect/([a-zA-Z0-9_-]{1,90})\.swf',
     'Mapa': r'scene/map/([0-9]+)/(?:ImgItem/[a-fA-F0-9]{32}|sceneMap)\.jpg',
     'Luta': r'battle/role/(?:left|right)/([0-9]{8})\.swf',
     'Vila': r'role/npc/scene/npcres/([0-9]{8})_outdoor\.swf',
@@ -29,6 +31,7 @@ PATTERNS = {
     'Música': r'sound/scene/SE/([a-zA-Z0-9_-]+)\.mp3',
 }
 ACTORS = ('Luta','Vila','Ficha')
+NATAL = 'Natal por cenário'
 AUTO = 'Variar por cenário'
 SAME = 'Manter'
 PRESETS = {'10022':'Bosque do rio','30013':'Festival noturno',
@@ -218,6 +221,9 @@ class Pack:
     def __init__(self,root):
         def files(sub,ext):
             return {p.stem:p for p in sorted((root/sub).glob('*')) if p.suffix.lower() in ext and p.is_file()}
+        self.winter = root/'Natal'
+        self.effects = files('Natal/Efeitos',('.zip',))
+        self.costumes = files('Natal/Modelos',('.zip',))
         self.arenas = files('Arenas',('.jpg','.png','.jpeg'))
         self.tracks = files('Trilhas',('.mp3',))
         self.faces = files('Retratos',('.png',))
@@ -228,7 +234,12 @@ class Pack:
             if kind in ACTORS and re.fullmatch('[0-9]{8}|OSSIA',code):
                 self.models[kind,code]=path
 
+    def options(self):
+        return [SAME,AUTO]+([NATAL] if self.winter.is_dir() else [])+list(self.arenas)
+
     def scene(self,key,choice):
+        if choice==NATAL:
+            return next((a for a in self.arenas if a.startswith('Natal '+key+' ')),SAME)
         if choice==AUTO:
             if not self.arenas:
                 raise ValueError('Adicione fundos à pasta Arte/Arenas')
@@ -256,20 +267,66 @@ def change(slot,raw,pack,settings,donor):
     kind,key = slot.kind,slot.key
     theme = settings.get('tones',{}).get(key,settings.get('theme',0))
     swap = settings.get('swaps',{}).get(key)
+    if kind=='Efeito':
+        if settings.get('effects') and key in pack.effects:
+            src = model(pack.effects[key])
+            # Only matching timelines. Never borrow frames between different effects.
+            frames,actions = sprites(raw)
+            if src[1]!=actions or src[0].keys()!=frames.keys():
+                raise ValueError('Fases incompatíveis com o efeito')
+            return paint(raw,0,src)
+        return None
+    if kind=='Barreira':
+        if settings.get('arena')!=NATAL:
+            return None
+        path = pack.winter/'Barreiras'/(key+'.png')
+        if not path.is_file():
+            return None
+        return jpeg(fit_background(raw,limited(path)),len(raw)),0,0
     if kind=='Arena':
         choice = settings.get('arenas',{}).get(key,settings.get('arena',SAME))
         if choice==SAME:
             return None
         name = pack.scene(key,choice)
+        if name==SAME:
+            return None
         return jpeg(fit_background(raw,limited(pack.arenas[name])),len(raw)),0,0
     if kind=='Mapa':
         mode = settings.get('map',0)
+        if mode==WINTER:
+            # The tile basename is a content ID, not a coordinate.
+            if classify(slot.name)!=('Mapa',key):
+                raise ValueError('Identificador de mapa inválido')
+            path = pack.winter/'Mapas'/key/Path(slot.name).name
+            if not path.is_file():
+                raise ValueError('Bloco sem arte de Natal')
+            data = limited(path)
+            im = picture(data)
+            if im.format!='JPEG' or im.size!=picture(raw).size:
+                raise ValueError('Bloco de mapa incompatível')
+            return (data if len(data)==len(raw) else jpeg(im,len(raw))),0,0
         if mode:
             return jpeg(landscape(picture(raw),mode),len(raw)),0,0
     elif kind=='Música':
         choice = settings.get('tracks',{}).get(key,settings.get('music',SAME))
         if choice!=SAME:
             return music(limited(pack.tracks[choice]),len(raw)),0,0
+    elif theme==WINTER and kind in ACTORS:
+        path = pack.costumes.get(f'{kind}-{swap or key}')
+        if path:
+            return paint(raw,0,model(path))
+        if swap:
+            src = donor(kind,swap)
+            if not src:
+                raise ValueError('Modelo ausente nesta categoria')
+            return paint(raw,0,src)
+        return None
+    elif theme==WINTER and kind in ('Retrato','Veste'):
+        path = pack.winter/kind/f'{swap or key}.png'
+        if path.is_file():
+            return icon(raw,0,limited(path)),0,0
+        dest = pack.faces if kind=='Retrato' else pack.outfits
+        return (icon(raw,0,limited(dest[swap])),0,0) if swap in dest else None
     elif kind in ACTORS and (theme or swap):
         src = donor(kind,swap) if swap else None
         if swap and not src and not theme:
@@ -327,9 +384,9 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                     new,count,swapped = result
                     if len(new)!=s.size:
                         raise ValueError('Tamanho inválido')
-                    if s.kind in ACTORS and not unchanged_logic(current,new):
+                    if (s.kind in ACTORS or s.kind=='Efeito') and not unchanged_logic(current,new):
                         raise ValueError('O modelo não preservou os dados da animação')
-                    if s.kind in ('Arena','Mapa','Veste','Retrato') and picture(new).size!=picture(base).size:
+                    if s.kind in ('Arena','Barreira','Mapa','Veste','Retrato') and picture(new).size!=picture(base).size:
                         raise ValueError('Dimensões diferentes')
                 except (ValueError,KeyError,IndexError,struct.error,OSError,zipfile.BadZipFile) as e:
                     stats['Ignorados'] += 1

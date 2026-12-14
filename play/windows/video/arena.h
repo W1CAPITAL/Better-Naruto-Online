@@ -21,7 +21,7 @@ struct ArenaImage {
         com_ptr<IWICBitmapFrameDecode> bitmap;
         check_hresult(decoder->GetFrame(0,bitmap.put()));
         check_hresult(bitmap->GetSize(&width,&height));
-        if (width<160 || height<90 || width>4096 || height>4096 || width*height>10000000)
+        if (width<160 || height<90 || width>4096 || height>4096)
             throw std::runtime_error("arena dimensions");
         com_ptr<IWICFormatConverter> convert;
         check_hresult(factory->CreateFormatConverter(convert.put()));

@@ -7,14 +7,15 @@ from xml.etree import ElementTree
 from PIL import Image, ImageFilter, ImageOps, ImageEnhance
 
 LIMIT = 32 << 20
-THEMES = ('Original', 'Aurora', 'Índigo', 'Carmesim')
-MAPS = ('Original', 'Entardecer', 'Luar', 'Primavera')
+THEMES = ('Original', 'Aurora', 'Índigo', 'Carmesim', 'Natal')
+MAPS = ('Original', 'Entardecer', 'Luar', 'Primavera', 'Natal • novos mapas')
+WINTER = 4
 PNG = b'\x89PNG\r\n\x1a\n'
 
 
 def picture(data):
     im = Image.open(io.BytesIO(data), formats=('PNG', 'JPEG'))
-    if max(im.size) > 4096 or im.width*im.height > 10_000_000:
+    if max(im.size) > 4096:
         raise ValueError('Imagem acima do limite')
     im.load()
     return im
@@ -230,6 +231,17 @@ def correspondence(actions, other):
     return mapping
 
 
+def moving_poses(frames, actions, donor, mapping):
+    # Reject a still donor for a moving action, including two different
+    # image IDs containing identical drawings. Preserve the original motion.
+    hold=set()
+    for seq in actions.values():
+        if len(seq)>1 and len({frames[k] for k in seq})>1:
+            if len({donor[mapping[k]] if k in mapping else frames[k] for k in seq})<2:
+                hold.update(seq)
+    return {k:v for k,v in mapping.items() if k not in hold}
+
+
 def fixed_stream(raw, size):
     # An aligned sync flush plus empty RFC 1951 blocks keeps the CEF entry
     # length exact. No trailing bytes after the Adler checksum.
@@ -252,11 +264,13 @@ def paint(data, mode, source=None):
     if len(frames)==1 and not picture(next(iter(frames.values()))).convert('RGBA').getbbox():
         raise ValueError('Imagem totalmente transparente')
     mapping = correspondence(actions,source[1]) if source else {}
+    if source:
+        mapping = moving_poses(frames,actions,source[0],mapping)
     if source and not mapping:
         raise ValueError('Sem poses compatíveis')
     raw = inflate(data)
     positions = [(start,pos+len(d),d[:2]) for t,start,pos,d in tags(raw) if t==35]
-    for colors in (0,96,56,32,20):
+    for colors in (0,96,56,32,20,12):
         result = []
         changed = 0
         replaced = 0
@@ -267,17 +281,27 @@ def paint(data, mode, source=None):
             if not mode and key not in mapping:
                 continue
             im = picture(png)
+            exact = None
             if key in mapping:
-                alt = picture(source[0][mapping[key]])
+                candidate = source[0][mapping[key]]
+                alt = picture(candidate)
+                if not mode and not colors and alt.size == im.size and min(im.size)>=8 and candidate.startswith(PNG):
+                    exact = candidate
                 if min(*alt.size,*im.size)>=8:
                     im = ImageOps.pad(alt.convert('RGBA'),im.size,Image.Resampling.LANCZOS,
                                       color=(0,0,0,0),centering=(.5,1.0))
                     replaced += 1
-            if key not in mapping and im.mode=='P' and colors==0:
+            if key in mapping and min(*alt.size,*im.size)<8:
+                continue
+            if exact is not None:
+                out = exact
+            elif key not in mapping and im.mode=='P' and colors==0:
                 out = palette(png,mode)
             else:
                 out = encode(grade(im,mode),colors)
             if out == png:
+                if key in mapping:
+                    replaced -= 1
                 continue
             result.extend([raw[cursor:start],struct.pack('<HI',35*64+63,len(out)+6),
                            ident,struct.pack('<I',len(out)),out])

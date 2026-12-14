@@ -22,6 +22,7 @@ def fps_name(value):
 
 # The live quick profiles always enable interpolation, even when the
 # previous choice was Lite or an older saved filter without generation.
+WINTER = 2048
 CINEMA = 512
 CONTRAST = 1024
 BATTLE = 64
@@ -35,6 +36,8 @@ UHD_FPS = BATTLE_FPS | 27
 def profile_name(mode):
     if mode & SPLIT:
         return "Esquerda original • Direita FX"
+    if mode & WINTER:
+        return "Natal"
     if mode & CINEMA:
         return "Cinema +" if mode & CONTRAST else "Cinema"
     if mode & BATTLE:
@@ -70,7 +73,7 @@ def measure(stream, proc):
                 if line.startswith(b"ARENA "):
                     value=line.strip().split()[-1]
                     if value in (b"READY",b"MISSING",b"ON"):
-                        proc.arena={b"READY":"Procurando cenário",b"MISSING":"Sem pacote",b"ON":"Luar"}[value]
+                        proc.arena={b"READY":"Procurando cenário",b"MISSING":"Sem pacote",b"ON":("Neve" if getattr(proc,"mode",0)&WINTER else "Luar")}[value]
                     continue
                 if line.startswith(b"LOAD "):
                     _,received,busy=line.split()
@@ -153,7 +156,7 @@ class Presentation:
         self.start(mode=mode)
 
     def battle(self):
-        style = getattr(self.proc,"mode",0) & (CINEMA|CONTRAST)
+        style = getattr(self.proc,"mode",0) & (CINEMA|CONTRAST|WINTER)
         self.activate(BATTLE_FPS | style)
 
     def arena(self):
@@ -354,6 +357,7 @@ class Presentation:
                                       (self.pause_label,self.pause_video,"quiet"),
                                       (self.speed_label,self.change_rate,"quiet"),
                                       ("F9  Ao vivo",self.live,"quiet"),
+                                      ("Natal",lambda:self.activate(ARENA|WINTER),"primary"),
                                       (self.hud_label,self.toggle_hud,"quiet"),
                                       ("Fechar só o BNO",lambda:self.root.after_idle(self.app.close),"quiet"),
                                       ):
@@ -464,7 +468,8 @@ class Presentation:
               str(self.keys.owner(self.bar)),str(self.rate),str(int(reading)),str(self.fps.get())]
         if mode & CINEMA:
             directory=Path(sys.executable).parent if getattr(sys,"frozen",False) else Path(__file__).resolve().parents[1]
-            args.append(str(directory/"Cenarios"))
+            folder=directory/"Cenarios"
+            args.append(str(folder/"Natal" if mode & WINTER else folder))
         try:
             proc = subprocess.Popen(args, cwd=self.binary.parent, creationflags=subprocess.CREATE_NO_WINDOW,
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -518,7 +523,7 @@ class Presentation:
             self.metrics.set(f"F7 pausa a imagem  •  Retomada em {self.rate}× até alcançar o jogo")
 
     def remaster(self):
-        style = getattr(self.proc,"mode",0) & (CINEMA|CONTRAST)
+        style = getattr(self.proc,"mode",0) & (CINEMA|CONTRAST|WINTER)
         active = self.proc and bool(self.proc.mode & 8)
         self.stop()
         if not active:

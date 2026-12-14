@@ -107,3 +107,46 @@ class StudioTest(TestCase):
         with mock.patch.object(fx,'paint',return_value=(b'',1,0)) as paint:
             fx.change(source,b'item',None,{'theme':1,'tones':{'12345678':3}},None)
             paint.assert_called_once_with(b'item',3,None)
+
+class WinterTest(TestCase):
+    def test_winter_tiles_by_id_and_dimensions(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            loc=root/'Natal/Mapas/10054'
+            loc.mkdir(parents=True)
+            key='b'*32+'.jpg'
+            name='PT_NarutoAlpha6.00Build300/assets/scene/map/10054/ImgItem/'+key
+            slot=fx.Slot(name,'Mapa','10054','data_2',0,0,b'')
+            pack=fx.Pack(root)
+            raw=jpg('red',95)
+            def run():
+                return fx.change(slot,raw,pack,{'map':w.WINTER},None)[0]
+            with self.assertRaises(ValueError):
+                run()
+            (loc/key).write_bytes(jpg('blue',95))
+            self.assertGreater(w.picture(run()).getpixel((80,100))[2],230)
+            self.assertEqual(len(run()),len(raw))
+            Image.new('RGB',(80,80),'blue').save(loc/key)
+            with self.assertRaises(ValueError):
+                run()
+
+    def test_no_unrelated_scene_or_status(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'Arenas').mkdir()
+            (root/'Arenas'/'Natal 30013 Neve.jpg').write_bytes(jpg('white',80))
+            pack=fx.Pack(root)
+            self.assertEqual(pack.scene('30013',fx.NATAL),'Natal 30013 Neve')
+            self.assertEqual(pack.scene('3001',fx.NATAL),fx.SAME)
+            prefix='PT_NarutoAlpha6.00Build300/assets/battle/'
+            self.assertEqual(fx.classify(prefix+'effect/hphuifu.swf'),('Efeito','hphuifu'))
+            self.assertEqual(fx.classify(prefix+'enchantment/50000055.jpg'),('Barreira','50000055'))
+            for tail in ['effect/../main.swf','effect/BuffInfos.xml','enchantment/51.jpg','effect/../secret']:
+                self.assertIsNone(fx.classify(prefix+tail))
+
+    def test_preserves_motion_when_donor_is_a_hold(self):
+        frames={1:b'a',2:b'b',3:b'c'}
+        actions={'idle':[1,2,1],'other':[3]}
+        mapping={1:4,2:5,3:8}
+        self.assertEqual(w.moving_poses(frames,actions,{4:b'same',5:b'same',8:b'z'},mapping),{3:8})
+        self.assertEqual(w.moving_poses(frames,actions,{4:b'd',5:b'e',8:b'z'},mapping),mapping)

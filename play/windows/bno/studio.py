@@ -10,7 +10,7 @@ from PIL import Image,ImageTk,ImageOps
 from . import cosmetics as fx
 from .cache_export import cache_location
 from .core import user_data_dir
-from .wardrobe import THEMES,MAPS,grade,picture,sprites
+from .wardrobe import WINTER,THEMES,MAPS,grade,picture,sprites
 
 ALL = 'Todos'
 MIX = 'Luta e vila'
@@ -48,6 +48,8 @@ class Studio:
         self.button(foot,'Aplicar ao cache',self.commit,'primary').pack(side='left')
         self.button(foot,'Restaurar tudo',lambda:self.commit(True)).pack(side='left',padx=7)
         self.button(foot,'Relatório',self.report).pack(side='left')
+        if self.pack.winter.is_dir():
+            self.button(foot,'Natal',self.christmas).pack(side='left',padx=7)
         self.button(foot,'Limpar escolhas',self.reset).pack(side='right')
         self.label(self.host,var=self.message,color='muted',wrap=705).pack(side='bottom',anchor='w',pady=6)
         box = tk.Frame(self.host,bg=colors['background'])
@@ -57,22 +59,28 @@ class Studio:
         left = self.card(box,0,'01    Cenários e trilha')
         right = self.card(box,1,'02    Ninjas e vestes')
         self.scene_from,self.scene_to = self.pair(left,'Fundo de batalha',self.scene_change)
-        self.scene_to.configure(values=[fx.SAME,fx.AUTO,*self.pack.arenas])
-        self.scene_to.set(fx.AUTO if self.pack.arenas else fx.SAME)
+        self.scene_to.configure(values=self.pack.options())
+        winter = self.pack.winter.is_dir()
+        self.scene_to.set(fx.NATAL if winter else fx.SAME)
         self.arena_canvas = self.canvas(left,113)
         self.maps = self.single(left,'Mapas e vilas',MAPS)
-        self.maps.current(1)
+        self.maps.current(WINTER if winter else 0)
         self.song_from,self.song = self.pair(left,'Música do jogo',self.song_change)
         self.song.configure(values=[fx.SAME,*self.pack.tracks])
         self.song.set(fx.SAME)
-        self.label(left,'Use Todos ou escolha o código de uma cena ou faixa.',color='muted',wrap=330).pack(anchor='w',pady=5)
-        self.label(right,'Paleta geral                    /    Cor só para o ID original').pack(anchor='w',pady=(5,2))
+        self.effects = tk.BooleanVar(value=bool(self.pack.effects))
+        self.effects_button = tk.Checkbutton(left,text='Efeitos de combate • Natal',variable=self.effects,
+            bg=left['bg'],fg=self.c['cyan'],selectcolor=self.c['background'],activebackground=left['bg'],
+            activeforeground=self.c['text'],font=('Segoe UI',10),anchor='w',highlightthickness=0)
+        if self.pack.effects:
+            self.effects_button.pack(anchor='w',pady=(6,0))
+        self.label(right,'Traje ou cor geral       /    Por personagem').pack(anchor='w',pady=(5,2))
         line = self.line(right)
         self.theme = self.combo(line,THEMES,self.preview,13)
         self.theme.pack(side='left',fill='x',expand=True,padx=(0,6))
         self.tone = self.combo(line,['Usar geral',*THEMES],self.actor_change,14)
         self.tone.pack(side='left',fill='x',expand=True)
-        self.theme.current(1)
+        self.theme.current(WINTER if winter else 0)
         self.group = self.single(right,'Ver modelos por categoria',CATEGORIES,self.load_actors)
         self.src,self.dest = self.pair(right,'Trocar aparência    •    original → substituto',self.actor_change)
         self.actor_canvas = self.canvas(right,115)
@@ -155,7 +163,7 @@ class Studio:
         base = self.base
         self.pack = fx.Pack(asset_root())
         self.song.configure(values=[fx.SAME,*self.pack.tracks])
-        self.scene_to.configure(values=[fx.SAME,fx.AUTO,*self.pack.arenas])
+        self.scene_to.configure(values=self.pack.options())
         self.rows = []
         self.folder = None
         if not keep:
@@ -182,8 +190,8 @@ class Studio:
         i = self.profile.current()
         self.folder,self.rows = self.profiles[i] if 0<=i<len(self.profiles) else (None,[])
         counts = Counter(s.kind for s in self.rows)
-        self.info.set(f"{counts['Arena']} fundos   /   {counts['Mapa']} imagens de mapas   /   {counts['Luta']} modelos de luta   /   "
-                      f"{counts['Vila']} na vila   /   {counts['Música']} faixas")
+        self.info.set(f"{counts['Arena']} fundos  /  {counts['Barreira']} barreiras  /  {counts['Mapa']} blocos  /  {counts['Luta']} luta  /  "
+                      f"{counts['Vila']} vila  /  {sum(s.kind=='Efeito' and s.key in self.pack.effects for s in self.rows)} efeitos  /  {counts['Música']} faixas")
         for w,kind in ((self.scene_from,'Arena'),(self.song_from,'Música')):
             w.configure(values=[ALL,*sorted({s.key for s in self.rows if s.kind==kind})])
             w.current(0)
@@ -255,7 +263,7 @@ class Studio:
         self.tone.current(1+self.pending['tones'].get(src,-1))
         count = len(self.pending['swaps'])
         self.queue_text.set(f'{count} troca(s) por ID • Só as poses compatíveis mudam.' if count
-                            else 'Escolha dois IDs. A troca vale em todas as categorias compatíveis.')
+                            else 'Natal usa as artes disponíveis para cada ID e mantém os demais.' if self.theme.current()==WINTER else 'Escolha dois IDs para trocar as poses compatíveis.')
         self.preview()
 
     def preview(self,event=None):
@@ -265,6 +273,16 @@ class Studio:
 
     def actor(self,key,kind,mode):
         kinds = [kind]+[v for v in fx.ACTORS if v!=kind] if kind in fx.ACTORS else []
+        if mode==WINTER:
+            mode=0
+            path=self.pack.costumes.get(f'{kind}-{key}')
+            if path:
+                frames,actions=fx.model(path)
+                seq=actions.get('C_idle') or actions.get('idle_0') or next(iter(actions.values()))
+                return picture(frames[seq[0]])
+            path=self.pack.winter/kind/f'{key}.png'
+            if path.is_file():
+                return picture(fx.limited(path))
         for k in kinds:
             slot = next((s for s in self.rows if s.key==key and s.kind==k),None)
             if slot:
@@ -323,10 +341,23 @@ class Studio:
         except Exception:
             b.create_text(w//2,55,text='Prévia indisponível',fill=self.c['muted'])
 
+    def christmas(self):
+        if self.busy:
+            return
+        self.scene_from.set(ALL)
+        self.pending['arenas'] = {ALL:fx.NATAL}
+        self.scene_to.set(fx.NATAL)
+        self.maps.current(WINTER)
+        self.effects.set(bool(self.pack.effects))
+        self.theme.current(WINTER)
+        self.preview()
+        self.message.set('Natal selecionado. As trocas por ID têm prioridade. Clique em Aplicar ao cache.')
+
     def reset(self):
         if self.busy:
             return
         self.pending = {'swaps':{},'tones':{},'arenas':{ALL:fx.SAME},'tracks':{ALL:fx.SAME}}
+        self.effects.set(False)
         self.maps.current(0)
         self.theme.current(0)
         self.scene_change()
@@ -337,7 +368,7 @@ class Studio:
     def report(self):
         text = self.log or [f'{s.kind}   {s.key}' for s in self.rows]
         labels = {'swaps':'Modelo','tones':'Cor','arenas':'Fundo','tracks':'Faixa'}
-        rules = [f'{labels[group]}  {k}  →  {THEMES[v] if group=="tones" else v}'
+        rules = ['Efeitos • '+('Natal' if self.effects.get() else 'Manter'),'Mapas • '+self.maps.get(),'Traje geral • '+self.theme.get()]+[f'{labels[group]}  {k}  →  {THEMES[v] if group=="tones" else v}'
                  for group,items in self.pending.items() for k,v in items.items()]
         win = tk.Toplevel(self.host)
         win.title('BNO   /   Relatório de arte')
@@ -348,6 +379,7 @@ class Studio:
         box.config(state='disabled')
 
     def set_controls(self,state):
+        self.effects_button.configure(state='disabled' if state=='disabled' else 'normal')
         for w in (self.scene_from,self.scene_to,self.song_from,self.song,self.maps,self.theme,
                   self.tone,self.group,self.src,self.dest):
             w.configure(state=state)
@@ -364,7 +396,7 @@ class Studio:
         job = {k:v.copy() for k,v in self.pending.items()}
         job['arena'] = job['arenas'].pop(ALL,fx.SAME)
         job['music'] = job['tracks'].pop(ALL,fx.SAME)
-        job.update(theme=self.theme.current(),map=self.maps.current())
+        job.update(theme=self.theme.current(),map=self.maps.current(),effects=self.effects.get())
         title = 'Restaurar os originais' if restore else 'Aplicar as mudanças'
         msg = ('Recupera os recursos do perfil que ainda correspondem à cópia alterada.'
                if restore else 'Altera os arquivos de imagem e áudio selecionados no cache deste perfil. '
