@@ -9,14 +9,14 @@
 
 Os links apontam para o último par publicado. Os arquivos desta pasta representam o par preparado nesta revisão. Confira os números no [manifesto](versions.json). Os instaladores com número no nome e o ZIP portátil 0.3.4 são versões antigas.
 
-O EXE portátil abre o cliente original instalado. Se necessário, indique a pasta que contém `Naruto Online.exe`. No Android, a 1.3.23 tem assinatura e pacote próprios e pode ser instalada ao lado da 1.3.22. Faça login novamente. Se a primeira missão parar, abra **Controles → Copiar logs** antes de voltar aos servidores. [Diagnóstico, scraper e código](../play/androidwork/). Abra na horizontal e selecione o servidor habitual no portal brasileiro. A edição é experimental.
+O [EXE portátil 0.4.2](../play/windows/) abre o cliente original instalado e mostra os registros da sessão em **Jogo**. Se necessário, indique a pasta que contém `Naruto Online.exe`. No Android, a 1.3.23 tem assinatura e pacote próprios e pode ser instalada ao lado da 1.3.22. Faça login novamente. Se a primeira missão parar, abra **Controles → Copiar logs** antes de voltar aos servidores. [Diagnóstico, scraper e código](../play/androidwork/). Abra na horizontal e selecione o servidor habitual no portal brasileiro. A edição é experimental.
 
 ## Publicar uma atualização
 
 Com Python 3.11 ou superior, execute na raiz do repositório. Por exemplo, para atualizar só o Windows ou só o Android, use uma das linhas abaixo com a nova versão e o arquivo já compilado. Também é possível usar as duas opções no mesmo comando.
 
 ```sh
-python tools/prepare_play.py --windows 0.4.2 dist/BetterNarutoOnline.exe
+python tools/prepare_play.py --windows 0.4.3 dist/BetterNarutoOnline.exe
 python tools/prepare_play.py --android 1.3.24 dist/BNO-Play.apk
 ```
 
