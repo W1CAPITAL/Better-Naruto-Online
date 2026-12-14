@@ -55,9 +55,60 @@ float4 sharpen(Screen s) : SV_Target {
 
 float luma(float3 rgb) { return dot(rgb,float3(0.2126,0.7152,0.0722)); }
 
+// Count changed samples with a GPU occlusion query. No color values
+// or capture pixels leave the GPU.
+float4 changed(Screen s) : SV_Target {
+    float3 delta = abs(current.SampleLevel(edge,s.uv,0).rgb-prior.SampleLevel(edge,s.uv,0).rgb);
+    clip(max(delta.r,max(delta.g,delta.b)) - 0.002);
+    return 0;
+}
+
+// Ink and material pass for the integrated game window. Limit the weave to
+// flat dark areas and roll off at the top/bottom interface. No sprite IDs.
+float3 battle(float2 uv,float3 rgb) {
+    float2 dx = float2(1,0)/dest, dy = float2(0,1)/dest;
+    float3 a=current.SampleLevel(edge,uv-dx,0).rgb;
+    float3 b=current.SampleLevel(edge,uv+dx,0).rgb;
+    float3 c=current.SampleLevel(edge,uv-dy,0).rgb;
+    float3 d=current.SampleLevel(edge,uv+dy,0).rgb;
+    float3 mean=(a+b+c+d)*0.25;
+    float light=luma(rgb);
+    float contrast=luma(max(max(a,b),max(c,d))-min(min(a,b),min(c,d)));
+    float edgeGain=smoothstep(.035,.26,contrast);
+    float3 col=rgb+(rgb-mean)*.52;
+    float sat=max(rgb.r,max(rgb.g,rgb.b))-min(rgb.r,min(rgb.g,rgb.b));
+    col=lerp(light.xxx,col,1.24-.15*sat);
+    // Cool ink in shadow and amber on the lit side of drawn contours.
+    float highlight=saturate(2.9*luma(c+d-a-b));
+    col*=1.-edgeGain*.25*(1.-highlight);
+    col+=float3(.20,.146,.095)*highlight*edgeGain;
+    float cloth=smoothstep(.04,.14,light)*(1.-smoothstep(.22,.41,light))*
+                (1.-smoothstep(.10,.29,sat))*(1.-edgeGain);
+    float2 pix=floor(uv*dest);
+    float weave=frac((pix.x+pix.y)*.25)<.49 ? -.018 : .018;
+    weave+=frac((pix.x-pix.y)*.3333333)<.32 ? -.010 : .006;
+    col+=cloth*(weave.xxx+float3(.007,.019,.045));
+    // Approximate the spread of bright special effects in a short cross.
+    float2 r=4.*dx, t=4.*dy;
+    float3 halo=0;
+    [unroll] for(int j=0;j<4;j++) {
+        float2 q=(j==0?r:(j==1?-r:(j==2?t:-t)));
+        float3 tap=current.SampleLevel(edge,uv+q,0).rgb;
+        halo+=tap*smoothstep(.68,.98,max(tap.r,max(tap.g,tap.b)));
+    }
+    col+=halo*.078*(1.-saturate(col));
+    float weight=smoothstep(.09,.19,uv.y)*(1.-smoothstep(.78,.91,uv.y));
+    return lerp(rgb,saturate(col),weight);
+}
+
 float4 picture(Screen s) : SV_Target {
     float3 rgb = current.SampleLevel(edge,s.uv,0).rgb;
-    if (grade > 2.5) {
+    if (grade > 3.5) {
+        if (reserved.x>0.5 && s.uv.x<0.5)
+            return float4(prior.SampleLevel(edge,s.uv,0).rgb,1);
+        if (reserved.x>0.5 && abs(s.pos.x-dest.x*.5)<1.) return float4(1,.74,.28,1);
+        rgb=battle(s.uv,rgb);
+    } else if (grade > 2.5) {
         // Native resolution, no optical flow or upscaling. One 5-tap
         // contrast pass for lower-power PCs. Clamp thin edges to the source.
         float2 dx = float2(1.0/src.x,0), dy = float2(0,1.0/src.y);

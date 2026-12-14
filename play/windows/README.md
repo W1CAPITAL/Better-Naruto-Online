@@ -1,4 +1,4 @@
-# BNO Play 0.5.4 para Windows
+# BNO Play 0.5.5 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
 
@@ -6,17 +6,17 @@
 
 Use Windows 10 ou 11 x64 com o cliente oficial. A versão pública contém o launcher da W1. Coloque o EXE ao lado da pasta `Naruto Online` ou indique a pasta que contém `Naruto Online.exe` em **Instalação → Procurar**. Se houver uma instalação salva disponível, ela terá preferência.
 
-Para abrir diretamente o cliente configurado, execute `BetterNarutoOnline.exe --online`.
+Para abrir diretamente o cliente configurado, execute `BetterNarutoOnline.exe --online`. Para iniciar a sessão integrada com os efeitos de batalha e o contador, use `BetterNarutoOnline.exe --online --batalha`. Esse segundo atalho habilita a captura da janela integrada desde a abertura, incluindo a tela de login. Se preferir ativar o vídeo depois de entrar, use a abertura normal.
 
 Selecione **Jogar dentro do launcher** e clique em **Jogar online**. Esse modo começa em tela cheia em perfis novos. O launcher conserva a preferência de janela separada de versões anteriores. Faça login e escolha seu servidor pelo cliente. O BNO também procura a janela quando o cliente já está em execução. Se estiver minimizada, o BNO tenta restaurá-la. Se só aparecerem os registros da sessão, use **Buscar janela**. Depois de alguns segundos sem uma janela visível, **Tentar nova abertura** pede outra abertura ao executável da mesma instalação. O BNO não encerra o processo anterior. O próprio cliente pode recusar uma segunda instância.
 
 ## Ajustar os FPS durante a partida
 
 1. Com o jogo integrado, entre em tela cheia com F11 e faça login.
-2. Leve o mouse ao centro da borda superior. Se houver atraso, escolha **Direto** para desligar a captura e os filtros. Para aplicar apenas nitidez na resolução da janela, escolha **Leve** e clique em **45**. Se o PC continuar lento, teste **30** ou volte a **Direto**.
-3. Com o vídeo desligado, **30** e **45** iniciam o modo Leve. **60**, **90**, **120** e **Sem limite** iniciam a geração de quadros. Com o vídeo ativo, trocar a taxa mantém o perfil. A preferência de taxa fica salva.
+2. Leve o mouse ao centro da borda superior e selecione **Batalha + FPS**, depois **60**. Clique em **Comparar** para ver a cena original à esquerda e os efeitos à direita. Clique novamente para aplicar o efeito à tela toda. A comparação usa a mesma cadência nas duas metades.
+3. A barra ao vivo salva a taxa de saída. **60**, **90**, **120** e **Sem limite** também ligam a geração de quadros nos perfis sem interpolação. **30** e **45** iniciam Leve quando o vídeo está desligado. Para reduzir a carga com tudo ligado, selecione **Leve** e **45**. **Direto** encerra o auxiliar.
 
-Os valores indicam metas de saída do BNO. **Sem limite** remove o intervalo fixo entre apresentações. Para espaçar os quadros regularmente, prefira uma taxa fixa. O modo Leve não gera quadros extras. A taxa observada depende da captura, da GPU e da tela. O relógio da partida permanece igual.
+O contador fica no alto da tela quando a barra se recolhe. Ele mostra a meta, a saída medida em apresentações por segundo e a quantidade de quadros intermediários gerados. Se a barra indicar **Fluxo direto** ou o contador mostrar **Pausa FG**, a geração foi suspensa temporariamente por sobrecarga. A opção **Sem limite** remove o intervalo fixo entre apresentações. A tela pode exibir menos quadros que a saída do BNO.
 
 ## Tela cheia e imagem
 
@@ -24,7 +24,9 @@ Os valores indicam metas de saída do BNO. **Sem limite** remove o intervalo fix
 |---|---|
 | F11 | Alterna entre o painel e a tela cheia sem fechar o cliente. |
 | Centro da borda superior | Mostra a barra com os atalhos e as medidas do filtro. |
-| F6 em tela cheia | Liga ou desliga a ampliação até 4K sem interpolação. Use após o login. |
+| Batalha + FPS | Aplica os efeitos na resolução da janela e liga a geração de quadros. |
+| Mostrar FPS ou Ocultar FPS | Alterna o contador de saída. A preferência fica salva. |
+| F6 em tela cheia | Liga os efeitos de batalha e a interpolação com escala interna até 4K. Pressione novamente para desligar o vídeo. |
 | F7 em tela cheia | Pausa a imagem para ler ou inicia a retomada. O jogo e o áudio continuam. |
 | F8 em tela cheia | Alterna a velocidade da retomada entre 2× e 3× e salva a preferência. |
 | F9 em tela cheia | Descarta o trecho pendente e volta imediatamente ao vivo. |
@@ -40,12 +42,13 @@ O auxiliar requer Windows 10 versão 2004 ou posterior, captura de janela dispon
 
 Durante a pausa, a imagem permanece na resolução da janela. O vídeo para a retomada usa até 120 amostras de até 640 × 360 pixels em memória gráfica. Após 10 segundos, os quadros mais antigos podem ser descartados. A camada de vídeo bloqueia cliques sobre a imagem atrasada. O teclado continua ativo. Ao trocar de aplicativo, voltar ao vivo ou sair da tela cheia, o auxiliar descarta o histórico. A retomada termina quando a imagem alcança o presente.
 
-- **Remaster 4K** combina a ampliação proporcional com nitidez, cor e um filtro que limita halos nos contornos. Respeita a opção de gerar quadros intermediários.
+- **Batalha** reforça contornos e reflexos e acrescenta um padrão de tecido em tons escuros. O tratamento usa a cor dos pixels, sem identificar os personagens. Pode aparecer também em sombras do cenário. A intensidade cai nas faixas superior e inferior para preservar a interface. O perfil atua sobre a imagem já desenhada. Não substitui os arquivos de roupa ou as sequências originais de animação.
+- **Remaster 4K** em F10 usa a escala, nitidez e cor do perfil salvo. Respeita a opção de gerar quadros intermediários.
 - **Nitidez** aplica o RCAS da AMD na resolução da tela.
 - **Até 4K** usa FSR 1 EASU e RCAS numa superfície proporcional de até 3840 × 2160. Se o monitor for menor, o resultado volta ao tamanho físico da janela. Em resolução nativa igual ou maior, aplica somente a nitidez. Essa opção vem desligada e pode elevar o consumo de GPU.
 - **Quadros intermediários** estima o movimento uma vez por par de imagens. Nos modos de taxa fixa, interpola até cinco quadros por intervalo conforme a cadência de captura. Com 24 capturas por segundo e meta de 120 FPS, o BNO calcula quatro imagens intermediárias e apresenta a quinta imagem da fonte. O teste em Direct3D WARP confere cinco fases distintas e o simulador confere a distribuição dos quadros ao longo de um minuto. A contagem simulada não mede o desempenho de uma partida. Podem ocorrer atraso e distorções.
 - **Cor** ajusta a saturação e o contraste da imagem final.
-- A barra separa a resolução do filtro da resolução da área de exibição e informa as taxas de captura, geração e saída. A contagem de saída mede as apresentações do auxiliar. Quando há sobrecarga, o aviso **Fluxo direto** indica que a interpolação está suspensa por pelo menos 1,5 segundo. O vídeo ao vivo descarta etapas de interpolação antigas quando uma nova captura chega.
+- A barra separa a resolução do filtro da área de exibição e informa as taxas de captura, geração e saída. Com interpolação ativa, uma amostra de até 256 × 144 pontos ajuda a descartar repetições. É uma estimativa. Pequenos movimentos entre pontos podem passar despercebidos. Quando a resposta da GPU atrasa, o BNO aceita a captura sem confirmação e soma o caso em **sem comparação**. Os logs registram essas medidas aproximadamente a cada 10 segundos de vídeo. Em sobrecarga, o BNO suspende a interpolação por pelo menos 1,5 segundo. Uma nova imagem tem prioridade sobre quadros intermediários pendentes.
 
 Se aparecer uma tela preta, atraso ou um menu desalinhado, use F10 para voltar à imagem original. F11 também encerra o filtro. O assistente usa [Windows Graphics Capture](https://learn.microsoft.com/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow) e os [shaders FP32 da AMD](THIRD_PARTY_NOTICES.md). O processamento visual não muda o relógio da partida, os arquivos do jogo ou as texturas online. Não há integração com DLSS ou Lossless Scaling.
 

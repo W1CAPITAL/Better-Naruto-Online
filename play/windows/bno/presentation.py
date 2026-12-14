@@ -19,6 +19,26 @@ def fps_name(value):
     return f"{value} FPS" if value else "Sem limite"
 
 
+# The live quick profiles always enable interpolation, even when the
+# previous choice was Lite or an older saved filter without generation.
+BATTLE = 64
+SPLIT = 128
+SMOOTH = 4
+LITE = 32
+BATTLE_FPS = BATTLE | SMOOTH
+UHD_FPS = BATTLE_FPS | 27
+
+def profile_name(mode):
+    if mode & SPLIT:
+        return "Esquerda original • Direita FX"
+    if mode & BATTLE:
+        return "Batalha + UHD" if mode & 8 else "Batalha"
+    if mode & LITE:
+        return "Leve"
+    if mode & 16:
+        return "Remaster"
+    return "Só FPS" if mode == SMOOTH else "Vídeo"
+
 OPTIONS = (
     ("video_remaster", "Remaster até 4K   ·   nitidez, contornos e cor"),
     ("video_detail", "Nitidez adaptativa   ·   AMD RCAS"),
@@ -57,8 +77,12 @@ def measure(stream, proc):
                     continue
                 frames, extra, total, w, h, *display = map(float, line.split())
                 info=f"Saída {total:.0f} FPS   •   {frames:.0f} capt. + {extra:.0f} ger./s   •   filtro {w:.0f} × {h:.0f}"
-                if len(display)==3:
-                    width,height,limited=display
+                if len(display)>=3:
+                    width,height,limited,*samples=display
+                    if len(samples)==2:
+                        repeated,uncertain=samples
+                        proc.counters=(f"Entrada {frames:.1f}/s • repetições descartadas {repeated:.1f}/s"
+                                       f" • sem comparação {uncertain:.1f}/s")
                     info+=f"   •   tela {width:.0f} × {height:.0f}"
                     if limited:
                         info+="   •   Fluxo direto"
@@ -74,6 +98,10 @@ class Presentation:
         self.full = False
         self.bar = self.proc = self.dialog = None
         self.hint_until = 0.
+        self.auto_battle = False
+        self.launch_job = None
+        self.show_hud = app.settings.get("video_hud", True)
+        self.hud_label = tk.StringVar(value="Ocultar FPS" if self.show_hud else "Mostrar FPS")
         self.rate = 3 if app.settings.get("catchup_3x",False) else 2
         self.fps = tk.IntVar(value=fps_value(app.settings.get("video_fps")))
         self.metrics = tk.StringVar(value="Ao vivo   •   Imagem original")
@@ -104,6 +132,27 @@ class Presentation:
                            highlightthickness=0, bd=0, cursor="hand2", padx=11, pady=6
                            ).pack(side="left",padx=2)
 
+    def activate(self, mode):
+        self.stop()
+        self.start(mode=mode)
+
+    def battle(self):
+        self.activate(BATTLE_FPS)
+
+    def compare(self):
+        mode = getattr(self.proc, "mode", 0)
+        self.activate(((mode if mode & BATTLE else BATTLE_FPS) ^ SPLIT))
+
+    def toggle_hud(self):
+        self.show_hud = not self.show_hud
+        self.hud_label.set("Ocultar FPS" if self.show_hud else "Mostrar FPS")
+        self.app.settings["video_hud"] = self.show_hud
+        self.app._save_settings()
+        if self.proc and not self.proc.only_reading:
+            self.command(b"h")
+        elif not self.proc and self.show_hud:
+            self.metrics.set("O contador aparece ao ligar o vídeo.")
+
     def light(self):
         self.stop()
         # One native-size pass. No optical flow, no FSR or additional delay
@@ -123,8 +172,12 @@ class Presentation:
             # Quick start with interpolation alone, without upscaling or grading.
             self.start(mode=32 if value in (30,45) else 4)
         elif not self.proc.only_reading:
-            self.command(FPS_COMMANDS[value])
-            self.metrics.set("Ajustando saída • "+fps_name(value))
+            mode = getattr(self.proc, "mode", SMOOTH)
+            if value not in (30,45) and not mode & SMOOTH:
+                self.activate(mode | SMOOTH)
+            else:
+                self.command(FPS_COMMANDS[value])
+                self.metrics.set("Ajustando saída • "+fps_name(value))
         self.hint_until=time.monotonic()+4
 
     def settings(self):
@@ -142,16 +195,16 @@ class Presentation:
             tk.Label(d, text=s, font=("Segoe UI",size,"bold" if size > 10 else "normal"),
                      fg=c[color], bg=c["panel"], wraplength=490, justify="left").pack(anchor="w", pady=(0,pad))
         label("FPS e imagem do jogo online", 15, "text")
-        label("Na barra da tela cheia, Direto desliga o processamento. Leve usa apenas nitidez na resolução da tela. Experimente 30 ou 45 FPS em PCs mais lentos.", 9, pad=8)
+        label("Em tela cheia, Batalha aplica efeitos e gera quadros. Comparar mostra a imagem original à esquerda e os efeitos à direita. Direto desliga o vídeo.", 9, pad=8)
         opts = {"video_fps":tk.IntVar(value=self.fps.get())}
         self._fps_row(d,opts["video_fps"])
-        label("O ritmo controla a saída de vídeo. Se houver atraso, o BNO suspende a interpolação por 1,5 s. Sem limite pode pesar na GPU.", 9, pad=10)
+        label("Na barra ao vivo, 60 FPS ou mais ligam a interpolação. O contador mede a saída do BNO. A velocidade da partida continua igual.", 9, pad=10)
         for key, name in (("auto_fullscreen", "Abrir em tela cheia ao integrar o cliente"),) + OPTIONS:
             opts[key] = tk.BooleanVar(value=self.app.settings[key])
             tk.Checkbutton(d, text=name, variable=opts[key], anchor="w", fg=c["text"], bg=c["panel"],
                            activebackground=c["panel"], activeforeground=c["gold"], selectcolor=c["background"],
                            font=("Segoe UI",10,"bold"), highlightthickness=0, bd=0).pack(fill="x", pady=(0,6))
-        label("F6 amplia até 4K sem interpolação. O monitor conserva a resolução e o jogo mantém as texturas originais. F10 alterna o perfil salvo.", 9, pad=10)
+        label("F6 combina Batalha com ampliação até 4K. O filtro desenha sobre a imagem e preserva os arquivos do jogo. F10 alterna o perfil salvo.", 9, pad=10)
         label("Leitura de diálogos", 12, "gold")
         label("F7 pausa ou retoma a imagem com até 10 s de histórico. F8 troca a retomada entre 2× e 3×. F9 volta ao vivo. O jogo e o som continuam.", 9, pad=12)
         row = tk.Frame(d, bg=c["panel"])
@@ -210,7 +263,9 @@ class Presentation:
             a.content_area.configure(padx=0,pady=0)
             a.game_host.configure(highlightthickness=0)
             root.attributes("-fullscreen",True)
-            self.hint_until = time.monotonic() + 5.0
+            self.hint_until = time.monotonic() + 6.0
+            if self.auto_battle:
+                self.launch_job = root.after(750,self._launch_battle)
         else:
             self.full = False
             self.stop()
@@ -235,6 +290,11 @@ class Presentation:
         a._log(("Tela cheia" if enable else "Janela") +
                f" • painel {a.game_host.winfo_width()} × {a.game_host.winfo_height()}")
 
+    def _launch_battle(self):
+        self.launch_job = None
+        if self.full and not self.proc:
+            self.battle()
+
     def _bar(self, visible):
         if not visible:
             if self.bar and self.bar.winfo_ismapped():
@@ -252,12 +312,19 @@ class Presentation:
             self._fps_row(b, self.fps, live=True)
             row=tk.Frame(b,bg=self.c["panel"])
             row.pack()
-            for title,command,kind in (("F6  Até 4K",self.remaster,"quiet"),
-                                      (self.pause_label,self.pause_video,"primary"),
+            for title,command,kind in (("Batalha + FPS",self.battle,"primary"),
+                                       ("Comparar",self.compare,"quiet"),
+                                       ("F6  FX até 4K",self.remaster,"quiet"),
+                                       (self.hud_label,self.toggle_hud,"quiet"),
+                                       ("F10  Filtros",self.toggle_effects,"quiet"),
+                                       ("F11  Sair",self.toggle,"quiet"),
+                                      (self.pause_label,self.pause_video,"quiet"),
                                       (self.speed_label,self.change_rate,"quiet"),
                                       ("F9  Ao vivo",self.live,"quiet"),
-                                      ("F10  Filtros",self.toggle_effects,"quiet"),
-                                      ("F11  Sair",self.toggle,"quiet")):
+                                      ):
+                if title is self.pause_label:
+                    row = tk.Frame(b,bg=self.c["panel"])
+                    row.pack(pady=(5,0))
                 button=self.app._button(row,"" if isinstance(title,tk.Variable) else title,command,kind)
                 if isinstance(title,tk.Variable):
                     button.configure(textvariable=title)
@@ -305,6 +372,12 @@ class Presentation:
                     elif self.proc.only_reading and self.proc.was_delayed:
                         self.stop()
                     elif self.proc.metrics:
+                        now=time.monotonic()
+                        if now >= self.proc.next_log:
+                            self.app._log(self.proc.title+" • meta "+fps_name(self.fps.get())+" • "+self.proc.metrics)
+                            if self.proc.counters and self.proc.mode & SMOOTH:
+                                self.app._log(self.proc.counters)
+                            self.proc.next_log=now+10.
                         text=self.proc.title+"   •   "+self.proc.metrics
                         if self.metrics.get()!=text:
                             self.metrics.set(text)
@@ -345,7 +418,8 @@ class Presentation:
         self.metrics.set("Abrindo imagem do jogo online…")
         self._bar(True)
         self.root.update_idletasks()
-        args=[str(self.binary),str(self.keys.owner(self.root)),str(os.getpid()),str(mode),
+        launch_flags = mode | (0 if self.show_hud or reading else 256)
+        args=[str(self.binary),str(self.keys.owner(self.root)),str(os.getpid()),str(launch_flags),
               str(self.keys.owner(self.bar)),str(self.rate),str(int(reading)),str(self.fps.get())]
         try:
             proc = subprocess.Popen(args, cwd=self.binary.parent, creationflags=subprocess.CREATE_NO_WINDOW,
@@ -354,13 +428,14 @@ class Presentation:
             self.fail("Windows")
             return
         proc.metrics = None
+        proc.counters = None
+        proc.next_log = 0.
         proc.limit = None
         proc.view_state = (0,self.rate,0.)
         proc.was_delayed = False
         proc.mode = mode
         proc.only_reading = reading
-        proc.title = ("Leve" if mode==32 else "Remaster" if mode&16 else
-                      "Leitura" if reading else "Só FPS" if mode==4 else "Vídeo")
+        proc.title = "Leitura" if reading else profile_name(mode)
         self.proc = proc
         threading.Thread(target=measure,args=(proc.stdout,proc),daemon=True).start()
         self.app._log(f"Imagem online • {proc.title} • perfil {mode} • {fps_name(self.fps.get())}")
@@ -397,16 +472,21 @@ class Presentation:
             self.metrics.set(f"F7 pausa a imagem  •  Retomada em {self.rate}× até alcançar o jogo")
 
     def remaster(self):
-        active = self.proc and bool(self.proc.mode & 16)
+        active = self.proc and bool(self.proc.mode & 8)
         self.stop()
         if not active:
-            self.start(mode=27)
+            self.start(mode=UHD_FPS)
 
     def stop(self):
+        if self.launch_job is not None:
+            self.root.after_cancel(self.launch_job)
+            self.launch_job = None
         if self.proc:
             proc, self.proc = self.proc, None
             if proc.metrics:
-                self.app._log(proc.metrics)
+                self.app._log(proc.title+" • "+proc.metrics)
+                if proc.counters and proc.mode & SMOOTH:
+                    self.app._log(proc.counters)
             if proc.poll() is None:
                 try:
                     proc.terminate()

@@ -65,6 +65,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "video_4k": False,
     "video_remaster": False,
     "video_fps": 60,
+    "video_hud": True,
     "catchup_3x": False,
 }
 

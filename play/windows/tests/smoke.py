@@ -45,6 +45,16 @@ def exercise_fullscreen(app):
         app.view._bar(True)
         root.update()
         assert app.view.bar.winfo_reqwidth() <= w, app.view.bar.winfo_reqwidth()
+        if not _:
+            from unittest.mock import patch
+            with patch.object(app.view, 'start') as start:
+                app.view._launch_battle()
+                start.assert_called_once_with(mode=68)
+                app.view.compare()
+                start.assert_called_with(mode=196)
+                app.view.remaster()
+                start.assert_called_with(mode=95)
+            print("PASS • battle 68, split 196, UHD 95")
         app.view.change_rate()
         assert app.view.rate == (3 if _ == 0 else 2)
         app.view.toggle()

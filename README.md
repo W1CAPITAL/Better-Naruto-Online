@@ -9,7 +9,7 @@
 
 [Versões e notas da última publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest) · [Verificar SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/SHA256SUMS.txt) · [Histórico](https://github.com/W1CAPITAL/Better-Naruto-Online/releases)
 
-No [Windows Play 0.5.4](play/windows/) marque **Jogar dentro do launcher** e clique em **Jogar online**. Se já houver uma janela do cliente, o BNO tenta restaurá-la. Após o login, em tela cheia (F11), leve o mouse ao centro da borda superior. Escolha **Direto** para reduzir a carga ou **Leve** e **45** para aplicar nitidez na resolução da tela. O vídeo oferece metas de 30, 45, 60, 90 e 120 FPS e a opção **Sem limite**. F6 amplia a imagem internamente até 4K. F10 alterna os filtros.
+No [Windows Play 0.5.5](play/windows/) marque **Jogar dentro do launcher** e clique em **Jogar online**. Após o login, em tela cheia (F11), leve o mouse ao centro da borda superior. Escolha **Batalha + FPS** e **60**. Use **Comparar** para conferir o efeito na metade direita. F6 combina os efeitos e a geração de quadros com escala interna até 4K. Para desligar o vídeo, use **Direto**. A duração da partida e as artes originais permanecem iguais.
 
 Em **Recursos → Cache PC**, use **Exportar ZIP** para salvar os arquivos reconhecidos ou **Imagens** para selecionar somente JPEG e PNG. A busca também filtra a exportação.
 

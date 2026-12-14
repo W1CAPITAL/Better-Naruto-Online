@@ -9,7 +9,7 @@
 
 Os links apontam para o último par publicado. Os arquivos desta pasta representam o par preparado nesta revisão. Confira os números no [manifesto](versions.json). Os instaladores com número no nome e o ZIP portátil 0.3.4 são versões antigas.
 
-O [EXE portátil 0.5.4](../play/windows/) oferece os modos **Direto** e **Leve** e metas de 30, 45, 60, 90 e 120 FPS, além de **Sem limite**. No jogo integrado, entre em tela cheia com F11 e leve o mouse ao centro da borda superior. Use F6 para ampliar a imagem internamente até 4K. Em **Recursos → Cache PC**, escolha **Exportar ZIP** ou **Imagens** para salvar os arquivos reconhecidos.
+O [EXE portátil 0.5.5](../play/windows/) inclui o modo **Batalha + FPS** para a janela online integrada. Em tela cheia (F11), leve o mouse ao centro da borda superior, clique em **Batalha + FPS** e depois em **60**. **Comparar** mostra as duas imagens lado a lado. O contador separa a meta da saída medida e dos quadros gerados. F6 liga os efeitos e a geração de quadros com ampliação até 4K. **Direto** volta à imagem do cliente. O BNO preserva os arquivos do jogo e a velocidade da partida.
 
 No Android, a 1.3.23 tem assinatura e pacote próprios e pode ser instalada ao lado da 1.3.22. Faça login novamente. Se a primeira missão parar, abra **Controles → Copiar logs** antes de voltar aos servidores. [Diagnóstico, scraper e código](../play/androidwork/). Abra na horizontal e selecione o servidor habitual no portal brasileiro. A edição é experimental.
 

@@ -106,4 +106,57 @@ class OnlineVideoTests(unittest.TestCase):
         view.fps.set.assert_called_with(60)
         view.start.assert_called_with(mode=32)
         view.remaster()
-        view.start.assert_called_with(mode=27)
+        view.start.assert_called_with(mode=95)
+
+    def test_live_fps_activates_generation_on_unsmoothed_profiles(self):
+        for profile in (1,27,32,64):
+            for target in (60,90,120,0):
+                view=Presentation.__new__(Presentation)
+                view.app=Mock(settings={})
+                view.proc=SimpleNamespace(mode=profile,only_reading=False)
+                view.fps=Mock()
+                view.fps.get.return_value=target
+                view.activate=Mock()
+                view.change_fps()
+                view.activate.assert_called_once_with(profile|4)
+
+    def test_battle_split_and_uhd(self):
+        view=Presentation.__new__(Presentation)
+        view.activate=Mock()
+        view.proc=None
+        view.battle()
+        view.activate.assert_called_once_with(68)
+        for before,after in [(68,196),(196,68),(95,223),(223,95),(32,196)]:
+            view.proc=SimpleNamespace(mode=before)
+            view.compare()
+            view.activate.assert_called_with(after)
+
+    def test_scheduled_battle_start(self):
+        view=Presentation.__new__(Presentation)
+        view.battle=Mock()
+        view.full=False
+        view.proc=None
+        view._launch_battle()
+        view.battle.assert_not_called()
+        view.full=True
+        view.proc=Mock()
+        view._launch_battle()
+        view.battle.assert_not_called()
+        view.proc=None
+        view._launch_battle()
+        view.battle.assert_called_once()
+
+    def test_repeat_metrics_and_hud(self):
+        proc=SimpleNamespace(only_reading=False,stdin=io.BytesIO())
+        measure(io.BytesIO(b"30 30 60 1366 768 1366 768 0 29 2\n"),proc)
+        self.assertIn("60 FPS",proc.metrics)
+        self.assertIn("29.0/s",proc.counters)
+        self.assertIn("2.0/s",proc.counters)
+        view=Presentation.__new__(Presentation)
+        view.app=Mock(settings={})
+        view.hud_label=Mock()
+        view.show_hud=True
+        view.proc=proc
+        view.toggle_hud()
+        self.assertFalse(view.app.settings["video_hud"])
+        self.assertEqual(proc.stdin.getvalue(),b"h")
