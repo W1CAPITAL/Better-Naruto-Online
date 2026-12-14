@@ -1,0 +1,63 @@
+import io
+import struct
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+from bno.core import DEFAULT_SETTINGS, SettingsStore, client_file_version
+from bno.presentation import Presentation, flags, measure
+
+
+class OnlineVideoTests(unittest.TestCase):
+    def test_versions_are_file_metadata(self):
+        fixed = (struct.pack("<3H", 92, 52, 0) + "VS_VERSION_INFO\0".encode("utf-16-le") +
+                 bytes(2) + struct.pack("<4I", 0xFEEF04BD, 65536, (3 << 16) | 4, 7 << 16) + bytes(36))
+        with tempfile.TemporaryDirectory() as folder:
+            p = Path(folder) / "client.exe"
+            self.assertEqual(client_file_version(p), "Não informada")
+            for invalid in (fixed[:54], fixed.replace(b"\xbd\x04", b"\0\0")):
+                p.write_bytes(invalid)
+                self.assertEqual(client_file_version(p), "Não informada")
+            p.write_bytes(bytes(131072 - 20) + fixed)
+            self.assertEqual(client_file_version(p), "3.4.7.0")
+
+    def test_profile_and_preferences(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = SettingsStore(Path(folder) / "settings.json")
+            custom = dict(DEFAULT_SETTINGS, video_remaster=True, catchup_3x=True)
+            store.save(custom)
+            self.assertTrue(store.load()["catchup_3x"])
+            self.assertEqual(flags(store.load()), 31)
+            custom.update(video_smooth=False)
+            self.assertEqual(flags(custom), 27)
+            custom.update(video_remaster=False, video_detail=False)
+            self.assertEqual(flags(custom), 0)
+            self.assertEqual(flags(dict(custom, video_4k=True)), 9)
+
+    def test_receive_measurements(self):
+        helper = SimpleNamespace(was_delayed=False)
+        measure(io.BytesIO(b"VIEW 1 2 5.0\nnoise\nVIEW 2 3 4.0\nVIEW 1 1 13.0\n"
+                           b"30 28 58 3840 2160\n"), helper)
+        self.assertTrue(helper.was_delayed)
+        self.assertEqual(helper.view_state, (2, 3, 4.0))
+        self.assertIn("58 FPS", helper.metrics)
+        self.assertIn("3840 × 2160", helper.metrics)
+        measure(io.BytesIO(b"VIEW 0 3 0.0\n"), helper)
+        self.assertEqual(helper.view_state, (0, 3, 0.0))
+
+    def test_controls_only_write_to_display(self):
+        view = Presentation.__new__(Presentation)
+        view.proc = SimpleNamespace(only_reading=False, stdin=io.BytesIO())
+        view.rate, view.speed_label = 2, Mock()
+        view.app = SimpleNamespace(settings={}, _save_settings=Mock())
+        view.pause_video()
+        view.change_rate()
+        view.pause_video()
+        view.live()
+        self.assertEqual(view.proc.stdin.getvalue(), b"p3pl")
+        view.app._save_settings.assert_called_once()
+        view.proc, view.start = None, Mock()
+        view.pause_video()
+        view.start.assert_called_once_with(mode=0, reading=True)

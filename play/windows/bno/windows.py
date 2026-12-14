@@ -182,7 +182,7 @@ def native_dpi():
 
 
 class GameKeys:
-    """F10/F11 only while our own window is in front, even with child focus."""
+    """F6 to F11 only while our own window is in front, even with child focus."""
 
     def __init__(self):
         self.previous = set()
@@ -205,7 +205,7 @@ class GameKeys:
         if not active or (active != self.owner(root) and (bar is None or active != self.owner(bar))):
             self.previous.clear()
             return False, set()
-        pressed = {vk for vk in (0x79, 0x7A) if self.api.GetAsyncKeyState(vk) & 0x8000}
+        pressed = {vk for vk in range(0x75, 0x7B) if self.api.GetAsyncKeyState(vk) & 0x8000}
         new = pressed - self.previous
         self.previous = pressed
         return True, new

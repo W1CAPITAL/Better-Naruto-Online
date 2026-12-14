@@ -269,7 +269,7 @@ void passMouse(HWND layer,bool live) {
     SetWindowLongPtrW(layer,GWL_EXSTYLE,live ? style | WS_EX_TRANSPARENT : style & ~LONG_PTR(WS_EX_TRANSPARENT));
 }
 
-int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int rate=2, bool pauseOnStart=false) {
+int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int rate=2, bool pauseOnStart=false, bool exercise=false) {
     if (!validHost(host,pid) || !GraphicsCaptureSession::IsSupported()) return 2;
     auto factory=winrt::get_activation_factory<GraphicsCaptureItem,IGraphicsCaptureItemInterop>();
     GraphicsCaptureItem item{nullptr};
@@ -303,6 +303,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
     auto origin=tick, signal=tick;
     int lastMode=-1, lastRate=0;
     bool freshLive=false;
+    bool sawPause=false, sawResume=false;
     timeBeginPeriod(1);
     while (validHost(host,pid) && IsWindow(layer)) {
         MSG msg{};
@@ -316,7 +317,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         double seconds=std::chrono::duration<double>(now-origin).count();
         const auto before=replay.mode;
         replay.advance(seconds);
-        if (!test) pollCommands(replay,seconds);
+        if (!test || exercise) pollCommands(replay,seconds);
         auto active=GetAncestor(GetForegroundWindow(),GA_ROOT);
         const bool toolbar=bar && active==bar && validHost(bar,pid);
         if (!test && ((active!=host && !toolbar) || IsIconic(host) || !IsWindowVisible(host))) {
@@ -324,6 +325,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             history.clear();
             passMouse(layer,true);
             lastMode=-1;
+            if (!flags) break;
             pauseOnStart=false;
             if (visible) ShowWindow(layer,SW_HIDE);
             visible=have=pending=false;
@@ -359,6 +361,12 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             fflush(stdout);
             signal=now; lastMode=replay.mode; lastRate=replay.rate;
         }
+        if (exercise) {
+            if (seconds>12) { result=16; break; }
+            if (replay.mode==Playback::Reading) sawPause=true;
+            if (sawPause && replay.mode==Playback::CatchingUp && replay.rate==3) sawResume=true;
+            if (sawResume && replay.mode==Playback::Live) break;
+        }
         bool middle=false;
         bool draw=pending;
         pending=false;
@@ -380,12 +388,12 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
                 if (replay.mode!=Playback::Live) {
                     history.append(gpu,seconds);
                 } else {
-                gpu.process();
-                ++captured;
-                middle=gpu.smooth && have && now-previous<std::chrono::milliseconds(125);
-                previous=now;
-                pending=middle;
-                have=draw=true;
+                    gpu.process();
+                    ++captured;
+                    middle=gpu.smooth && have && now-previous<std::chrono::milliseconds(125);
+                    previous=now;
+                    pending=middle;
+                    have=draw=true;
                 }
             }
         }
@@ -404,7 +412,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
                                   SWP_SHOWWINDOW|SWP_NOACTIVATE)) { result=4; break; }
                 visible=true;
             }
-            if (test) break;
+            if (test && !exercise) break;
             if (pauseOnStart) {
                 pauseOnStart=false;
                 replay.command('p',seconds);
@@ -441,10 +449,11 @@ int wmain(int argc, wchar_t** argv) {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
         if (argc==2 && !wcscmp(argv[1],L"--test")) return offline();
-        if (argc==2 && !wcscmp(argv[1],L"--window-test")) {
+        const bool exercise=argc==2 && !wcscmp(argv[1],L"--playback-test");
+        if (exercise || (argc==2 && !wcscmp(argv[1],L"--window-test"))) {
             HWND host=CreateWindowExW(0,L"STATIC",L"Test",WS_POPUP|WS_VISIBLE,0,0,320,240,
                                       nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
-            int result=project(host,GetCurrentProcessId(),7,true);
+            int result=project(host,GetCurrentProcessId(),exercise ? 27 : 7,true,nullptr,2,exercise,exercise);
             DestroyWindow(host);
             return result;
         }

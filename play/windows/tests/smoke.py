@@ -44,6 +44,9 @@ def exercise_fullscreen(app):
             assert (w,h)==(root.winfo_screenwidth(),root.winfo_screenheight())
         app.view._bar(True)
         root.update()
+        assert app.view.bar.winfo_reqwidth() <= w, app.view.bar.winfo_reqwidth()
+        app.view.change_rate()
+        assert app.view.rate == (3 if _ == 0 else 2)
         app.view.toggle()
         root.update()
         assert app.sidebar.winfo_ismapped() and app.game_header.winfo_ismapped()
@@ -69,7 +72,32 @@ def exercise_fullscreen(app):
     app.game_window_hwnd = None
 
 
+def exercise_replay():
+    # The helper owns a test HWND. No game, desktop or account is captured.
+    import subprocess
+    exe = Path(__file__).resolve().parents[1] / "assets/video/BnoDisplay.exe"
+    with subprocess.Popen([exe, "--playback-test"], stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as helper:
+        states = []
+        for line in helper.stdout:
+            if not line.startswith("VIEW "):
+                continue
+            _, mode, rate, lag = line.split()
+            state = (int(mode), int(rate))
+            if not states or states[-1] != state:
+                states.append(state)
+                if state == (1, 2):
+                    time.sleep(.6)
+                    helper.stdin.write("3p")
+                    helper.stdin.flush()
+        assert helper.wait(timeout=5) == 0, states
+        assert states[-3:] == [(1, 2), (2, 3), (0, 3)], states
+        print("PASS • Windows live capture, pause, IPC, 3x and automatic return", states)
+
+
 native_dpi()
+if os.name == "nt":
+    exercise_replay()
 with tempfile.TemporaryDirectory() as profile:
     os.environ['APPDATA'] = os.environ['XDG_CONFIG_HOME'] = profile
     root = tk.Tk()

@@ -21,6 +21,8 @@ from bno.core import (
     InstallationScanner,
     SettingsStore,
     build_diagnostic_report,
+    client_file_version,
+    GAME_EXE,
     discover_installation,
     events_due,
     find_running_game_process,
@@ -89,6 +91,7 @@ class BetterNarutoLauncher:
         self.inventory = None
         self.game_path = ""
         self.last_window = None
+        self.client_version = None
         self.install_path = tk.StringVar(value=self.settings.get("install_path", ""))
         self.status_text = tk.StringVar(value="Procurando instalacao do jogo...")
         self.status_color = tk.StringVar(value=COLORS["muted"])
@@ -114,6 +117,8 @@ class BetterNarutoLauncher:
 
         direct = "--offline" in sys.argv
         start_page = "offline" if direct else self.settings.get("last_page","dashboard")
+        if not direct and (start_page in ("training","offline") or "--online" in sys.argv):
+            start_page = "dashboard"
         self.online_pending = start_page in ("offline","training")
         if not self.online_pending:
             self._locate_client()
@@ -126,6 +131,8 @@ class BetterNarutoLauncher:
         self.show_page(start_page)
         if not self.online_pending:
             self._refresh_install_status()
+        if "--online" in sys.argv and not direct:
+            self.root.after(250,self.on_play)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.after(15000, self._check_event_reminders)
 
@@ -172,7 +179,7 @@ class BetterNarutoLauncher:
         self.nav_buttons: dict[str, tk.Button] = {}
         nav_items = [
             ("dashboard", "Painel", "dashboard"),
-            ("game", "Jogo", "play"),
+            ("game", "Jogo online", "play"),
             ("offline", "Jogar offline", "map"),
             ("resources", "Recursos", "search"),
             ("events", "Eventos", "calendar"),
@@ -188,7 +195,7 @@ class BetterNarutoLauncher:
         spacer.pack(fill="both", expand=True)
         tk.Frame(self.sidebar, bg=COLORS["border"], height=1).pack(fill="x", padx=18, pady=(0, 14))
         tk.Label(self.sidebar, text="BRASIL  /  BNO PLAY", bg=COLORS["sidebar"], fg=COLORS["cyan"], font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20)
-        tk.Label(self.sidebar, text="A campanha solo funciona sem internet e sem login.", bg=COLORS["sidebar"], fg=COLORS["muted_2"], font=("Segoe UI", 8), wraplength=190, justify="left").pack(anchor="w", padx=20, pady=(5, 12))
+        tk.Label(self.sidebar, text="No jogo integrado, F11 alterna a tela cheia e F6 liga o remaster.", bg=COLORS["sidebar"], fg=COLORS["muted_2"], font=("Segoe UI", 8), wraplength=190, justify="left").pack(anchor="w", padx=20, pady=(5, 12))
         tk.Label(self.sidebar, text=f"BUILD {__version__}", bg=COLORS["sidebar"], fg=COLORS["muted_2"], font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20, pady=(0, 20))
 
         self.main = tk.Frame(self.shell, bg=COLORS["background"])
@@ -328,19 +335,19 @@ class BetterNarutoLauncher:
         hero.pack(fill="x", pady=(0, 19))
         hero.create_image(0, 0, image=self.hero_image, anchor="nw")
         hero.create_text(44, 43, text="BETTER NARUTO ONLINE", anchor="w", fill=COLORS["gold"], font=("Segoe UI", 10, "bold"))
-        hero.create_text(44, 107, text="Naruto Online\ne campanha solo", anchor="w", fill=COLORS["text"], font=("Segoe UI", 25, "bold"))
-        hero.create_text(46, 211-offset, text="Jogue a campanha offline ou entre no servidor brasileiro com seu cliente.", anchor="w", fill="#C2D0DD", font=("Segoe UI", 10))
+        hero.create_text(44, 107, text="Naruto Online\nServidor brasileiro", anchor="w", fill=COLORS["text"], font=("Segoe UI", 25, "bold"))
+        hero.create_text(46, 211-offset, text="Depois do login, use F6 para o Remaster 4K e F7 para pausar a imagem.", anchor="w", fill="#C2D0DD", font=("Segoe UI", 10))
         toggle = tk.Checkbutton(hero, text="Jogar dentro do launcher (online)", variable=self.embed_game,
             command=self._save_settings, bg=COLORS["panel"], fg=COLORS["text"],
             activebackground=COLORS["panel"], activeforeground=COLORS["text"],
             selectcolor=COLORS["panel_alt"], bd=0, highlightthickness=0)
         hero.create_window(44, 248-offset, window=toggle, anchor="w")
-        direct = self._button(hero,"JOGAR OFFLINE   ›",lambda:self.show_page("offline"),"primary")
-        hero.create_window(139,294-offset,window=direct,width=190,height=42)
-        play = self._button(hero,"JOGAR ONLINE",self.on_play,"quiet")
-        hero.create_window(337,294-offset,window=play,width=179,height=42)
-        video = self._button(hero,"VÍDEO E TELA",self.view.settings,"quiet")
-        hero.create_window(517,294-offset,window=video,width=157,height=42)
+        play = self._button(hero,"JOGAR ONLINE   ›",self.on_play,"primary")
+        hero.create_window(139,294-offset,window=play,width=190,height=42)
+        video = self._button(hero,"VÍDEO E LEITURA",self.view.settings,"quiet")
+        hero.create_window(338,294-offset,window=video,width=181,height=42)
+        install = self._button(hero,"INSTALAÇÃO",lambda:self.show_page("installation"),"quiet")
+        hero.create_window(519,294-offset,window=install,width=154,height=42)
 
         section = tk.Frame(self.content, bg=COLORS["background"])
         section.pack(fill="x")
@@ -449,6 +456,7 @@ class BetterNarutoLauncher:
         def finish(pid, error):
             if pid and self.game_launcher.follow(pid):
                 self.game_process_id = pid
+                self._check_client_version()
                 self.game_status.set("Cliente reiniciado.")
                 self._log("Novo processo da mesma instalação detectado")
                 if self.embedding:
@@ -566,7 +574,7 @@ class BetterNarutoLauncher:
         status = "COMPONENTES ENCONTRADOS" if report.valid else "ARQUIVOS OBRIGATORIOS AUSENTES"
         color = COLORS["green"] if report.valid else COLORS["red"]
         tk.Label(card, text=status, bg=COLORS["panel"], fg=color, font=("Segoe UI", 10, "bold")).pack(anchor="w")
-        tk.Label(card, text=f"CEF {report.cef_version}   |   {report.dotnet_target}   |   {report.file_count} arquivos essenciais encontrados", bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 9)).pack(anchor="w", pady=(6, 8))
+        tk.Label(card, text=f"BNO Play {__version__}    |    Cliente {report.client_version}    |    CEF {report.cef_version}    |    {report.file_count} arquivos", bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 9)).pack(anchor="w", pady=(6, 8))
         if report.missing_required:
             tk.Label(card, text="Ausentes: " + ", ".join(report.missing_required), bg=COLORS["panel"], fg=COLORS["red"], font=("Segoe UI", 8), wraplength=900, justify="left").pack(anchor="w")
         else:
@@ -665,6 +673,20 @@ class BetterNarutoLauncher:
             self._save_settings()
             self._refresh_install_status()
 
+    def _check_client_version(self):
+        path, pid = self.game_path, self.game_process_id
+        if not path or not pid:
+            return
+        def finish(version, error):
+            if error or (path,pid)!=(self.game_path,self.game_process_id):
+                return
+            if version != self.client_version:
+                old, self.client_version = self.client_version,version
+                self._log(f"Arquivo {GAME_EXE} • " + (f"{old} → " if old else "") + version)
+                if self.install_path.get().strip()==path:
+                    self._refresh_install_status()
+        self._background(lambda:client_file_version(Path(path)/GAME_EXE),finish)
+
     def on_play(self):
         if self.launching:
             return
@@ -686,6 +708,10 @@ class BetterNarutoLauncher:
                 return
         self.launching = True
         self.game_path = path
+        self.client_version = None
+        if self.current_report and self.current_report.root==Path(path):
+            self.client_version = self.current_report.client_version
+            self._log(f"Antes da abertura • BNO {__version__} • Cliente {self.client_version}")
         self._log("Início solicitado")
         self.embedding = bool(self.embed_game.get()) and os.name == "nt"
         self.status_text.set("Iniciando o cliente…")
@@ -700,6 +726,8 @@ class BetterNarutoLauncher:
                 messagebox.showinfo("Cliente oficial", "Confira a pasta do jogo." if error else result.message, parent=self.root)
                 return
             self.game_process_id = result.process_id
+            self._check_client_version()
+            self.root.after(30000,self._check_client_version)
             self.show_page("game")
             self.game_button.configure(text="VOLTAR AO JOGO")
             self._log("Processo do cliente iniciado" if result.started else "Cliente já aberto • sessão reutilizada")
