@@ -57,7 +57,19 @@ float luma(float3 rgb) { return dot(rgb,float3(0.2126,0.7152,0.0722)); }
 
 float4 picture(Screen s) : SV_Target {
     float3 rgb = current.SampleLevel(edge,s.uv,0).rgb;
-    if (grade > 1.5) {
+    if (grade > 2.5) {
+        // Native resolution, no optical flow or upscaling. One 5-tap
+        // contrast pass for lower-power PCs. Clamp thin edges to the source.
+        float2 dx = float2(1.0/src.x,0), dy = float2(0,1.0/src.y);
+        float3 a = current.SampleLevel(edge,s.uv-dx,0).rgb;
+        float3 b = current.SampleLevel(edge,s.uv+dx,0).rgb;
+        float3 c = current.SampleLevel(edge,s.uv-dy,0).rgb;
+        float3 d = current.SampleLevel(edge,s.uv+dy,0).rgb;
+        float3 lo=min(rgb,min(min(a,b),min(c,d)));
+        float3 hi=max(rgb,max(max(a,b),max(c,d)));
+        float3 detail=rgb-0.25*(a+b+c+d);
+        rgb=clamp(rgb+detail*0.36,lo,hi);
+    } else if (grade > 1.5) {
         // Output-space details for the online window. Suppress halos on text
         // and thin ink contours by bounding the result to neighboring colors.
         float2 dx = float2(1.0 / dest.x,0);
@@ -66,12 +78,23 @@ float4 picture(Screen s) : SV_Target {
         float3 b = current.SampleLevel(edge,s.uv+dx,0).rgb;
         float3 c = current.SampleLevel(edge,s.uv-dy,0).rgb;
         float3 d = current.SampleLevel(edge,s.uv+dy,0).rgb;
+        // Resolve the enlarged surface over the footprint of an output
+        // pixel. A single bilinear lookup misses parts of 4K on small panels.
+        if (src.x>dest.x*1.5) {
+            float2 s1=(dx+dy)*0.26;
+            float2 s2=(dx-dy)*0.26;
+            float3 mean=0.25*(current.SampleLevel(edge,s.uv+s1,0).rgb+
+                              current.SampleLevel(edge,s.uv-s1,0).rgb+
+                              current.SampleLevel(edge,s.uv+s2,0).rgb+
+                              current.SampleLevel(edge,s.uv-s2,0).rgb);
+            rgb=lerp(rgb,mean,0.64);
+        }
         float3 low = min(rgb,min(min(a,b),min(c,d)));
         float3 high = max(rgb,max(max(a,b),max(c,d)));
         float rangeY = luma(high-low);
-        float strength = smoothstep(0.025,0.10,rangeY)*(1-smoothstep(0.20,0.5,rangeY));
+        float strength = smoothstep(0.012,0.075,rangeY)*(1-smoothstep(0.20,0.5,rangeY));
         float detail = luma(rgb-(a+b+c+d)*0.25);
-        rgb = clamp(rgb + strength * detail * 0.46,low,high);
+        rgb = clamp(rgb + strength * detail * 0.65,low,high);
         float y = luma(rgb);
         float saturation = max(rgb.r,max(rgb.g,rgb.b))-min(rgb.r,min(rgb.g,rgb.b));
         rgb = lerp(y.xxx,rgb,1.0 + 0.22*(1.0-saturation));
