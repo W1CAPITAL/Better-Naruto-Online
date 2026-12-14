@@ -167,7 +167,10 @@ class Presentation:
             self.app._button(b,"F11  •  SAIR",self.toggle,"primary").pack(side="left")
         self.bar.update_idletasks()
         left = self.root.winfo_rootx() + (self.root.winfo_width()-self.bar.winfo_reqwidth())//2
-        self.bar.geometry(f"+{left}+{self.root.winfo_rooty()}")
+        position = f"+{left}+{self.root.winfo_rooty()}"
+        if getattr(self.bar, "_placement", None) != position:
+            self.bar.geometry(position)
+            self.bar._placement = position
         if not self.bar.winfo_ismapped():
             self.bar.deiconify()
         self.bar.lift()

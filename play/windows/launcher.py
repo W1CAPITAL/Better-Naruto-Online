@@ -51,6 +51,7 @@ COLORS = {
 PAGE_TITLES = {
     "dashboard": "Painel principal",
     "game": "Naruto Online",
+    "training": "Treino local",
     "resources": "Recursos",
     "events": "Agenda de eventos",
     "installation": "Instalação do jogo",
@@ -163,6 +164,7 @@ class BetterNarutoLauncher:
         nav_items = [
             ("dashboard", "Painel", "dashboard"),
             ("game", "Jogo", "play"),
+            ("training", "Treino local", "map"),
             ("resources", "Recursos", "search"),
             ("events", "Eventos", "calendar"),
             ("installation", "Instalação", "folder"),
@@ -281,6 +283,7 @@ class BetterNarutoLauncher:
             render = {
                 "dashboard": self._render_dashboard,
                 "game": self._render_game,
+                "training": self._render_training,
                 "resources": lambda: inventory_view.render(self, COLORS, resource_path("assets/catalog.tsv.gz")),
                 "events": self._render_events,
                 "installation": self._render_installation,
@@ -304,7 +307,7 @@ class BetterNarutoLauncher:
             activebackground=COLORS["panel"], activeforeground=COLORS["text"],
             selectcolor=COLORS["panel_alt"], bd=0, highlightthickness=0)
         hero.create_window(44, 248-offset, window=toggle, anchor="w")
-        video = self._button(hero, "VÍDEO  /  F11", self.view.settings, "quiet")
+        video = self._button(hero, "VÍDEO E TELA", self.view.settings, "quiet")
         hero.create_window(557, 294-offset, window=video, width=155, height=42)
         play = self._button(hero, "INICIAR JOGO  ›", self.on_play, "primary")
         hero.create_window(125, 294-offset, window=play, width=180, height=42)
@@ -334,6 +337,15 @@ class BetterNarutoLauncher:
         info.pack(fill="x", pady=(17, 0))
         tk.Label(info, text="JANELA DO JOGO", bg=COLORS["background"], fg=COLORS["muted_2"], font=("Segoe UI", 8, "bold")).pack(anchor="w")
         tk.Label(info, text="No modo integrado, F11 alterna a tela cheia. Use F10 para ativar os filtros depois de entrar no jogo.", bg=COLORS["background"], fg=COLORS["muted"], font=("Segoe UI", 9), wraplength=930, justify="left").pack(anchor="w", pady=(5, 0))
+
+    def _render_training(self):
+        import sqlite3
+        from bno.training import Training
+        try:
+            self.training = Training(self, COLORS, resource_path("assets"))
+        except (OSError, ValueError, sqlite3.Error):
+            tk.Label(self.content, text="Não foi possível abrir o perfil de treino local.",
+                     bg=COLORS["background"], fg=COLORS["gold"]).pack(anchor="w")
 
     def _render_game(self):
         header = tk.Frame(self.content, bg=COLORS["background"])

@@ -89,7 +89,7 @@ class World:
         if not isinstance(name,str) or not 1 <= len(name.strip()) <= 64:
             raise WorldError('Nome invalido (1 a 64 caracteres).')
         token = secrets.token_urlsafe(32)
-        player = {'id':secrets.token_hex(8),'name':name.strip(),'balances':dict.fromkeys(CURRENCIES,0),'speed':1.0,'map':'vila','x':50.0,'y':50.0,'systems':dict.fromkeys(SYSTEMS,False),'visits':dict.fromkeys(SYSTEMS,0),'inventory':{}}
+        player = {'id':secrets.token_hex(8),'name':name.strip(),'balances':dict.fromkeys(CURRENCIES,0),'speed':1.0,'level':1,'map':'vila','x':50.0,'y':50.0,'systems':dict.fromkeys(SYSTEMS,False),'visits':dict.fromkeys(SYSTEMS,0),'inventory':{}}
         with self._transaction() as db:
             db.execute('INSERT INTO characters(id,token_hash,state) VALUES (?,?,?)', (player['id'],digest(token),json.dumps(player,ensure_ascii=False)))
         return {**player,'token':token}
@@ -133,6 +133,15 @@ class World:
             old=p['balances'][currency]; p['balances'][currency]=value
             return old,value
         return self._admin(player_id,'balance',currency,reason,change)
+
+    def set_level(self, player_id, level, reason):
+        if type(level) is not int or not 1 <= level <= 999:
+            raise WorldError('Nível local deve ficar entre 1 e 999.')
+        def change(p):
+            old = p.get("level", 1)
+            p["level"] = level
+            return old, level
+        return self._admin(player_id, 'level', 'training', reason, change)
 
     def set_speed(self, player_id, speed, reason):
         if not finite_number(speed) or not 0.5 <= speed <= 4:

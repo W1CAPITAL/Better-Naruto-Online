@@ -48,6 +48,16 @@ def exercise_fullscreen(app):
         root.update()
         assert app.sidebar.winfo_ismapped() and app.game_header.winfo_ismapped()
         assert (app.game_host.winfo_width(),app.game_host.winfo_height()) == old
+    if os.name == "nt":
+        root.state("zoomed")
+        root.update()
+        app.view.toggle()
+        root.update()
+        assert app.game_host.winfo_width() == root.winfo_screenwidth()
+        assert app.game_host.winfo_height() == root.winfo_screenheight()
+        app.view.toggle()
+        root.update()
+        assert root.state() == "zoomed"
     print(f"PASS • host {old} -> {w} x {h} -> {old}")
     app.view.settings()
     root.update()
@@ -70,7 +80,24 @@ with tempfile.TemporaryDirectory() as profile:
         app.show_page(name)
         root.update()
         assert app.content.winfo_ismapped(), name
-        if name == 'resources':
+        if name == "training":
+            from types import SimpleNamespace
+            t = app.training
+            t.zone("campo")
+            t.jump(SimpleNamespace(x=0,y=t.canvas.winfo_height()-1))
+            assert t.player["x"] == 0 and t.player["y"] == 300
+            t.speed(2)
+            t.key(SimpleNamespace(keysym="Right"))
+            assert t.player["x"] == 2
+            t.level.set("83")
+            t.edit_level()
+            assert t.world.get(t.who)["level"] == 83
+            t.level.set("-20")
+            t.edit_level()
+            assert t.world.get(t.who)["level"] == 83
+            t.cancel()
+            t.paint()
+        if name == "resources":
             end=time.monotonic()+20
             while not app.inventory and time.monotonic() < end:
                 root.update()
@@ -83,4 +110,4 @@ with tempfile.TemporaryDirectory() as profile:
     assert "BNO Play" in root.clipboard_get()
     app.close()
     assert not errors,errors
-    print("PASS • all six views, offline index and clipboard")
+    print("PASS • all seven views, offline index and clipboard")

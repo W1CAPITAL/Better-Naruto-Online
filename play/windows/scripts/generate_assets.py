@@ -185,6 +185,8 @@ def draw_icon(name: str) -> Image.Image:
 
 
 def main() -> None:
+    from terrain import generate
+    generate(ASSETS)
     logo = make_logo()
     logo.save(ASSETS / "brand_mark.png")
     hero = make_hero()
