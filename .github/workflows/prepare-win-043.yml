@@ -1,0 +1,22 @@
+name: Testar a saída D3D11 do BNO
+on:
+  push:
+    branches: [build/play-win-043]
+    paths: ['play/windows/**', '.github/workflows/prepare-win-043.yml']
+permissions:
+  contents: read
+jobs:
+  video:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compilar e validar vídeo em Direct3D WARP
+        working-directory: play/windows
+        run: |
+          python scripts/build_video.py
+          if ($LASTEXITCODE) { exit 1 }
+          ./assets/video/BnoDisplay.exe --window-test
