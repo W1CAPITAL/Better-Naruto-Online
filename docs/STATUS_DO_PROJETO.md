@@ -11,7 +11,7 @@
 
 A edição Play começou com o EXE portátil 0.4.1 e o APK 1.3.21. As [versões preparadas na main](../release/versions.json) são publicadas juntas após a conferência dos arquivos. O instalador 0.3.5 e o ZIP 0.3.4 são anteriores à linha Play.
 
-O [Windows Play 0.4.3](../play/windows/) acrescenta tela cheia pelo F11 e filtros experimentais pelo F10. A geração de quadros tem meta de 60 FPS de apresentação. O teste no Windows confirmou a recuperação da janela, a execução dos shaders em WARP e a criação de um quadro intermediário sintético. A aba Treino local tem mapas originais em 4K, teleporte pelo mouse, nível e movimento em 2× exclusivos do perfil de teste. O teste do índice conferiu os 57.806 caminhos e seus tamanhos. O jogo ainda requer o cliente oficial, conexão e autenticação. A inspeção local não confirma a conclusão da primeira missão.
+O [Windows Play 0.4.3](../play/windows/) acrescenta tela cheia pelo F11 e filtros experimentais pelo F10. A geração de quadros tem meta de 60 FPS de apresentação. O teste no Windows confirmou a recuperação da janela, a execução dos shaders em WARP e a criação de um quadro intermediário sintético. A aba Treino local tem mapas originais em 4K, teleporte pelo mouse, movimento em 1×, 2× e 3× e nível com campo, botões − / + e Enter, tudo exclusivo do perfil de teste e registrado no log de sessão. O teste do índice conferiu os 57.806 caminhos e seus tamanhos. O jogo ainda requer o cliente oficial, conexão e autenticação. A inspeção local não confirma a conclusão da primeira missão.
 
 No Android 1.3.22, o aparelho confirmou a sessão e recebeu os dois descritores de mapa. Uma exceção do AIR na primeira missão provocou o encerramento da sessão pelo próprio aplicativo. O [Android Play 1.3.23](../play/androidwork/) preserva a sessão nesse caso e registra o aviso, o tipo de exceção e as últimas operações. O teste de regressão reproduziu a sequência dos eventos e simulou a exceção. A reprodução offline passou em 663 transferências individuais, 239 transferências de mapas em lotes e 169 módulos SWF, 80 deles com cabeçalho legado. A validação em jogo no Windows e no Android ainda está pendente. [Instruções de publicação](../release/README.md).
 
@@ -42,6 +42,8 @@ A proxima validacao deve ocorrer apos selecionar servidor e entrar no mapa, capt
 ## Economia e progressao
 
 O inventario mobile encontrou referencias a cupons, lingotes, lojas, recargas, premios, configuracoes Moon/Sun e vestes. Ryo e a semantica de Moon/Sun continuam sem confirmacao suficiente. Veja [Economia, lojas e progressao](ECONOMIA_E_PROGRESSAO.md).
+
+O documento [Arquitetura autoritativa](ARQUITETURA_AUTORITATIVA.md) separa o que o cliente exibe do que o servidor decide. Ele cobre combate, saldo (ryos/lingotes/cupons/Lua/Sol), nivel/XP, recompensas, posicao/velocidade e serve de base para as Etapas 2 e 3.
 
 ## Fases
 

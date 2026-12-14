@@ -38,15 +38,17 @@ class Training:
             self.keys[name] = btn
         for name in MAPS:
             control(name,name.capitalize(),lambda key=name:self.zone(key))
-        for factor in (1,2):
+        for factor in (1,2,3):
             control(factor, f"{factor}×",lambda value=factor:self.speed(value))
         tk.Label(row,text="Nível",bg=colors["background"],fg=colors["text"],
                  font=("Segoe UI",10)).pack(side="left",padx=8)
+        control("down","−",lambda:self.step_level(-1))
         entry = tk.Entry(row,textvariable=self.level,bg=colors["panel_alt"],fg=colors["text"],
                          width=5,font=("Segoe UI",11),relief="flat",justify="center",
                          insertbackground=colors["text"])
         entry.pack(side="left",ipady=6,padx=(0,6))
         entry.bind("<Return>",lambda e:self.edit_level())
+        control("up","+",lambda:self.step_level(1))
         control("edit","Aplicar",self.edit_level)
         tk.Label(panel,text="Clique direito para teleportar   •   Setas ou WASD para andar",
                  bg=colors["background"],fg=colors["cyan"],font=("Segoe UI",10,"bold")).pack(anchor="w")
@@ -117,6 +119,9 @@ class Training:
             self.status.set("Não foi possível gravar o treino neste PC.")
             return
         self.describe()
+        if method.__name__ != "move" and hasattr(self.app, "_log"):
+            self.app._log(f"Treino local • {self.player['map'].capitalize()} • nível "
+                          f"{self.player.get('level',1)} • movimento {self.player['speed']:g}×")
         if self.player["map"]!=old:
             self.schedule()
         else:
@@ -136,6 +141,11 @@ class Training:
 
     def speed(self, factor):
         self.update(self.world.set_speed,factor,"Velocidade de treino")
+
+    def step_level(self, delta):
+        value = max(1, min(999, int(self.player.get("level", 1)) + delta))
+        self.level.set(str(value))
+        self.update(self.world.set_level, value, "Ajuste de treino")
 
     def edit_level(self):
         try:

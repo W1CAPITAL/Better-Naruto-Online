@@ -34,7 +34,7 @@ Se aparecer uma tela preta, atraso ou um menu desalinhado, use F10 para voltar �
 
 ## Treino local
 
-Em **Treino local**, escolha Vila, Floresta ou Campo. Clique com o botão direito para teleportar. As setas ou WASD movem o marcador. Use **1×** ou **2×** para mudar a distância por passo. Digite um nível entre 1 e 999 e pressione Enter ou **Aplicar**. As três texturas de cenário originais do treino têm resolução de 3840 × 2160.
+Em **Treino local**, escolha Vila, Floresta ou Campo. Clique com o botão direito para teleportar. As setas ou WASD movem o marcador. Use **1×**, **2×** ou **3×** para mudar a distância por passo. Digite um nível entre 1 e 999 e pressione Enter ou **Aplicar**, ou use **−** e **+** para descer e subir um nível. Cada ação aparece no log de sessão. As três texturas de cenário originais do treino têm resolução de 3840 × 2160.
 
 A aba usa o módulo [World](../../local-admin/world.py) com um perfil separado em `%APPDATA%\BetterNarutoOnline\treino.sqlite3`. Os ajustes são exclusivos desse perfil. Nenhum comando é enviado à conta ou ao servidor do jogo.
 
