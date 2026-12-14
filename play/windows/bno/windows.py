@@ -170,3 +170,42 @@ class NativeWindowEmbedder:
             self.original_parent = None
             self.original_style = None
             self.original_rect = None
+
+
+def native_dpi():
+    """Call before Tk creates any HWND, including the hidden root."""
+    if os.name == "nt":
+        try:
+            ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+        except AttributeError:
+            ctypes.windll.user32.SetProcessDPIAware()
+
+
+class GameKeys:
+    """F10/F11 only while our own window is in front, even with child focus."""
+
+    def __init__(self):
+        self.previous = set()
+        if os.name == "nt":
+            self.api = ctypes.WinDLL("user32")
+            self.api.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+            self.api.GetAncestor.restype = wintypes.HWND
+            self.api.GetForegroundWindow.restype = wintypes.HWND
+            self.api.GetAsyncKeyState.argtypes = [ctypes.c_int]
+            self.api.GetAsyncKeyState.restype = ctypes.c_short
+
+    def owner(self, widget):
+        return self.api.GetAncestor(widget.winfo_id(), 2) if os.name == "nt" else widget.winfo_id()
+
+    def poll(self, root, bar):
+        if os.name != "nt":
+            return True, set()
+        foreground = self.api.GetForegroundWindow()
+        active = foreground and self.api.GetAncestor(foreground, 2)
+        if not active or (active != self.owner(root) and (bar is None or active != self.owner(bar))):
+            self.previous.clear()
+            return False, set()
+        pressed = {vk for vk in (0x79, 0x7A) if self.api.GetAsyncKeyState(vk) & 0x8000}
+        new = pressed - self.previous
+        self.previous = pressed
+        return True, new

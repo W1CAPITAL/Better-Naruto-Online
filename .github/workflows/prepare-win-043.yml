@@ -15,8 +15,15 @@ jobs:
         with:
           python-version: '3.11'
       - name: Compilar e validar vídeo em Direct3D WARP
+        env:
+          PYTHONUTF8: "1"
         working-directory: play/windows
         run: |
           python scripts/build_video.py
           if ($LASTEXITCODE) { exit 1 }
           ./assets/video/BnoDisplay.exe --window-test
+          if ($LASTEXITCODE) { exit 1 }
+          python -m pip install -r requirements.txt
+          python scripts/generate_assets.py
+          python scripts/build_index.py
+          python tests/smoke.py
