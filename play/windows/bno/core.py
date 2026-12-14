@@ -57,7 +57,12 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "language": "pt-BR",
     "last_page": "dashboard",
     "show_startup_tips": True,
-    "embed_game": False,
+    "embed_game": True,
+    "auto_fullscreen": True,
+    "video_detail": True,
+    "video_color": False,
+    "video_smooth": True,
+    "video_4k": False,
 }
 
 ALLOWED_SETTINGS = frozenset(DEFAULT_SETTINGS)

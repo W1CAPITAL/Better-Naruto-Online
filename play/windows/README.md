@@ -1,4 +1,4 @@
-# BNO Play 0.4.2 para Windows
+# BNO Play 0.4.3 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
 
@@ -6,7 +6,37 @@
 
 Use Windows 10 ou 11 x64 com o cliente oficial. A versão pública contém o launcher da W1. Coloque o EXE ao lado da pasta `Naruto Online` ou indique a pasta que contém `Naruto Online.exe` em **Localizar instalação**. Se houver uma instalação salva disponível, ela terá preferência.
 
-Clique em **Iniciar jogo**. Faça login e selecione o servidor pelo cliente. A janela separada é o padrão. Para integrar a janela, selecione **Jogar dentro do launcher** antes de iniciar. Se o cliente já estiver aberto, o BNO tenta voltar à janela da mesma instalação.
+Selecione **Jogar dentro do launcher** e clique em **Iniciar jogo**. Esse modo começa em tela cheia em perfis novos. O launcher conserva a preferência de janela separada de versões anteriores. Faça login e escolha seu servidor pelo cliente. Se o cliente já estiver aberto, use **Jogo → Tela cheia** para pedir a integração da janela da mesma instalação.
+
+## Tela cheia e imagem
+
+| Controle | Efeito |
+|---|---|
+| F11 | Alterna entre o painel e a tela cheia sem fechar o cliente. |
+| Centro da borda superior | Mostra a barra com os atalhos e as medidas do filtro. |
+| F10 em tela cheia | Liga ou desliga o processamento de vídeo. Ative após o login. |
+| Painel → Vídeo e tela | Escolhe os filtros e a abertura automática em tela cheia. |
+| Jogo → Vídeo | Permite aplicar os filtros na sessão atual. |
+
+O launcher remove o menu, a barra superior, as margens e o rodapé ao entrar em tela cheia. O site do jogo ainda controla sua própria barra superior, o tamanho da cena e a rolagem. Se o cliente não aceitar a integração, use a janela separada.
+
+### Filtros experimentais
+
+O auxiliar requer Windows 10 versão 2004 ou posterior, captura de janela disponível e GPU com Direct3D 11 nível 11.0. O F10 inicia a captura apenas da janela do BNO. As imagens ficam na memória do dispositivo, sem gravação em disco ou envio a servidores. A projeção conserva as coordenadas do mouse. O Windows pode sinalizar a captura com uma borda. Quando o BNO perde o foco, a camada de saída fica oculta.
+
+- **Nitidez** aplica o RCAS da AMD na resolução da tela.
+- **Até 4K** usa FSR 1 EASU e RCAS numa superfície proporcional de até 3840 × 2160. Se o monitor for menor, o resultado volta ao tamanho físico da janela. Em resolução nativa igual ou maior, aplica somente a nitidez. Essa opção vem desligada e pode elevar o consumo de GPU.
+- **Quadros intermediários** alterna uma imagem estimada e uma capturada. O filtro procura deslocamentos locais entre pares de amostras. A meta de apresentação é de 60 FPS, a partir de até 30 amostras/s. Interpolação pode introduzir atraso e artefatos. Desmarque essa opção se a origem já for fluida.
+- **Cor** ajusta a saturação e o contraste da imagem final.
+- A barra indica apresentações por segundo, amostras capturadas, quadros estimados e resolução interna. Esses números não medem os FPS do motor. A taxa observada depende do hardware e da cena.
+
+Se aparecer uma tela preta, atraso ou um menu desalinhado, use F10 para voltar à imagem original. F11 também encerra o filtro. O assistente usa [Windows Graphics Capture](https://learn.microsoft.com/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow) e os [shaders FP32 da AMD](THIRD_PARTY_NOTICES.md). O processamento visual não muda o relógio da partida, os arquivos do jogo ou as texturas online. Não há integração com DLSS ou Lossless Scaling.
+
+## Treino local
+
+Em **Treino local**, escolha Vila, Floresta ou Campo. Clique com o botão direito para teleportar. As setas ou WASD movem o marcador. Use **1×** ou **2×** para mudar a distância por passo. Digite um nível entre 1 e 999 e pressione Enter ou **Aplicar**. As três texturas de cenário originais do treino têm resolução de 3840 × 2160.
+
+A aba usa o módulo [World](../../local-admin/world.py) com um perfil separado em `%APPDATA%\BetterNarutoOnline\treino.sqlite3`. Os ajustes são exclusivos desse perfil. Nenhum comando é enviado à conta ou ao servidor do jogo.
 
 ## Diagnóstico
 
@@ -28,7 +58,7 @@ Use **Pasta** para comparar uma árvore de arquivos que mantenha os diretórios 
 
 ## Compilar
 
-Na raiz desta pasta, use Windows x64, Python 3.11 com Tk e o repositório completo. Execute `build_windows.bat`. O script gera a arte original do launcher e monta o índice a partir do `resource.cfg` no diretório Resources do projeto, após conferir seu SHA-256. Uma alteração da base exige revisar o formato e os totais de referência. O EXE fica em `dist`. A etapa de instalador requer Inno Setup 6 e é opcional.
+Na raiz desta pasta, use Windows x64, Python 3.11 com Tk, Visual Studio com C++ x64, Windows SDK com FXC e o repositório completo. O primeiro build baixa os dois cabeçalhos do FSR 1 de uma revisão fixa e verifica o SHA-256 de ambos. Execute `build_windows.bat`. O script gera a arte original do launcher e monta o índice a partir do `resource.cfg` no diretório Resources do projeto, após conferir seu SHA-256. Uma alteração da base exige revisar o formato e os totais de referência. O EXE fica em `dist`. A etapa de instalador requer Inno Setup 6 e é opcional.
 
 Para testar com o ambiente Python ativo, execute na mesma pasta:
 
@@ -36,8 +66,10 @@ Para testar com o ambiente Python ativo, execute na mesma pasta:
 python -m pip install -r requirements.txt
 python scripts/generate_assets.py
 python scripts/build_index.py
+python scripts/build_video.py
+.\assets\video\BnoDisplay.exe --window-test
 python -m unittest discover -s tests -v
 python tests/smoke.py
 ```
 
-O teste gráfico percorre seis telas com um perfil temporário. Ele não abre o cliente do jogo. A validação em conta real e da primeira missão permanece pendente.
+O teste gráfico percorre sete telas, alterna a tela cheia em uma janela Win32 de teste e confere o perfil de treino. O build valida o FSR e a interpolação no Direct3D WARP com imagens sintéticas. Ele não abre o cliente do jogo. A validação em conta real e da primeira missão permanece pendente.

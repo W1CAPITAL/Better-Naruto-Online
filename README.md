@@ -9,7 +9,7 @@
 
 [Versões e notas da última publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest) · [Verificar SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/SHA256SUMS.txt) · [Histórico](https://github.com/W1CAPITAL/Better-Naruto-Online/releases)
 
-No Windows, o [Play 0.4.2](play/windows/) procura o cliente instalado e a pasta `Naruto Online` próxima ao EXE. Use **Iniciar jogo**. A aba **Jogo** permite copiar ou salvar logs. **Recursos** pesquisa o índice mobile e compara pastas, ZIPs e relatórios do Android.
+No Windows, o [Play 0.4.3](play/windows/) procura o cliente instalado e a pasta `Naruto Online` próxima ao EXE. Marque **Jogar dentro do launcher** e use **Iniciar jogo**. F11 alterna a tela cheia e F10 alterna os filtros depois do login. Teleporte, nível e movimento em 2× ficam no **Treino local** e só valem para o perfil de teste. A aba **Jogo** permite copiar ou salvar logs. **Recursos** pesquisa o índice mobile e compara pastas, ZIPs e relatórios do Android.
 
 No Android, a **1.3.23** instala ao lado da 1.3.22. Abra o app com o número **1.3.23** e faça login. Depois que o mapa chega, uma exceção do jogo gera um aviso em **Controles** e a sessão permanece aberta. **Copiar logs** e **Scraper** ficam disponíveis no portal e nos controles do jogo. [Mudanças, testes e código do Android](play/androidwork/).
 
@@ -34,7 +34,7 @@ A captura PC existente ainda e apenas da tela de login. Nao ha validacao complet
 
 A captura mobile / Storm 1.3.20 fornecida continha 667 recursos efetivos, cerca de 50,35 MB. O `resource.cfg` lista 57.806 entradas e 8.344.500.149 bytes declarados (8,34 GB decimais / 7,77 GiB). **O catalogo nao significa que os 8,34 GB foram baixados.**
 
-Na `main` verificada em 11/12/2026, `Resources/` contem 26 arquivos, totalizando 11.147.984 bytes. O Play 0.4.2 gera uma referência pesquisável com nomes, versões e tamanhos a partir do manifesto incluído no repositório. Veja [Armazenamento e catalogo](docs/GITHUB_STORAGE.md) e [resumo do resource.cfg](research/mobile-air/resource-cfg-summary.json).
+Na `main` verificada em 11/12/2026, `Resources/` contem 26 arquivos, totalizando 11.147.984 bytes. O Play 0.4.3 gera uma referência pesquisável com nomes, versões e tamanhos a partir do manifesto incluído no repositório. Veja [Armazenamento e catalogo](docs/GITHUB_STORAGE.md) e [resumo do resource.cfg](research/mobile-air/resource-cfg-summary.json).
 
 ## Economia, lojas e progressao
 

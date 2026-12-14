@@ -27,7 +27,8 @@ from bno.core import (
     open_official_server_list,
     open_path,
 )
-from bno.windows import NativeWindowEmbedder
+from bno.windows import NativeWindowEmbedder, native_dpi
+from bno.presentation import Presentation
 from bno.session import Session
 from bno import inventory_view
 COLORS = {
@@ -50,6 +51,7 @@ COLORS = {
 PAGE_TITLES = {
     "dashboard": "Painel principal",
     "game": "Naruto Online",
+    "training": "Treino local",
     "resources": "Recursos",
     "events": "Agenda de eventos",
     "installation": "Instalação do jogo",
@@ -119,6 +121,8 @@ class BetterNarutoLauncher:
 
         self._load_visual_assets()
         self._build_shell()
+        self.full_requested = False
+        self.view = Presentation(self, COLORS, resource_path("assets/video/BnoDisplay.exe"))
         self.show_page(self.settings.get("last_page", "dashboard"))
         self._refresh_install_status()
         self.root.protocol("WM_DELETE_WINDOW", self.close)
@@ -160,6 +164,7 @@ class BetterNarutoLauncher:
         nav_items = [
             ("dashboard", "Painel", "dashboard"),
             ("game", "Jogo", "play"),
+            ("training", "Treino local", "map"),
             ("resources", "Recursos", "search"),
             ("events", "Eventos", "calendar"),
             ("installation", "Instalação", "folder"),
@@ -255,6 +260,8 @@ class BetterNarutoLauncher:
     def show_page(self, page: str):
         if page not in PAGE_TITLES:
             page = "dashboard"
+        if page != "game":
+            self.view.set_full(False)
         self.current_page = page
         self.settings["last_page"] = "dashboard" if page == "game" else page
         self._save_settings()
@@ -276,6 +283,7 @@ class BetterNarutoLauncher:
             render = {
                 "dashboard": self._render_dashboard,
                 "game": self._render_game,
+                "training": self._render_training,
                 "resources": lambda: inventory_view.render(self, COLORS, resource_path("assets/catalog.tsv.gz")),
                 "events": self._render_events,
                 "installation": self._render_installation,
@@ -299,6 +307,8 @@ class BetterNarutoLauncher:
             activebackground=COLORS["panel"], activeforeground=COLORS["text"],
             selectcolor=COLORS["panel_alt"], bd=0, highlightthickness=0)
         hero.create_window(44, 248-offset, window=toggle, anchor="w")
+        video = self._button(hero, "VÍDEO E TELA", self.view.settings, "quiet")
+        hero.create_window(557, 294-offset, window=video, width=155, height=42)
         play = self._button(hero, "INICIAR JOGO  ›", self.on_play, "primary")
         hero.create_window(125, 294-offset, window=play, width=180, height=42)
         locate = self._button(hero, "LOCALIZAR INSTALAÇÃO", self.on_browse, "quiet")
@@ -326,13 +336,25 @@ class BetterNarutoLauncher:
         info = tk.Frame(self.content, bg=COLORS["background"])
         info.pack(fill="x", pady=(17, 0))
         tk.Label(info, text="JANELA DO JOGO", bg=COLORS["background"], fg=COLORS["muted_2"], font=("Segoe UI", 8, "bold")).pack(anchor="w")
-        tk.Label(info, text="A janela separada é o modo padrão. Se precisar localizar o jogo, selecione a pasta que contém Naruto Online.exe.", bg=COLORS["background"], fg=COLORS["muted"], font=("Segoe UI", 9), wraplength=930, justify="left").pack(anchor="w", pady=(5, 0))
+        tk.Label(info, text="No modo integrado, F11 alterna a tela cheia. Use F10 para ativar os filtros depois de entrar no jogo.", bg=COLORS["background"], fg=COLORS["muted"], font=("Segoe UI", 9), wraplength=930, justify="left").pack(anchor="w", pady=(5, 0))
+
+    def _render_training(self):
+        import sqlite3
+        from bno.training import Training
+        try:
+            self.training = Training(self, COLORS, resource_path("assets"))
+        except (OSError, ValueError, sqlite3.Error):
+            tk.Label(self.content, text="Não foi possível abrir o perfil de treino local.",
+                     bg=COLORS["background"], fg=COLORS["gold"]).pack(anchor="w")
 
     def _render_game(self):
         header = tk.Frame(self.content, bg=COLORS["background"])
+        self.game_header = header
         header.pack(fill="x", pady=(0, 10))
         self.game_button = self._button(header, "INICIAR JOGO", self.on_play, "primary")
         self.game_button.pack(side="left")
+        self._button(header, "TELA CHEIA  F11", self.view.toggle, "quiet").pack(side="left", padx=7)
+        self._button(header, "VÍDEO", self.view.settings, "quiet").pack(side="left")
         self._button(header, "COPIAR LOGS", self.on_copy_diagnostic, "quiet").pack(side="left", padx=7)
         self._button(header, "SALVAR TXT", self.on_save_diagnostic, "quiet").pack(side="left")
         tk.Label(header, textvariable=self.game_status, bg=COLORS["background"], fg=COLORS["muted"],
@@ -366,6 +388,7 @@ class BetterNarutoLauncher:
         self.poll_job = None
         attached = self.game_window_hwnd and self.embedder and self.embedder.is_attached()
         if self.game_window_hwnd and not attached:
+            self.view.set_full(False)
             self.embedder.detach()
             self.game_window_hwnd = None
             self._log("Janela integrada fechada")
@@ -422,9 +445,12 @@ class BetterNarutoLauncher:
                 self.game_window_hwnd = hwnd
                 if hasattr(self, "game_placeholder") and self.game_placeholder.winfo_exists():
                     self.game_placeholder.place_forget()
-                self.game_status.set("Cliente integrado.")
+                self.game_status.set("F11 para tela cheia.")
                 self._log("Janela integrada")
                 self.game_button.configure(text="JOGO ABERTO")
+                if self.full_requested or self.settings["auto_fullscreen"]:
+                    self.root.after(120, lambda: self.view.set_full(True))
+                self.full_requested = False
                 return
         except Exception as exc:
             self.embedding = False
@@ -532,7 +558,10 @@ class BetterNarutoLauncher:
         row.pack(fill="x", pady=(7, 0))
         tk.Entry(row, textvariable=self.install_path, bg=COLORS["panel_alt"], fg=COLORS["text"], insertbackground=COLORS["text"], relief="flat").pack(side="left", fill="x", expand=True, ipady=9, padx=(0, 9))
         self._button(row, "PROCURAR", self.on_browse, "quiet").pack(side="left")
-        self._button(card, "SALVAR PREFERENCIAS", self.on_save_settings, "primary").pack(anchor="w", pady=(13, 0))
+        actions = tk.Frame(card, bg=COLORS["panel"])
+        actions.pack(anchor="w", pady=(13, 0))
+        self._button(actions, "SALVAR PREFERÊNCIAS", self.on_save_settings, "primary").pack(side="left")
+        self._button(actions, "VÍDEO E TELA CHEIA", self.view.settings, "quiet").pack(side="left", padx=8)
 
         links = self._card(self.content, 22, 18)
         links.pack(fill="x")
@@ -648,7 +677,7 @@ class BetterNarutoLauncher:
             for label in (self.status_label, self.status_dot):
                 label.configure(fg=COLORS["green"])
             self.game_status.set("Faça login e escolha o servidor no cliente.")
-            self.embedding = self.embedding and result.started
+            self.embedding = self.embedding and (result.started or self.full_requested)
             try:
                 self.embedder = NativeWindowEmbedder()
                 if self.embedding:
@@ -757,6 +786,8 @@ class BetterNarutoLauncher:
         if self.launching:
             self.status_text.set("Aguardando a abertura do cliente…")
             return
+        self.view.set_full(False)
+        self.view.stop()
         self._save_settings()
         if self.embedder:
             self.embedder.detach()
@@ -768,6 +799,7 @@ def main():
         subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "scripts" / "generate_assets.py")], check=True)
     if not getattr(sys, "frozen", False) and not resource_path("assets/catalog.tsv.gz").is_file():
         subprocess.run([sys.executable, str(resource_path("scripts/build_index.py"))], check=True)
+    native_dpi()
     root = tk.Tk()
     BetterNarutoLauncher(root)
     root.mainloop()

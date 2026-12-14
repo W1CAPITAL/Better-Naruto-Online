@@ -37,6 +37,14 @@ class WorldTests(unittest.TestCase):
         self.assertEqual(self.world.get(self.id)['balances']['ryos'], 0)
         self.assertEqual(self.world.audit(self.id), [])
 
+    def test_local_level(self):
+        for invalid in (0, 1000, 1.2, False):
+            with self.assertRaises(WorldError):
+                self.world.set_level(self.id, invalid, "teste")
+        self.world.set_level(self.id, 82, "teste")
+        self.assertEqual(World(self.path).get(self.id)["level"], 82)
+        self.assertEqual(self.world.audit(self.id)[-1]["before"], 1)
+
     def test_speed_changes_movement_calculated_by_server(self):
         self.world.set_speed(self.id, 2, 'teste')
         self.assertEqual(self.world.move(self.id, 'leste')['x'], 52)

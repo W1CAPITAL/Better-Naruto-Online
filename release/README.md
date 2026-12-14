@@ -9,7 +9,7 @@
 
 Os links apontam para o último par publicado. Os arquivos desta pasta representam o par preparado nesta revisão. Confira os números no [manifesto](versions.json). Os instaladores com número no nome e o ZIP portátil 0.3.4 são versões antigas.
 
-O [EXE portátil 0.4.2](../play/windows/) abre o cliente original instalado e mostra os registros da sessão em **Jogo**. Se necessário, indique a pasta que contém `Naruto Online.exe`. No Android, a 1.3.23 tem assinatura e pacote próprios e pode ser instalada ao lado da 1.3.22. Faça login novamente. Se a primeira missão parar, abra **Controles → Copiar logs** antes de voltar aos servidores. [Diagnóstico, scraper e código](../play/androidwork/). Abra na horizontal e selecione o servidor habitual no portal brasileiro. A edição é experimental.
+O [EXE portátil 0.4.3](../play/windows/) abre o cliente original instalado e mostra os registros da sessão em **Jogo**. F11 alterna a tela cheia no modo integrado. F10 ativa os filtros opcionais. O treino tem perfil independente. Se necessário, indique a pasta que contém `Naruto Online.exe`. No Android, a 1.3.23 tem assinatura e pacote próprios e pode ser instalada ao lado da 1.3.22. Faça login novamente. Se a primeira missão parar, abra **Controles → Copiar logs** antes de voltar aos servidores. [Diagnóstico, scraper e código](../play/androidwork/). Abra na horizontal e selecione o servidor habitual no portal brasileiro. A edição é experimental.
 
 ## Publicar uma atualização
 

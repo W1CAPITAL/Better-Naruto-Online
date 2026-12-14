@@ -1,0 +1,345 @@
+// Optional presentation helper. Processes only the launcher's visible window,
+// in GPU memory. The transparent window never accepts clicks or activation.
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <timeapi.h>
+#include <d3d11.h>
+#include <dxgi.h>
+#include <winrt/base.h>
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Graphics.Capture.h>
+#include <winrt/Windows.Graphics.DirectX.Direct3D11.h>
+#include <windows.graphics.capture.interop.h>
+#include <windows.graphics.directx.direct3d11.interop.h>
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <stdexcept>
+#include <thread>
+#include <vector>
+using winrt::com_ptr;
+using winrt::check_hresult;
+using namespace winrt::Windows::Graphics;
+using namespace winrt::Windows::Graphics::Capture;
+using Clock = std::chrono::steady_clock;
+namespace fs = std::filesystem;
+
+struct Surface {
+    unsigned w = 0, h = 0;
+    com_ptr<ID3D11Texture2D> data;
+    com_ptr<ID3D11ShaderResourceView> read;
+    com_ptr<ID3D11RenderTargetView> write;
+};
+
+struct Screen {
+    com_ptr<ID3D11Device> device;
+    com_ptr<ID3D11DeviceContext> context;
+    com_ptr<IDXGISwapChain> swap;
+    com_ptr<ID3D11Buffer> params;
+    com_ptr<ID3D11SamplerState> sampler;
+    com_ptr<ID3D11VertexShader> vertex;
+    com_ptr<ID3D11PixelShader> picture, enlarge, sharpen, vectors, midpoint;
+    Surface source, big, crisp, last, next, motion, output;
+    bool fsr, color, smooth;
+
+    static std::vector<char> shader(const char* name) {
+        wchar_t path[32768]{};
+        if (!GetModuleFileNameW(nullptr,path,32768)) throw winrt::hresult_error(E_FAIL);
+        std::ifstream f(fs::path(path).parent_path() / (std::string(name)+".cso"),std::ios::binary);
+        if (!f) throw std::runtime_error(name);
+        return {std::istreambuf_iterator<char>(f),std::istreambuf_iterator<char>()};
+    }
+
+    void allocate(Surface& s,unsigned w,unsigned h,DXGI_FORMAT fmt=DXGI_FORMAT_B8G8R8A8_UNORM) {
+        s.w = w;
+        s.h = h;
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width=w; desc.Height=h; desc.MipLevels=1; desc.ArraySize=1;
+        desc.Format=fmt; desc.SampleDesc.Count=1;
+        desc.BindFlags=D3D11_BIND_SHADER_RESOURCE|D3D11_BIND_RENDER_TARGET;
+        check_hresult(device->CreateTexture2D(&desc,nullptr,s.data.put()));
+        check_hresult(device->CreateShaderResourceView(s.data.get(),nullptr,s.read.put()));
+        check_hresult(device->CreateRenderTargetView(s.data.get(),nullptr,s.write.put()));
+    }
+
+    Screen(HWND window,unsigned w,unsigned h,int flags,bool test=false)
+        : fsr(flags&1),color(flags&2),smooth(flags&4) {
+        const D3D_FEATURE_LEVEL level = D3D_FEATURE_LEVEL_11_0;
+        check_hresult(D3D11CreateDevice(nullptr,test?D3D_DRIVER_TYPE_WARP:D3D_DRIVER_TYPE_HARDWARE,
+            nullptr,D3D11_CREATE_DEVICE_BGRA_SUPPORT,&level,1,D3D11_SDK_VERSION,
+            device.put(),nullptr,context.put()));
+        if (window) {
+            com_ptr<IDXGIAdapter> adapter;
+            com_ptr<IDXGIFactory> factory;
+            check_hresult(device.as<IDXGIDevice>()->GetAdapter(adapter.put()));
+            check_hresult(adapter->GetParent(__uuidof(IDXGIFactory),factory.put_void()));
+            DXGI_SWAP_CHAIN_DESC desc{};
+            desc.BufferDesc.Width=w; desc.BufferDesc.Height=h;
+            desc.BufferDesc.Format=DXGI_FORMAT_B8G8R8A8_UNORM;
+            desc.SampleDesc.Count=1; desc.BufferUsage=DXGI_USAGE_RENDER_TARGET_OUTPUT;
+            desc.BufferCount=2; desc.OutputWindow=window; desc.Windowed=TRUE;
+            desc.SwapEffect=DXGI_SWAP_EFFECT_DISCARD;
+            check_hresult(factory->CreateSwapChain(device.get(),&desc,swap.put()));
+            factory->MakeWindowAssociation(window,DXGI_MWA_NO_ALT_ENTER);
+            output.w=w; output.h=h;
+            check_hresult(swap->GetBuffer(0,__uuidof(ID3D11Texture2D),output.data.put_void()));
+            check_hresult(device->CreateRenderTargetView(output.data.get(),nullptr,output.write.put()));
+        } else allocate(output,w,h);
+
+        auto vs=shader("fullscreenVS");
+        check_hresult(device->CreateVertexShader(vs.data(),vs.size(),nullptr,vertex.put()));
+        auto pixel=[&](const char* name,com_ptr<ID3D11PixelShader>& dest) {
+            auto bytes=shader(name);
+            check_hresult(device->CreatePixelShader(bytes.data(),bytes.size(),nullptr,dest.put()));
+        };
+        pixel("picture",picture);
+        pixel("enlarge",enlarge);
+        pixel("sharpen",sharpen);
+        pixel("vectors",vectors);
+        pixel("midpoint",midpoint);
+        D3D11_BUFFER_DESC cb{};
+        cb.ByteWidth=32; cb.BindFlags=D3D11_BIND_CONSTANT_BUFFER;
+        check_hresult(device->CreateBuffer(&cb,nullptr,params.put()));
+        D3D11_SAMPLER_DESC sd{};
+        sd.Filter=D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+        sd.AddressU=sd.AddressV=sd.AddressW=D3D11_TEXTURE_ADDRESS_CLAMP;
+        sd.ComparisonFunc=D3D11_COMPARISON_NEVER;
+        sd.MaxLOD=D3D11_FLOAT32_MAX;
+        check_hresult(device->CreateSamplerState(&sd,sampler.put()));
+        context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        context->VSSetShader(vertex.get(),nullptr,0);
+        auto s=sampler.get();
+        context->PSSetSamplers(0,1,&s);
+        auto buffer=params.get();
+        context->PSSetConstantBuffers(0,1,&buffer);
+
+        allocate(source,w,h);
+        allocate(next,w,h);
+        if (smooth) {
+            allocate(last,w,h);
+            allocate(motion,(w+3)/4,(h+3)/4,DXGI_FORMAT_R16G16B16A16_FLOAT);
+        }
+        if (fsr) {
+            double scale=(flags&8) ? std::max(1.,std::min(3840./w,2160./h)) : 1.;
+            if (test) scale=2.;
+            unsigned bx=unsigned(std::round(w*scale)), by=unsigned(std::round(h*scale));
+            if (bx>w || by>h) allocate(big,bx,by);
+            allocate(crisp,bx,by);
+        }
+    }
+
+    void draw(Surface& dst,Surface& src,com_ptr<ID3D11PixelShader> const& ps,bool grade=false,
+              Surface* older=nullptr,Surface* flow=nullptr) {
+        const float sizes[8]={float(src.w),float(src.h),float(dst.w),float(dst.h),grade?1.f:0.f};
+        context->UpdateSubresource(params.get(),0,nullptr,sizes,0,0);
+        const D3D11_VIEWPORT vp={0,0,float(dst.w),float(dst.h),0,1};
+        context->RSSetViewports(1,&vp);
+        auto rtv=dst.write.get();
+        context->OMSetRenderTargets(1,&rtv,nullptr);
+        context->PSSetShader(ps.get(),nullptr,0);
+        ID3D11ShaderResourceView* inputs[]={src.read.get(),older?older->read.get():nullptr,
+                                          flow?flow->read.get():nullptr};
+        context->PSSetShaderResources(0,3,inputs);
+        context->Draw(3,0);
+        ID3D11ShaderResourceView* empty[3]{};
+        context->PSSetShaderResources(0,3,empty);
+        context->OMSetRenderTargets(0,nullptr,nullptr);
+    }
+
+    void process() {
+        if (smooth) std::swap(last,next);
+        if (big.w) draw(big,source,enlarge);
+        if (fsr) draw(crisp,big.w?big:source,sharpen);
+        draw(next,fsr?crisp:source,picture,color);
+    }
+
+    void present(bool middle) {
+        if (middle) {
+            draw(motion,next,vectors,false,&last);
+            draw(output,next,midpoint,false,&last,&motion);
+        } else {
+            context->CopyResource(output.data.get(),next.data.get());
+        }
+        if (swap) check_hresult(swap->Present(0,0));
+    }
+
+    // Readback is used only by the offscreen synthetic WARP test.
+    int sample(Surface& s,int x,int y) {
+        if (swap) throw std::logic_error("offline only");
+        D3D11_TEXTURE2D_DESC d{};
+        s.data->GetDesc(&d);
+        d.Usage=D3D11_USAGE_STAGING; d.BindFlags=0; d.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
+        com_ptr<ID3D11Texture2D> staging;
+        check_hresult(device->CreateTexture2D(&d,nullptr,staging.put()));
+        context->CopyResource(staging.get(),s.data.get());
+        D3D11_MAPPED_SUBRESOURCE m{};
+        check_hresult(context->Map(staging.get(),0,D3D11_MAP_READ,0,&m));
+        int result=static_cast<unsigned char*>(m.pData)[y*m.RowPitch+4*x+2];
+        context->Unmap(staging.get(),0);
+        return result;
+    }
+};
+
+int offline() {
+    Screen gpu(nullptr,64,36,15,true);
+    auto frame=[&](float value) {
+        float gray[]={value,value,value,1};
+        gpu.context->ClearRenderTargetView(gpu.source.write.get(),gray);
+        gpu.process();
+        gpu.present(false);
+        return gpu.sample(gpu.output,32,18);
+    };
+    int a=frame(.40f);
+    int b=frame(.46f);
+    gpu.present(true);
+    int m=gpu.sample(gpu.output,32,18);
+    int big=gpu.sample(gpu.big,127,71);
+    printf("WARP RGB %d -> %d -> %d / FSR %ux%u edge %d\n",a,m,b,gpu.big.w,gpu.big.h,big);
+    if (a<85 || m<=a || m>=b || b>135 || gpu.big.w!=128 || abs(big-117)>3) return 12;
+    frame(.9f);
+    gpu.present(true);
+    if (gpu.sample(gpu.output,32,18)<218) return 13;
+    return 0;
+}
+
+bool validHost(HWND hwnd, DWORD pid) {
+    DWORD owner=0;
+    return IsWindow(hwnd) && GetWindowThreadProcessId(hwnd,&owner) && owner==pid;
+}
+
+int project(HWND host, DWORD pid, int flags, bool test) {
+    if (!validHost(host,pid) || !GraphicsCaptureSession::IsSupported()) return 2;
+    auto factory=winrt::get_activation_factory<GraphicsCaptureItem,IGraphicsCaptureItemInterop>();
+    GraphicsCaptureItem item{nullptr};
+    check_hresult(factory->CreateForWindow(host,winrt::guid_of<GraphicsCaptureItem>(),winrt::put_abi(item)));
+    auto size=item.Size();
+    RECT r{};
+    if (!GetWindowRect(host,&r) || size.Width<100 || size.Height<100 ||
+        size.Width!=r.right-r.left || size.Height!=r.bottom-r.top) return 3;
+    HWND layer=CreateWindowExW(WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_LAYERED,
+        L"STATIC",L"BNO Display",WS_POPUP,r.left,r.top,size.Width,size.Height,
+        nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+    if (!layer || !SetLayeredWindowAttributes(layer,0,255,LWA_ALPHA)) return 4;
+    // The only captured item is the host, never this independent output window.
+    Screen gpu(layer,size.Width,size.Height,flags,test);
+    com_ptr<::IInspectable> interop;
+    check_hresult(CreateDirect3D11DeviceFromDXGIDevice(gpu.device.as<IDXGIDevice>().get(),interop.put()));
+    auto device=interop.as<winrt::Windows::Graphics::DirectX::Direct3D11::IDirect3DDevice>();
+    auto pool=Direct3D11CaptureFramePool::CreateFreeThreaded(device,
+        winrt::Windows::Graphics::DirectX::DirectXPixelFormat::B8G8R8A8UIntNormalized,3,size);
+    auto session=pool.CreateCaptureSession(item);
+    session.IsCursorCaptureEnabled(false);
+    session.StartCapture();
+    const auto period=std::chrono::nanoseconds(16666667);
+    auto tick=Clock::now(), stats=tick, previous=tick;
+    unsigned captured=0,shown=0,extra=0;
+    bool visible=false, have=false, pending=false;
+    int result=0;
+    timeBeginPeriod(1);
+    while (validHost(host,pid) && IsWindow(layer)) {
+        MSG msg{};
+        while (PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        const auto now=Clock::now();
+        if (now<tick) { std::this_thread::sleep_until(tick); continue; }
+        tick=(now-tick>period?now:tick)+period;
+        RECT rect{};
+        if (!GetWindowRect(host,&rect) || !EqualRect(&r,&rect)) { result=3; break; }
+        if (!test && (GetAncestor(GetForegroundWindow(),GA_ROOT)!=host || IsIconic(host) ||
+                      !IsWindowVisible(host))) {
+            if (visible) ShowWindow(layer,SW_HIDE);
+            visible=have=pending=false;
+            previous=stats=now;
+            captured=shown=extra=0;
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            continue;
+        }
+        bool middle=false;
+        bool draw=pending;
+        pending=false;
+        if (!draw) {
+            Direct3D11CaptureFrame frame{nullptr};
+            for (int i=0;i<3;++i) {
+                auto fresh=pool.TryGetNextFrame();
+                if (!fresh) break;
+                frame=std::move(fresh);
+            }
+            if (frame) {
+                auto dim=frame.ContentSize();
+                if (dim.Width!=size.Width || dim.Height!=size.Height) { result=3; break; }
+                auto access=frame.Surface().as<::Windows::Graphics::DirectX::Direct3D11::IDirect3DDxgiInterfaceAccess>();
+                com_ptr<ID3D11Texture2D> texture;
+                check_hresult(access->GetInterface(__uuidof(ID3D11Texture2D),texture.put_void()));
+                gpu.context->CopyResource(gpu.source.data.get(),texture.get());
+                frame.Close();
+                gpu.process();
+                ++captured;
+                middle=gpu.smooth && have && now-previous<std::chrono::milliseconds(125);
+                previous=now;
+                pending=middle;
+                have=draw=true;
+            }
+        }
+        if (draw) {
+            gpu.present(middle);
+            ++shown;
+            if (middle) ++extra;
+            if (!visible) {
+                if (!SetWindowPos(layer,HWND_TOPMOST,r.left,r.top,size.Width,size.Height,
+                                  SWP_SHOWWINDOW|SWP_NOACTIVATE)) { result=4; break; }
+                visible=true;
+            }
+            if (test) break;
+        }
+        if (now-previous>std::chrono::seconds(have?2:5)) {
+            if (!have) { result=5; break; }
+            if (visible) ShowWindow(layer,SW_HIDE);
+            visible=have=false;
+            previous=now;
+        }
+        double elapsed=std::chrono::duration<double>(now-stats).count();
+        if (elapsed>=1.0) {
+            printf("%.1f %.1f %.1f %u %u\n",captured/elapsed,extra/elapsed,shown/elapsed,
+                   gpu.fsr?gpu.crisp.w:gpu.source.w,gpu.fsr?gpu.crisp.h:gpu.source.h);
+            fflush(stdout);
+            stats=now;
+            captured=shown=extra=0;
+        }
+    }
+    ShowWindow(layer,SW_HIDE);
+    timeEndPeriod(1);
+    session.Close();
+    pool.Close();
+    DestroyWindow(layer);
+    return result;
+}
+
+int wmain(int argc, wchar_t** argv) {
+    try {
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        winrt::init_apartment(winrt::apartment_type::multi_threaded);
+        if (argc==2 && !wcscmp(argv[1],L"--test")) return offline();
+        if (argc==2 && !wcscmp(argv[1],L"--window-test")) {
+            HWND host=CreateWindowExW(0,L"STATIC",L"Test",WS_POPUP|WS_VISIBLE,0,0,320,240,
+                                      nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+            int result=project(host,GetCurrentProcessId(),7,true);
+            DestroyWindow(host);
+            return result;
+        }
+        if (argc!=4) return 1;
+        return project(reinterpret_cast<HWND>(_wcstoui64(argv[1],nullptr,10)),
+                       wcstoul(argv[2],nullptr,10),_wtoi(argv[3]),false);
+    } catch (const winrt::hresult_error& e) {
+        fwprintf(stderr,L"HRESULT %08x %ls\n",static_cast<unsigned>(e.code().value),e.message().c_str());
+        return 6;
+    } catch (const std::exception& e) {
+        fprintf(stderr,"%s\n",e.what());
+        return 7;
+    } catch (...) { return 8; }
+}

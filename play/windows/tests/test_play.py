@@ -116,3 +116,34 @@ class PlayerTest(TestCase):
         index=catalog(ROOT / 'assets/catalog.tsv.gz')
         self.assertEqual((len(index),sum(index.values())),(57_806,8_344_500_149))
         self.assertIn('PT_NarutoAlpha6.00Build300/assets/scene/map/10004/MapInfo.map',index)
+
+
+class DisplayTest(TestCase):
+    def test_video_options(self):
+        from bno.presentation import flags
+        for mask in range(16):
+            settings = dict(zip(("video_detail","video_color","video_smooth","video_4k"),
+                                (bool(mask & 1 << i) for i in range(4))))
+            self.assertEqual(flags(settings), mask | (1 if mask & 8 else 0))
+
+    def test_migrate_settings(self):
+        with TemporaryDirectory() as temp:
+            f = Path(temp) / "prefs"
+            s = core.SettingsStore(f)
+            self.assertTrue(s.load()["embed_game"])
+            f.write_text('{"embed_game":false,"video_4k":"yes","other":"unrelated"}')
+            options = s.load()
+            self.assertTrue(options["auto_fullscreen"])
+            self.assertFalse(options["embed_game"])
+            self.assertFalse(options["video_4k"])
+            self.assertNotIn("other",options)
+            s.save(dict(options, video_4k=True))
+            self.assertTrue(s.load()["video_4k"])
+
+    def test_measured_output(self):
+        from io import BytesIO
+        from bno.presentation import measure
+        state = mock.Mock()
+        measure(BytesIO(b'bad\n23.9 23.7 47.6 3840 2160\n'),state)
+        self.assertIn("48 FPS",state.metrics)
+        self.assertIn("3840",state.metrics)
