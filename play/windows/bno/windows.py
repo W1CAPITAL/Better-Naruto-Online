@@ -96,15 +96,20 @@ class NativeWindowEmbedder:
         self.user32.EnumWindows(enum_proc(callback), 0)
         return max(found)[1] if found else None
 
+    def restore_minimized(self, hwnd: int) -> bool:
+        self.user32.IsIconic.argtypes = [wintypes.HWND]
+        self.user32.ShowWindowAsync.argtypes = [wintypes.HWND, ctypes.c_int]
+        if not self.user32.IsIconic(hwnd):
+            return False
+        self.user32.ShowWindowAsync(hwnd, 9)  # SW_RESTORE, before SetParent
+        return True
+
     def focus(self, pid: int) -> bool:
         hwnd = self.find_window(pid)
         if not hwnd:
             return False
-        self.user32.IsIconic.argtypes = [wintypes.HWND]
-        self.user32.ShowWindowAsync.argtypes = [wintypes.HWND, ctypes.c_int]
         self.user32.SetForegroundWindow.argtypes = [wintypes.HWND]
-        if self.user32.IsIconic(hwnd):
-            self.user32.ShowWindowAsync(hwnd, 9)
+        self.restore_minimized(hwnd)
         return bool(self.user32.SetForegroundWindow(hwnd))
 
     def attach(self, hwnd: int, host_hwnd: int, width: int, height: int) -> None:

@@ -64,6 +64,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "video_smooth": True,
     "video_4k": False,
     "video_remaster": False,
+    "video_fps": 60,
     "catchup_3x": False,
 }
 
@@ -345,6 +346,7 @@ def find_running_game_process(folder: Path | str) -> int | None:
     if root.is_file():
         root = root.parent
     expected = (root.resolve() / GAME_EXE).as_posix().casefold()
+    matches = []
     try:
         for process in psutil.process_iter(("pid", "name")):
             try:
@@ -352,12 +354,21 @@ def find_running_game_process(folder: Path | str) -> int | None:
                     continue
                 executable = process.exe() or ""
                 if executable and Path(executable).resolve().as_posix().casefold() == expected:
-                    return int(process.info["pid"])
+                    matches.append(int(process.info["pid"]))
             except (OSError, ValueError, TypeError, psutil.Error):
                 continue
     except (OSError, psutil.Error):
         return None
-    return None
+    if len(matches)>1 and os.name=="nt":
+        try:
+            from .windows import NativeWindowEmbedder
+            windows = NativeWindowEmbedder()
+            for pid in matches:
+                if windows.find_window(pid):
+                    return pid
+        except OSError:
+            pass
+    return matches[0] if matches else None
 
 
 @contextmanager
@@ -405,7 +416,7 @@ class GameLauncher:
     def result_code(self):
         return getattr(self.process, "returncode", None)
 
-    def launch(self, folder: Path | str) -> LaunchResult:
+    def launch(self, folder: Path | str, *, reopen=False) -> LaunchResult:
         root = Path(folder).expanduser()
         if not root.is_absolute():
             return LaunchResult(False, "Selecione a pasta completa do cliente instalado.")
@@ -417,7 +428,9 @@ class GameLauncher:
         executable = root / GAME_EXE
         if not executable.is_file():
             return LaunchResult(False, f"Nao encontrei {GAME_EXE} nesta pasta.")
-        existing_pid = find_running_game_process(root)
+        # Only an explicit recovery click may ask the official client to
+        # open again. Never kill a process or discard an existing session.
+        existing_pid = None if reopen else find_running_game_process(root)
         if existing_pid is not None:
             if self.follow(existing_pid):
                 return LaunchResult(False, "Esta instalação já está em execução.", process_id=existing_pid)
