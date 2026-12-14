@@ -4,14 +4,16 @@
 
 | Plataforma | Download | Requisitos |
 |---|---|---|
-| Windows | **[Baixar EXE](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe)** | Windows 10/11 x64 e cliente oficial instalado |
+| Windows | **[Baixar EXE](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe)** | Windows 10/11 x64. Cliente oficial apenas para jogar online |
 | Android | **[Baixar APK](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.apk)** | Android 7 ou superior, ARM64 |
 
 [Versões e notas da última publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest) · [Verificar SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/SHA256SUMS.txt) · [Histórico](https://github.com/W1CAPITAL/Better-Naruto-Online/releases)
 
 A edição Play começou com o EXE portátil 0.4.1 e o APK 1.3.21. As [versões preparadas na main](../release/versions.json) são publicadas juntas após a conferência dos arquivos. O instalador 0.3.5 e o ZIP 0.3.4 são anteriores à linha Play.
 
-O [Windows Play 0.4.3](../play/windows/) acrescenta tela cheia pelo F11 e filtros experimentais pelo F10. A geração de quadros tem meta de 60 FPS de apresentação. O teste no Windows confirmou a recuperação da janela, a execução dos shaders em WARP e a criação de um quadro intermediário sintético. A aba Treino local tem mapas originais em 4K, teleporte pelo mouse, movimento em 1×, 2× e 3× e nível com campo, botões − / + e Enter, tudo exclusivo do perfil de teste e registrado no log de sessão. O teste do índice conferiu os 57.806 caminhos e seus tamanhos. O jogo ainda requer o cliente oficial, conexão e autenticação. A inspeção local não confirma a conclusão da primeira missão.
+O [Windows Play 0.5.0](../play/windows/) substitui o treino pela campanha offline original **A última lanterna**. O teste completou as 12 missões e o primeiro andar da torre com 101 recargas de estado, uma após cada turno, sem acesso à rede. O modo solo usa banco próprio, três perfis, melhorias, teleporte pelo mouse, movimento em 1×, 2× e 3× e edição de nível. O executável inclui a arte e as regras da campanha. O inventário mobile de 57.806 caminhos contém metadados e continua separado do jogo offline.
+
+O modo online mantém o F11 e os filtros opcionais por F10. Continua dependente do cliente oficial, da conexão e do serviço de autenticação. O teste independente da campanha offline não valida missões em contas oficiais.
 
 No Android 1.3.22, o aparelho confirmou a sessão e recebeu os dois descritores de mapa. Uma exceção do AIR na primeira missão provocou o encerramento da sessão pelo próprio aplicativo. O [Android Play 1.3.23](../play/androidwork/) preserva a sessão nesse caso e registra o aviso, o tipo de exceção e as últimas operações. O teste de regressão reproduziu a sequência dos eventos e simulou a exceção. A reprodução offline passou em 663 transferências individuais, 239 transferências de mapas em lotes e 169 módulos SWF, 80 deles com cabeçalho legado. A validação em jogo no Windows e no Android ainda está pendente. [Instruções de publicação](../release/README.md).
 

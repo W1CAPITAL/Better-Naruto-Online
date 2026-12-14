@@ -4,16 +4,18 @@
 
 | Plataforma | Download | Requisitos |
 |---|---|---|
-| Windows | **[Baixar EXE](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe)** | Windows 10/11 x64 e cliente oficial instalado |
+| Windows | **[Baixar EXE](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe)** | Windows 10/11 x64. Cliente oficial apenas para jogar online |
 | Android | **[Baixar APK](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.apk)** | Android 7 ou superior, ARM64 |
 
 [Versões e notas da última publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest) · [Verificar SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/SHA256SUMS.txt) · [Histórico](https://github.com/W1CAPITAL/Better-Naruto-Online/releases)
 
-No Windows, o [Play 0.4.3](play/windows/) procura o cliente instalado e a pasta `Naruto Online` próxima ao EXE. Marque **Jogar dentro do launcher** e use **Iniciar jogo**. F11 alterna a tela cheia e F10 alterna os filtros depois do login. Teleporte, nível e movimento em 2× ficam no **Treino local** e só valem para o perfil de teste. A aba **Jogo** permite copiar ou salvar logs. **Recursos** pesquisa o índice mobile e compara pastas, ZIPs e relatórios do Android.
+No [Windows Play 0.5.0](play/windows/), clique em **Jogar offline** para abrir **A última lanterna**, a campanha original do BNO. As 12 missões, os três perfis e a torre funcionam sem cliente oficial, internet ou login.
+
+Para abrir o serviço oficial, escolha **Jogar online** e use o cliente instalado. F11 alterna a tela cheia. F10 alterna os filtros do modo online. Em **Jogo**, copie ou salve os logs. Em **Recursos**, compare pastas, ZIPs e relatórios do Android com o índice mobile.
 
 No Android, a **1.3.23** instala ao lado da 1.3.22. Abra o app com o número **1.3.23** e faça login. Depois que o mapa chega, uma exceção do jogo gera um aviso em **Controles** e a sessão permanece aberta. **Copiar logs** e **Scraper** ficam disponíveis no portal e nos controles do jogo. [Mudanças, testes e código do Android](play/androidwork/).
 
-A edição Play é experimental. Login, primeira missão e troca de mapa ainda precisam de validação em dispositivos reais. [Instruções e arquivos](release/) · [Código da primeira edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/tree/45c79642bb14b0c7334fa4596d648400257492a5/play)
+A edição Play é experimental. No modo online, login, primeira missão e troca de mapa ainda precisam de validação em dispositivos reais. [Instruções e arquivos](release/) · [Código da primeira edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/tree/45c79642bb14b0c7334fa4596d648400257492a5/play)
 
 ## Ferramentas de desenvolvimento e versões anteriores
 

@@ -1,6 +1,6 @@
 # BNO — Módulo administrativo local independente
 
-Versão 1.0. Backend de desenvolvimento com banco SQLite próprio, servidor HTTP somente no loopback e cliente separado. Não é patch, mod ou implementação do protocolo do Naruto Online. Não usa contas ou bancos externos. O Play para Windows 0.4.3 usa a classe World em uma base separada na aba Treino local, sem iniciar o servidor HTTP.
+Versão 1.0. Backend de desenvolvimento com banco SQLite próprio, servidor HTTP somente no loopback e cliente separado. Não é patch, mod ou implementação do protocolo do Naruto Online. Não usa contas ou bancos externos. O Play para Windows 0.4.3 usava World na antiga aba Treino local. A nova campanha do Play 0.5.0 tem banco e regras próprios, independentes deste módulo.
 
 ## Executar a partir do código-fonte
 
@@ -16,7 +16,7 @@ Em Linux/macOS, execute `python3 server.py`, `python3 admin.py` e `python3 playe
 ## Operações do mundo independente
 
 - Saldos persistentes de lingotes, cupons, ryos, lua e sol; 0 a 1 bilhão por moeda.
-- Nível de teste de 1 a 999 pelo método `World.set_level` usado no launcher.
+- Nível de teste de 1 a 999 pelo método `World.set_level` usado no treino da versão 0.4.3.
 - Multiplicador de movimento entre 0,5 e 4 aplicado pelo próprio servidor.
 - Teleporte entre três mapas de desenvolvimento com validação de coordenadas.
 - Liberação e bloqueio de loja, eventos, vestes, correio, missões e arena. Só a loja implementa compras; os outros sistemas implementam acesso e registro de visitas.

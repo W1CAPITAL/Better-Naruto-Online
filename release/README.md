@@ -2,14 +2,16 @@
 
 | Plataforma | Download | Requisitos |
 |---|---|---|
-| Windows | **[Baixar EXE](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe)** | Windows 10/11 x64 e cliente oficial instalado |
+| Windows | **[Baixar EXE](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe)** | Windows 10/11 x64. Cliente oficial apenas para jogar online |
 | Android | **[Baixar APK](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.apk)** | Android 7 ou superior, ARM64 |
 
 [Versões e notas da última publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest) · [Verificar SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/SHA256SUMS.txt) · [Histórico](https://github.com/W1CAPITAL/Better-Naruto-Online/releases)
 
 Os links apontam para o último par publicado. Os arquivos desta pasta representam o par preparado nesta revisão. Confira os números no [manifesto](versions.json). Os instaladores com número no nome e o ZIP portátil 0.3.4 são versões antigas.
 
-O [EXE portátil 0.4.3](../play/windows/) abre o cliente original instalado e mostra os registros da sessão em **Jogo**. F11 alterna a tela cheia no modo integrado. F10 ativa os filtros opcionais. O treino tem perfil independente. Se necessário, indique a pasta que contém `Naruto Online.exe`. No Android, a 1.3.23 tem assinatura e pacote próprios e pode ser instalada ao lado da 1.3.22. Faça login novamente. Se a primeira missão parar, abra **Controles → Copiar logs** antes de voltar aos servidores. [Diagnóstico, scraper e código](../play/androidwork/). Abra na horizontal e selecione o servidor habitual no portal brasileiro. A edição é experimental.
+O [EXE portátil 0.5.0](../play/windows/) inclui a campanha original **A última lanterna**. Selecione **Jogar offline** para iniciar ou continuar a aventura neste PC. Para acessar Naruto Online, use **Jogar online** com a sua instalação do cliente oficial.
+
+No Android, a 1.3.23 tem assinatura e pacote próprios e pode ser instalada ao lado da 1.3.22. Faça login novamente. Se a primeira missão parar, abra **Controles → Copiar logs** antes de voltar aos servidores. [Diagnóstico, scraper e código](../play/androidwork/). Abra na horizontal e selecione o servidor habitual no portal brasileiro. A edição é experimental.
 
 ## Publicar uma atualização
 

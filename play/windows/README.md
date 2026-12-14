@@ -1,12 +1,35 @@
-# BNO Play 0.4.3 para Windows
+# BNO Play 0.5.0 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
 
-## Abrir o jogo
+## Jogar offline
 
-Use Windows 10 ou 11 x64 com o cliente oficial. A versão pública contém o launcher da W1. Coloque o EXE ao lado da pasta `Naruto Online` ou indique a pasta que contém `Naruto Online.exe` em **Localizar instalação**. Se houver uma instalação salva disponível, ela terá preferência.
+No Windows 10 ou 11 x64, abra **BetterNarutoOnline.exe → Jogar offline → Iniciar missão 01**. Para ir direto à campanha, execute `BetterNarutoOnline.exe --offline`. Nesse modo a abertura dispensa login, internet, cliente oficial e instalação de Python.
 
-Selecione **Jogar dentro do launcher** e clique em **Iniciar jogo**. Esse modo começa em tela cheia em perfis novos. O launcher conserva a preferência de janela separada de versões anteriores. Faça login e escolha seu servidor pelo cliente. Se o cliente já estiver aberto, use **Jogo → Tela cheia** para pedir a integração da janela da mesma instalação.
+![A última lanterna, tela de início da campanha solo](art/campanha.webp)
+
+**A última lanterna** é uma história original do BNO. Aya, Lio e Taro precisam reacender a chama da vila. Há 12 missões, três regiões e uma torre de dificuldade crescente após o desfecho. A história, as ilustrações e as regras locais são independentes do serviço oficial de Naruto Online. O progresso permanece no computador.
+
+| Ação | Controle |
+|---|---|
+| Viajar | Clique no cenário ou em uma missão liberada. Use as setas ou WASD para andar. |
+| Teleportar | Clique com o botão direito no mapa. Procure nove lanternas que rendem moedas e XP. |
+| Lutar | Clique em Entrar em batalha ou pressione Enter. Clique no inimigo ou use Tab para escolher o alvo. |
+| Usar técnica | Clique na carta ou pressione 1, 2, 3 ou 4. A equipe compartilha vida e energia. |
+| Melhorar a equipe | Abra a loja no mapa ou após a luta. Vitórias repetidas rendem moedas e XP com recompensa reduzida. |
+| Acelerar | O botão 1× alterna para 2× e 3× e altera a duração das animações e dos deslocamentos. |
+| Jogar em tela cheia | Pressione F11. Use Esc para sair da tela cheia. |
+| Mudar de perfil | Abra Opções. Há três perfis independentes. Fora da batalha, clique no nível para personalizá-lo. Use 0 para voltar ao nível por XP. |
+
+**Primeira batalha.** Use Faísca para obter energia. Sol nascente custa quatro pontos e atinge todos os inimigos. Muralha reduz em 75% o dano recebido no turno, com arredondamento. Renovar recupera vida. Confira os movimentos previstos junto às barras dos adversários antes de escolher.
+
+**Como continuar.** O jogo grava cada turno, compra e recompensa em `%APPDATA%\BetterNarutoOnline\lanternas.sqlite3`. Use **Pausar e sair** ou feche a janela. Ao abrir a campanha de novo, a luta continua do último turno salvo. **Recuar ao mapa** encerra a luta atual. O banco do antigo treino permanece intacto. Os dados de teste não são importados para a história.
+
+## Jogar online
+
+Use Windows 10 ou 11 x64 com o cliente oficial. A versão pública contém o launcher da W1. Coloque o EXE ao lado da pasta `Naruto Online` ou indique a pasta que contém `Naruto Online.exe` em **Instalação → Procurar**. Se houver uma instalação salva disponível, ela terá preferência.
+
+Selecione **Jogar dentro do launcher** e clique em **Jogar online**. Esse modo começa em tela cheia em perfis novos. O launcher conserva a preferência de janela separada de versões anteriores. Faça login e escolha seu servidor pelo cliente. Se o cliente já estiver aberto, use **Jogo → Tela cheia** para pedir a integração da janela da mesma instalação.
 
 ## Tela cheia e imagem
 
@@ -31,12 +54,6 @@ O auxiliar requer Windows 10 versão 2004 ou posterior, captura de janela dispon
 - A barra indica apresentações por segundo, amostras capturadas, quadros estimados e resolução interna. Esses números não medem os FPS do motor. A taxa observada depende do hardware e da cena.
 
 Se aparecer uma tela preta, atraso ou um menu desalinhado, use F10 para voltar à imagem original. F11 também encerra o filtro. O assistente usa [Windows Graphics Capture](https://learn.microsoft.com/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow) e os [shaders FP32 da AMD](THIRD_PARTY_NOTICES.md). O processamento visual não muda o relógio da partida, os arquivos do jogo ou as texturas online. Não há integração com DLSS ou Lossless Scaling.
-
-## Treino local
-
-Em **Treino local**, escolha Vila, Floresta ou Campo. Clique com o botão direito para teleportar. As setas ou WASD movem o marcador. Use **1×**, **2×** ou **3×** para mudar a distância por passo. Digite um nível entre 1 e 999 e pressione Enter ou **Aplicar**, ou use **−** e **+** para descer e subir um nível. Cada ação aparece no log de sessão. As três texturas de cenário originais do treino têm resolução de 3840 × 2160.
-
-A aba usa o módulo [World](../../local-admin/world.py) com um perfil separado em `%APPDATA%\BetterNarutoOnline\treino.sqlite3`. Os ajustes são exclusivos desse perfil. Nenhum comando é enviado à conta ou ao servidor do jogo.
 
 ## Diagnóstico
 
@@ -72,4 +89,4 @@ python -m unittest discover -s tests -v
 python tests/smoke.py
 ```
 
-O teste gráfico percorre sete telas, alterna a tela cheia em uma janela Win32 de teste e confere o perfil de treino. O build valida o FSR e a interpolação no Direct3D WARP com imagens sintéticas. Ele não abre o cliente do jogo. A validação em conta real e da primeira missão permanece pendente.
+O teste gráfico percorre sete telas, alterna a tela cheia em uma janela Win32 de teste e confere a abertura offline, uma batalha, a pausa, a loja e a troca de perfis. O build valida o FSR e a interpolação no Direct3D WARP com imagens sintéticas. Ele não abre o cliente do jogo. A validação da primeira missão do modo online em conta real permanece pendente. O teste separado da campanha solo bloqueia a criação de conexões e reabre o banco de dados a cada turno até a primeira vitória na torre.

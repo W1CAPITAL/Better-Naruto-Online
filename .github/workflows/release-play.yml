@@ -48,11 +48,11 @@ jobs:
           title="BNO Play · Windows $win + Android $android"
           notes="$RUNNER_TEMP/notes.md"
           cat > "$notes" <<EOF
-          **Windows $win** · Baixe **BetterNarutoOnline.exe** para Windows 10/11 x64. O launcher portátil exige o cliente oficial instalado. Marque **Jogar dentro do launcher**. **F11** alterna a tela cheia. Após entrar no jogo, **F10** alterna os filtros opcionais. Em **Vídeo** há FSR 1, cor e interpolação com meta de 60 FPS de apresentação. Teleporte, movimento em 2× e edição de nível são exclusivos do **Treino local**. Use **Jogo → Copiar logs** para o diagnóstico ou **Recursos** para comparar pastas, ZIPs e JSONs com o catálogo mobile. [Instruções para PC](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/play/windows).
+          **Windows $win** · Baixe **BetterNarutoOnline.exe** para Windows 10/11 x64 e escolha **Jogar offline**. A campanha original **A última lanterna** tem 12 missões, três perfis, salvamento por turno e uma torre após o final. A campanha dispensa login, internet e instalação do cliente. **Jogar online** continua exigindo o cliente oficial. Os perfis ficam separados. [Controles e instruções](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/play/windows).
 
           **Android $android** · Baixe **BetterNarutoOnline.apk** para Android 7 ou superior, ARM64. Abra o aplicativo na horizontal e escolha o servidor brasileiro habitual. A versão 1.3.23 instala ao lado da 1.3.22 e pede novo login. Se o jogo emitir uma exceção depois de receber o mapa, o BNO mantém a sessão e mostra um aviso em **Controles**. Se a missão parar, use **Copiar logs** e **Scraper → Salvar** antes de voltar aos servidores. [Diagnóstico e testes](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/play/androidwork).
 
-          Edição experimental. O EXE não tem assinatura Authenticode e o APK usa uma assinatura própria. A verificação dos downloads cobre a integridade dos arquivos. Login, primeira missão e troca de mapa ainda precisam de validação em dispositivos reais.
+          Edição experimental. O EXE não tem assinatura Authenticode e o APK usa uma assinatura própria. A verificação dos downloads cobre a integridade dos arquivos. No modo online, login, primeira missão e troca de mapa ainda precisam de validação em dispositivos reais.
 
           [Downloads e instruções](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/release) · [SHA-256](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/SHA256SUMS.txt)
           EOF
