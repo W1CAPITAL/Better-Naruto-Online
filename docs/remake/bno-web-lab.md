@@ -38,7 +38,7 @@ A base pública W2 consultada está em 1.3.18. O relatório Play anterior docume
 - Teste RED: workflow `49552534510` falhou como esperado antes de implementar as funções APK.
 - Testes após a implementação: workflow `49552801498` passou.
 - Testes do Worker e importação local: workflow `49553169466` passou.
-- Syntax checks de `app.js`, `security.js` e `worker.js`, além da suíte Node: workflow `49553192423` executado com sucesso (verificar conclusão final antes de release).
+- Syntax checks de `app.js`, `security.js` e `worker.js`, além da suíte Node: workflow `49553192423` concluído com sucesso.
 - Os testes não substituem a inspeção de um APK real nem a reprodução de um SWF do jogo.
 
 ## Limitações de compatibilidade
@@ -56,7 +56,7 @@ Subdomínio: `corporacaow1capital`
 Worker pretendido: `bno-web-lab`  
 URL esperada após implantação e ativação do workers.dev: `https://bno-web-lab.corporacaow1capital.workers.dev/`
 
-**Estado de publicação:** código pronto para implantação; não afirmar que está online até o upload do Worker e a ativação do subdomínio por script serem confirmados pela API. O R2 não é necessário.
+**Estado de publicação:** Worker `bno-web-lab` implantado com sucesso e subdomínio `workers.dev` habilitado/relido pela API em 15/12/2026. Deployment ID `1fcc434d239345268c868393204279b3`; tag `fa02a327817b4d9cbbc649cc67123cea`; Worker ETag `80c4cb4d463477a8b2dfa7bab095e60c21efc0cbd4d0d78f3eade3393866fe41`. URL pública: [https://bno-web-lab.corporacaow1capital.workers.dev/](https://bno-web-lab.corporacaow1capital.workers.dev/). O deploy e a ativação do subdomínio foram confirmados pela API Cloudflare; a leitura externa da página pelo navegador de teste não ficou disponível nesta sessão, então ainda falta smoke test visual real. R2 e Access não foram habilitados.
 
 ## Commits desta etapa
 
