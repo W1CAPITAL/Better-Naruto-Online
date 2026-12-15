@@ -1,0 +1,39 @@
+name: Build BR Mission Rewards Adapter
+on:
+  push:
+    branches: [feature/br-mission-rewards-module]
+    paths:
+      - "server-modules/official-br-mission-rewards/**"
+      - ".github/workflows/official-br-mission-rewards.yml"
+  pull_request:
+    paths:
+      - "server-modules/official-br-mission-rewards/**"
+      - ".github/workflows/official-br-mission-rewards.yml"
+jobs:
+  build-test-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Compile and run tests
+        run: bash server-modules/official-br-mission-rewards/scripts/test.sh
+      - name: Package adapter kit
+        run: |
+          set -euo pipefail
+          ROOT=server-modules/official-br-mission-rewards
+          mkdir -p dist/BNO-Official-BR-Mission-Rewards-Adapter-1.0.0/lib
+          cp "$ROOT/README.md" dist/BNO-Official-BR-Mission-Rewards-Adapter-1.0.0/
+          cp -R "$ROOT/config" "$ROOT/scripts" "$ROOT/src" dist/BNO-Official-BR-Mission-Rewards-Adapter-1.0.0/
+          jar --create --file dist/BNO-Official-BR-Mission-Rewards-Adapter-1.0.0/lib/bno-mission-rewards-core-1.0.0.jar -C "$ROOT/build/classes" br/w1/bno/rewards
+          cd dist
+          zip -qr BNO-Official-BR-Mission-Rewards-Adapter-1.0.0.zip BNO-Official-BR-Mission-Rewards-Adapter-1.0.0
+          sha256sum BNO-Official-BR-Mission-Rewards-Adapter-1.0.0.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BNO-Official-BR-Mission-Rewards-Adapter-1.0.0
+          path: dist/BNO-Official-BR-Mission-Rewards-Adapter-1.0.0.zip
+          if-no-files-found: error
+          retention-days: 30
