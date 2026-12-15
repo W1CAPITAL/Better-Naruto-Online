@@ -643,9 +643,18 @@ def revision(stamp,slot,pack):
                 digest.update(sha256(limited(path)).digest())
         return stamp+'-retratos7-'+digest.hexdigest()
     if slot.kind=='Veste':
-        return stamp+'-roupa8-no-outline'
+        art = pack.winter/'Veste'/f'{slot.key}.png'
+        digest = sha256(limited(art)).hexdigest() if art.is_file() else 'sem-fonte'
+        return stamp+'-roupa9-'+digest
     if slot.kind=='Música':
         return stamp+'-musica-'+pack.track_revision()
+    if slot.kind=='Mapa':
+        art = pack.winter/'Mapas'/slot.key/Path(slot.name).name
+        if art.is_file():
+            return stamp+'-mapa-'+sha256(limited(art)).hexdigest()
+        panorama = pack.panoramas.get(slot.key)
+        digest = sha256(limited(panorama)).hexdigest() if panorama else 'sem-fonte'
+        return stamp+'-mapa-'+digest
     if slot.kind=='Ícone':
         return stamp+'-'+interface_icons.REVISION
     if slot.kind=='Arena':
