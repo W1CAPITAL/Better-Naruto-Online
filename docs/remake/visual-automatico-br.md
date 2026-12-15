@@ -15,3 +15,13 @@ Os testes cobrem a fila de abertura, progressão do trabalho, aplicação repeti
 A leitura de `MapInfo.map` e `_scene_bg.cfg` reaproveita o índice já aberto pelo gravador. O Windows rejeitava uma segunda abertura do mesmo índice durante a preparação dos mapas. O perfil inteiro era descartado, incluindo personagens, ícones e fundos de batalha. O painel agora mostra o motivo de uma falha de cache sem expor o caminho do perfil.
 
 Em **Visual e música → Limpar cache**, o BNO remove os arquivos de blocos CEF dos perfis do Naruto Online que forem descobertos automaticamente. A opção pede confirmação e exige que o cliente esteja fechado. Cookies, preferências, a pasta `App` e a pasta `Arte` permanecem intactos. O jogo baixa os recursos novamente, que entram no tema na preparação seguinte. A limpeza é opcional.
+
+## Revisão R3
+
+**Jogar online** aguarda a conclusão do preparo e interrompe a abertura se algum perfil falhar. O launcher reaproveita o preparo feito ao abrir, desde que os arquivos do cache e o banco de restauração continuem iguais. O primeiro preparo com uma receita nova ainda precisa processar as imagens locais. A barra já não exibe o resultado anterior durante o trabalho.
+
+**Jogar sem mods** restaura as cópias do cache antes de abrir. A opção vale para aquela sessão e preserva os downloads, a pasta de artes e os dados de login. Cada restauração é conferida. Se o cache não puder ser verificado ou restaurado, o launcher informa o problema antes de abrir.
+
+O automático deixa efeitos de batalha e miniaturas de vestes no original. A troca de modelo precisa corresponder às poses e manter as proporções e a posição dos quadros. Uma troca automática anterior que falhar nessas verificações é retirada a partir da cópia original. Escolhas manuais continuam separadas. Mapas ainda exigem os arquivos de coordenadas e um jogo completo de blocos da mesma versão. Os ícones PNG que o cliente carrega isoladamente e os controles próprios dos módulos SWF têm coberturas distintas.
+
+O painel de mídia identifica a arte mostrada como prévia. A confirmação de gravação vem do cache. A aparência, os marcadores e a escala dos personagens ainda precisam ser conferidos em jogo.

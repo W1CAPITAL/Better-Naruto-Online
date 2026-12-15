@@ -21,7 +21,8 @@ class AutomaticVisualLaunchTests(unittest.TestCase):
         app.auto_festival=Mock()
         app.auto_festival.get.return_value=True
         app.game_process_id=None
-        app.launching=app.visual_busy=app.editing_media=app.play_after_visual=False
+        app.launching=app.visual_busy=app.editing_media=False
+        app.play_after_visual=None
         app.settings={}
         app.status_text=Mock()
         app._background=Mock()
@@ -34,12 +35,51 @@ class AutomaticVisualLaunchTests(unittest.TestCase):
         app._visual_start=start
         app._prepare_closed_cache()
         app.on_play()
-        self.assertTrue(app.play_after_visual)
+        self.assertIs(app.play_after_visual,False)
         app.on_play=Mock()
-        app._background.call_args.args[1]('2 aplicados',None)
+        app._background.call_args.args[1](('2 aplicados',('cliente',None,('stamp',))),None)
         app._visual_finish.assert_called_once_with('2 aplicados')
-        app.on_play.assert_called_once_with(visual_prepared=True)
-        self.assertFalse(app.play_after_visual)
+        app.on_play.assert_called_once_with(without_mods=False)
+        self.assertIsNone(app.play_after_visual)
+
+    def test_launch_waits_and_does_not_open_after_a_preparation_error(self):
+        from unittest.mock import patch
+        from launcher import BetterNarutoLauncher, automatic
+
+        app=BetterNarutoLauncher.__new__(BetterNarutoLauncher)
+        app.install_path=Mock()
+        app.install_path.get.return_value='cliente'
+        app.settings={'visual_last_result':''}
+        app.current_report=app.game_close_deadline=app.game_process_id=app.prepared_visual=None
+        app.launching=app.visual_busy=app.editing_media=False
+        app.auto_festival=Mock()
+        app.auto_festival.get.return_value=True
+        app.game_launcher=Mock()
+        app._log,app._save_settings,app._visual_finish,app.status_text=(Mock() for _ in range(4))
+        app._visual_start=Mock(return_value=Mock())
+        app.embed_game=Mock()
+        app._background=Mock()
+
+        app.on_play()
+        action,finished=app._background.call_args.args
+        app.game_launcher.launch.assert_not_called()
+        with patch('launcher.find_running_game_process',return_value=None), patch.object(
+                automatic,'prepare',side_effect=automatic.PreparationBlocked('cache bloqueado')):
+            try:
+                action()
+            except automatic.PreparationBlocked as error:
+                finished(None,error)
+        app.game_launcher.launch.assert_not_called()
+        app._visual_finish.assert_called_once_with('cache bloqueado')
+
+        calls=[]
+        app.on_play_original()
+        action,_=app._background.call_args.args
+        with patch('launcher.find_running_game_process',return_value=None), patch.object(
+                automatic,'restore_for_play',side_effect=lambda *_:calls.append('restore') or 'original'):
+            app.game_launcher.launch.side_effect=lambda *a,**k:calls.append('launch')
+            action()
+        self.assertEqual(calls,['restore','launch'])
 
 
 class OnlineVideoTests(unittest.TestCase):

@@ -144,3 +144,20 @@ class FestivalTests(TestCase):
                 result=automatic.prepare(root,root/'Arte')
             self.assertIn('Windows 32',result)
             self.assertNotIn('example.invalid',result)
+
+    @mock.patch('bno.cosmetics.ensure_idle')
+    def test_open_original_restores_themes_without_clear(self,idle):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'Arte/Natal').mkdir(parents=True)
+            (root/'Arte/Arenas').mkdir()
+            (root/'Arte/Arenas/Natal 30013 Sala.jpg').write_bytes(jpg('blue',80))
+            raw=jpg('red',90)
+            example(root,body=raw,url=HOST+'PT_NarutoAlpha6.00Build300/assets/battle/scene/30013.jpg')
+            folder=cosmetics.scan(root)[0][0]
+            with mock.patch.object(automatic,'user_data_dir',return_value=root),mock.patch.object(
+                    automatic,'cache_locations',return_value=(folder,)):
+                self.assertIn('1 aplicados',automatic.prepare(root,root/'Arte',strict=True))
+                self.assertIn('1 recursos restaurados',automatic.restore_for_play(root,root/'Arte'))
+            self.assertEqual((folder/'f_000007').read_bytes(),raw)
+            self.assertEqual((folder.parent/'Cookies').read_bytes(),b'private content')

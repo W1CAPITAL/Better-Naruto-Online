@@ -40,6 +40,25 @@ def full_swap(raw, source, tone=0):
     return rendered, count, swapped
 
 
+def check_body_bounds(before,after):
+    """Reject body replacements that noticeably shrink or lower the actor."""
+    original,_ = sprites(before)
+    edited,_ = sprites(after)
+    for key,old in original.items():
+        new = edited[key]
+        if old==new:
+            continue
+        a = picture(old).convert('RGBA').getbbox()
+        b = picture(new).convert('RGBA').getbbox()
+        if not a or not b:
+            if a!=b:
+                raise ValueError('Transparência incompatível no modelo')
+            continue
+        height = a[3]-a[1]
+        if height>=24 and ((b[3]-b[1])*5<height*4 or abs(a[3]-b[3])*5>height):
+            raise ValueError('A veste alteraria a escala ou a altura do personagem')
+
+
 def matching_poses(target, donor, reviewed=None):
     """Map numeric MME assets by layer and time. A backup clip may reuse known poses."""
     fps, ids, clips = motion.timeline(target)

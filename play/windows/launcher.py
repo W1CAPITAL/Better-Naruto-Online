@@ -74,7 +74,7 @@ def resource_path(relative: str) -> Path:
 class BetterNarutoLauncher:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R2")
+        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R3")
         width = min(1260, max(900, self.root.winfo_screenwidth() - 40))
         height = min(820, max(600, self.root.winfo_screenheight() - 96))
         self.root.geometry(f"{width}x{height}")
@@ -116,7 +116,9 @@ class BetterNarutoLauncher:
             self.settings["visual_auto_v1"] = True
         self.auto_festival = tk.BooleanVar(value=self.settings["auto_festival"])
         self.visual_busy = False
-        self.play_after_visual = False
+        self.play_after_visual = None
+        self.prepared_visual = None
+        self.playing_original = False
         self.visual_status = tk.StringVar()
         self.visual_result = tk.StringVar(value=self.settings["visual_last_result"])
         self.visual_updates = deque(maxlen=1)
@@ -408,6 +410,7 @@ class BetterNarutoLauncher:
         actions = tk.Frame(self.content, bg=COLORS["background"])
         actions.pack(side="bottom", fill="x", pady=(16,4))
         self._button(actions, "JOGAR ONLINE   ›", self.on_play, "primary", 18).pack(side="left")
+        self._button(actions, "JOGAR SEM MODS", self.on_play_original, "quiet").pack(side="left", padx=(8,0))
         self._button(actions, "FPS E VÍDEO", self.view.settings, "quiet").pack(side="left", padx=9)
         tk.Checkbutton(actions, text="Jogar no launcher", variable=self.embed_game,
             command=self._save_settings, bg=COLORS["background"], fg=COLORS["text"],
@@ -470,6 +473,7 @@ class BetterNarutoLauncher:
         header.pack(fill="x", pady=(0, 10))
         self.game_button = self._button(header, "INICIAR JOGO", self.on_play, "primary")
         self.game_button.pack(side="left")
+        self._button(header, "SEM MODS", self.on_play_original, "quiet").pack(side="left",padx=(7,0))
         self._button(header, "TELA CHEIA  F11", self.view.toggle, "quiet").pack(side="left", padx=7)
         self._button(header, "FPS E VÍDEO", self.view.settings, "quiet").pack(side="left")
         self.close_game_button = self._button(header, "FECHAR JOGO", self.on_close_game, "quiet")
@@ -649,8 +653,10 @@ class BetterNarutoLauncher:
             self.game_button.configure(text="INICIAR JOGO")
             self.game_status.set("Cliente encerrado. Os logs estão disponíveis.")
             self.status_text.set("Pronto para iniciar")
+            self.prepared_visual = None
             self._visual_idle_text()
-            self._prepare_closed_cache(self.game_path)
+            if not self.playing_original:
+                self._prepare_closed_cache(self.game_path)
         self.poll_job = self.root.after(1500, check)
 
     def _visual_idle_text(self):
@@ -659,7 +665,8 @@ class BetterNarutoLauncher:
         if not self.auto_festival.get():
             state = "Tema visual automático desligado"
         elif self.game_process_id:
-            state = "Jogo aberto · novos recursos serão preparados ao fechar"
+            state = ("Jogo aberto sem mods" if self.playing_original else
+                     "Jogo aberto · novos recursos serão preparados ao fechar")
         else:
             state = "Tema visual automático ativo"
         self.visual_status.set(state)
@@ -674,6 +681,7 @@ class BetterNarutoLauncher:
         self.visual_busy = True
         self.visual_updates.clear()
         self.visual_status.set("Buscando o cache do jogo…")
+        self.visual_result.set("O resultado aparece quando esta operação terminar.")
         self.visual_progress.configure(mode="indeterminate")
         self.visual_progress.pack(side="right",padx=(9,0))
         self.visual_progress.start(25)
@@ -729,6 +737,7 @@ class BetterNarutoLauncher:
             return
         path = self.install_path.get().strip()
         self.editing_media = True
+        self.prepared_visual = None
         self._visual_start()(0,0,"Limpando o cache do jogo")
 
         def finished(message,error):
@@ -747,15 +756,30 @@ class BetterNarutoLauncher:
         preferred = self.settings.get("cache_path")
         progress = self._visual_start()
 
-        def prepared(message,error):
-            self._visual_finish(message if not error else "A preparação falhou · o próximo início tentará novamente")
-            if self.play_after_visual:
-                self.play_after_visual = False
-                self.on_play(visual_prepared=not error and path==self.install_path.get().strip())
+        def prepare():
+            result = automatic.prepare(path,studio.asset_root(),preferred,progress,strict=True)
+            stamp = automatic.cache_stamp(path,preferred)
+            return result, (path,preferred,stamp) if stamp else None
+
+        def prepared(value,error):
+            self.prepared_visual = value[1] if not error else None
+            self._visual_finish(value[0] if not error else self._preparation_error(error))
+            queued = self.play_after_visual
+            self.play_after_visual = None
+            if queued is not None:
+                if queued or not error:
+                    self.on_play(without_mods=queued)
+                else:
+                    self.status_text.set("Preparo incompleto · tente novamente ou jogue sem mods")
             elif self.current_page=="studio" and self.visual_studio:
                 self.visual_studio.refresh()
 
-        self._background(lambda:automatic.before_play(path,studio.asset_root(),preferred,progress),prepared)
+        self._background(prepare,prepared)
+
+    def _preparation_error(self,error):
+        if isinstance(error,automatic.PreparationBlocked):
+            return str(error)
+        return "Preparo interrompido · "+automatic.cache_error(error)
 
     def _try_embed_game_window(self):
         self.embed_job = None
@@ -1021,17 +1045,27 @@ class BetterNarutoLauncher:
                     self._refresh_install_status()
         self._background(lambda:client_file_version(Path(path)/GAME_EXE),finish)
 
-    def on_play(self, *, reopen=False, visual_prepared=False):
+    def on_play_original(self):
+        self.on_play(without_mods=True)
+
+    def on_play(self, *, reopen=False, without_mods=False):
         if self.editing_media:
             self.status_text.set("Aguarde a operação do cache terminar…")
             return
+        original = without_mods or not self.auto_festival.get() or (reopen and self.playing_original)
         if self.visual_busy:
-            self.play_after_visual = True
-            self.status_text.set("O jogo abre após preparar o visual…")
+            if not self.launching:
+                self.play_after_visual = original
+                self.status_text.set("A abertura aguarda o fim da operação do cache…")
             return
         if self.launching or self.game_close_deadline is not None:
             return
         if self.game_process_id:
+            if without_mods and not self.playing_original:
+                self.status_text.set("Feche o jogo antes de abrir sem mods")
+                self.game_status.set("Use Fechar jogo antes de mudar o modo.")
+                self.show_page("game")
+                return
             self.show_page("game")
             if not self.game_window_hwnd and self.embedder and self.game_launcher.running():
                 if self.embed_game.get() or self.full_requested:
@@ -1067,31 +1101,45 @@ class BetterNarutoLauncher:
             self._log(f"Antes da abertura • BNO {__version__} • Cliente {self.client_version}")
         self._log("Início solicitado")
         self.embedding = bool(self.embed_game.get()) and os.name == "nt"
-        auto = self.auto_festival.get() and not reopen and not visual_prepared
-        progress = self._visual_start() if auto else None
-        self.status_text.set("Preparando o cache de Natal…" if auto else "Iniciando o cliente…")
+        progress = self._visual_start() if not reopen else None
+        self.status_text.set("Preparando a abertura sem mods…" if original else "Conferindo o preparo do visual…")
         self._save_settings()
         report = []
+        prepared_visual = self.prepared_visual
+        last_result = self.settings["visual_last_result"].removeprefix("Último preparo · ")
+        self.prepared_visual = None
         preferred = self.settings.get("cache_path")
 
         def start():
-            if auto:
-                report.append(automatic.before_play(path,studio.asset_root(),preferred,progress))
+            if not reopen:
+                if find_running_game_process(path):
+                    raise automatic.PreparationBlocked("Feche o cliente aberto antes de mudar o modo visual")
+                if original:
+                    report.append(automatic.restore_for_play(path,studio.asset_root(),preferred,progress))
+                else:
+                    stamp = automatic.cache_stamp(path,preferred) if prepared_visual else None
+                    if stamp and prepared_visual==(path,preferred,stamp):
+                        report.append(last_result)
+                    else:
+                        report.append(automatic.prepare(path,studio.asset_root(),preferred,progress,strict=True))
                 progress(0,0,"Abrindo o cliente")
-            if reopen:
-                return self.game_launcher.launch(path,reopen=True)
-            return self.game_launcher.launch(path)
+            return self.game_launcher.launch(path,reopen=reopen)
 
         def launched(result, error):
             self.launching = False
-            if auto:
-                self._visual_finish(report[0] if report else "A preparação falhou")
+            if progress:
+                self._visual_finish(report[0] if report else self._preparation_error(error))
+            if error and not report and not reopen:
+                self.status_text.set("Preparo incompleto · tente novamente ou jogue sem mods" if not original else
+                                     "A abertura sem mods foi interrompida")
+                return
             if error or not result.process_id:
                 self.status_text.set("Confira o cliente")
                 self._log("Falha ao iniciar o cliente")
                 self.show_page("installation")
                 messagebox.showinfo("Cliente oficial", "Confira a pasta do jogo." if error else result.message, parent=self.root)
                 return
+            self.playing_original = original
             self.game_process_id = result.process_id
             self._visual_idle_text()
             self._check_client_version()

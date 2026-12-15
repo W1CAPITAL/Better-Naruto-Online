@@ -330,6 +330,8 @@ def hero_art(raw,kind,key,pack):
 
 def change(slot,raw,pack,settings,donor):
     kind,key = slot.kind,slot.key
+    if settings.get('safe_visuals') and kind in ('Efeito','Veste'):
+        return None
     if kind=='Ícone':
         if settings.get('theme') in (WINTER,EXTENDED):
             return interface_icons.makeover(raw),0,0
@@ -424,7 +426,7 @@ def change(slot,raw,pack,settings,donor):
     elif theme in (WINTER,EXTENDED) and kind in ACTORS:
         if not swap and key in protagonists.ACTORS:
             return outfit.full_swap(raw,hero_art(raw,kind,key,pack))
-        if not swap and kind!='Luta' and key in pack.cast:
+        if not settings.get('safe_visuals') and not swap and kind!='Luta' and key in pack.cast:
             try:
                 return festival.adapt(raw,slot,model(pack.cast[key]))
             except ValueError:
@@ -437,10 +439,10 @@ def change(slot,raw,pack,settings,donor):
                 frames,actions = sprites(raw)
                 if source[1]!=actions or frames.keys()!=source[0].keys():
                     raise ValueError('Traje de outra versão do modelo')
-            if kind=='Luta':
+            if kind=='Luta' or settings.get('safe_visuals'):
                 return outfit.full_swap(raw,source)
             return paint(raw,0,source)
-        if not swap and theme==EXTENDED and kind in ('Vila','Luta') and key.startswith(('10','11','13','19')):
+        if (not settings.get('safe_visuals') or kind=='Luta') and not swap and theme==EXTENDED and kind in ('Vila','Luta') and key.startswith(('10','11','13','19')):
             swatch = pack.fabrics.get(str(int(key)%6))
             if swatch:
                 src = motion.embroidery(raw,limited(swatch))
@@ -637,7 +639,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                     continue
                 # Only retire a previous automatic edit of this exact cache entry.
                 # An independent manual edit or a fresh download has no such receipt.
-                retire = stamp and s.kind in ('Luta','Efeito') and current!=base and db.execute(
+                retire = stamp and s.kind in (*ANIMATED,'Veste','Cena') and current!=base and db.execute(
                     'select 1 from prepared where k=? and digest=?',
                     (backup_id(folder,s),s.digest)).fetchone()
                 try:
@@ -647,6 +649,9 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         result = change(s,base,pack,settings,donor)
                     if not result and retire:
                         result = (base,0,0)
+                    if (settings.get('safe_visuals') and not restore and result and result[0]!=base
+                            and s.kind in ACTORS):
+                        outfit.check_body_bounds(base,result[0])
                     if stamp and result and current==result[0] and base!=current:
                         checked.append((backup_id(folder,s),s.digest,version))
                         stats['Em dia'] += 1

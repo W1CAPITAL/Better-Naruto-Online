@@ -73,7 +73,7 @@ class Studio:
         self.song_from,self.song = self.pair(left,'Música do jogo',self.song_change)
         self.song.configure(values=[fx.SAME,*self.pack.tracks])
         self.song.set(fx.SAME)
-        self.effects = tk.BooleanVar(value=bool(self.pack.effects))
+        self.effects = tk.BooleanVar(value=False)
         self.effects_button = tk.Checkbutton(left,text='Efeitos e cenas • Natal',variable=self.effects,
             bg=left['bg'],fg=self.c['cyan'],selectcolor=self.c['background'],activebackground=left['bg'],
             activeforeground=self.c['text'],font=('Segoe UI',10),anchor='w',highlightthickness=0)
@@ -373,7 +373,7 @@ class Studio:
                 self.photos.append(photo)
                 a.create_image(w//2,56,image=photo)
             a.create_rectangle(0,88,w,114,fill='#091321',outline='')
-            a.create_text(10,101,anchor='w',text=f'{code}   /   {name}',fill=self.c['cyan'],font=('Segoe UI',9,'bold'))
+            a.create_text(10,101,anchor='w',text=f'Prévia · {code} / {name}',fill=self.c['cyan'],font=('Segoe UI',9,'bold'))
             w = max(50,b.winfo_width())
             key = self.src.get()
             if not key:
@@ -387,7 +387,7 @@ class Studio:
             dst = self.dest.get() if self.dest.get()!=fx.SAME else key
             put(b,w//4,46,self.actor(key,kind,0),(max(1,w//2-22),86))
             put(b,w*3//4,46,self.actor(dst,kind,self.pending['tones'].get(key,self.theme.current())),(max(1,w//2-22),86))
-            for x,t in ((w//4,key),(w*3//4,dst)):
+            for x,t in ((w//4,f'Cache · {key}'),(w*3//4,f'Prévia da arte · {dst}')):
                 b.create_text(x,102,text=t,fill=self.c['muted'],font=('Segoe UI',9))
             b.create_text(w//2,52,text='→',font=('Segoe UI',17),fill=self.c['gold'])
         except Exception:
@@ -400,7 +400,7 @@ class Studio:
         self.pending['arenas'] = {ALL:fx.NATAL}
         self.scene_to.set(fx.NATAL)
         self.maps.current(WINTER)
-        self.effects.set(bool(self.pack.effects))
+        self.effects.set(False)
         self.theme.current(WINTER)
         self.preview()
         self.message.set('Natal selecionado. As trocas por ID têm prioridade. Clique em Aplicar ao cache.')

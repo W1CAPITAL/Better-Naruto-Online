@@ -2,9 +2,50 @@
 from collections import Counter
 import sqlite3
 from . import __version__, cosmetics as fx
-from .cache_export import cache_locations
+from .cache_export import CACHE_FILES, cache_locations
 from .core import user_data_dir
 from .wardrobe import WINTER, EXTENDED
+
+
+class PreparationBlocked(RuntimeError):
+    """An unfinished or failed preparation must stop the selected launch."""
+
+
+def cache_stamp(installation,preferred=None):
+    """Check cheaply whether a successfully prepared local cache is unchanged."""
+    entries = []
+    try:
+        for root in cache_locations(installation,preferred):
+            for item in root.iterdir():
+                if CACHE_FILES.fullmatch(item.name):
+                    info = item.lstat()
+                    entries.append((str(item),info.st_size,info.st_mtime_ns))
+        backup = user_data_dir()/'arte.sqlite3'
+        if backup.exists():
+            info = backup.stat()
+            entries.append((str(backup),info.st_size,info.st_mtime_ns))
+    except OSError:
+        return None
+    return tuple(sorted(entries))
+
+
+def restore_for_play(installation,art_root,preferred=None,progress=lambda *_:None):
+    fx.ensure_idle()
+    backup = user_data_dir()/'arte.sqlite3'
+    if not backup.exists():
+        return 'Jogo sem mods · cache original'
+    progress(0,0,'Procurando alterações para restaurar')
+    profiles, failures = fx.scan_locations(cache_locations(installation,preferred))
+    if failures:
+        raise PreparationBlocked('Não foi possível conferir todos os perfis para abrir sem mods')
+    restored = 0
+    for folder,rows in profiles:
+        stats,_ = fx.apply(folder,rows,backup,fx.Pack(art_root),{},restore=True,
+                           progress=lambda done,total,stage:progress(done,total,'Restaurando o cache original'))
+        if stats['Ignorados']:
+            raise PreparationBlocked('A restauração deixou recursos pendentes no cache')
+        restored += stats['Total']
+    return f'Jogo sem mods · {restored} recursos restaurados'
 
 
 def cache_error(error):
@@ -39,13 +80,16 @@ def failure_summary(failures):
     return ' · '.join(f'{count}× {label}' for label,count in failures.items())
 
 
-def prepare(installation,art_root,preferred=None,progress=lambda *_:None):
+def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,strict=False):
     progress(0,0,'Buscando o cache do jogo')
     mains_only = not (art_root/'Natal').is_dir()
     fx.ensure_idle()
     roots = cache_locations(installation,preferred)
     if not roots:
-        return 'Cache ainda não encontrado • o BNO tenta novamente ao fechar o cliente'
+        message = 'Cache ainda não encontrado'
+        if strict:
+            raise PreparationBlocked(message)
+        return message+' • o BNO tenta novamente ao fechar o cliente'
     progress(0,0,'Lendo o inventário dos perfis')
     failures = Counter()
     def failed(error):
@@ -53,13 +97,16 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None):
 
     profiles,_ = fx.scan_locations(roots,failed)
     if not profiles:
-        return ('Falha na leitura · '+failure_summary(failures) if failures else
-                'Sem recursos compatíveis no cache • aguardando modelos e mídias')
+        message = ('Falha na leitura · '+failure_summary(failures) if failures else
+                   'Sem recursos compatíveis no cache • aguardando modelos e mídias')
+        if strict:
+            raise PreparationBlocked(message)
+        return message
     pack = fx.Pack(art_root)
     stats = Counter()
-    options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER,
+    options = dict(theme=EXTENDED, effects=False, arena=fx.NATAL, map=WINTER, safe_visuals=True,
                    tracks={'stage01':'Combate 07'} if 'Combate 07' in pack.tracks else {},
-                   automatic=__version__,mains_only=mains_only)
+                   automatic=__version__+'-compat3',mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
     for i,(folder,rows) in enumerate(profiles,1):
         def update(done,total,stage):
@@ -76,6 +123,8 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None):
             failed(error)
             continue
         stats.update(current)
+    if failures and strict:
+        raise PreparationBlocked('Preparo incompleto · '+failure_summary(failures))
     confirmed = stats['Em dia']+stats['Gravações do tema']
     if not confirmed and not stats['Restaurados pela preparação']:
         if failures:
@@ -84,10 +133,9 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None):
             return f"0 aplicados · {stats['Manuais']} edições manuais preservadas"
         return ('0 aplicados · '
                 f"{stats['Ignorados']} incompatíveis · {stats['Mapas sem conjunto completo']} mapas em original")
-    models = sum(stats['Verificado · '+kind] for kind in fx.ACTORS)
-    icons = stats['Verificado · Ícone']
     summary = (f"{stats['Gravações do tema']} aplicados · {stats['Em dia']} já ativos · "
-               f"{models} modelos · {icons} ícones")
+               f"{stats['Verificado · Luta']} modelos de luta · {stats['Verificado · Vila']} de vila · "
+               f"{stats['Verificado · Ícone']} ícones PNG")
     incomplete = stats['Mapas sem conjunto completo']
     if incomplete:
         summary += f' · {incomplete} mapas em original'
