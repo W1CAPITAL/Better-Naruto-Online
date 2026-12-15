@@ -3,7 +3,8 @@ from collections import Counter
 import json
 from pathlib import Path
 import queue
-from . import action_editor
+from . import action_editor, source_import
+from central_br import recover_maps
 import sys
 import tkinter as tk
 from tkinter import filedialog,messagebox,ttk
@@ -52,6 +53,8 @@ class Studio:
         self.button(foot,'Aplicar escolhas',self.commit).pack(side='left')
         self.button(foot,'Restaurar tudo',lambda:self.commit(True)).pack(side='left',padx=7)
         self.button(foot,'Relatório',self.report).pack(side='left')
+        self.button(foot,'Importar fontes ZIP',self.import_sources).pack(side='left',padx=7)
+        self.button(foot,'Instalar mapas ZIP',self.install_map_review).pack(side='left')
         self.button(foot,'Limpar cache',app.on_clear_cache).pack(side='left',padx=7)
         if self.pack.winter.is_dir():
             self.button(foot,'Natal',self.christmas).pack(side='left',padx=7)
@@ -92,6 +95,71 @@ class Studio:
         self.queue_text = tk.StringVar(value='Sem troca de modelo')
         self.label(right,var=self.queue_text,color='cyan',wrap=340).pack(anchor='w',pady=(3,0))
         self.refresh()
+
+    def _run_asset_import(self, title, worker, success):
+        if self.busy or self.app.launching or self.app.editing_media or self.app.visual_busy:
+            self.message.set('Aguarde a operação atual terminar.')
+            return
+        try:
+            fx.ensure_idle()
+        except ValueError as err:
+            self.message.set(str(err))
+            return
+        self.busy = self.app.editing_media = True
+        self.profile.configure(state='disabled')
+        self.set_controls('disabled')
+        self.message.set(title + ' • não feche o launcher até terminar.')
+
+        def done(value,err):
+            self.busy = self.app.editing_media = False
+            self.profile.configure(state='readonly')
+            self.set_controls('readonly')
+            if err:
+                self.message.set(str(err) if isinstance(err,(ValueError,OSError)) else
+                                 'Falha ao importar os arquivos selecionados.')
+            else:
+                self.message.set(success(value))
+                self.refresh(keep=True)
+
+        self.app._background(worker,done)
+
+    def import_sources(self):
+        if self.busy:
+            return
+        paths = filedialog.askopenfilenames(
+            title='Selecione os ZIPs OSSIA, Kaguya e/ou Scraper do Naruto Online',
+            filetypes=[('Arquivos ZIP','*.zip'),('Todos os arquivos','*.*')])
+        if not paths:
+            return
+        self._run_asset_import(
+            'Importando modelos, retratos, efeitos e músicas',
+            lambda:source_import.import_archives(paths,asset_root()),
+            lambda result:(
+                'Importação concluída • '
+                f"{result['models'].get('imported',0)} modelos • "
+                f"{result['portraits'].get('imported',0)} retratos • "
+                f"{result['effects'].get('imported',0)} efeitos • "
+                f"{result['tracks'].get('imported',0)} trilhas • "
+                'conflitos preservados, veja Arte/importacao-fontes.json'
+            )
+        )
+
+    def install_map_review(self):
+        if self.busy:
+            return
+        path = filedialog.askopenfilename(
+            title='Selecione BNO-Mapas-Revisao-07.zip',
+            filetypes=[('Revisão de mapas BNO','*.zip'),('Todos os arquivos','*.*')])
+        if not path:
+            return
+        self._run_asset_import(
+            'Instalando blocos recuperados da revisão de mapas',
+            lambda:recover_maps.install_review_tiles(path,asset_root()),
+            lambda result:(
+                f"Mapas revisados • {result['imported']} blocos instalados • "
+                f"{result['unchanged']} já presentes • {result['conflicts']} conflitos preservados"
+            )
+        )
 
     def animations(self):
         if self.busy:
