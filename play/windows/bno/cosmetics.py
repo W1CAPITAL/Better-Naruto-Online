@@ -353,8 +353,8 @@ def hero_art(raw,kind,key,pack,*,allow_tailoring=True):
         if source[1]!=actions or source[0].keys()!=frames.keys():
             raise ValueError('Modelo integral de outra versão')
         return source
-    # Texture tailoring is retained for manual experiments only. Automatic
-    # mode must not call a recolored cape a complete ninja costume.
+    # Keep the three reviewed protagonist recipes as a distinct, pose-validated
+    # tailoring path. All other actors require a complete source model.
     return protagonists.prepare(raw,kind,key) if allow_tailoring else None
 
 
@@ -488,7 +488,7 @@ def change(slot,raw,pack,settings,donor):
             return music(limited(pack.tracks[choice]),len(raw)),0,0
     elif theme in (WINTER,EXTENDED) and kind in ACTORS:
         if not swap and key in protagonists.ACTORS:
-            source = hero_art(raw,kind,key,pack,allow_tailoring=not safe)
+            source = hero_art(raw,kind,key,pack,allow_tailoring=True)
             return outfit.full_swap(raw,source) if source else None
         if not safe and not swap and kind!='Luta' and key in pack.cast:
             try:
@@ -624,6 +624,8 @@ def revision(stamp,slot,pack):
     else:
         return stamp
     if not art:
+        if slot.kind in ACTORS and slot.key in protagonists.ACTORS:
+            return stamp+'-protagonist-tailor-v1'
         if slot.kind in ACTORS+EXTRA_ACTORS:
             return stamp+'-sem-modelo-completo'
         return stamp
