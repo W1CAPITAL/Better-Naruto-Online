@@ -145,3 +145,20 @@ class VisualR7(TestCase):
         slot = fx.Slot(PREFIX+'battle/role/left/11007911.swf','Luta','11007911','f_1',0,1,b'')
         pack = SimpleNamespace(costumes={},models={},fabrics={})
         self.assertIn('sem-modelo-completo',fx.revision('R7',slot,pack))
+
+
+    def test_automatic_uses_models_folder_for_non_protagonist_battle_actor(self):
+        key = '11012345'
+        slot = fx.Slot(PREFIX+'battle/role/left/'+key+'.swf','Luta',key,'f_1',0,1,b'')
+        path = Path('Modelos/Luta-'+key+'.zip')
+        pack = SimpleNamespace(costumes={},models={('Luta',key):path},fabrics={})
+        original_frames = {1:b'original-pose'}
+        donor_frames = {1:b'complete-costume-pose'}
+        actions = {'idle':[1]}
+        with mock.patch.object(fx,'model',return_value=(donor_frames,actions)) as load, \
+             mock.patch.object(fx,'sprites',return_value=(original_frames,actions)), \
+             mock.patch.object(fx.outfit,'full_swap',return_value=(b'updated',1,1)) as swap:
+            result = fx.change(slot,b'original',pack,{'safe_visuals':True,'theme':w.EXTENDED},None)
+        self.assertEqual(result,(b'updated',1,1))
+        load.assert_called_once_with(path,b'original')
+        swap.assert_called_once()
