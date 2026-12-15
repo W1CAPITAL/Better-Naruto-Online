@@ -275,12 +275,15 @@ def tailored_panel(raw):
     mask=ImageChops.multiply(ramp.resize(rgba.size),alpha.filter(ImageFilter.MinFilter(3)))
     mask=ImageChops.multiply(mask,light.point(lambda v:255 if 25<v<158 else 0))
     mask=ImageChops.subtract(mask,ImageChops.subtract(red,blue).point(lambda v:255 if v>17 else 0))
-    textile=Image.merge('RGB',tuple(light.point(lambda v:min(255,round(v*s+a)))
-                          for s,a in ((.62,4),(.88,17),(1.08,29))))
-    stitched=ImageDraw.Draw(textile)
+    # Preserve chroma in the fabric and threads, including neutral whites.
+    rgb=rgba.convert('RGB')
+    textile=rgb.point([round(v*.91) for v in range(256)]*3)
+    stitches=Image.new('L',rgba.size)
+    stitched=ImageDraw.Draw(stitches)
     d=max(8,h//14)
     for x in range(-rgba.height,rgba.width,d):
-        stitched.line((x,0,x+rgba.height,rgba.height),fill=(148,172,177),width=1)
+        stitched.line((x,0,x+rgba.height,rgba.height),fill=255,width=1)
+    textile.paste(rgb.point([min(255,v+23) for v in range(256)]*3),mask=stitches)
     styled=Image.composite(textile,rgba.convert('RGB'),mask)
     styled.putalpha(alpha)
     for bits in (0,1,2,3):

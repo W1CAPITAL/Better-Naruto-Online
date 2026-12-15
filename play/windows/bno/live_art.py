@@ -66,7 +66,7 @@ class Catalogue:
             if a.size!=b.size or not b.getbbox():
                 return
             cutout=((slot.kind=='Veste' and slot.key in self.pack.garments)
-                    or (slot.kind in ('Diálogo','Perfil') and slot.key in self.pack.cast))
+                    or (slot.kind in ('Diálogo','Perfil') and (slot.key in self.pack.cast or slot.key in self.pack.busts)))
             if cutout and b.getchannel('A').getextrema()[0]!=0:
                 return
             if not cutout and slot.kind in ('Ícone','Veste',*fx.PANELS) and a.getchannel('A').tobytes()!=b.getchannel('A').tobytes():

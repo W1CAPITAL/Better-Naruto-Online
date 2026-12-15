@@ -84,3 +84,20 @@ class Persistence(TestCase):
         result=fx.change(s,raw,fx.Pack(self.root),settings,None)
         self.assertEqual(result[0],new)
         self.assertIn('hero',settings['sheets'])
+
+    def test_dialogue_preserves_neutral_tones_and_supports_real_portrait(self):
+        from bno import winter_media
+        image=Image.new('RGBA',(100,150))
+        image.paste((92,92,92,255),(12,0,88,150))
+        raw=w.encode(image,size=20000)
+        out=w.picture(winter_media.tailored_panel(raw)).convert('RGBA')
+        for y in range(95,150):
+            red,green,blue,_=out.getpixel((48,y))
+            self.assertEqual((red,red),(green,blue))
+        folder=self.root/'Natal/Personagens'
+        folder.mkdir(parents=True)
+        image.paste((139,40,12,255),(12,0,88,150))
+        image.save(folder/'10000101.png')
+        slot=fx.Slot('speech','Diálogo','10000101','f_000007',0,len(raw),sha256(raw).digest())
+        result=fx.change(slot,raw,fx.Pack(self.root),dict(theme=w.EXTENDED),None)
+        self.assertEqual(w.picture(result[0]).convert('RGBA').getpixel((48,70)),(139,40,12,255))

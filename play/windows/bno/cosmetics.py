@@ -282,6 +282,7 @@ class Pack:
         self.jutsus = files('Natal/Jutsus',('.zip',))
         self.effects = files('Natal/Efeitos',('.zip',))
         self.sheets = files('Natal/Pranchas',('.zip',))
+        self.busts = files('Natal/Personagens',('.png',))
         self.garments = files('Natal/Veste',('.png',))
         self.variants = {}
         for folder in ('Acabamento','Variantes','Elenco','Movimento','Costura'):
@@ -428,6 +429,20 @@ def change(slot,raw,pack,settings,donor):
         if settings.get('adaptive'):
             sheets=getattr(pack,'sheets',{})
             prefix=f'{kind}-{key}-'
+            if not path:
+                # The same client can redownload an identically timed character
+                # in a different compression stream. Only accept an unambiguous
+                # cast with the exact event table, dimensions and action names.
+                matches=[]
+                for name,candidate in getattr(pack,'variants',{}).items():
+                    if not name.startswith(prefix) or candidate.parent.name!='Elenco':
+                        continue
+                    with zipfile.ZipFile(candidate) as archive:
+                        if 'timeline.sha256' in archive.namelist() and archive.getinfo('timeline.sha256').file_size==64:
+                            if archive.read('timeline.sha256')==outfit.signature(raw).encode('ascii'):
+                                matches.append(candidate)
+                if len(matches)==1:
+                    path=matches[0]
             if any(name.startswith(prefix) for name in sheets):
                 sheet=sheets.get(prefix+outfit.signature(raw))
                 if sheet:
@@ -472,6 +487,11 @@ def change(slot,raw,pack,settings,donor):
         return None
     if theme in (WINTER,EXTENDED) and kind in ('Diálogo','Perfil'):
         base = recovered(slot,raw,pack)
+        if not swap and key in getattr(pack,'busts',{}):
+            pose=pack.busts[key]
+            if kind=='Diálogo':
+                pose=pack.busts.get(key+'-'+Path(slot.name).stem,pose)
+            return festival.panel_actor(base,limited(pose)),0,0
         if (swap or key) in pack.cast:
             poses,_ = model(pack.cast[swap or key])
             return festival.panel_actor(base,poses[0]),0,0
@@ -741,6 +761,10 @@ def revision(stamp,slot,pack):
         meta = (getattr(pack,'fx_index',{}).get(slot.key) if slot.kind=='Efeito'
                 else getattr(pack,'repairs',{}).get(slot.name))
         stamp += '-'+sha256(json.dumps(meta,sort_keys=True).encode()).hexdigest()
+    if slot.kind=='Diálogo':
+        pose=getattr(pack,'busts',{}).get(slot.key+'-'+Path(slot.name).stem)
+        if pose:
+            stamp+='-pose-'+sha256(limited(pose)).hexdigest()
     if slot.kind=='Música':
         path = getattr(pack,'audio',{}).get(slot.key)
         info = getattr(pack,'sound_index',{}).get(slot.key)
@@ -775,7 +799,7 @@ def revision(stamp,slot,pack):
     elif slot.kind in ('Vila','Ficha','Luta'):
         art = pack.costumes.get(slot.kind+'-'+slot.key) or pack.models.get((slot.kind,slot.key))
     elif slot.kind in ('Perfil','Diálogo'):
-        art = pack.cast.get(slot.key) or pack.fabrics.get(str(int(slot.key)%6))
+        art = getattr(pack,'busts',{}).get(slot.key) or pack.cast.get(slot.key) or pack.fabrics.get(str(int(slot.key)%6))
     elif slot.kind=='Ilustração':
         art=pack.story.get(slot.key)
     elif slot.kind=='Efeito':
@@ -1042,6 +1066,8 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         before = picture(base).convert('RGBA')
                         after = picture(result[0]).convert('RGBA')
                         actor_panel = s.kind in ('Perfil','Diálogo') and settings.get('swaps',{}).get(s.key,s.key) in pack.cast
+                        if s.kind in ('Perfil','Diálogo') and not settings.get('swaps',{}).get(s.key):
+                            actor_panel |= s.key in getattr(pack,'busts',{})
                         actor_panel |= s.kind=='Veste' and bool(settings.get('adaptive')) and s.key in getattr(pack,'garments',{})
                         if actor_panel and (not after.getbbox() or after.getchannel('A').getextrema()[0]!=0):
                             raise ValueError('Recorte de personagem inválido')
