@@ -167,7 +167,7 @@ Na pasta `play/windows`, execute:
 python import_sources.py --arte Arte "NARUTO ONLINE OSSIA MOD1.30.zip" "Naruto Online Morningstar Kaguya v1.06.zip" "BNO-Scraper-Completo(6).zip"
 ```
 
-O importador pode preencher `Arte/Modelos`, `Arte/Natal/OSSIA`, `Arte/Natal/Veste`, `Arte/Natal/Efeitos` e `Arte/Trilhas`. Ele não substitui arquivos existentes: variantes conflitantes ficam registradas em `Arte/importacao-fontes.json`. Modelos com cronologia incompatível são recusados na aplicação. MP3s são validados, mas não atribuídos a faixas diferentes por adivinhação; use nomes iguais ou um mapeamento revisado em `Arte/Trilhas/manifest.json`.
+O importador pode preencher `Arte/Modelos`, `Arte/Natal/OSSIA`, `Arte/Natal/Veste`, `Arte/Natal/Efeitos`, `Arte/Natal/Mapas` e `Arte/Trilhas`. Ele prioriza arquivos do cliente `PT_NarutoAlpha6.00Build300`, quando essa origem existe, e valida a cronologia dos modelos no momento da troca. Não substitui arquivos existentes: variantes conflitantes ficam registradas em `Arte/importacao-fontes.json`. MP3s são validados, mas não atribuídos a faixas diferentes por adivinhação; use nomes iguais ou um mapeamento revisado em `Arte/Trilhas/manifest.json`.
 
 O lote 07 de mapas é uma revisão offline. Para transformar somente os 85 blocos marcados como recuperados em um pacote visual instalável, execute:
 
@@ -177,7 +177,7 @@ python -m central_br.install_map_review "BNO-Mapas-Revisao-07.zip" "BNO-Mapas-Re
 
 Extraia a pasta `Natal` do ZIP resultante dentro da pasta `Arte` existente. Os blocos são recortados da captura de revisão verificada e re-encodados em JPEG nas dimensões originais. Isso recupera a arte visual disponível no lote; não cria os outros 305 blocos ausentes, não altera MapInfo/CFG, colisões, rotas ou dados do servidor. O relatório `mapas-importados.json` registra cada bloco e seu hash.
 
-O cache só é atualizado com o cliente fechado. Depois de importar, abra o BNO, atualize o perfil em **Visual e música** e execute a preparação. Confira o relatório e use **Restaurar tudo** se algum recurso não aparecer corretamente.
+Os blocos de mapa importados só podem ser aplicados a entradas já existentes no cache. Se uma entrada ainda não estiver no cache, entre no jogo, visite o mapa para o cliente baixá-la, feche o jogo e atualize o perfil no BNO. O importador não cria entradas CEF nem inventa os blocos que não existem nas fontes.\n\nO cache só é atualizado com o cliente fechado. Depois de importar, abra o BNO, atualize o perfil em **Visual e música** e execute a preparação. Confira o relatório e use **Restaurar tudo** se algum recurso não aparecer corretamente.
 
 ## Compilar
 
