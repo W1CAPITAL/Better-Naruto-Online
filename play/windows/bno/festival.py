@@ -143,10 +143,29 @@ def portrait(raw,donor,border=None):
             pal=im.convert('RGB').quantize(colors=colors-1,method=Image.Quantize.MEDIANCUT,
                                          dither=Image.Dither.NONE)
             pal.paste(colors-1,mask=im.getchannel('A').point(lambda v:255 if v<110 else 0))
-            pal.putpalette(pal.getpalette()[:3*(colors-1)]+[0,0,0])
+            pal.putpalette((pal.getpalette()+[0]*(3*colors))[:3*colors])
             pal.info['transparency']=colors-1
             try:
                 return encode(pal,0,len(raw))
             except ValueError:
                 pass
     raise ValueError('Sem espaço para o retrato')
+
+
+def panel_actor(raw,pose):
+    """Anchor the supplied bust to the original speaker's position."""
+    base=picture(raw).convert('RGBA')
+    box=base.getchannel('A').point(lambda a:255 if a>16 else 0).getbbox()
+    if not box:
+        raise ValueError('Painel sem personagem')
+    x,y,r,b=box
+    source=picture(pose).convert('RGBA')
+    source=source.crop(source.getbbox())
+    # Portrait slots generally end near the waist. Crop the drawing before
+    # scaling uniformly. Never flatten a standing figure into a wide panel.
+    h=min(source.height,max(round(.38*source.height),round(source.width*(b-y)/max(1,r-x))))
+    bust=source.crop((0,0,source.width,h))
+    fitted=ImageOps.contain(bust,(r-x,b-y),Image.Resampling.LANCZOS)
+    layer=Image.new('RGBA',base.size)
+    layer.paste(fitted,(x+(r-x-fitted.width)//2,b-fitted.height))
+    return portrait(raw,encode(layer))

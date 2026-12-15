@@ -256,3 +256,40 @@ def recolor_palette(raw, styled):
             return raw[:pos+4]+block+pack('>I',crc32(block))+raw[pos+12+n:]
         pos += 12+n
     raise ValueError('Paleta incompatível')
+
+
+def tailored_panel(raw):
+    """Blend a textile into dark fabric with a gradual mask below the neckline."""
+    image=picture(raw)
+    rgba=image.convert('RGBA')
+    alpha=rgba.getchannel('A')
+    bounds=alpha.getbbox()
+    if not bounds:
+        return raw
+    _,top,_,bottom=bounds
+    h=max(1,bottom-top)
+    ramp=Image.new('L',(1,rgba.height))
+    ramp.putdata([max(0,min(255,round(1020*((y-top)/h-.58)))) for y in range(rgba.height)])
+    light=rgba.convert('L')
+    red,green,blue,_=rgba.split()
+    mask=ImageChops.multiply(ramp.resize(rgba.size),alpha.filter(ImageFilter.MinFilter(3)))
+    mask=ImageChops.multiply(mask,light.point(lambda v:255 if 25<v<158 else 0))
+    mask=ImageChops.subtract(mask,ImageChops.subtract(red,blue).point(lambda v:255 if v>17 else 0))
+    textile=Image.merge('RGB',tuple(light.point(lambda v:min(255,round(v*s+a)))
+                          for s,a in ((.62,4),(.88,17),(1.08,29))))
+    stitched=ImageDraw.Draw(textile)
+    d=max(8,h//14)
+    for x in range(-rgba.height,rgba.width,d):
+        stitched.line((x,0,x+rgba.height,rgba.height),fill=(148,172,177),width=1)
+    styled=Image.composite(textile,rgba.convert('RGB'),mask)
+    styled.putalpha(alpha)
+    for bits in (0,1,2,3):
+        try:
+            return encode(reduce_rgb(styled,bits) if bits else styled,size=len(raw))
+        except ValueError:
+            pass
+    if image.mode=='P':
+        # Preserve the native alpha at every index for tiny slots.
+        from .interface_icons import indexed
+        return indexed(raw)
+    return fit_indexed(styled,len(raw))

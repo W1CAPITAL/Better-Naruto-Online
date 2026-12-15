@@ -22,8 +22,6 @@ def fps_name(value):
     return f"{value} FPS" if value else "Sem limite"
 
 
-# The live quick profiles always enable interpolation, even when the
-# previous choice was Lite or an older saved filter without generation.
 CINEMA = 512
 CONTRAST = 1024
 BATTLE = 64
@@ -204,15 +202,10 @@ class Presentation:
         self.app._save_settings()
         self.app._log("FPS de saída • " + fps_name(value))
         if not self.proc:
-            # Quick start with interpolation alone, without upscaling or grading.
-            self.start(mode=32 if value in (30,45) else 4)
+            self.start(mode=SMOOTH if value not in (30,45) and self.app.settings.get("video_smooth",True) else LITE)
         elif not self.proc.only_reading:
-            mode = getattr(self.proc, "mode", SMOOTH)
-            if value not in (30,45) and not mode & SMOOTH:
-                self.activate(mode | SMOOTH)
-            else:
-                self.command(FPS_COMMANDS[value])
-                self.metrics.set("Ajustando saída • "+fps_name(value))
+            self.command(FPS_COMMANDS[value])
+            self.metrics.set("Ajustando saída • "+fps_name(value))
         self.hint_until=time.monotonic()+4
 
     def settings(self):
@@ -233,7 +226,7 @@ class Presentation:
         label("Em tela cheia, Cinema ajusta a cor do quadro atual. Contraste ± muda a intensidade. Direto desliga o vídeo.", 9, pad=8)
         opts = {"video_fps":tk.IntVar(value=self.fps.get())}
         self._fps_row(d,opts["video_fps"])
-        label("Para baixar a carga, escolha Cinema ou Leve. Na barra, 60 ou mais também ligam a interpolação. Se houver sobrecarga, o vídeo pode desligar.", 9, pad=10)
+        label("Para baixar a carga, escolha Cinema ou Leve. Mudar a meta mantém o perfil de vídeo selecionado. Se houver sobrecarga, o vídeo pode desligar.", 9, pad=10)
         for key, name in (("auto_fullscreen", "Abrir em tela cheia ao integrar o cliente"),) + OPTIONS:
             opts[key] = tk.BooleanVar(value=self.app.settings[key])
             tk.Checkbutton(d, text=name, variable=opts[key], anchor="w", fg=c["text"], bg=c["panel"],

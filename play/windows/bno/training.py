@@ -303,13 +303,21 @@ class OfflineGame(Stage):
             x=1065+(n-(len(m.foes)-1)/2)*113
             self.image(3+k,x,417,105,105,"s")
             self.text(x,435,FOES[k],15,CREAM,"center",True)
-        self.text(882,481,f"Meta de 3 estrelas",16,GOLD,bold=True)
-        self.text(882,509,f"Até {m.par} turnos com ao menos 50% de vida.",16,MUTED)
+        if self.stage<g.cleared and not g.chests & (1<<self.stage):
+            self.button(882,461,365,52,"Abrir baú  +1.000 cupons locais",self.claim_chest,True)
+        else:
+            self.text(882,481,"Meta de 3 estrelas",16,GOLD,bold=True)
+            self.text(882,509,f"Até {m.par} turnos com ao menos 50% de vida.",16,MUTED)
         replay=self.stage<g.cleared
         reward="20 moedas   +   25 XP" if replay else f"{55+self.stage*6} moedas   +   100 XP"
         self.text(882,545,reward,16,MINT,bold=True)
         self.button(882,578,365,59,"REPETIR MISSÃO" if replay else "ENTRAR EM BATALHA   ›",self.begin,True,18)
         self.button(882,649,365,47,"Loja de melhorias",lambda:self.show("shop"))
+
+    def claim_chest(self):
+        self.slots.commit(Journey.chest,self.stage)
+        self.sound(659,784)
+        self.draw()
 
     def begin(self):
         self.slots.commit(Journey.begin,self.stage)
@@ -481,6 +489,13 @@ class OfflineGame(Stage):
             self.text(98,290,f"A equipe resistiu por {self.finished_turn} turnos.",20,MUTED)
             msg="Use Muralha contra impactos, ataque os corvos antes que curem os aliados e acumule quatro pontos de energia para Sol nascente."
         self.text(98,361,msg,18,CREAM,"nw",False,459)
+        if win and self.stage<COUNT:
+            if r.coupons:
+                self.text(98,449,"Primeira vitória  +100.000 cupons locais",16,GOLD,bold=True)
+            if not self.game.chests & (1<<self.stage):
+                self.button(98,460,467,38,"Abrir baú  +1.000 cupons locais",self.claim_chest)
+            else:
+                self.text(98,480,f"Baú aberto   •   Saldo local {self.game.coupons}",16,MINT)
         self.button(98,505,467,59,"CONTINUAR   ›" if win else "TENTAR DE NOVO",self.continue_after,True,18)
         self.button(98,578,225,51,"Mapa",lambda:self.go_map(self.stage))
         self.button(339,578,226,51,"Melhorias",lambda:self.show("shop"))
@@ -496,7 +511,7 @@ class OfflineGame(Stage):
         self.image("valley.webp",0,0,1280,720)
         self.box(40,103,1200,571,INK,LINE,10)
         self.text(80,162,"Oficina da vila",34,GOLD,bold=True)
-        self.text(80,203,"Cada melhoria vale para toda a equipe e permanece neste perfil.",18,MUTED)
+        self.text(80,203,f"Cupons locais   {g.coupons}     •     Escolha pagar com cupons ou moedas.",18,MUTED)
         self.button(1035,142,159,49,"Voltar",self.back)
         for i,info in enumerate(("+4 de poder por nível","+22 de vida por nível","+1 de energia inicial até 4 e +5 de cura")):
             y=251+i*127
@@ -512,8 +527,17 @@ class OfflineGame(Stage):
                 caption="Nível máximo"
             elif not can:
                 caption=f"Faltam {g.cost(i)-g.coins} moedas"
-            self.button(865,y+26,305,60,caption,(lambda i=i:self.buy(i)) if can else None,can,17)
+            self.button(865,y+9,305,44,caption,(lambda i=i:self.buy(i)) if can else None,can,16)
+            cost=1000*g.cost(i)
+            paid=g.coupons>=cost and g.gear[i]<5
+            if g.gear[i]<5:
+                self.button(865,y+58,305,43,f"Usar {cost} cupons",(lambda i=i:self.buy_coupons(i)) if paid else None,False,15)
         self.text(83,645,f"Vida  {g.hp}      •      Poder  {g.power}      •      Cura  {g.healing}",17,MINT,bold=True)
+
+    def buy_coupons(self,part):
+        self.slots.commit(Journey.buy_with_coupons,part)
+        self.sound(660,880)
+        self.draw()
 
     def buy(self,part):
         self.slots.commit(Journey.buy,part)

@@ -58,7 +58,7 @@ def same_stone(before, after):
     return False
 
 
-def palette(data, key):
+def palette(data, key, compact=False):
     if len(data)<9 or data[2]!=3:
         raise ValueError('Efeito sem paleta indexada')
     width,height=struct.unpack_from('<HH',data,3)
@@ -81,7 +81,7 @@ def palette(data, key):
         peak=max(r,g,b)
         for c,src in enumerate((r,g,b)):
             pixels[i+c]=min(a,(src*2+peak*tint[c]//255)//3)
-    if key==WIND or key in CAPTURE_5:
+    if compact or key==WIND or key in CAPTURE_5:
         # Fit fixed PT slots without dropping textures.
         # Reduce RGB precision only, retaining every alpha value and pixel index.
         for i in range(length):
@@ -90,8 +90,8 @@ def palette(data, key):
     return data[:8]+zlib.compress(pixels,9)
 
 
-def render(raw, key):
-    digest, expected=SOURCES[key]
+def render(raw, key, reviewed=None):
+    digest, expected=reviewed or SOURCES[key]
     if sha256(raw).hexdigest()!=digest:
         raise ValueError('Outra edição do efeito BR')
     body=inflate(raw)
@@ -104,7 +104,7 @@ def render(raw, key):
         for t,start,pos,d in tags(body):
             if t!=36:
                 continue
-            row=palette(d,key)
+            row=palette(d,key,reviewed is not None and key not in SOURCES)
             segments.extend((body[cursor:start],struct.pack('<HI',36*64+63,len(row)),row))
             cursor=pos+len(d)
             count+=1
@@ -118,3 +118,66 @@ def render(raw, key):
     if inflate(result)!=changed or len(result)!=len(raw):
         raise ValueError('Falha ao verificar o efeito')
     return result,count,count
+
+
+def texture(data):
+    """Grade an ARGB texture in premultiplied space without changing its alpha."""
+    from PIL import Image, ImageChops
+    w,h=struct.unpack_from('<HH',data,3)
+    size=4*w*h
+    if not size or size>LIMIT or data[2]!=5:
+        raise ValueError('Formato de textura inválido')
+    reader=zlib.decompressobj()
+    raw=reader.decompress(data[7:],size+1)
+    if len(raw)!=size or not reader.eof or reader.unused_data:
+        raise ValueError('Textura incompleta')
+    a,r,g,b=Image.frombytes('RGBA',(w,h),raw).split()
+    # Blue-white highlights. The alpha plane is copied exactly.
+    peak=ImageChops.lighter(ImageChops.lighter(r,g),b)
+    channels=[ImageChops.darker(a,Image.blend(channel,peak,weight).point(lambda v:v&252))
+              for channel,weight in zip((r,g,b),(.04,.14,.27))]
+    result=Image.merge('RGBA',(a,*channels)).tobytes()
+    if raw[::4]!=result[::4]:
+        raise ValueError('Canal alfa divergente')
+    return data[:7]+zlib.compress(result,6)
+
+
+def mixed(raw):
+    """Rebuild only supported bitmap records. Preserve all vector and event bytes."""
+    from .wardrobe import picture, encode, PNG
+    body=inflate(raw)
+    parts=[]
+    cursor=count=total=0
+    for tag,start,pos,data in tags(body):
+        if tag==36 and data[2:3] in (b'\x03',b'\x05'):
+            w,h=struct.unpack_from('<HH',data,3)
+            total+=w*h
+            if total>64_000_000:
+                raise ValueError('Lote de texturas grande')
+            row=texture(data) if data[2]==5 else palette(data,'',True)
+        elif tag==35 and data[6:14]==PNG and int.from_bytes(data[2:6],'little')==len(data)-6:
+            im=picture(data[6:]).convert('RGBA')
+            total+=im.width*im.height
+            if total>64_000_000:
+                raise ValueError('Lote de texturas grande')
+            rgb=im.convert('RGB').point([max(0,min(255,round(i*s)))&248 for s in (.92,1.04,1.13) for i in range(256)])
+            rgb.putalpha(im.getchannel('A'))
+            png=encode(rgb)
+            row=data[:2]+struct.pack('<I',len(png))+png
+        else:
+            continue
+        if row==data:
+            continue
+        count+=1
+        parts.extend([body[cursor:start],struct.pack('<HI',tag*64+63,len(row)),row])
+        cursor=pos+len(data)
+    if not count:
+        raise ValueError('Sem texturas compatíveis')
+    result=b''.join(parts+[body[cursor:]])
+    stream=fixed_stream(result,len(raw)-8)
+    if not stream:
+        raise ValueError('Efeito maior que o espaço disponível')
+    new=raw[:4]+struct.pack('<I',len(result)+8)+stream
+    if inflate(new)!=result:
+        raise ValueError('Efeito divergente')
+    return new,count,count

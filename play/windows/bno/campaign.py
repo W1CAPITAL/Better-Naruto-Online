@@ -70,6 +70,7 @@ class Result:
     coins: int = 0
     xp: int = 0
     stars: int = 0
+    coupons: int = 0
 
 
 @dataclass
@@ -84,6 +85,22 @@ class Journey:
     battle: Battle | None = None
     challenge: int = 0
     lanterns: int = 0
+    coupons: int = 0
+    chests: int = 0
+
+    def chest(self,stage):
+        if (self.battle or type(stage) is not int or not 0<=stage<self.cleared
+                or self.chests & (1<<stage)):
+            raise ValueError("Baú local indisponível")
+        self.chests |= 1<<stage
+        self.coupons += 1000
+
+    def buy_with_coupons(self,part):
+        if (self.battle or type(part) is not int or part not in range(3)
+                or self.gear[part]>=5 or self.coupons<1000*self.cost(part)):
+            raise ValueError("Cupons insuficientes ou melhoria indisponível")
+        self.coupons -= 1000*self.cost(part)
+        self.gear[part] += 1
 
     def collect(self, index):
         if self.battle or not 0<=index<9 or index//3>self.cleared//4 or self.lanterns & (1<<index):
@@ -195,10 +212,12 @@ class Journey:
                 self.challenge += 1
             else:
                 self.stars[b.stage] = max(stars,self.stars[b.stage])
+            bonus=100000 if first and not tower else 0
+            self.coupons += bonus
             self.xp += xp
             self.coins += earned
             self.battle = None
-            return Result(damage,0,healed,0,"win",earned,xp,stars)
+            return Result(damage,0,healed,0,"win",earned,xp,stars,bonus)
         total = restored = 0
         for i in b.alive:
             kind, amount = self.intent(i)
@@ -227,10 +246,10 @@ class Journey:
         j = cls(**values)
         def natural(n):
             return type(n) is int and n>=0
-        if (not all(natural(n) for n in [j.coins,j.xp,j.challenge,j.custom_level,j.lanterns])
+        if (not all(natural(n) for n in [j.coins,j.xp,j.challenge,j.custom_level,j.lanterns,j.coupons,j.chests])
                 or j.lanterns>=512 or j.custom_level>999 or len(j.stars)!=COUNT or len(j.gear)!=3 or j.speed not in (1,2,3)
                 or any(not natural(x) or x>3 for x in j.stars) or any(j.stars[j.cleared:])
-                or any(not natural(x) or x>5 for x in j.gear)):
+                or j.chests>>j.cleared or any(not natural(x) or x>5 for x in j.gear)):
             raise ValueError("Perfil inválido")
         b = j.battle
         if b:

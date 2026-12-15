@@ -2,7 +2,7 @@
 import re
 import struct
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 from .cache_export import inputs, cache_groups, cache_items
 from .wardrobe import picture, jpeg
@@ -133,6 +133,7 @@ REVIEWED = {
     '10004': (2700,3300), '10005': (3000,3000), '10006': (2000,2000),
     '10007': (3600,2400), '10008': (3200,2800), '10054': (3000,3000),
     '10055': (2700,3300), '300302': (3500,2500), '300401': (2600,2100),
+    '300140': (2600,2200), '30101': (1000,700),
     '10013': (3000,1000), '30074': (1500,1200),
 }
 
@@ -148,12 +149,75 @@ def reviewed(key,box,path):
         return False
 
 
-def render(raw,art,box):
+def transitions(tiles,names,layout):
+    # Compute missing neighbours in grid space. The content ID is not a position.
+    occupied={layout[n][:2] for n in tiles & names}
+    dx=max(layout[n][2]-layout[n][0] for n in tiles)
+    dy=max(layout[n][3]-layout[n][1] for n in tiles)
+    result={}
+    for n in tiles & names:
+        x,y,r,b,w,h=layout[n]
+        result[n]=(x>0 and (x-dx,y) not in occupied, r<w and (r,y) not in occupied,
+                   y>0 and (x,y-dy) not in occupied, b<h and (x,b) not in occupied)
+    return result
+
+
+def render(raw,art,box,edges=None):
     size = picture(raw).size
     if box:
         l,t,r,b,w,h=box
         if size!=(r-l,b-t):
             raise ValueError('Dimensões do bloco não coincidem com MapInfo')
         box=(l*art.width/w,t*art.height/h,r*art.width/w,b*art.height/h)
-    return jpeg(art.resize(size,Image.Resampling.LANCZOS,box=box),len(raw))
+    rendered=art.resize(size,Image.Resampling.LANCZOS,box=box)
+    if edges and any(edges):
+        def ramp(n,start,end):
+            line=Image.new('L',(n,1))
+            feather=max(1,min(64,n//3))
+            line.putdata([255*min(feather,i if start else n,n-i-1 if end else n)//feather for i in range(n)])
+            return line
+        horizontal=ramp(size[0],*edges[:2]).resize(size)
+        vertical=ramp(size[1],*edges[2:]).transpose(Image.Transpose.TRANSPOSE).resize(size)
+        rendered=Image.composite(rendered,picture(raw).convert('RGB'),ImageChops.multiply(horizontal,vertical))
+    # Image.composite inherits the old JPEG comment from its second operand.
+    # The new cache entry supplies its own size padding.
+    rendered.info.pop('comment',None)
+    return jpeg(rendered,len(raw),minimum=12)
 
+
+
+def relight(raw):
+    # A single transfer curve for every tile. No per-tile histogram or crop.
+    image = picture(raw)
+    if image.format!='JPEG':
+        raise ValueError('Fundo em formato desconhecido')
+    curve = [round(min(255,x*scale+offset)) for scale,offset in
+             ((.975,0),(.987,3),(.965,9)) for x in range(256)]
+    image.info.pop('comment',None)
+    return jpeg(image.convert('RGB').point(curve),len(raw),minimum=12)
+
+
+def local_grid(prefix,key,grid,names):
+    """Recover missing metadata only for a verified build, map and tile set."""
+    if key not in REVIEWED or not grid or len(grid)>16384:
+        return {}
+    w,h=REVIEWED[key]
+    local={}
+    positions=set()
+    for name,box in grid.items():
+        if (not re.fullmatch(r'ImgItem/[0-9a-f]{32}\.jpg',name) or
+            not isinstance(box,list) or len(box)!=6 or not all(type(v) is int for v in box)):
+            return {}
+        x,y,r,b,wx,hy=box
+        if (wx,hy)!=(w,h) or not (0<=x<r<=w and 0<=y<b<=h) or (x,y) in positions:
+            return {}
+        positions.add((x,y))
+        local[prefix+name]=tuple(box)
+    dx=max(r-x for x,y,r,b,_,_ in local.values())
+    dy=max(b-y for x,y,r,b,_,_ in local.values())
+    if ((w+dx-1)//dx)*((h+dy-1)//dy)!=len(local):
+        return {}
+    if any(x%dx or y%dy or r!=min(w,x+dx) or b!=min(h,y+dy) for x,y,r,b,_,_ in local.values()):
+        return {}
+    resident=names-{prefix+'sceneMap.jpg'}
+    return local if resident and resident<=local.keys() else {}

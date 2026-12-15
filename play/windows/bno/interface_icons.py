@@ -56,7 +56,7 @@ def portrait(source, donor, border=None):
     for n in (255,159,95,63,47,31,23,15):
         indexed = rgb.quantize(n,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE)
         indexed.paste(n,mask=mask)
-        indexed.putpalette(indexed.getpalette()[:3*n]+[0,0,0])
+        indexed.putpalette((indexed.getpalette()+[0]*(3*n+3))[:3*n+3])
         indexed.info['transparency'] = n
         try:
             return encode(indexed,size=len(source))

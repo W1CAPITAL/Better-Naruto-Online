@@ -1,5 +1,49 @@
 # Visual automático no BNO Play 0.6.7 para Windows
 
+## R8.1 para Windows · 15 de dezembro de 2026
+
+O pacote privado inclui o executável e a pasta `Arte`. Extraia os dois na pasta do BNO, mantendo o cliente `Naruto Online`, seus arquivos pessoais e a cópia `arte.sqlite3`. Feche o cliente durante o preparo. Para voltar ao estado anterior, use **Visual e música → Restaurar tudo**. A restauração recupera os bytes registrados antes do preparo. Uma captura que já continha modificações pode retornar a essa versão.
+
+O artefato de CI do executável não inclui as artes privadas. A distribuição local acrescenta as artes fornecidas pelo usuário, os relatórios e as assinaturas SHA-256. O launcher funciona sem servidor adicional.
+
+### O que mudou
+
+- **Elenco** usa desenhos de atores em poses compatíveis de cada ação. As capturas têm 97 quadros substituídos na luta de Boruto, 101 na de Mitsuki e 74 na de Sarada. As tabelas de ações, os eventos, as durações, a ordem das imagens e os identificadores do jogo são preservados. A substituição pode deixar quadros originais em ações com camadas compartilhadas, poses sem encaixe e efeitos.
+- **Variantes** aplica desenhos de figurino na área interna dos sprites. **Acabamento** trata a paleta, preservando a roupa. O relatório distingue essas categorias. O mesmo ID pode ter fontes diferentes para luta, vila, ficha e provador. Um ícone por si só não confirma uma roupa equipada. Uma troca manual vinculada exige que os modelos presentes sejam compatíveis antes da gravação. A seleção manual mantém o automático ligado para os demais recursos.
+- **Diálogos e ficha** usam a arte do ator quando disponível e um tratamento gradual do tecido nos demais casos. As verificações rejeitam fundos opacos em substituições de sprites transparentes e queda acentuada da largura, da altura ou da área preenchida. O controle de FPS respeita o perfil de vídeo já em uso. A geração de quadros continua disponível. A meta escolhida não mede o FPS real.
+- **Mapas** usam o identificador do recurso e as coordenadas da grade. Ao faltar um vizinho, a borda do panorama faz uma transição para a paisagem local. Uma alteração no conjunto de vizinhos invalida a preparação anterior. Se faltarem metadados, a grade privada só é usada quando a versão do caminho, o mapa, os arquivos residentes, a cobertura e os limites coincidem. Os demais mapas recebem iluminação da arte local. O processamento não escreve colisões, portais ou rotas.
+- **Música e efeitos** usam um índice por assinatura. O preparo reconhece a faixa de título com parênteses, confere os arquivos de entrada e trata texturas indexadas, PNG e ARGB. Mantém as texturas sem conversão compatível. Os ícones tratados são PNGs independentes. Controles e contornos desenhados pelo Flash podem continuar visíveis.
+- **Campanha offline** concede 100.000 cupons na primeira vitória de cada uma das 12 fases e 1.000 por baú, uma vez por fase e perfil. Baús ficam disponíveis na vitória e no mapa. Na oficina, uma melhoria custa o preço em moedas multiplicado por 1.000 se paga em cupons. O saldo é local e o modo Torre não gera cupons. O módulo Java de recompensas BR continua separado, sem permissão de escrita na conta oficial.
+
+### Verificação em cópias de cache
+
+Cada célula mostra **gravados + já iguais / encontrados**. As duas capturas têm arquivos em comum. Uma alteração de paleta entra como gravação. Não equivale à substituição integral do personagem.
+
+| Categoria | Captura 5 | Captura 6 |
+| --- | --- | --- |
+| Mapas, incluindo miniaturas | 1.172 + 37 / 1.209 | 706 + 142 / 848 |
+| Luta | 18 + 0 / 18 | 28 + 0 / 28 |
+| Vila | 118 + 0 / 119 | 127 + 0 / 128 |
+| Retratos | 317 + 4 / 321 | 62 + 196 / 258 |
+| Ícones PNG | 230 + 0 / 230 | 274 + 0 / 274 |
+| Músicas | 27 + 0 / 27 | 25 + 0 / 25 |
+| Diálogos | 7 + 0 / 7 | 7 + 0 / 7 |
+| Perfil | 14 + 0 / 14 | 9 + 0 / 9 |
+| Ficha | 6 + 0 / 6 | 10 + 0 / 10 |
+| Provador | 4 + 0 / 4 | sem amostra |
+| Miniaturas de veste | sem amostra | 43 + 0 / 43 |
+| Efeitos | 79 + 0 / 110 | 78 + 13 / 127 |
+
+O arquivo de vila 91000500 contém somente uma camada transparente de 600 × 400. O BNO mantém essa camada vazia. Na captura 5, as 18 lutas incluem seis substituições de elenco, quatro variantes de roupa e oito acabamentos. Na captura 6, são seis substituições, três variantes e 19 acabamentos. Restaram 31 e 36 efeitos sem nova arte, respectivamente.
+
+A captura 5 contém três mapas completos, nove panoramas por trechos e 16 mapas com iluminação local. A captura 6 contém seis completos, sete por trechos e 11 com iluminação local. A pasta de grades inclui 1.359 recortes de 13 panoramas, gerados com as dimensões de cada mapa. Os mapas 10054, 10055, 300140, 300302 e 300401 têm 144, 143, 99, 140 e 99 recortes. Não se criam entradas artificiais no cache. Recursos ausentes entram no preparo após o cliente baixá-los.
+
+A primeira passagem gravou 2.025 e 1.419 arquivos. A segunda não regravou nenhum. A restauração conferiu os hashes dos 2.099 e 1.811 recursos classificados. Cada MP3 alterado foi decodificado até o fim. Essas verificações usam capturas privadas com um índice CEF reconstruído. O comportamento em sessão BR, a travessia dos mapas e o desempenho na máquina do jogador ainda precisam de medição.
+
+Para executar os testes públicos, use `python -m unittest discover -s tests -v` em `play/windows`. Os scripts `scripts/build_cast.py` e `scripts/build_local_costumes.py` compilam arquivos de poses a partir de capturas locais. O primeiro recebe a raiz de arte e os ZIPs. O segundo recebe a pasta de destino `Arte/Natal/Variantes` e os ZIPs. Os arquivos privados de arte não são enviados ao repositório.
+
+## Histórico das versões anteriores
+
 A atualização **Automático BR** ativa o tema visual na primeira execução. A preferência salva nas versões antigas é reativada uma vez. A opção em **Mais → Configurações** continua disponível para pausar a aplicação depois da atualização.
 
 O launcher procura os perfis compatíveis quando abre, prepara o cache antes de iniciar o jogo e repete a operação depois que o cliente encerra. A aplicação roda em segundo plano. Se **Jogar online** for selecionado durante o preparo, o cliente abre assim que ele terminar. Os recursos inéditos que o jogo baixa durante uma sessão são tratados na próxima preparação.

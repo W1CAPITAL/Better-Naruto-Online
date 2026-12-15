@@ -15,7 +15,7 @@ from .wardrobe import WINTER,EXTENDED,THEMES,MAPS,grade,picture,sprites
 
 ALL = 'Todos'
 MIX = 'Luta e vila'
-CATEGORIES = (MIX,'Luta','Vila','Veste','Ficha','Retrato')
+CATEGORIES = (MIX,'Luta','Vila','Veste','Provador','Missão','Ficha','Retrato','Diálogo','Perfil')
 
 
 def asset_root():
@@ -33,6 +33,7 @@ class Studio:
         self.folder = None
         self.busy = False
         self.seq = 0
+        self.linked_swaps=set()
         self.edits = {}
         self.preview_job = None
         self.cache_job = None
@@ -85,7 +86,7 @@ class Studio:
         self.theme.pack(side='left',fill='x',expand=True,padx=(0,6))
         self.tone = self.combo(line,['Usar geral',*THEMES],self.actor_change,14)
         self.tone.pack(side='left',fill='x',expand=True)
-        self.theme.current(WINTER if winter else 0)
+        self.theme.current(EXTENDED if winter else 0)
         self.group = self.single(right,'Ver modelos por categoria',CATEGORIES,self.load_actors)
         self.src,self.dest = self.pair(right,'Trocar aparência    •    original → substituto',self.actor_change)
         self.actor_canvas = self.canvas(right,115)
@@ -291,8 +292,13 @@ class Studio:
         elif event is not None and event.widget is self.dest:
             if self.dest.get()==fx.SAME:
                 self.pending['swaps'].pop(src,None)
+                self.linked_swaps.discard(src)
             elif src:
                 self.pending['swaps'][src] = self.dest.get()
+                if self.group.get() in (MIX,'Luta','Vila','Ficha','Veste','Provador'):
+                    self.linked_swaps.add(src)
+                else:
+                    self.linked_swaps.discard(src)
         else:
             cat = self.group.get()
             kinds = {s.kind for s in self.rows if s.key==src}
@@ -303,7 +309,7 @@ class Studio:
                        if tag.partition('-')[0] in kinds and tag.partition('-')[2].isdigit())
             ids.update(s.key for s in self.rows if s.kind in kinds and s.kind in fx.ACTORS)
             if cat=='Retrato':
-                ids = set(self.pack.faces)
+                ids = set(self.pack.faces)|set(self.pack.portraits)
             if cat=='Veste':
                 ids = {k for k in ids if k.startswith('13')}
                 if 'Veste' in kinds:
@@ -322,8 +328,18 @@ class Studio:
         self.preview_job = self.host.after(70,self.draw)
 
     def actor(self,key,kind,mode):
-        kinds = [kind]+[v for v in fx.ACTORS if v!=kind] if kind in fx.ACTORS else []
+        kinds = [kind]+[v for v in fx.ACTORS if v!=kind] if kind in fx.ACTORS else [kind] if kind in fx.EXTRA_ACTORS else []
         if mode in (WINTER,EXTENDED):
+            slot=next((s for s in self.rows if s.key==key and s.kind==kind),None)
+            if slot and mode==EXTENDED and kind in fx.ACTORS+fx.EXTRA_ACTORS+('Retrato','Veste','Diálogo','Perfil'):
+                base=fx.preview_base(self.folder,slot,user_data_dir()/'arte.sqlite3')
+                result=fx.change(slot,base,self.pack,dict(theme=mode,safe_visuals=True),None)
+                rendered=result[0] if result else base
+                if kind not in fx.ACTORS+fx.EXTRA_ACTORS:
+                    return picture(rendered)
+                frames,actions=sprites(rendered)
+                seq=actions.get('C_idle') or actions.get('idle_0') or next(iter(actions.values()))
+                return picture(frames[seq[0]])
             mode=0
             path=self.pack.costumes.get(f'{kind}-{key}')
             if path:
@@ -402,8 +418,8 @@ class Studio:
         self.pending['arenas'] = {ALL:fx.NATAL}
         self.scene_to.set(fx.NATAL)
         self.maps.current(WINTER)
-        self.effects.set(False)
-        self.theme.current(WINTER)
+        self.effects.set(True)
+        self.theme.current(EXTENDED)
         self.preview()
         self.message.set('Natal selecionado. As trocas por ID têm prioridade. Clique em Aplicar ao cache.')
 
@@ -412,6 +428,7 @@ class Studio:
             return
         self.pending = {'swaps':{},'tones':{},'arenas':{ALL:fx.SAME},'tracks':{ALL:fx.SAME}}
         self.edits.clear()
+        self.linked_swaps.clear()
         self.effects.set(False)
         self.maps.current(0)
         self.theme.current(0)
@@ -456,7 +473,7 @@ class Studio:
         job = {k:v.copy() for k,v in self.pending.items()}
         job['arena'] = job['arenas'].pop(ALL,fx.SAME)
         job['music'] = job['tracks'].pop(ALL,fx.SAME)
-        job.update(edits=self.edits.copy(),theme=self.theme.current(),map=self.maps.current(),effects=self.effects.get())
+        job.update(linked_swaps=set(self.linked_swaps),consistent_maps=True,progressive_maps=True,safe_visuals=True,edits=self.edits.copy(),theme=self.theme.current(),map=self.maps.current(),effects=self.effects.get())
         title = 'Restaurar os originais' if restore else 'Aplicar as mudanças'
         msg = ('Recupera os recursos do perfil que ainda correspondem à cópia alterada.'
                if restore else 'Altera imagem, vídeo e áudio selecionados no cache deste perfil. '
@@ -494,7 +511,7 @@ class Studio:
                 if restore:
                     self.edits.clear()
                 # A manual theme or restore is an explicit preference.
-                if restore or value[0]['Total']:
+                if restore:
                     self.app.auto_festival.set(False)
                     self.app._visual_idle_text()
                     self.app._save_settings()

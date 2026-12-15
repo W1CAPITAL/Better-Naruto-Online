@@ -180,7 +180,7 @@ class OnlineVideoTests(unittest.TestCase):
         view.remaster()
         view.start.assert_called_with(mode=95)
 
-    def test_live_fps_activates_generation_on_unsmoothed_profiles(self):
+    def test_live_fps_keeps_unsmoothed_profiles(self):
         for profile in (1,27,32,64):
             for target in (60,90,120,0):
                 view=Presentation.__new__(Presentation)
@@ -189,8 +189,10 @@ class OnlineVideoTests(unittest.TestCase):
                 view.fps=Mock()
                 view.fps.get.return_value=target
                 view.activate=Mock()
+                view.command,view.metrics=Mock(),Mock()
                 view.change_fps()
-                view.activate.assert_called_once_with(profile|4)
+                view.activate.assert_not_called()
+                view.command.assert_called_once_with({60:b"a",90:b"b",120:b"c",0:b"u"}[target])
 
     def test_battle_split_and_uhd(self):
         view=Presentation.__new__(Presentation)

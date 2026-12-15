@@ -63,12 +63,17 @@ def check_body_bounds(before,after,*,battle=False):
                     measured[key] = (w,h)
         max_h = max((h for w,h in measured.values()),default=0)
         body_keys = {key for key,(w,h) in measured.items() if h >= max_h*.65 and w >= 10}
+    reference = max((picture(original[k]).height for k in body_keys),default=0)
     for key,old in original.items():
         new = edited[key]
         if old==new:
             continue
-        a = picture(old).convert('RGBA').getbbox()
-        b = picture(new).convert('RGBA').getbbox()
+        original_alpha=picture(old).convert('RGBA').getchannel('A')
+        new_alpha=picture(new).convert('RGBA').getchannel('A')
+        if original_alpha.getextrema()[0]<16 and new_alpha.getextrema()[0]>200:
+            raise ValueError('Fundo opaco na silhueta')
+        a = original_alpha.getbbox()
+        b = new_alpha.getbbox()
         if not a or not b:
             if a!=b:
                 raise ValueError('Transparência incompatível no modelo')
@@ -77,7 +82,12 @@ def check_body_bounds(before,after,*,battle=False):
         new_w,new_h = b[2]-b[0],b[3]-b[1]
         if old_h>=24 and (new_h*5<old_h*4 or abs(a[3]-b[3])*5>old_h):
             raise ValueError('A veste alteraria a escala ou a altura do personagem')
-        if key in body_keys and old_h>=24:
+        if old_h>=24 and (key in body_keys or (reference and old_h>=reference*.65 and old_w>=10)):
+            def mass(alpha):
+                return sum(i*n for i,n in enumerate(alpha.histogram()))
+            weight=mass(original_alpha)
+            if not .60*weight<=mass(new_alpha)<=1.65*weight:
+                raise ValueError('Área da silhueta incompatível')
             # A cape or weapon may be narrow; only actor-body poses are guarded here.
             if new_h*100 >= old_h*80 and (new_w*100 < old_w*62 or new_w*old_h*100 < old_w*new_h*62):
                 raise ValueError('A largura ou proporção da silhueta do personagem é incompatível')
