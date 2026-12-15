@@ -15,11 +15,15 @@ public final class RewardModuleTest {
 
     private static final class FakeRepository implements RewardRepository {
         final List<GrantBatch> committed = new ArrayList<>();
+        final Set<String> keys = new HashSet<>();
         boolean reject;
         @Override public GrantOutcome grantAtomically(List<GrantBatch> batches) {
             if (reject) return GrantOutcome.rejected("catalog key not mapped");
-            committed.addAll(batches);
-            return GrantOutcome.committed(batches.size());
+            List<GrantBatch> fresh = batches.stream().filter(batch -> !keys.contains(batch.idempotencyKey())).toList();
+            if (fresh.isEmpty()) return GrantOutcome.duplicate();
+            for (GrantBatch batch : fresh) keys.add(batch.idempotencyKey());
+            committed.addAll(fresh);
+            return GrantOutcome.committed(fresh.size());
         }
     }
 
@@ -189,6 +193,8 @@ public final class RewardModuleTest {
         unvalidatedOrFailedMissionsAreRejected();
         eventWindowAndDryRunAreEnforced();
         missingOfficialCatalogMappingFailsClosed();
-        System.out.println("PASS: 6 reward module test groups");
+        repeatedCompletionDoesNotDuplicateGrants();
+        checkedInPolicyLoadsSafeDefaultsAndRequestedAmounts();
+        System.out.println("PASS: 8 reward module test groups");
     }
 }
