@@ -17,4 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: node --check play/web-lab/app.js
+      - run: node --check play/web-lab/security.js
+      - run: node --check play/web-lab/worker.js
       - run: node --test play/web-lab/tests/security.test.js
