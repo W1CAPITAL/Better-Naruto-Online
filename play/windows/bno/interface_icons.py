@@ -3,14 +3,15 @@ import re
 from struct import pack
 from zlib import crc32
 
+from .winter_media import fit_indexed
 from .wardrobe import PNG, encode, picture
 
 RESOURCE = re.compile(
     r'(?:bag/item|skill/40|user/ninja/(?:propertyIcon|ninjaPropertyIcon)|'
     r'ninjaManual/icons|dungeon/previewDungeonIcon|baoju/icon|arena3v3/taskIcon|'
-    r'mapAttack/skill|npc/functionIcon)/[A-Za-z0-9_-]{1,80}\.png'
+    r'mapAttack/skill|npc/functionIcon|cardPackage/toolbar)/[A-Za-z0-9_-]{1,80}\.png'
 )
-REVISION = 'interface-1'
+REVISION = 'interface-2'
 
 
 def accent(rgb):
@@ -41,6 +42,24 @@ def decorate(image):
                                  for c,d in zip((r,g,b),color)),alpha)
             else:
                 pixels[x,y] = (*accent((r,g,b)),alpha)
+    # Follow the actual silhouette, including round and transparent icons.
+    from PIL import ImageChops, ImageFilter, ImageDraw
+    if min(width,height)>=28:
+        a = output.getchannel('A')
+        body = a.point(lambda v:255 if v>204 else 0)
+        body.paste(0,(0,0,width,1))
+        body.paste(0,(0,height-1,width,height))
+        body.paste(0,(0,0,1,height))
+        body.paste(0,(width-1,0,width,height))
+        inner = body.filter(ImageFilter.MinFilter(3))
+        trim = ImageChops.subtract(body,inner)
+        rgb = output.convert('RGB')
+        rgb.paste((251,199,102),mask=trim)
+        d = ImageDraw.Draw(rgb)
+        x,y = max(6,width//4), max(6,height//5)
+        d.polygon([(x,y-5),(x+1,y-1),(x+4,y),(x+1,y+1),(x,y+5),(x-1,y+1),(x-4,y),(x-1,y-1)],fill='#fff7d5')
+        rgb.putalpha(a)
+        output = rgb
     return output
 
 
@@ -59,7 +78,10 @@ def makeover(source):
         # The existing cache slot cannot grow. Palette remapping keeps the
         # indices and transparency exactly when a decorated RGBA won't fit.
         if image.mode == 'P':
-            return indexed(source)
+            try:
+                return fit_indexed(styled,len(source))
+            except ValueError:
+                return indexed(source)
         if image.mode not in ('RGB','RGBA'):
             raise
         rgb = styled.convert('RGB')

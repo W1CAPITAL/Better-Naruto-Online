@@ -1,5 +1,6 @@
 """Apply the packaged festival once per changed resource, outside gameplay."""
 from collections import Counter
+from datetime import datetime
 import sqlite3
 from . import __version__, cosmetics as fx
 from .cache_export import CACHE_FILES, cache_locations
@@ -104,10 +105,11 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         return message
     pack = fx.Pack(art_root)
     stats = Counter()
-    options = dict(theme=EXTENDED, effects=False, arena=fx.NATAL, map=WINTER, safe_visuals=True,
+    options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True,
                    tracks={'stage01':'Combate 07'} if 'Combate 07' in pack.tracks else {},
-                   automatic=__version__+'-compat4',mains_only=mains_only)
+                   automatic=__version__+'-compat5',mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
+    reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
     for i,(folder,rows) in enumerate(profiles,1):
         def update(done,total,stage):
             if stage=='Gravando':
@@ -118,11 +120,21 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
                 label='Preparando '+stage.lower()
             progress(done,total,f'{label} · perfil {i}/{len(profiles)}')
         try:
-            current,_ = fx.apply(folder,rows,backup,pack,options,progress=update)
+            current,details = fx.apply(folder,rows,backup,pack,options,progress=update)
         except (OSError,ValueError,sqlite3.Error) as error:
             failed(error)
             continue
         stats.update(current)
+        inventory = Counter(s.kind for s in rows)
+        reports.append(f'Perfil {i} • Gravados no cache / encontrados')
+        reports.extend(f"{kind}   {current['Verificado · '+kind]}/{n}" for kind,n in sorted(inventory.items()))
+        reports.extend(item for item in details if item.startswith('Mapa ') or 'ignorado (' in item or 'restaurado (' in item)
+    reports.append('Ícone inclui PNGs de itens, habilidades e atalhos. Os controles internos do HUD Flash ficam originais.')
+    reports.append('Provador, vila, luta e capas de vestes usam arquivos separados. Os números não confirmam a renderização no jogo.')
+    try:
+        (user_data_dir()/'visual-br.txt').write_text('\n'.join(reports),encoding='utf-8')
+    except OSError:
+        pass
     if failures and strict:
         raise PreparationBlocked('Preparo incompleto · '+failure_summary(failures))
     confirmed = stats['Em dia']+stats['Gravações do tema']
@@ -135,7 +147,8 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
                 f"{stats['Ignorados']} incompatíveis · {stats['Mapas sem conjunto completo']} mapas em original")
     summary = (f"{stats['Gravações do tema']} aplicados · {stats['Em dia']} já ativos · "
                f"{stats['Verificado · Luta']} modelos de luta · {stats['Verificado · Vila']} de vila · "
-               f"{stats['Verificado · Ícone']} ícones PNG")
+               f"{stats['Verificado · Provador']} no provador · {stats['Verificado · Veste']} capas · "
+               f"{stats['Verificado · Ícone']} PNGs avulsos · {stats['Mapas completos']} mapas completos")
     incomplete = stats['Mapas sem conjunto completo']
     if incomplete:
         summary += f' · {incomplete} mapas em original'

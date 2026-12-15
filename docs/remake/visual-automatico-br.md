@@ -31,3 +31,13 @@ O painel de mídia identifica a arte mostrada como prévia. A confirmação de g
 A R4 distingue as imagens da pose de repouso e as de `C_skillIdle`, usadas durante a preparação do jutsu. Ela procura os quadros visíveis do corpo na animação BR e aplica a mesma textura de tecido às poses preparatórias compatíveis. Quando a roupa muda no repouso e algum desses quadros ficaria com a aparência anterior, o BNO conserva o modelo inteiro no original. O cache desfaz a alteração automática anterior daquele modelo.
 
 O mod continua usando a animação, as posições e a visibilidade do jogo. Sombras externas, traços estreitos sobrepostos e efeitos do jutsu ficam como no original. A verificação da roupa cobre o próprio modelo na fase de preparo. Ainda é necessário conferir, em partida, os casos em que a técnica usa outro modelo ou oculta o personagem.
+
+## Revisão R5 • Windows BR • 15/12/2026
+
+Extraia a atualização inteira na pasta BNO, com o cliente e o launcher fechados. Mantenha a pasta Arte da versão 0.6.7. A R5 acrescenta uma sala isométrica para a Academia em `Arte/Natal/Panoramas/30101.png` e uma ilustração em `Arte/Natal/Historia/1071.png`. Os arquivos de imagem acompanham o pacote privado. O painel **Visual e música → Relatório** mostra a última preparação por perfil e tipo de arquivo, com data e hora.
+
+O total de ícones inclui apenas PNGs independentes. Os controles incorporados a módulos Flash continuam originais. O provador usa arquivos de pose separados das miniaturas. A R5 lê os modelos de prova disponíveis, as animações de missão, os diálogos, os retratos grandes, as miniaturas das fases e os painéis de recrutamento. A aplicação usa conjuntos de poses disponíveis ou adapta o material no desenho local. A adaptação de tecido mantém a silhueta. Ela não cria um figurino inteiro para cada variante.
+
+A troca de tecido em batalha fica no interior da roupa. Quatro modelos BR que perderiam escala ou quadros de preparo usam uma adaptação de paleta. Os dois lobos, a aranha e o sapo identificados na captura ficam fora do tratamento de vestes. Os efeitos automáticos exigem uma fonte com hash compatível. Contornos de seleção, indicadores e efeitos externos ainda exigem conferência em partida.
+
+O mapa só entra com o conjunto completo de blocos e coordenadas. O arquivo de história 1071 é uma imagem fixa e exige o hash da versão capturada. A R5 mantém os dados oficiais de missões, prêmios e saldos. A verificação é feita por leitura dos bytes gravados. A confirmação da exibição depende do cliente.

@@ -225,7 +225,7 @@ class Studio:
         self.folder,self.rows = self.profiles[i] if 0<=i<len(self.profiles) else (None,[])
         counts = Counter(s.kind for s in self.rows)
         self.info.set(f"{counts['Arena']} fundos  /  {counts['Barreira']} barreiras  /  {counts['Mapa']} blocos  /  {counts['Luta']} luta  /  "
-                      f"{counts['Vila']} vila  /  {counts['Ícone']} ícones  /  {sum(s.kind=='Efeito' and (s.key in self.pack.effects or s.key in self.pack.jutsus) for s in self.rows)} efeitos  /  {counts['Música']} faixas")
+                      f"{counts['Vila']} vila  /  {counts['Provador']} provador  /  {counts['Ícone']} PNGs  /  {sum(s.kind=='Efeito' and (s.key in self.pack.effects or s.key in self.pack.jutsus) for s in self.rows)} efeitos  /  {counts['Música']} faixas")
         for w,kind in ((self.scene_from,'Arena'),(self.song_from,'Música')):
             w.configure(values=[ALL,*sorted({s.key for s in self.rows if s.kind==kind})])
             w.current(0)
@@ -419,6 +419,10 @@ class Studio:
         self.message.set('Seleção limpa. Use Restaurar tudo para retirar as mudanças já gravadas.')
 
     def report(self):
+        try:
+            coverage = (user_data_dir()/'visual-br.txt').read_text(encoding='utf-8').splitlines()
+        except (OSError,UnicodeError):
+            coverage = ['Ainda sem relatório de preparo.']
         text = self.log or [f'{s.kind}   {s.key}' for s in self.rows]
         labels = {'swaps':'Modelo','tones':'Cor','arenas':'Fundo','tracks':'Faixa'}
         rules = ['Efeitos • '+('Natal' if self.effects.get() else 'Manter'),'Mapas • '+self.maps.get(),'Traje geral • '+self.theme.get()]+[f'{labels[group]}  {k}  →  {THEMES[v] if group=="tones" else v}'
@@ -429,7 +433,7 @@ class Studio:
         win.geometry('515x430')
         box = tk.Text(win,bg=self.c['background'],fg=self.c['text'],font=('Consolas',10),padx=15,pady=12)
         box.pack(expand=True,fill='both')
-        box.insert('1.0','\n'.join(['ESCOLHAS ATUAIS',*rules,'','ÚLTIMA OPERAÇÃO OU INVENTÁRIO',*text]))
+        box.insert('1.0','\n'.join(['ÚLTIMO PREPARO AUTOMÁTICO',*coverage,'','ESCOLHAS ATUAIS',*rules,'','ÚLTIMA OPERAÇÃO OU INVENTÁRIO',*text]))
         box.config(state='disabled')
 
     def set_controls(self,state):

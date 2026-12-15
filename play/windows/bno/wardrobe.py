@@ -22,12 +22,12 @@ def picture(data):
     return im
 
 
-def jpeg(im, size):
+def jpeg(im, size, *, minimum=18):
     # Leave a valid JPEG comment for the fixed-size cache slot.
     buf = io.BytesIO()
     im = im.convert('RGB')
     best = None
-    lo, hi = 18, 95
+    lo, hi = minimum, 95
     while lo <= hi:
         q = (lo+hi)//2
         buf.seek(0)
@@ -260,7 +260,7 @@ def fixed_stream(raw, size):
             +struct.pack('>I',zlib.adler32(raw)))
 
 
-def paint(data, mode, source=None):
+def paint(data, mode, source=None, *, exact_only=False):
     frames, actions = sprites(data)
     if len(frames)==1 and not picture(next(iter(frames.values()))).convert('RGBA').getbbox():
         raise ValueError('Imagem totalmente transparente')
@@ -271,7 +271,7 @@ def paint(data, mode, source=None):
         raise ValueError('Sem poses compatíveis')
     raw = inflate(data)
     positions = [(start,pos+len(d),d[:2]) for t,start,pos,d in tags(raw) if t==35]
-    for colors in (0,96,56,32,20,12):
+    for colors in ((0,) if exact_only else (0,96,56,32,20,12)):
         result = []
         changed = 0
         replaced = 0

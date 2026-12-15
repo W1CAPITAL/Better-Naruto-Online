@@ -265,12 +265,20 @@ def embroidery(raw, swatch, *, battle=False):
             mask = ImageChops.multiply(panel,ImageChops.subtract(inset,skin))
             if mask.histogram()[255]<24:
                 continue
+        if battle:
+            # Keep highlights inside the garment instead of tracing a glowing
+            # border along the outside of the silhouette or a particle.
+            interior = a.point(lambda v:255 if v==255 else 0).filter(ImageFilter.MinFilter(3))
+            mask = ImageChops.multiply(mask,interior)
+            if not mask.getbbox():
+                continue
         ribbon = ImageChops.subtract(mask,mask.filter(ImageFilter.MinFilter(3)))
         rgb = im.convert('RGB')
         silk = ImageOps.fit(tile, im.size, Image.Resampling.BILINEAR)
         silk = ImageChops.multiply(silk,im.convert('L').point(lambda v:min(255,v+113)).convert('RGB'))
         rgb.paste(Image.blend(rgb,silk,.72),mask=mask)
-        rgb.paste((221,181,109),mask=ribbon.point(lambda v:v//2))
+        if not battle:
+            rgb.paste((221,181,109),mask=ribbon.point(lambda v:v//2))
         rgb.putalpha(a)
         out[k] = encode(rgb,64)
         touched = True
