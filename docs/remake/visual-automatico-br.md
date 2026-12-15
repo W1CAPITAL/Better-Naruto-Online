@@ -143,3 +143,12 @@ O identificador automático mudou de `compat6` para `compat7`. Na primeira execu
 ### Testes de regressão R7.1
 
 A suíte adiciona casos para: ausência de contorno dourado; cache CEF aninhado; seleção de modelo completo em `Arte/Modelos`; recusa de fallback de tecido como veste integral; e estado distinto para modelo sem fonte. A execução Windows do PR é a validação necessária antes de substituir o executável da R7.
+
+
+### Build R7.1 • 15/12/2026
+
+- Merge em `main`: `2e1f3405c2d0833349cf8cf213692585eae51936`.
+- CI de produção: [run 49603592766](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49603592766) • 145 testes aprovados • launcher Windows compilado • hotfix ZIP empacotado e enviado.
+- Artifact: `BNO-Play-0.6.7-R7.1-Hotfix`, ID `16908749632`, 25.739.974 bytes.
+- O ZIP contém somente `BetterNarutoOnline.exe` e `LEIA-ME-R7.1.txt`. Não contém a pasta de artes privada do R7. Instalar sobre a instalação R7 existente e preservar `Arte`, cache e `arte.sqlite3`.
+- O artefato é obtido na aba **Artifacts** do run acima. Não é uma release pública permanente.
