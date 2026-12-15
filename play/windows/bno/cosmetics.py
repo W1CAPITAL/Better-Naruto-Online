@@ -539,9 +539,10 @@ def change(slot,raw,pack,settings,donor):
                     return None
                 if source[1]!=actions or frames.keys()!=source[0].keys():
                     raise ValueError('Traje de outra versão do modelo')
-            if kind=='Luta' or safe:
-                return outfit.full_swap(raw,source)
-            return paint(raw,0,source)
+            # A complete source model must replace the complete action set for
+            # every actor category. Partial bitmap correspondence caused cape-only
+            # changes in village/ficha models.
+            return outfit.full_swap(raw,source)
         if safe and not swap:
             # Safe automatic mode only reports a full-model miss; it does not
             # recolor a cape/fabric fragment and label it as a complete outfit.
@@ -592,7 +593,7 @@ def change(slot,raw,pack,settings,donor):
         src = donor(kind,swap,raw) if swap else None
         if swap and not src and (not theme or kind=='Luta'):
             raise ValueError('Modelo ausente nesta categoria')
-        if kind=='Luta' and swap:
+        if swap:
             return outfit.full_swap(raw,src,theme)
         return paint(raw,theme,src)
     elif kind in ('Retrato','Veste') and (theme or swap):
@@ -866,8 +867,8 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         # Remember the missing-source state, but not as an active visual.
                         # A later package with a full model gets a different content hash.
                         checked.append((backup_id(folder,s),s.digest,version))
-                    if (settings.get('safe_visuals') and not restore and result and result[0]!=base
-                            and s.kind in ACTORS+EXTRA_ACTORS):
+                    if (not restore and result and result[0]!=base and s.kind in ACTORS):
+                        # Manual and automatic swaps share the same silhouette gate.
                         outfit.check_body_bounds(base,result[0],battle=s.kind=='Luta')
                     if stamp and result and current==result[0] and base!=current:
                         checked.append((backup_id(folder,s),s.digest,version))
