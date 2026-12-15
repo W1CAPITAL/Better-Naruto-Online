@@ -36,6 +36,18 @@ class HermesExtendedTests(unittest.TestCase):
             self.assertEqual(entries[0]["id"], "99")
             self.assertFalse(events.refresh(db,TODAY,"2026-12-10",lambda:[dict(row)])[1][0]["new"])
 
+    def test_read_official_article_by_cycle(self):
+        page = """<h3>1. Atualização de Sistema</h3><div>1) Antes</div>
+        <h3>2. Atualização de Eventos</h3><p><b>1) Primeira oficina</b><br>
+        Duração: 31 de dezembro a 06 de janeiro<br>Nível necessário: 40</p>
+        <script>2) Oculto</script><p>2) Segundo evento</p>
+        <p>Duração: 31 de dezembro a 07 de janeiro<br>Prêmios:</p>"""
+        rows = events.read_article(page,date(2026,12,31))
+        self.assertEqual(rows,[dict(name='Primeira oficina', starts='2026-12-31',
+                                    ends='2027-01-06',level=40),
+                               dict(name='Segundo evento', starts='2026-12-31',
+                                    ends='2027-01-07',level=None)])
+
     def test_reserves_and_cycle_projections(self):
         data = dict(mode="base", balance=100, spend=200, hold=60, days=7,
                     extra=10, gold=30, cost=1, safe=40, goal=500)

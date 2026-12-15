@@ -1,13 +1,13 @@
 name: Verificar e preparar Play Windows 0.6.6
 on:
   push:
-    branches: [build/play-win-066-br]
+    branches: [build/hermes-win-066-br]
     paths: ['play/windows/**', '.github/workflows/prepare-win-066.yml']
 permissions:
   contents: write
 jobs:
   windows:
-    if: github.ref == 'refs/heads/build/play-win-066-br'
+    if: github.ref == 'refs/heads/build/hermes-win-066-br'
     runs-on: windows-latest
     timeout-minutes: 14
     steps:
@@ -75,4 +75,4 @@ jobs:
           git add release/BetterNarutoOnline.exe release/versions.json release/SHA256SUMS.txt
           git commit -m 'Prepara Play 0.6.6 após conferir o executável no Windows'
           if ($LASTEXITCODE) { exit 1 }
-          git push origin HEAD:refs/heads/build/play-win-066-br
+          git push origin HEAD:refs/heads/build/hermes-win-066-br

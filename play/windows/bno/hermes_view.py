@@ -14,7 +14,6 @@ from .core import user_data_dir
 class HermesWindow:
     def __init__(self, app, colors, resource_path):
         self.app = app
-        self.profile = None
         self.latest = None
         self.active = False
         self.path = studio.asset_root().parent / "Central-BR.html"
@@ -130,6 +129,15 @@ class HermesWindow:
                 lines.extend((item["starts"] + flag, item["title"], item["url"], ""))
             self.latest = notices[0]["url"] if notices else None
             self.source.configure(state="normal" if self.latest else "disabled")
+            if notices and notices[0].get("events"):
+                latest = notices[0]
+                lines.extend(("Eventos do anúncio oficial "+latest["starts"], latest["article"]))
+                if latest.get("saved_details"):
+                    lines.append("Datas da última leitura bem-sucedida da página oficial.")
+                for item in latest["events"]:
+                    level = f" · nível {item['level']}" if item["level"] is not None else ""
+                    lines.append(f"• {item['name']} · {item['starts']} a {item['ends']}{level}")
+                lines.append("")
             lines.extend(("", "Eventos da edição registrada na Central BR"))
             for item in calendar["events"]:
                 when = "encerrado" if item["days_left"] < 0 else f"{item['days_left']} dia(s) até o fim"
