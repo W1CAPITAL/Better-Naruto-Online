@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import stat
 from zipfile import ZipFile
+import zlib
 
 from bno.cache_export import OBJECT, cache_groups, cache_items, inputs
 from bno.cosmetics import classify
@@ -56,7 +57,7 @@ def recognized(path,index):
     return None
 
 
-def zip_media(path,index):
+def zip_media(path,index,packages):
     with ZipFile(path) as z:
         if len(z.infolist())>LIMIT:
             raise ValueError('ZIP acima do limite de entradas')
@@ -82,25 +83,89 @@ def zip_media(path,index):
             result=(item.file_size,digest.hexdigest())
             if key in claims and claims[key]!=result:
                 raise ValueError('SHA-256 ou tamanho divergente no inventário de '+path.name)
+            if key.endswith('.pkg') and (key,result[1]) not in packages:
+                packages[key,result[1]]=z.read(item)
             yield key,*result
 
 
-def cef_media(path,index):
+class ClientMedia:
+    """When reading a supplied CEF cache, include extra versioned media paths."""
+    _path=re.compile(
+        r'PT_NarutoAlpha[0-9.]+Build[0-9]+/(?:assets|config|flash)/'
+        r'[A-Za-z0-9_./-]+\.(?:png|jpe?g|gif|bmp|webp|swf|cfg|xml|map|mp3|wav|ogg|'
+        r'mp4|flv|f4v|pkg|bin|mme)\Z',re.I)
+
+    def __init__(self,index):
+        self.index=index
+
+    def __contains__(self,key):
+        return key in self.index or (bool(self._path.fullmatch(key)) and not any(
+            part in ('','..','.') for part in key.split('/')))
+
+
+def cef_media(path,index,packages):
     with inputs(path) as (members,get):
+        allowed=ClientMedia(index)
         for group in cache_groups(members):
-            for key,data in cache_items(group,members,get,index):
-                if recognized(key,index):
-                    yield key,len(data),sha256(data).hexdigest()
+            for key,data in cache_items(group,members,get,allowed):
+                digest=sha256(data).hexdigest()
+                if key.endswith('.pkg'):
+                    packages.setdefault((key,digest),data)
+                yield key,len(data),digest
+
+
+def package_members(raw):
+    unpack=zlib.decompressobj()
+    data=unpack.decompress(raw,64<<20)
+    if not unpack.eof or unpack.unused_data:
+        raise ValueError('Pacote incompleto ou acima do limite')
+    offset=0
+    while offset<len(data):
+        if len(data)-offset<7:
+            raise ValueError('Cabeçalho incompleto')
+        width=int.from_bytes(data[offset:offset+2],'big')
+        name_end=offset+2+width
+        if not 0<width<=1024 or name_end+4>len(data):
+            raise ValueError('Nome interno inválido')
+        name=data[offset+2:name_end].decode('utf-8')
+        size=int.from_bytes(data[name_end:name_end+4],'big')
+        offset=name_end+4+size
+        if offset>len(data):
+            raise ValueError('Tamanho interno inválido')
+        if re.fullmatch(r'(?:assets|config|flash)/[A-Za-z0-9_./-]+',name) and not any(
+                part in ('','..','.') for part in name.split('/')):
+            yield name,size,sha256(memoryview(data)[name_end+4:offset]).hexdigest()
+
+
+def inspect_packages(target,packages):
+    invalid=0
+    members=set()
+    with (target/'conteudo-pacotes.csv').open('w',newline='',encoding='utf-8-sig') as f:
+        w=csv.writer(f,delimiter=';')
+        w.writerow(('pacote','sha256_do_pacote','caminho_interno','categoria','id_ou_referencia','bytes','sha256'))
+        for (key,digest),raw in sorted(packages.items()):
+            try:
+                rows=list(package_members(raw))
+            except (ValueError,zlib.error):
+                invalid+=1
+                continue
+            for name,size,payload in rows:
+                kind,hint=resource_metadata(key.split('/',1)[0]+'/'+name)
+                members.add((name,payload))
+                w.writerow((key,digest,name,kind,hint,size,payload))
+    return {'pacotes_identificados':len(packages),'pacotes_com_formato_confirmado':len(packages)-invalid,
+            'itens_internos_por_caminho_e_sha256':len(members)}
 
 
 def report(index,archives,roots,target):
     copies=defaultdict(lambda:defaultdict(set))
     source_rows=[]
+    packages={}
     for paths,reader in ((archives,zip_media),(roots,cef_media)):
         for path in paths:
             prior=set(copies)
             observed=set()
-            for name,size,digest in reader(path,index):
+            for name,size,digest in reader(path,index,packages):
                 copies[name][(size,digest)].add(path.name)
                 observed.add(name)
             source_rows.append({'arquivo':path.name,'caminhos_verificados':len(observed),
@@ -127,12 +192,24 @@ def report(index,archives,roots,target):
                            len(versions),sum(size for size,_ in versions)))
             for (size,digest),sources in sorted(versions.items()):
                 proof.writerow((key,build,kind,hint,size,digest,' | '.join(sorted(sources))))
+    outside=copies.keys()-index.keys()
+    with (target/'fora-do-catalogo.csv').open('w',newline='',encoding='utf-8-sig') as f:
+        w=csv.writer(f,delimiter=';')
+        w.writerow(('caminho','build','categoria','id_ou_referencia','bytes','sha256','fontes'))
+        for key in sorted(outside):
+            kind,hint=resource_metadata(key)
+            for (size,digest),sources in sorted(copies[key].items()):
+                w.writerow((key,key.split('/',1)[0],kind,hint,size,digest,' | '.join(sorted(sources))))
+    catalogued=[copies[key] for key in copies.keys()&index.keys()]
     summary={
         'caminhos_catalogados':len(index),'bytes_declarados':sum(index.values()),
-        'caminhos_verificados':len(copies),'caminhos_sem_arquivo':len(index)-len(copies),
-        'variantes_por_caminho_e_sha256':sum(map(len,copies.values())),
-        'bytes_variantes_por_caminho':sum(size for values in copies.values() for size,_ in values),
+        'caminhos_verificados':len(catalogued),'caminhos_sem_arquivo':len(index)-len(catalogued),
+        'variantes_por_caminho_e_sha256':sum(map(len,catalogued)),
+        'bytes_variantes_por_caminho':sum(size for values in catalogued for size,_ in values),
+        'caminhos_fora_catalogo_verificados':len(outside),
+        'bytes_variantes_fora_catalogo':sum(size for key in outside for size,_ in copies[key]),
         'fontes':source_rows,'categorias':dict(sorted(categories.items())),
+        'conteudo_dos_pacotes':inspect_packages(target,packages),
         'builds_no_catalogo':len(build_rows),'builds_com_arquivo':sum(bool(c['verificados']) for c in build_rows.values()),
     }
     (target/'cobertura.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')

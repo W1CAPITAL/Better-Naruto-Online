@@ -5,6 +5,8 @@
   "caminhos_sem_arquivo": 55392,
   "variantes_por_caminho_e_sha256": 2422,
   "bytes_variantes_por_caminho": 295231408,
+  "caminhos_fora_catalogo_verificados": 0,
+  "bytes_variantes_fora_catalogo": 0,
   "fontes": [
     {
       "arquivo": "BNO-Scraper-Completo.zip",
@@ -128,6 +130,11 @@
       "verificados": 378,
       "bytes_declarados": 19707978
     }
+  },
+  "conteudo_dos_pacotes": {
+    "pacotes_identificados": 5,
+    "pacotes_com_formato_confirmado": 5,
+    "itens_internos_por_caminho_e_sha256": 87
   },
   "builds_no_catalogo": 293,
   "builds_com_arquivo": 173
