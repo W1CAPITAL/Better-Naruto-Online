@@ -16,7 +16,7 @@ import zipfile
 import psutil
 
 from .cache_export import cache_items, cache_groups, inputs
-from . import winter_media, motion, festival, panorama, jutsu, outfit, protagonists, elemental, interface_icons
+from . import atelier, winter_media, motion, festival, panorama, jutsu, outfit, protagonists, elemental, interface_icons
 from xml.etree.ElementTree import ParseError
 from .wardrobe import (LIMIT, WINTER, EXTENDED, picture, jpeg, landscape, fit_background, icon,
                        paint, sprites, inflate, tags)
@@ -282,7 +282,7 @@ class Pack:
         self.jutsus = files('Natal/Jutsus',('.zip',))
         self.effects = files('Natal/Efeitos',('.zip',))
         self.variants = {}
-        for folder in ('Acabamento','Variantes','Elenco','Movimento'):
+        for folder in ('Acabamento','Variantes','Elenco','Movimento','Costura'):
             self.variants.update(files('Natal/'+folder,('.zip',)))
         def manifest(name):
             try:
@@ -418,12 +418,26 @@ def change(slot,raw,pack,settings,donor):
     custom = settings.get('edits',{}).get(slot.name)
     if theme==EXTENDED and not swap and not custom and kind in ACTORS+EXTRA_ACTORS:
         path = getattr(pack,'variants',{}).get(f'{kind}-{key}-{sha256(raw).hexdigest()}')
+        if settings.get('adaptive') and (not path or path.parent.name in ('Variantes','Acabamento')):
+            # Keep exact cast replacements and reviewed walk cycles. For the old
+            # flat sash and uncatalogued builds, work from the native action set.
+            try:
+                dye=atelier.render(raw,key,kind)
+            except ValueError:
+                if not path:
+                    raise
+            else:
+                if dye:
+                    settings.setdefault('dyed',set()).add(slot.name)
+                    return dye
+                if not path:
+                    return None
         if path:
             source = model(path,raw)
             frames,actions = sprites(raw)
             if source[1]!=actions or source[0].keys()!=frames.keys():
                 raise ValueError('Sequência incompatível')
-            actor = path.parent.name in ('Elenco','Movimento')
+            actor = path.parent.name in ('Elenco','Movimento','Costura')
             for k,data in source[0].items():
                 if data!=frames[k]:
                     a = picture(frames[k]).convert('RGBA')
@@ -958,6 +972,8 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                     except (OSError,ValueError):
                         stats['Ignorados'] += 1
                         continue
+                    if settings.get('adaptive') and version.endswith('-sem-modelo-completo'):
+                        version=version.removesuffix('-sem-modelo-completo')+'-tecido-local'
                     revisions[s.name]=version
                     no_full_source = version.endswith('-sem-modelo-completo')
                     if db.execute('select 1 from prepared where k=? and digest=? and version=?',
@@ -1009,6 +1025,12 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                             result = None
                     if stamp and result and result[0]==base and s.kind in ('Retrato','Fase'):
                         settings.get('matching',Counter())[s.kind]+=1
+                    if not result and s.kind in ACTORS+EXTRA_ACTORS and settings.get('adaptive'):
+                        if s.key=='91000500' and sha256(base).hexdigest()=='4129d9616fe16cb3a970197f04f3a4837945fc862d9916a7b41654da3de65a41':
+                            details.append('Vila 91000500 • camada transparente verificada')
+                        else:
+                            stats['Sem modelo completo']+=1
+                            details.append(f'{s.kind} {s.key} • sem modelo completo compatível')
                     if not result and retire:
                         result = (base,0,0)
                     if no_full_source and stamp:
@@ -1019,7 +1041,9 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                             and s.kind in ACTORS+EXTRA_ACTORS):
                         outfit.check_body_bounds(base,result[0],battle=s.kind=='Luta')
                         path=pack.variants.get(f'{s.kind}-{s.key}-{sha256(base).hexdigest()}')
-                        if path:
+                        if s.name in settings.get('dyed',()):
+                            details.append(f'{s.kind} {s.key} • Tecido local • {result[1]} quadros')
+                        elif path:
                             details.append(f'{s.kind} {s.key} • {path.parent.name} • {result[1]} quadros')
                     if stamp and result and current==result[0] and base!=current:
                         checked.append((backup_id(folder,s),s.digest,version))

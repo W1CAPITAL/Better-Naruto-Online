@@ -7,6 +7,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 from PIL import Image, ImageFilter, ImageChops
 from bno import cosmetics as fx, wardrobe as w, outfit
+from bno.atelier import compact
 from build_local_costumes import STYLES, refine
 
 GOWN = '13104401'
@@ -73,30 +74,6 @@ def fabric(png, tones, velvet=False):
     if trans is not None:
         out.info['transparency']=trans
     return w.encode(out)
-
-
-def compact(data,step):
-    """Share nearby palette entries with identical alpha and reduce PNG entropy."""
-    im=w.picture(data)
-    if im.mode!='P':
-        return data
-    palette=im.getpalette()
-    trans=im.info.get('transparency')
-    table=bytearray(256)
-    indices={}
-    for index,count in sorted(enumerate(im.histogram()),key=lambda pair:-pair[1]):
-        if not count:
-            continue
-        a=trans[index] if isinstance(trans,bytes) and index<len(trans) else (0 if index==trans else 255)
-        rgb=tuple(min(255,(v+step//2)//step*step) for v in palette[3*index:3*index+3])
-        if a<128:
-            rgb=(0,0,0)
-        rgba=(*rgb,a)
-        table[index]=indices.setdefault(rgba,len(indices))
-    result=Image.frombytes('P',im.size,im.tobytes().translate(bytes(table)))
-    result.putpalette([v for rgba in indices for v in rgba[:3]])
-    result.info['transparency']=bytes(rgba[3] for rgba in indices).rstrip(b'\xff')
-    return w.encode(result)
 
 
 def body(frames,actions):

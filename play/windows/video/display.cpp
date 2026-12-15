@@ -57,6 +57,12 @@ struct Screen {
     com_ptr<ID3D11PixelShader> picture, enlarge, sharpen, vectors, midpoint;
     Surface source, big, crisp, last, next, motion, output;
     bool fsr, color, smooth, remaster, lite;
+    com_ptr<ID3D11ComputeShader> locate;
+    com_ptr<ID3D11VertexShader> buttonVS;
+    com_ptr<ID3D11PixelShader> buttonPS;
+    com_ptr<ID3D11ShaderResourceView> positions;
+    com_ptr<ID3D11UnorderedAccessView> matches;
+    Clock::time_point nextSearch{};
     bool flowReady=false;
     bool fx=false, split=false;
     Surface candidate, probe;
@@ -138,6 +144,31 @@ struct Screen {
         context->PSSetConstantBuffers(0,1,&buffer);
 
         allocate(source,w,h);
+        if ((flags&2048) && w<=4096 && h<=4096) {
+            auto search=shader("locateUI"),vsUI=shader("buttonVS");
+            check_hresult(device->CreateComputeShader(search.data(),search.size(),nullptr,locate.put()));
+            check_hresult(device->CreateVertexShader(vsUI.data(),vsUI.size(),nullptr,buttonVS.put()));
+            pixel("buttonPS",buttonPS);
+            D3D11_BUFFER_DESC bd{};
+            bd.ByteWidth=32*sizeof(UINT);
+            bd.BindFlags=D3D11_BIND_SHADER_RESOURCE|D3D11_BIND_UNORDERED_ACCESS;
+            com_ptr<ID3D11Buffer> hits;
+            check_hresult(device->CreateBuffer(&bd,nullptr,hits.put()));
+            D3D11_SHADER_RESOURCE_VIEW_DESC rd{};
+            rd.Format=DXGI_FORMAT_R32_UINT;
+            rd.ViewDimension=D3D11_SRV_DIMENSION_BUFFER;
+            rd.Buffer.NumElements=32;
+            check_hresult(device->CreateShaderResourceView(hits.get(),&rd,positions.put()));
+            D3D11_UNORDERED_ACCESS_VIEW_DESC ud{};
+            ud.Format=DXGI_FORMAT_R32_UINT;
+            ud.ViewDimension=D3D11_UAV_DIMENSION_BUFFER;
+            ud.Buffer.NumElements=32;
+            check_hresult(device->CreateUnorderedAccessView(hits.get(),&ud,matches.put()));
+            context->VSSetConstantBuffers(0,1,&buffer);
+            context->CSSetConstantBuffers(0,1,&buffer);
+            context->VSSetSamplers(0,1,&s);
+            context->CSSetSamplers(0,1,&s);
+        }
         fx=(flags&64)!=0;
         cinema=(flags&512)!=0;
         strong=(flags&1024)!=0;
@@ -202,6 +233,40 @@ struct Screen {
         return n*8>=UINT64(probe.w)*probe.h ? 2 : 1;
     }
 
+    void buttons(Surface& target) {
+        const float sizes[8]={float(source.w),float(source.h)};
+        context->UpdateSubresource(params.get(),0,nullptr,sizes,0,0);
+        ID3D11ShaderResourceView* inputs[]={source.read.get(),positions.get()};
+        ID3D11ShaderResourceView* none[2]{};
+        const auto now=Clock::now();
+        if (now>=nextSearch) {
+            nextSearch=now+std::chrono::milliseconds(300);
+            const UINT empty[4]={~0u,~0u,~0u,~0u};
+            auto hits=matches.get();
+            context->ClearUnorderedAccessViewUint(hits,empty);
+            context->CSSetShader(locate.get(),nullptr,0);
+            context->CSSetShaderResources(0,1,inputs);
+            context->CSSetUnorderedAccessViews(0,1,&hits,nullptr);
+            context->Dispatch((source.w+15)/16,(source.h+15)/16,1);
+            hits=nullptr;
+            context->CSSetUnorderedAccessViews(0,1,&hits,nullptr);
+            context->CSSetShaderResources(0,1,none);
+        }
+        const D3D11_VIEWPORT vp={0,0,float(target.w),float(target.h),0,1};
+        context->RSSetViewports(1,&vp);
+        auto rtv=target.write.get();
+        context->OMSetRenderTargets(1,&rtv,nullptr);
+        context->VSSetShader(buttonVS.get(),nullptr,0);
+        context->VSSetShaderResources(0,2,inputs);
+        context->PSSetShader(buttonPS.get(),nullptr,0);
+        context->PSSetShaderResources(0,1,inputs);
+        context->DrawInstanced(6,32,0,0);
+        context->VSSetShader(vertex.get(),nullptr,0);
+        context->VSSetShaderResources(0,2,none);
+        context->PSSetShaderResources(0,1,none);
+        context->OMSetRenderTargets(0,nullptr,nullptr);
+    }
+
     void process() {
         flowReady=false;
         if (smooth) std::swap(last,next);
@@ -214,6 +279,7 @@ struct Screen {
             context->CopyResource(dest.data.get(),source.data.get());
         else
             draw(dest,fsr?crisp:source,picture,color || lite || fx,split?&source:nullptr);
+        if (locate) buttons(dest);
     }
 
     void present(float phase) {
@@ -285,6 +351,24 @@ int offline() {
     if (filterSize(1366,768,true)!=std::pair{3840u,2160u} ||
         filterSize(1600,1200,true)!=std::pair{2880u,2160u} ||
         filterSize(1366,768,false)!=std::pair{1366u,768u}) return 30;
+    {
+        Screen bar(nullptr,194,96,2048,true);
+        std::vector<UINT> rgb(194*96,0xff404040u);
+        const int dx[]={0,-10,9,-8,7,12,-13,0,0,6,-5,3};
+        const int dy[]={0,-8,8,7,-10,0,0,12,-12,4,4,-6};
+        const UINT colors[]={0x56300fu,0x06272eu,0xc47c38u,0x532717u,0x402509u,0x3e1d04u,0x102d38u,0xcecfc5u,0xdaa151u,0xffea74u,0xd99643u,0x340c02u,0xfed9c1u,0xd29da7u,0xfff7feu,0xbb5733u,0xb3443bu,0xf6f2f0u,0x8d9099u,0xf7d2c7u,0xde4b50u,0xc14f41u,0xb94f47u,0xead1b6u,};
+        for(int j=0;j<24;++j)
+            for(int x=0;x<2;++x) for(int y=0;y<2;++y)
+                rgb[194*(45+y+dy[j%12])+45+85*(j/12)+x+dx[j%12]]=0xff000000u|colors[j];
+        bar.context->UpdateSubresource(bar.source.data.get(),0,nullptr,rgb.data(),194*4,0);
+        bar.process();
+        if(bar.sample(bar.output,45,45)==0x56 || bar.sample(bar.output,45,69)!=64) return 52;
+        float gray[]={.25f,.25f,.25f,1.f};
+        bar.context->ClearRenderTargetView(bar.source.write.get(),gray);
+        bar.process();
+        if(bar.sample(bar.output,45,45)!=64) return 53;
+        printf("PASS toolbar detection, caption exclusion and stale overlay removal\n");
+    }
     Cadence limits;
     if (!limits.select('d') || limits.target!=30 ||
         !limits.select('e') || limits.target!=45) return 31;

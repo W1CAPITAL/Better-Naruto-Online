@@ -1,0 +1,135 @@
+"""Retain the actual BR pose artwork, palette transparency and timing."""
+from PIL import Image, ImageChops, ImageFilter
+from . import wardrobe as w, winter_media, motion, outfit
+
+# shadow, illuminated fold, lining
+DYES = (((14,26,62),(57,161,202),(205,246,255)),
+        ((31,14,58),(161,77,166),(255,216,164)),
+        ((7,34,47),(25,160,148),(233,226,157)),
+        ((48,12,36),(191,43,75),(255,222,174)))
+
+
+def dye(data, key, trim):
+    im=w.picture(data)
+    if min(im.size)<8 or im.mode!='P':
+        return data
+    rgba=im.convert('RGBA')
+    alpha=rgba.getchannel('A')
+    box=alpha.getbbox()
+    if not box or box[3]-box[1]<23:
+        return data
+    creature=key.startswith('19')
+    dark,mid,light=DYES[3 if key.startswith('131044') else (int(key)//100)%4]
+    pal=im.getpalette()
+    used=im.histogram()
+    trans=im.info.get('transparency')
+    def opacity(i):
+        if isinstance(trans,bytes) and i<len(trans):
+            return trans[i]
+        return 0 if i==trans else 255
+    cloth=[]
+    edited=pal[:]
+    for i in range(len(pal)//3):
+        if not used[i] or not opacity(i):
+            continue
+        r,g,b=pal[3*i:3*i+3]
+        lum=(54*r+183*g+19*b)//256
+        # Avoid warm skin, highlights, and line art. Saturated reds are cloth.
+        skin=r>94 and r>=g>=b-12 and g*2>r and r-b>9 and b>47
+        if lum<13 or lum>225 or (skin and not creature):
+            continue
+        if not creature and (lum>140 or (r<b and b-r>18 and lum>95)):
+            continue
+        cloth.append(i)
+        t=min(2.,lum/(88 if creature else 123))
+        a,z=(dark,mid) if t<=1 else (mid,light)
+        t=t if t<=1 else t-1
+        hue=[round(x+(y-x)*t) for x,y in zip(a,z)]
+        edited[3*i:3*i+3]=[(v+3*h)//4 for v,h in zip((r,g,b),hue)]
+    if not cloth:
+        return data
+    im.putpalette(edited)
+    if trim and not creature:
+        # Follow narrow folds inside solid cloth. No band across empty space,
+        # fingers, or the outside of the sprite, even in a horizontal run.
+        free=[i for i,n in enumerate(used) if not n and opacity(i)==255]
+        if free:
+            mask=Image.frombytes('L',im.size,im.tobytes()).point([255 if i in cloth else 0 for i in range(256)])
+            inside=ImageChops.multiply(mask,alpha.point(lambda v:255 if v==255 else 0)).filter(ImageFilter.MinFilter(3))
+            seam=ImageChops.subtract(inside,ImageChops.offset(inside,0,-1))
+            height=box[3]-box[1]
+            seam.paste(0,(0,0,im.width,box[1]+height*2//5))
+            seam.paste(0,(0,box[1]+height*4//5,im.width,im.height))
+            if seam.getbbox():
+                j=free[0]
+                edited.extend([0]*max(0,3*j+3-len(edited)))
+                edited[3*j:3*j+3]=light
+                im.putpalette(edited)
+                im.paste(j,mask=seam)
+                if trans is not None:
+                    im.info['transparency']=trans
+                return w.encode(im)
+    return winter_media.recolor_palette(data,im)
+
+
+def compact(data,step):
+    """Share nearby palette entries with identical alpha and reduce PNG entropy."""
+    im=w.picture(data)
+    if im.mode!='P':
+        return data
+    palette=im.getpalette()
+    trans=im.info.get('transparency')
+    table=bytearray(256)
+    indices={}
+    for index,count in sorted(enumerate(im.histogram()),key=lambda pair:-pair[1]):
+        if not count:
+            continue
+        a=trans[index] if isinstance(trans,bytes) and index<len(trans) else (0 if index==trans else 255)
+        rgb=tuple(min(255,(v+step//2)//step*step) for v in palette[3*index:3*index+3])
+        if a<128:
+            rgb=(0,0,0)
+        rgba=(*rgb,a)
+        table[index]=indices.setdefault(rgba,len(indices))
+    result=Image.frombytes('P',im.size,im.tobytes().translate(bytes(table)))
+    result.putpalette([v for rgba in indices for v in rgba[:3]])
+    result.info['transparency']=bytes(rgba[3] for rgba in indices).rstrip(b'\xff')
+    return w.encode(result)
+
+
+def render(raw,key,kind,template=None):
+    frames,actions=w.sprites(raw)
+    src=frames
+    if template:
+        src,seq=template
+        if actions!=seq or frames.keys()!=src.keys():
+            raise ValueError('Sequência diferente da base do figurino')
+    ids=set(w.correspondence(actions,actions))
+    if kind=='Luta':
+        idle,charge=motion.charge_body_tags(raw,frames)
+        ids.update(idle|charge)
+    if not any(w.picture(frames[i]).convert('RGBA').getbbox() for i in ids):
+        return None
+    for trim,step in ((True,0),(True,8),(False,16),(False,32)):
+        try:
+            out=frames.copy()
+            for i in ids:
+                new=dye(src[i],key,trim)
+                if new==src[i]:
+                    continue
+                a=w.picture(src[i]).convert('RGBA').getchannel('A')
+                b=w.picture(new).convert('RGBA').getchannel('A')
+                if a.size!=b.size or a.tobytes()!=b.tobytes() or w.picture(frames[i]).size!=a.size:
+                    raise ValueError('Máscara da pose mudou')
+                out[i]=compact(new,step) if step else new
+            if frames==out:
+                raise ValueError('Sem tecido visível nas poses')
+            result=w.paint(raw,0,(out,actions),exact_only=True)
+            if w.sprites(result[0])!=(out,actions):
+                raise ValueError('Aplicação incompleta de poses')
+            if kind=='Vila' and any(a.startswith(('run_','idle_')) for a in actions):
+                outfit.check_walk(frames,actions,out)
+            outfit.check_body_bounds(raw,result[0],battle=kind=='Luta')
+            return result
+        except ValueError:
+            if step==32:
+                raise

@@ -28,7 +28,6 @@ def media(root, wanted, changed):
 class Catalogue:
     def __init__(self,pack):
         self.pack=pack
-        self.actors={name.rsplit('-',1)[0] for name in pack.variants}
         for prefix,grid in pack.grids.items():
             match=panorama.LAYOUT.fullmatch(prefix+'MapInfo.map')
             if not match or not isinstance(grid,dict):
@@ -45,7 +44,7 @@ class Catalogue:
         if name in self.pack.layout:
             return True
         kind,key=fx.classify(name) or ('','')
-        return kind in fx.ACTORS+fx.EXTRA_ACTORS and kind+'-'+key in self.actors
+        return kind in fx.ACTORS+fx.EXTRA_ACTORS or kind in ('Veste','Ícone') or (kind=='Cena' and key in self.pack.scenes)
 
     def render(self,slot,raw):
         if slot.kind=='Mapa':
@@ -53,16 +52,18 @@ class Catalogue:
                 return
             if picture(raw).format!='JPEG':
                 return
-        elif f'{slot.kind}-{slot.key}-{slot.digest.hex()}' not in self.pack.variants:
-            return
-        result=fx.change(slot,raw,self.pack,dict(theme=EXTENDED,map=WINTER,safe_visuals=True),None)
+        result=fx.change(slot,raw,self.pack,dict(theme=EXTENDED,map=WINTER,safe_visuals=True,adaptive=True,effects=True),None)
         if not result or result[0]==raw or len(result[0])!=slot.size:
             return
         new=result[0]
         if slot.kind=='Mapa':
             if picture(new).size!=picture(raw).size:
                 return
-        else:
+        elif slot.kind in ('Veste','Ícone'):
+            a,b=(picture(data).convert('RGBA') for data in (raw,new))
+            if a.size!=b.size or a.getchannel('A').tobytes()!=b.getchannel('A').tobytes():
+                return
+        elif slot.kind!='Cena':
             if not fx.unchanged_logic(raw,new):
                 return
             fx.outfit.check_body_bounds(raw,new,battle=slot.kind=='Luta')
@@ -179,7 +180,7 @@ class Session:
                         saved=db.execute('select old,checksum from originals where k=? and applied=?',(key,digest)).fetchone()
                         if saved!=(raw,slot.digest):
                             raise ValueError('Outra origem para a mesma mídia')
-                        db.execute('insert or ignore into prepared values(?,?,?)',(key,digest,'session82'))
+                        db.execute('insert or ignore into prepared values(?,?,?)',(key,digest,'session83'))
                     if self.stop.is_set():
                         return
                     # The media is a whole file, never a region in an active block.
@@ -188,7 +189,7 @@ class Session:
                     self.written+=1
                     writes+=1
                     pending.pop(file,None)
-                except (OSError,ValueError,KeyError,BadZipFile,sqlite3.Error):
+                except (OSError,ValueError,KeyError,IndexError,fx.ParseError,fx.struct.error,BadZipFile,sqlite3.Error):
                     self.errors+=1
         finally:
             db.close()

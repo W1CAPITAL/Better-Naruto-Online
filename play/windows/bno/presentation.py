@@ -456,6 +456,8 @@ class Presentation:
         self._bar(True)
         self.root.update_idletasks()
         launch_flags = mode | (0 if self.show_hud or reading else 256)
+        if self.app.auto_festival.get() and not self.app.playing_original:
+            launch_flags |= 2048
         args=[str(self.binary),str(self.keys.owner(self.root)),str(os.getpid()),str(launch_flags),
               str(self.keys.owner(self.bar)),str(self.rate),str(int(reading)),str(self.fps.get())]
         try:

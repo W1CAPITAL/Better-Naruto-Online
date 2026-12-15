@@ -1,5 +1,20 @@
 # Visual automático no BNO Play 0.6.7 para Windows
 
+## R8.3 para Windows · 15 de dezembro de 2026
+
+A atualização é cumulativa sobre a pasta R8.1 ou R8.2. Extraia os ZIPs 01 e 02 na pasta do executável com o jogo e o BNO fechados. Para montar o pacote completo em uma pasta nova, extraia todos os ZIPs nessa mesma pasta. Preserve o cliente instalado, o cache e o banco de restauração. Use **Visual e música → Restaurar tudo** para reverter o cache com o cliente fechado.
+
+### Controles e ícones
+
+Em tela cheia com vídeo e tema automático ativos, o BNO procura 23 botões superiores e 9 inferiores na resolução nativa da interface BR. O processamento na GPU confere doze amostras por botão e procura um segundo controle na mesma linha. O desenho é atualizado sobre a saída de vídeo, preservando a área dos cliques. Mudanças de escala, movimento, janelas sobrepostas ou uma versão diferente podem impedir o reconhecimento. O contador de PNGs avulsos é independente. Em janela, a barra Flash continua com o desenho do cliente.
+
+### Modelos e vídeos
+
+A pasta Costura fornece desenhos vinculados à assinatura de entrada. A roupa 13104401 de batalha usa a matriz de poses da captura 2 nas duas revisões identificadas. A roupa 13100701 tem 60 poses de vila por versão. Para modelos indexados que chegam em outra revisão, o ateliê usa as texturas do próprio arquivo, confere a transparência, os movimentos, a preparação do jutsu e o espaço disponível. O relatório distingue esse acabamento de uma troca de modelo. O sincronizador também acompanha inimigos, miniaturas, PNGs, provador e a cena conhecida em arquivos independentes do cache. Recursos já na memória podem precisar de uma nova entrada no mapa ou de reabrir o jogo.
+
+No ensaio local, as capturas 5, 6 e 7 trouxeram respectivamente 18, 28 e 25 modelos de batalha. A captura 5 inclui quatro modelos de provador. A captura 6 inclui um vídeo de Pain igual ao pacote. Na 7 não há nenhum desses arquivos específicos. Miniaturas, poses de vila, efeitos e vídeos têm contagens separadas. A verificação dos recursos em disco não confirma sua exibição durante a sessão.
+
+## Histórico
 ## R8.2 para Windows · 15 de dezembro de 2026
 
 Use o executável e a pasta `Arte` da mesma distribuição. Com o jogo fechado, extraia o ZIP completo na pasta do BNO e mantenha o cache e o banco `arte.sqlite3`. O título deve mostrar **Automático BR R8.2**. A compilação pública do executável não inclui as artes privadas do pacote.

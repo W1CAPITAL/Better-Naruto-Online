@@ -107,11 +107,12 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     stats = Counter()
     options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, consistent_maps=True, progressive_maps=True, continuous_maps=True,
                    tracks={},
-                   automatic=__version__+'-compat82',mains_only=mains_only)
+                   adaptive=not mains_only,automatic=__version__+'-compat83',mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
     reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
     for i,(folder,rows) in enumerate(profiles,1):
         options['matching'] = Counter()
+        options['dyed'] = set()
         def update(done,total,stage):
             if stage=='Gravando':
                 label='Gravando e conferindo'
@@ -133,13 +134,17 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         for kind,total in sorted(options['matching'].items()):
             reports.append(f'{kind} • {total} com conteúdo já igual ao pacote antes do preparo')
         reports.extend(item for item in details if item.startswith('Mapa ') or 'ignorado (' in item or 'restaurado (' in item or 'sem modelo completo' in item or 'camada transparente' in item)
-        reports.extend(line for line in details if any(' • '+v+' • ' in line for v in ('Elenco','Variantes','Acabamento','Movimento')))
+        reports.extend(line for line in details if any(' • '+v+' • ' in line for v in ('Elenco','Variantes','Acabamento','Movimento','Costura','Tecido local')))
+        for kind in ('Provador','Cena','Luta','Missão','Efeito'):
+            if not inventory[kind]:
+                reports.append(kind+' • sem arquivo próprio detectado neste perfil')
+    reports.append('Tecido local indica a personalização das poses existentes. Costura usa poses validadas do mesmo personagem.')
     reports.append('Movimento identifica os ciclos disponíveis de repouso e corrida conferidos no arquivo. A alteração pode ser de desenho, tecido ou cor.')
     reports.append('Elenco substitui desenhos compatíveis. Variantes têm bordados. Acabamento preserva a roupa e trata a paleta.')
     reports.append('Os panoramas entram pelo ID e pelas coordenadas do mapa. Os mapas revisados usam uma imagem contínua até a borda. A cobertura mede blocos presentes no cache.')
     reports.append('Os retratos de Boruto, Mitsuki e Sarada são visuais locais. Consulte as linhas Elenco para confirmar as poses aplicadas.')
     reports.append('Veste indica acabamento na miniatura original. O modelo equipado é independente.')
-    reports.append('Ícone inclui PNGs de eventos, avisos, títulos, itens, habilidades e atalhos. Os controles internos do HUD Flash ficam originais.')
+    reports.append('Ícone inclui PNGs de eventos, avisos, títulos, itens, habilidades e atalhos. O estilo dos botões reconhecidos é desenhado na tela cheia com vídeo ativo.')
     reports.append('Provador, vila, luta e capas de vestes usam arquivos separados. Os números não confirmam a renderização no jogo.')
     try:
         (user_data_dir()/'visual-br.txt').write_text('\n'.join(reports),encoding='utf-8')
@@ -162,6 +167,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
                f"{stats['Verificado · Retrato']} retratos · "
                f"{stats['Verificado · Ícone']} PNGs avulsos · {stats['Mapas completos']} mapas completos · "
                f"{stats['Mapas por trechos']} por trechos · {stats['Mapas com luz local']} com luz local · {stats['Verificado · Música']} músicas")
+    summary += f" · {stats['Verificado · Efeito']} efeitos · {stats['Verificado · Cena']} cenas gravadas"
     if stats['Iguais']:
         summary += f" · {stats['Iguais']} arquivos já iguais ao pacote"
     incomplete = stats['Mapas sem conjunto completo']

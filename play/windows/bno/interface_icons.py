@@ -12,18 +12,15 @@ RESOURCE = re.compile(
     r'activityHub/background|rank/title|user/notice|'
     r'mapAttack/skill|npc/functionIcon|cardPackage/toolbar)/[A-Za-z0-9_-]{1,80}\.png'
 )
-REVISION = 'interface-3-no-outline'
+REVISION = 'interface-4-crystal'
 
 
 def accent(rgb):
-    """Deepen shadows and add a cool highlight while retaining category hues."""
-    r, g, b = rgb
-    light = (54*r + 183*g + 19*b)//256
-    if max(rgb)-min(rgb) > 85 and light > 85:
-        return rgb
-    if light < 110:
-        return max(0,r-6), min(255,g+9), min(255,b+22)
-    return min(255,r+12), min(255,g+18), min(255,b+19)
+    """Cool enamel shadows with a warm highlight for activity and item icons."""
+    r,g,b=rgb
+    y=(54*r+183*g+19*b)//256
+    a,z,t=((7,14,46),(22,161,199),y) if y<128 else ((22,161,199),(255,244,207),y-128)
+    return tuple((v*2+3*(x+(j-x)*t//127))//5 for v,x,j in zip(rgb,a,z))
 
 
 def decorate(image):
