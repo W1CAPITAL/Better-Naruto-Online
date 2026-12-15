@@ -1,0 +1,20 @@
+name: BNO Web Lab tests
+on:
+  push:
+    branches: [feature/bno-web-lab]
+    paths:
+      - "play/web-lab/**"
+      - ".github/workflows/bno-web-lab.yml"
+  pull_request:
+    paths:
+      - "play/web-lab/**"
+      - ".github/workflows/bno-web-lab.yml"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test play/web-lab/tests/security.test.js
