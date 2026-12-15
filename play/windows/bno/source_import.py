@@ -123,7 +123,7 @@ def import_archives(archives, arte_root):
     arte_root = Path(arte_root)
     counts = {
         "models": Counter(), "effects": Counter(), "tracks": Counter(),
-        "portraits": Counter(), "fashion": Counter(), "tracks": Counter(), "maps": Counter(), "skipped": Counter()
+        "portraits": Counter(), "fashion": Counter(), "maps": Counter(), "skipped": Counter()
     }
     candidates = defaultdict(list)
     portraits, fashion, tracks, effects, map_tiles = {}, {}, {}, {}, {}
