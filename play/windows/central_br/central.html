@@ -1,0 +1,101 @@
+<!DOCTYPE html><html lang="pt-BR"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BNO · Central Brasil</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#09131e;color:#e9f1f4;font:15px/1.55 system-ui,sans-serif;color-scheme:dark}header,main{max-width:1120px;margin:auto;padding:20px 24px}header{padding-bottom:0}header strong{color:#fec777;letter-spacing:2px;font-size:13px}header small{float:right}nav,.flex,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}nav{padding:16px 0 0;border-bottom:1px solid #314150;gap:0}nav button{background:none;border-radius:0;border:0;border-bottom:3px solid transparent;color:#9cb3c3}nav .on{color:#f4bb69;border-color:currentColor}button,select,input{font:inherit;max-width:100%;min-width:0;padding:9px 11px;background:#102332;color:inherit;border:1px solid #385264;border-radius:7px}button{cursor:pointer;font-weight:650}button:hover{color:#ffc870;border-color:#e4ac5a}input,select{width:100%}label{font-size:13px;color:#bad0df;display:block;min-width:0}label input,label select{color:#fff;margin:5px 0 0;font-size:15px}input[type=checkbox]{accent-color:#5dd9bf;width:18px;height:18px;margin:0}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(24px,4vw,33px);letter-spacing:-1px}h2{font-size:18px}p,small,.muted,summary{color:#a6bdcd}summary{cursor:pointer;font-weight:600}article,details,.hero{border:1px solid #263d4f;border-radius:12px;padding:18px;background:#10202e;margin-bottom:14px;min-width:0}details[open] summary{margin-bottom:15px}article article{background:#102839}.hero{background:linear-gradient(110deg,#123b45,#0c2738);border-color:#275463}b,output,a{color:#72e2d1}a{text-underline-offset:4px}output{font-size:27px;font-weight:700;display:block;font-variant-numeric:tabular-nums}small{font-size:13px}.line{justify-content:space-between;border-top:1px solid #253c4d;padding:11px 0;overflow-wrap:anywhere}.line label,.line span{flex:1}.line input[type=number]{width:106px}.flex>*{flex:1 1 125px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 15px}.warn{color:#fcc379}.btn{background:#eeb56b;color:#171c22}.btn:hover{background:#ffdb9f;color:#171c22}progress{height:10px;accent-color:#65e7cc;width:100%}.tag{color:#9ad9ef;font-weight:650;font-size:13px}#status{font-size:12px;margin-top:12px}.line:last-child{padding-bottom:0}#result{margin:10px 0 0}input:focus,select:focus,button:focus-visible{outline:2px solid #70ccdd} @media(max-width:680px){header,main{padding:14px}.grid{display:block}article,details,.hero{padding:14px}nav button{padding:9px 8px;font-size:14px}.line{gap:6px}.line b{max-width:100%}header small{font-size:11px}.flex>*{flex-basis:115px}} 
+</style>
+<header><strong>BNO &nbsp; / &nbsp; BRASIL</strong><small>0.6.3 &nbsp; · &nbsp; PT-BR</small><nav></nav></header>
+<main><details id="profile"><summary id="desc">Meu servidor</summary><div class="flex" id="fields"></div><p id="status"></p><button id="backup">Exportar dados</button> <button id="restore">Importar dados</button><input type=file accept=".json" id="file" hidden></details><div id="app"></div></main>
+<script>
+'use strict';const D=/*CATALOG*/;
+const $=s=>document.querySelector(s), el=id=>document.getElementById(id), app=$('#app'), money=n=>Math.round(n).toLocaleString('pt-BR'),esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const brday=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date()),key='bno-br-v1'
+let S={},tab=0;try{S=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
+function get(k,v=''){return Object.hasOwn(S,k)?S[k]:v}
+function num(k,v=0,max=1e9){return Math.min(max,Math.max(0,Math.trunc(+get(k,v)||0)))}
+const input=(k,l,v=0,type='number',max=1e9)=>'<label>'+l+'<input id="'+k+'" data-k="'+k+'" type="'+type+'" '+(type==='number'?'min="0" max="'+max+'"':'maxlength="50"')+' value="'+esc(get(k,v))+'"></label>'
+const check=(k,l,v=false)=>'<label class="flex" style="display:flex;flex-wrap:nowrap"><input style="flex:0 0 auto" data-k="'+k+'" id="'+k+'" type=checkbox '+(get(k,v)?'checked':'')+'><span>'+esc(l)+'</span></label>'
+function options(pairs,v){return pairs.map(([k,l])=>'<option value="'+esc(k)+'" '+(String(k)===String(v)?'selected':'')+'>'+esc(l)+'</option>').join('')}
+function select(k,l,pairs,v){return '<label>'+l+'<select id="'+k+'" data-k="'+k+'">'+options(pairs,get(k,v))+'</select></label>'}
+function save(){try{localStorage.setItem(key,JSON.stringify(S));el('status').textContent='Salvo neste navegador. Exporte os dados antes de mudar de pasta ou aparelho.'}catch{el('status').textContent='Persistência bloqueada. Exporte seus dados antes de fechar.'}}
+function info(){el('desc').textContent=(get('server')||'Meu servidor')+'   ·   '+(num('level')?'Nível '+num('level'):'Informe o nível')+'   ·   '+(get('version')||'Versão a confirmar')+'   /   Editar perfil'}
+el('fields').innerHTML=input('server','Servidor BR','','text')+input('version','Versão do jogo','','text')+input('level','Nível • 0 desconhecido',0)+input('birth','Abertura do servidor','','date')+input('day','Data em Brasília',brday(),'date')
+el('backup').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({schema:1,region:'BR',data:S})],{type:'application/json'}));a.download='BNO-Brasil.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+el('restore').onclick=()=>el('file').click()
+el('file').onchange=async e=>{try{let f=e.target.files[0];if(f.size>250000)throw 0;let a=JSON.parse(await f.text());if(a.schema!==1||a.region!=='BR'||!a.data||Array.isArray(a.data)||typeof a.data!=='object'||Object.entries(a.data).some(([k,v])=>!/^\w{1,70}$/.test(k)||!['string','number','boolean'].includes(typeof v)||String(v).length>90))throw 0;if(confirm('Substituir os dados locais da Central BR pelo arquivo selecionado?')){localStorage.setItem(key,JSON.stringify(a.data));location.reload()}}catch{alert('Confira o arquivo BR e a permissão de armazenamento.')} }
+const title=(a,b)=>'<h1>'+a+'</h1><p>'+b+'</p>'
+function farm(){
+ let mode=get('mode','base'), isBase=mode==='base',list=isBase?D.est:D.user.map(r=>[r[0],r[3]]),k=isBase?'c':'u'
+ app.innerHTML=title('Plano de cupons','Escolha uma referência por vez. Retire o que não está disponível na sua conta e ajuste os valores estimados.')+
+ '<div class="hero"><div class="flex">'+input('balance','Saldo atual')+input('goal','Meta',40000)+input('days','Dias do plano',30,'number',365)+input('hold','Reserva protegida')+'</div><div id="result" aria-live="polite"></div></div><div class="grid"><article>'+select('mode','Origem dos valores',[['base','Comunidade · 28 dias'],['personal','Minha lista · 30 dias'],['manual','Manual · sem estimativas']],'base')+'<p style="margin-top:10px">Valores por ciclo. A média diária é proporcional, inclusive em eventos variáveis. Confira antes de contar com ela.</p>'+
+ (mode==='manual'?'':list.map(([name,v],i)=>'<div class="line">'+check(k+'on'+i,name,isBase||![0,1,4].includes(i))+'<input aria-label="'+esc(name)+'" type="number" min=0 data-k="'+k+i+'" value="'+num(k+i,v)+'"></div>').join(''))+
+ '<p class="warn">'+(isBase?'A referência inclui saque ou transporte, Ilusão e eventos condicionais.':'Na lista de 30 dias os benefícios pagos vêm desligados. Ajustes aritméticos de Martelinho para 600 e Ilusão para 2.400.')+'</p></article><div><article><h2>Entradas e gastos do período</h2>'+input('extra','Cupons adicionais, sem repetição')+input('spend','Gastos previstos em cupons')+'<p>Lingotes e cupons têm saldos separados. Registre qualquer custo de benefício.</p><div class="flex">'+input('gold','Lingotes atuais')+input('cost','Custo em lingotes')+input('safe','Reserva em lingotes')+'</div><div id="goldstat"></div></article><article><h2>Moedas e materiais</h2>'+input('material','Recurso','Moedas','text')+'<div class="flex">'+input('mstock','Em estoque')+input('mdaily','Por dia')+input('mweekly','Por semana')+input('mspend','Gasto total')+'</div><p id="matstat"></p></article></div></div>'
+ function calc(){let days=num('days',30,365),gross=mode==='manual'?0:Math.round(list.reduce((a,[name,v],i)=>a+(get(k+'on'+i,isBase||![0,1,4].includes(i))?num(k+i,v):0),0)*days/(isBase?28:30))
+ let inc=gross+num('extra'), net=num('balance')+inc-num('spend'), goal=num('goal',40000),free=net-num('hold')
+ el('result').innerHTML='<div class="flex">'+[['Farm bruto',inc],['Saldo previsto',net],['Livre após reserva',free]].map(([l,v])=>'<div><small>'+l+'</small><output>'+money(v)+'</output></div>').join('')+'</div>'+(goal?'<progress max="'+goal+'" value="'+Math.max(0,net)+'"></progress>'+money(Math.max(net,0)/goal*100)+'% da meta · faltam '+money(Math.max(0,goal-net)):'Sem meta definida')+(free<0?' <span class="warn"> · Reserva comprometida</span>':'')
+ let g=num('gold')-num('cost')-num('safe');el('goldstat').innerHTML='<output>'+money(g)+'</output>'+(g<0?'Abaixo da reserva de lingotes':'Lingotes livres')
+ el('matstat').textContent=get('material','Moedas')+' · saldo previsto de '+money(num('mstock')+num('mdaily')*days+num('mweekly')*Math.floor(days/7)-num('mspend'))+' em '+days+' dias'
+ }calc();recalc=calc
+}
+function events(){
+ const ref=get('day')||brday(),birthday=get('birth'),age=birthday?Math.floor((Date.parse(ref)-Date.parse(birthday))/86400000)+1:0,lv=num('level'),start=D.announcement.from
+ let cards=D.announcement.events.map(([name,end,min,req,note],i)=>{
+ let stop='2026-12-'+end, state=ref<start?'Previsto':ref>stop?'Encerrado':'No calendário',cond=lv&&min&&lv<min?'Nível insuficiente':req&&age&&age<req?'Servidor recente':'Verifique no cliente'
+ return '<article><span class="tag">'+state+' · 10 a '+end+'/12/26</span><h2>'+esc(name)+'</h2><p>'+esc(note)+'</p><small>'+(min?'Nível '+min:'Nível a confirmar')+(req?' · dia '+req+' de servidor':'')+' · '+cond+'</small></article>'
+ })
+ app.innerHTML=title('Eventos no Brasil','Agenda de 10 a 23 de dezembro de 2026. A disponibilidade depende do servidor e da conta. A data do perfil usa Brasília como referência.')+'<article class="hero"><b>'+esc(ref.split('-').reverse().join('/'))+'</b> &nbsp; · &nbsp; '+(age>0?age+'º dia do servidor':age<1&&birthday?'Confira a data de abertura':'Abertura não informada')+'<p>O anúncio não especifica uma versão de cliente para cada evento. Confira as condições no seu servidor antes de gastar.</p><a href="'+D.sources.br_current+'" target=_blank rel=noopener>Anúncio oficial</a> &nbsp; <a href="'+D.sources.br_forum_current+'" target=_blank rel=noopener>Fórum BR</a></article><div class="grid">'+cards.join('')+'</div>'
+}
+const kinds=['Ataque','Perseguição','Esotérica','Passiva','Ativação'], defaults=['10000101','11000101','11000201','11000301']
+const all=Object.entries(D.roster).sort((a,b)=>a[0].startsWith('10')!==b[0].startsWith('10')?a[0].localeCompare(b[0]):a[1][0].localeCompare(b[1][0],'pt-BR'))
+function roster(){
+ let team=defaults.map((init,i)=>{let id=get('unit'+i,init);return Object.hasOwn(D.roster,id)?id:init})
+ let optionsAll=all.map(([id,[n]])=>[id,n+' · '+id])
+ let opening=[],chase=[],names=[]
+ let html=team.map((id,i)=>{
+ let [name,ids]=D.roster[id], available=ids.filter(k=>D.skills[k][1]===1), list=available.map(k=>[k,D.skills[k][0]+' · '+k])
+ let pick=get('chase'+i,id==='10000101'?'20000118':(available[0]||''));if(!available.includes(pick)&&pick!=='')pick=available[0]||''
+ S['chase'+i]=pick;chase.push(pick);names.push(name)
+ let actions=ids.map(k=>{let [n,type,t,r,mp,cd]=D.skills[k];if(type===0||type===2)opening.push([i+'_'+k,(i+1)+' · '+name+' / '+n+' · '+k])
+ return '<div class="line"><span>'+esc(n)+'<br><small>'+k+' · '+kinds[type]+(type===2?' · chakra '+(mp??'?')+' · recarga '+(cd??'?'):'')+'</small></span><b>'+esc(t?t+' → ':'')+esc(r||'')+'</b></div>'}).join('')
+ return '<article>'+select('unit'+i,'Posição '+(i+1),optionsAll,id)+select('chase'+i,'Perseguição para a simulação',[['','Sem perseguição'],...list],pick)+'<details style="margin-top:12px;margin-bottom:0"><summary>Golpes e talentos · '+ids.length+'</summary>'+actions+'</details></article>'
+ }).join('')
+ let start=get('start','0_20000112');if(!opening.some(([s])=>s===start))start=opening[0]?.[0];S.start=start
+ app.innerHTML=title('Formação e perseguições',all.length+' entradas com IDs do catálogo PT. Escolha uma abertura e até uma perseguição por posição. A ordem é a dos quatro espaços.')+
+ '<div class="hero">'+select('start','Abrir com ataque ou esotérica',opening,start)+'<div id="chain"></div><small>Simulação condicional de estados. Não calcula dano, imunidade, limites por rodada, alvos, acerto ou condições de combo. A lista de talentos não comprova que a conta os liberou.</small></div><div class="grid">'+html+'</div>'
+ let [i,k]=String(start).split('_'),f=D.skills[k],log=[]
+ if(new Set(team).size!==4||team.filter(u=>u.startsWith('10')).length>1){el('chain').textContent='Escolha IDs diferentes e apenas um Main.';return}
+ if(!f){el('chain').textContent='Selecione uma abertura compatível.';return}
+ let state=f[3],used=new Set()
+ log.push([names[i],f[0],state])
+ while(state&&used.size<4){let j=chase.findIndex((a,j)=>a&&!used.has(j)&&D.skills[a][2]===state);if(j<0)break
+ used.add(j);let s=D.skills[chase[j]];state=s[3];log.push([names[j],s[0],state])}
+ el('chain').innerHTML=log.map(([n,a,r],i)=>'<div class="line"><span>'+(i+1)+' · '+esc(n)+' / '+esc(a)+'</span><b>'+esc(r||'Sem estado confirmado')+'</b></div>').join('')+'<p>'+used.size+' perseguição(ões) possível(is) se os estados ocorrerem.</p>'
+}
+function progress(){
+ const ref=D.ref,fields=[['Vida · magatama',ref.magatamas.normal.vida],['Ataque ou ninjutsu · magatama',ref.magatamas.normal.ataque_ninjutsu],['Defesa ou resistência · magatama',ref.magatamas.normal.defesa_resistencia],['Atributo da caverna',ref.cave.value],['Bônus de amuleto (%)',ref.amulets.cumulative_bonus_percent]]
+ let sel=num('attr',0,4),values=fields[sel][1],pos=values.map((v,i)=>[i,i+1+' · '+v]),lv=num('level')
+ app.innerHTML=title('Progressão','Tabelas históricas enviadas ao projeto. Confirme os atributos, custos e desbloqueios na versão atual.')+'<article class="hero">'+select('attr','Atributo',fields.map(([n],i)=>[i,n]),sel)+'<div class="flex">'+select('low','Nível atual',pos,0)+select('high','Nível desejado',pos,1)+input('price','Custo em cupons')+'</div><div id="result"></div></article><div class="grid"><article><h2>Desbloqueios de referência</h2>'+
+ Object.entries(ref.unlocks.levels).map(([n,names])=>'<div class="line"><b class="'+(lv>=+n?'':'muted')+'">Nv. '+esc(n)+'</b><span>'+esc(names.join(', '))+'</span></div>').join('')+'</article><div><article><h2>Vestes</h2>'+ref.outfit.rank.map((r,i)=>'<div class="line"><span>Grau '+r+'</span><b>'+ref.outfit.thread_count[i]+' · linha '+esc(ref.outfit.grade_legend[ref.outfit.thread_grade[i]])+'</b></div>').join('')+'</article><article><h2>Amuletos</h2>'+ref.amulets.levels.map((r,i)=>'<div class="line"><span>Nível '+r+' · '+ref.amulets.cost[i]+' materiais</span><b>+'+ref.amulets.cumulative_bonus_percent[i]+'%</b></div>').join('')+'</article></div></div>'
+ recalc=()=>{let i=num('low'),j=num('high',1),diff=values[j]-values[i];el('result').textContent=j>i&&Number.isFinite(diff)?'Ganho de '+diff+(sel===4?' pontos percentuais':' pontos')+(num('price')?' · '+(num('price')/diff).toLocaleString('pt-BR',{maximumFractionDigits:2})+' cupons por ponto':''):'Selecione um nível final maior.'};recalc()
+}
+function routine(){
+ let day=(get('day')||brday()).replace(/\D/g,''),id=String(get('server')).replace(/\W/g,'').slice(0,30)
+ let daily=['Conferir o check-in e a caixa de correio','Revisar missões e energia','Verificar o transporte disponível','Conferir doações e invocação da guilda','Checar os prazos dos eventos','Verificar recompensas prontas','Revisar selos e reservas antes de recrutar']
+ app.innerHTML=title('Rotina no servidor','Lista manual por dia e servidor. Marque somente o que concluiu no cliente.')+'<article>'+daily.map((t,i)=>'<div class="line">'+check('task'+day+'_'+id+'_'+i,t)+'</div>').join('')+'</article><article><h2>Preferências de combate</h2>'+check('auto','Usar o automático nativo quando disponível')+check('twice','Preferir 2× nativo quando disponível')+'<p>Lembretes pessoais. A seleção fica no painel. Use os controles do cliente para ativá-los.</p></article>'
+}
+function guides(){
+ const labels=['Guia de Cupons Fixos','Ilusão Infinita','Estimativa de 28 dias','WPG Project','Anúncio de dezembro','Fórum de atualização']
+ app.innerHTML=title('Guias e referências','Brasil · Revisão de 14/12/2026. As referências de vídeos registram o tema. Não há legendas verificadas.')+'<div class="grid"><article><h2>Economia e eventos</h2>'+Object.values(D.sources).map((v,i)=>'<div class="line"><a href="'+esc(v)+'" target=_blank rel=noopener>'+labels[i]+'</a><small>'+(i<4?'Referência':'Fonte BR')+'</small></div>').join('')+'</article><article><h2>Canais e vídeos</h2>'+D.video.map(v=>'<div class="line"><span><a href="'+esc(v.url||v.video)+'" target=_blank rel=noopener>'+esc(v.channel)+'</a> · '+esc(v.date||v.handle)+'<br>'+esc(v.topic)+'</span></div>').join('')+'</article></div><article>Formação usa NinjaSkillCFG do cliente PT 9.44 Build 300 e tabelas locais de habilidades. Combinações de versões e melhorias podem variar. Os números de progressão são históricos. O painel não lê a conta, não efetua compras e não executa ações no servidor.</article>'
+}
+let recalc=()=>{}
+function render(){info();recalc=()=>{};[farm,events,roster,progress,routine,guides][tab]();document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('on',i===tab))}
+$('nav').innerHTML=['Cupons','Eventos','Formação','Progressão','Rotina','Guias'].map((n,i)=>'<button data-i="'+i+'">'+n+'</button>').join('')
+$('nav').onclick=e=>{if(e.target.dataset.i!=null){tab=+e.target.dataset.i;render()}}
+function update(e){let t=e.target,k=t.dataset.k;if(!k)return
+ S[k]=t.type==='checkbox'?t.checked:t.value
+ if(k==='day'&&(!t.value||t.value===brday()))delete S.day
+ if(k==='attr'){S.low=0;S.high=1}
+ if(k.startsWith('unit'))delete S['chase'+k.slice(-1)]
+ if(t.tagName==='SELECT'||['birth','day'].includes(k)||(k==='level'&&[1,3].includes(tab))||(k==='server'&&tab===4))render()
+ else{info();recalc()}save()
+}
+document.addEventListener('input',update);render()
+</script></html>

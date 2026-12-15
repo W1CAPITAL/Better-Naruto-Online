@@ -47,7 +47,9 @@ def timeline(raw):
                 stop = start+max(1,int(num(f,'length',1)))
                 length = max(length,stop)
                 for el in f.findall('element'):
-                    if not el.get('assetId','').isdigit():
+                    # External layers (e.g. the shadow) reuse asset 0 without
+                    # referencing the actor's internal bitmap of the same name.
+                    if el.get('extname') or not el.get('assetId','').isdigit():
                         continue
                     idx = int(el.get('assetId'))
                     if idx not in ids:
@@ -112,14 +114,16 @@ def read_project(path, raw):
 
 
 def transplant(raw, name, sequence):
-    frames, actions = sprites(raw)
-    _,_,clips = timeline(raw)
+    frames, _ = sprites(raw)
+    _,ids,clips = timeline(raw)
+    if name not in clips:
+        raise ValueError("Ação sem quadros internos")
     last = -1
     for start,end,*_ in sorted(clips[name][1]):
         if start<last:
             raise ValueError('Ação com camadas simultâneas. Edite os PNGs por número.')
         last = end
-    targets = list(dict.fromkeys(actions[name]))
+    targets = list(dict.fromkeys(ids[layer[2]] for layer in clips[name][1]))
     # Each distinct destination tag is updated once, including held poses.
     if not targets or not sequence:
         raise ValueError('Sequência vazia')

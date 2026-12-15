@@ -8,7 +8,7 @@ from bno import cosmetics as fx, motion
 from bno.wardrobe import encode, fixed_stream, sprites
 
 
-def sample():
+def sample(extra=b""):
     def tag(t, payload):
         return struct.pack('<HI',t*64+63,len(payload))+payload
     buf = bytes(5)
@@ -19,7 +19,7 @@ def sample():
     buf += tag(87,bytes(6)+b'<actions frameRate="24"><action name="C_idle"><layer>'
                b'<frame index="0" length="2"><element assetId="52" x="9"/></frame>'
                b'<frame index="2" length="5"><element assetId="53"/></frame>'
-               b'</layer></action><asset id="52" x="-7" y="-32"/></actions>')
+               b'</layer>'+extra+b'</action><asset id="52" x="-7" y="-32"/></actions>')
     buf += bytes(2)
     return b'CWS\x0a'+struct.pack('<I',8+len(buf))+fixed_stream(buf,1517)
 
@@ -33,6 +33,16 @@ class MotionTest(unittest.TestCase):
         self.assertEqual(length,7)
         self.assertEqual(positions[0][:7],[0,2,52,9,0,-7,-32])
         self.assertEqual(positions[1][:3],[2,7,53])
+
+    def test_external_shadow_does_not_duplicate_the_actor(self):
+        raw = sample(b'<layer><frame index="0" length="8">'
+                     b'<element assetId="52" extname="shadow.png"/></frame></layer>')
+        _, _, clips = motion.timeline(raw)
+        length, positions = clips['C_idle']
+        self.assertEqual(length, 8)
+        self.assertEqual([frame[2] for frame in positions], [52, 53])
+        sequence = [encode(Image.new('RGBA',(45,65),'cyan'))]
+        self.assertEqual(set(motion.transplant(raw, 'C_idle', sequence)), {8, 2})
 
     def project(self,name='52.png',size=(45,65)):
         buf, edited = io.BytesIO(),io.BytesIO()
