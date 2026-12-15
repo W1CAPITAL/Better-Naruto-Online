@@ -81,6 +81,31 @@ class MotionTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             fx.change(slot,raw,fx.Pack(Path('absent')),job,None)
 
+    def test_effect_edit_preserves_timeline_and_checks_base(self):
+        raw = sample()
+        slot = fx.Slot('effect/sample.swf','Efeito','sample','f_000001',0,len(raw),b'')
+        updates = {8:encode(Image.new('RGBA',(45,65),'cyan'))}
+        job = {'edits':{slot.name:(fx.sha256(raw).digest(),updates)}}
+        new,n,_ = fx.change(slot,raw,fx.Pack(Path('absent')),job,None)
+        self.assertEqual(n,1)
+        self.assertEqual(len(raw),len(new))
+        self.assertTrue(fx.unchanged_logic(raw,new))
+        self.assertEqual(motion.timeline(raw),motion.timeline(new))
+        self.assertEqual(sprites(raw)[0][2],sprites(new)[0][2])
+        job['edits'][slot.name] = (b'wrong',updates)
+        with self.assertRaisesRegex(ValueError,'efeito mudou'):
+            fx.change(slot,raw,fx.Pack(Path('absent')),job,None)
+
+    def test_effect_sequence_cannot_edit_shared_or_unrelated_frames(self):
+        actions = {'hit':[1,2], 'aura':[2,3]}
+        motion.validate_effect_edits(actions,'hit',{1:b'new'})
+        for changes in ({2:b'new'},{3:b'new'},{}, {1:b'new',3:b'new'}):
+            with self.assertRaises(ValueError):
+                motion.validate_effect_edits(actions,'hit',changes)
+        raw = sample()
+        seq = [encode(Image.new('RGBA',(32,40),color)) for color in ('white','green','purple')]
+        self.assertEqual(set(motion.effect_transplant(raw,'C_idle',seq)),{8,2})
+
     def test_future_model_with_fabric(self):
         raw = sample()
         src = motion.embroidery(raw,encode(Image.new('RGB',(40,40),'navy')))

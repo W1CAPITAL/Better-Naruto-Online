@@ -20,6 +20,14 @@ Clique em **Usar prévia**, depois **Voltar → Aplicar ao cache**. A fila fica 
 
 **Natal +** permite experimentar bordados em mais modelos humanos de luta ou vila que aparecerem no cache. Requer amostras de tecido locais em `Arte/Natal/Tecidos`. A máscara estima o tecido pela cor e posição. Pode atingir cabelo ou acessórios. O tema Natal comum dá prioridade aos trajes preparados e deixa modelos ausentes intactos. Molduras opcionais de retrato são selecionadas pelo tamanho exato da imagem.
 
+## Efeitos e jutsus — desenvolvimento a partir da 0.6.2
+
+A janela **Animações e efeitos** lista também recursos de combate MME reconhecidos no cache. Selecione o arquivo e a ação exatos. O editor mostra as camadas e conserva os intervalos, os pontos de registro e as demais tags do arquivo. É possível exportar PNGs, importar edições da mesma versão e testar uma sequência visual.
+
+Para a biblioteca de sequências de efeitos (separada dos corpos dos ninjas), use `Arte/Efeitos-Sequencias`. O utilitário offline `python effect_atlas.py caminho/atlas.png Arte/Efeitos-Sequencias` divide a folha de quatro linhas por quatro colunas em quatro ZIPs com transparência, sem atribuir efeitos a habilidades. A pasta de destino deve ser nova. As sequências não são substituições automáticas. A aplicação continua dependendo do recurso original presente no cache e de uma correspondência validada.
+
+Uma sequência não pode editar automaticamente quadros compartilhados com outra ação nem transformar um efeito estático em uma animação. Efeitos simultâneos exigem edição por PNG; alterações de quadros compartilhados exigem um pacote especificamente validado. A importação usa o hash do original; a transação existente mantém backup e valida o tamanho e a identidade das tags não gráficas. A prévia não confirma o funcionamento em combate real. Nenhuma alteração é feita no servidor, nos atributos ou nas regras.
+
 ## Natal
 
 Se a pasta de arte privada `Arte/Natal` acompanha o programa, **Jogar online** aplica o tema antes da abertura do cliente. A opção vem marcada em Configurações. A primeira visita baixa os recursos ausentes. O launcher processa os arquivos novos na abertura seguinte. O log informa quantos itens foram preparados. Gravar um ajuste manual ou restaurar o cache desativa a aplicação automática para preservar a escolha.

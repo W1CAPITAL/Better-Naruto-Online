@@ -138,6 +138,24 @@ def transplant(raw, name, sequence):
     return out
 
 
+def validate_effect_edits(actions, name, updates):
+    """Do not silently edit another effect action through shared bitmap tags."""
+    if name not in actions or not updates or not set(updates) <= set(actions[name]):
+        raise ValueError('Os quadros devem pertencer à ação do efeito selecionada')
+    if any(other != name and not set(updates).isdisjoint(keys)
+           for other, keys in actions.items()):
+        raise ValueError('Quadros compartilhados com outra ação; use um pacote validado por ID')
+
+
+def effect_transplant(raw, name, sequence):
+    _, actions = sprites(raw)
+    if len(sequence) > 1 and len(set(actions.get(name, []))) < 2:
+        raise ValueError('O efeito não tem quadros distintos para preservar o movimento')
+    changes = transplant(raw, name, sequence)
+    validate_effect_edits(actions, name, changes)
+    return changes
+
+
 def compose(raw, source, changes):
     """Overlay edited tags only after resolving the theme for this same model."""
     frames, actions = sprites(raw)

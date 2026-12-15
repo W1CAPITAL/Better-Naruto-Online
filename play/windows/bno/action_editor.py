@@ -39,8 +39,8 @@ class Editor:
         studio.label(head,'ANIMAÇÕES',color='gold',bold=True,size=12).pack(side='left')
         studio.label(head,var=self.timecode,color='cyan').pack(side='right')
         top = self.row()
-        self.slots = sorted((s for s in studio.rows if s.kind in fx.ACTORS),
-                            key=lambda s:(fx.ACTORS.index(s.kind),s.key,s.name))
+        self.slots = sorted((s for s in studio.rows if s.kind in fx.ANIMATED),
+                            key=lambda s:(fx.ANIMATED.index(s.kind),s.key,s.name))
         self.source = self.pick(top,[f'{s.kind}   /   {s.key}'+
              ('   /   direita' if '/right/' in s.name else '') for s in self.slots],self.load,26)
         self.action = self.pick(top,[],self.rewind,25)
@@ -101,9 +101,21 @@ class Editor:
             raw = fx.preview_base(self.studio.folder,self.slot,self.backup)
             self.fps,self.ids,self.clips = motion.timeline(raw)
             self.before,self.actions = sprites(raw)
-            self.theme = self.studio.pending['tones'].get(self.slot.key,self.studio.theme.current())
+            is_effect = self.slot.kind == 'Efeito'
+            clips = self.studio.pack.effect_clips if is_effect else self.studio.pack.clips
+            self.clip.configure(values=sorted(clips))
+            if clips:
+                self.clip.current(0)
+            else:
+                self.clip.set('')
+            self.theme = 0 if is_effect else self.studio.pending['tones'].get(self.slot.key,self.studio.theme.current())
             self.target = None
-            if self.theme in (WINTER,EXTENDED):
+            if is_effect and self.studio.effects.get() and self.slot.key in self.studio.pack.effects:
+                model = fx.model(self.studio.pack.effects[self.slot.key])
+                if model[1] != self.actions or model[0].keys() != self.before.keys():
+                    raise ValueError('Fases incompatíveis com o efeito')
+                self.target = model
+            if not is_effect and self.theme in (WINTER,EXTENDED):
                 path = self.studio.pack.costumes.get(self.slot.kind+'-'+self.slot.key)
                 if path:
                     model = fx.model(path)
@@ -223,6 +235,8 @@ class Editor:
                 self.status.set(str(e)[:110])
 
     def test_changes(self,changes):
+        if self.slot.kind == 'Efeito':
+            motion.validate_effect_edits(self.actions, self.action.get(), changes)
         pending = {**self.edits,**changes}
         data,_,_ = motion.compose(self.raw,self.target,pending)
         self.after,_ = sprites(data)
@@ -246,15 +260,19 @@ class Editor:
         if not self.raw or not self.clip.get():
             return
         try:
-            frames,actions = fx.model(self.studio.pack.clips[self.clip.get()])
+            is_effect = self.slot.kind == 'Efeito'
+            packs = self.studio.pack.effect_clips if is_effect else self.studio.pack.clips
+            frames,actions = fx.model(packs[self.clip.get()])
             seq = next(iter(actions.values()),[])
-            self.test_changes(motion.transplant(self.raw,self.action.get(),[frames[k] for k in seq]))
+            transplant = motion.effect_transplant if is_effect else motion.transplant
+            self.test_changes(transplant(self.raw,self.action.get(),[frames[k] for k in seq]))
         except ERRORS as e:
             self.status.set('Sequência recusada. '+str(e)[:100])
 
     def stage(self):
         if self.raw and self.edits:
-            if self.theme not in (0,WINTER,EXTENDED) or self.slot.key in self.studio.pending['swaps']:
+            if self.slot.kind != 'Efeito' and (self.theme not in (0,WINTER,EXTENDED) or
+                    self.slot.key in self.studio.pending['swaps']):
                 self.status.set('Use Original ou Natal e retire a troca de modelo antes de editar esta ação.')
                 return
             self.studio.edits[self.slot.name] = (sha256(self.raw).digest(),self.edits.copy())

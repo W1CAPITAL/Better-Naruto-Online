@@ -34,6 +34,7 @@ PATTERNS = {
     'Música': r'sound/scene/SE/([a-zA-Z0-9_-]+)\.mp3',
 }
 ACTORS = ('Luta','Vila','Ficha')
+ANIMATED = ACTORS + ('Efeito',)
 NATAL = 'Natal por cenário'
 AUTO = 'Variar por cenário'
 SAME = 'Manter'
@@ -231,6 +232,7 @@ class Pack:
         self.layout = {}
         self.last_map = (None,None)
         self.clips = files('Sequencias',('.zip',))
+        self.effect_clips = files('Efeitos-Sequencias',('.zip',))
         self.fabrics = files('Natal/Tecidos',('.png',))
         self.borders = files('Natal/Molduras',('.png',))
         self.effects = files('Natal/Efeitos',('.zip',))
@@ -289,6 +291,12 @@ def change(slot,raw,pack,settings,donor):
     theme = settings.get('tones',{}).get(key,settings.get('theme',0))
     swap = settings.get('swaps',{}).get(key)
     custom = settings.get('edits',{}).get(slot.name)
+    if custom and kind == 'Efeito':
+        digest, updates = custom
+        if sha256(raw).digest() != digest:
+            raise ValueError('O efeito mudou. Reabra a animação.')
+        base = model(pack.effects[key]) if settings.get('effects') and key in pack.effects else None
+        return motion.compose(raw, base, updates)
     if custom and kind in ACTORS:
         digest, updates = custom
         if sha256(raw).digest()!=digest:

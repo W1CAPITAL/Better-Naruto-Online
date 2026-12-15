@@ -44,7 +44,7 @@ class Studio:
         self.profile.pack(side='left')
         self.button(top,'Atualizar',self.refresh).pack(side='left',padx=6)
         self.button(top,'Localizar cache',self.browse).pack(side='left')
-        self.button(top,'Animações',self.animations).pack(side='left',padx=6)
+        self.button(top,'Animações e efeitos',self.animations).pack(side='left',padx=6)
         self.button(top,'Jogar online',app.on_play,'primary').pack(side='right')
         self.label(self.host,var=self.info,color='cyan').pack(anchor='w',pady=(5,6))
         foot = self.line(self.host,'bottom')
@@ -94,7 +94,7 @@ class Studio:
     def animations(self):
         if self.busy:
             return
-        if not any(s.kind in fx.ACTORS for s in self.rows):
+        if not any(s.kind in fx.ANIMATED for s in self.rows):
             self.message.set('Carregue uma luta ou vila no cliente e atualize o cache.')
             return
         action_editor.Editor(self,user_data_dir()/'arte.sqlite3')
