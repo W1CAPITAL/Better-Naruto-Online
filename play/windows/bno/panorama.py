@@ -114,8 +114,10 @@ def layouts(folder,panoramas,index_stream=None):
             return read(name,limit)
 
         for group in cache_groups(names):
-            if len(group['index'].split('/'))!=2:
-                continue
+            # A CEF cache may live below an account/profile directory (for
+            # example profile/Cache/index). The caller already scopes this
+            # scan to one profile; rejecting nested paths silently drops all
+            # MapInfo and _scene_bg metadata for that profile.
             for name,raw,*_ in cache_items(group,names,get,Metadata(),locations=True):
                 prefix,key,kind = LAYOUT.fullmatch(name).groups()
                 by_prefix.setdefault((prefix,key),{})[kind]=raw

@@ -1,4 +1,6 @@
 from collections import Counter
+from contextlib import nullcontext
+from types import SimpleNamespace
 from itertools import permutations
 from pathlib import Path
 from struct import pack
@@ -98,3 +100,65 @@ class VisualR7(TestCase):
             self.assertNotEqual(w.picture(img).tobytes(),w.picture(src).tobytes())
         self.assertEqual(fx.classify(PREFIX+'user/ninja/ninjaBigImg/H120/11002311.png'),('Perfil','11002311'))
         self.assertIsNone(fx.classify(PREFIX+'activityHub/background/1.swf'))
+
+
+    def test_layouts_reads_nested_cache_groups(self):
+        root = Path('cache')
+        group = {'index':'profile/Cache/index'}
+        prefix = PREFIX+'scene/map/10005/'
+        rows = [
+            (prefix+'MapInfo.map',b'map-info','data_1',0),
+            (prefix+'_scene_bg.cfg',b'map-grid','data_1',10),
+        ]
+        tile = 'ImgItem/'+'a'*32+'.jpg'
+        box = (0,0,64,64,64,64)
+        with mock.patch.object(panorama,'inputs',return_value=nullcontext(({'profile/Cache/index':None},lambda *_:b''))), \
+             mock.patch.object(panorama,'cache_groups',return_value=[group]), \
+             mock.patch.object(panorama,'cache_items',return_value=rows), \
+             mock.patch.object(panorama,'rectangles',return_value={tile:box}) as rectangles:
+            result = panorama.layouts(root,{'10005'})
+        self.assertEqual(result,{prefix+tile:box})
+        rectangles.assert_called_once_with('10005',b'map-info',b'map-grid')
+
+    def test_hero_art_uses_exact_full_model_from_models_folder(self):
+        raw = b'original-battle-model'
+        path = Path('Modelos/Luta-10000301.zip')
+        frames = {1:b'pose'}
+        actions = {'idle':[1]}
+        source = (frames,actions)
+        pack = SimpleNamespace(costumes={},models={('Luta','10000301'):path})
+        with mock.patch.object(fx,'model',return_value=source) as load, \
+             mock.patch.object(fx,'sprites',return_value=(frames,actions)):
+            result = fx.hero_art(raw,'Luta','10000301',pack,allow_tailoring=False)
+        self.assertEqual(result,source)
+        load.assert_called_once_with(path,raw)
+
+    def test_safe_battle_theme_does_not_fake_a_full_costume_with_fabric_only(self):
+        slot = fx.Slot(PREFIX+'battle/role/left/11007911.swf','Luta','11007911','f_1',0,1,b'')
+        pack = SimpleNamespace(costumes={},models={},fabrics={str(int('11007911')%6):Path('cape.png')})
+        with mock.patch.object(fx,'winter_media') as winter:
+            result = fx.change(slot,b'original',pack,{'safe_visuals':True,'theme':w.EXTENDED},None)
+        self.assertIsNone(result)
+        winter.actor.assert_not_called()
+
+    def test_missing_full_battle_model_has_distinct_revision(self):
+        slot = fx.Slot(PREFIX+'battle/role/left/11007911.swf','Luta','11007911','f_1',0,1,b'')
+        pack = SimpleNamespace(costumes={},models={},fabrics={})
+        self.assertIn('sem-modelo-completo',fx.revision('R7',slot,pack))
+
+
+    def test_automatic_uses_models_folder_for_non_protagonist_battle_actor(self):
+        key = '11012345'
+        slot = fx.Slot(PREFIX+'battle/role/left/'+key+'.swf','Luta',key,'f_1',0,1,b'')
+        path = Path('Modelos/Luta-'+key+'.zip')
+        pack = SimpleNamespace(costumes={},models={('Luta',key):path},fabrics={})
+        original_frames = {1:b'original-pose'}
+        donor_frames = {1:b'complete-costume-pose'}
+        actions = {'idle':[1]}
+        with mock.patch.object(fx,'model',return_value=(donor_frames,actions)) as load, \
+             mock.patch.object(fx,'sprites',return_value=(original_frames,actions)), \
+             mock.patch.object(fx.outfit,'full_swap',return_value=(b'updated',1,1)) as swap:
+            result = fx.change(slot,b'original',pack,{'safe_visuals':True,'theme':w.EXTENDED},None)
+        self.assertEqual(result,(b'updated',1,1))
+        load.assert_called_once_with(path,b'original')
+        swap.assert_called_once()
