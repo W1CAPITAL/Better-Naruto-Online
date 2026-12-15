@@ -169,7 +169,8 @@ def charge(im, mark):
             v=cy+(i*13)%max(1,h//3)
             d.polygon([(a-2,v),(a,v-4),(a+2,v),(a,v+2)],fill=(*tint,203))
     rgb=im.convert('RGB')
-    rgb.paste(tint,mask=rim.point(lambda v:v*2//3))
+    # Keep accents inside the original opaque bitmap. Never recolor the outer rim:
+    # this prevents the recurring yellow/red/colored halo around the actor.
     rgb.paste(ink.convert('RGB'),mask=ImageChops.multiply(alpha,ink.getchannel('A')))
     rgb.putalpha(alpha)
     return rgb

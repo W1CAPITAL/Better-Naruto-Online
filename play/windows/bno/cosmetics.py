@@ -526,7 +526,7 @@ def change(slot,raw,pack,settings,donor):
             src = donor(kind,swap)
             if not src:
                 raise ValueError('Modelo ausente nesta categoria')
-            return outfit.full_swap(raw,src) if kind=='Luta' else paint(raw,0,src)
+            return outfit.full_swap(raw,src)
         return None
     elif theme in (WINTER,EXTENDED) and kind in ('Retrato','Veste'):
         if safe and not swap:
@@ -769,7 +769,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
             def donor(kind,code):
                 if (kind,code) in sources:
                     return sprites(original(db,folder,sources[kind,code])[1])
-                file = pack.models.get((kind,code))
+                file = pack.costumes.get(kind+'-'+code) or pack.models.get((kind,code))
                 return model(file) if file else None
             size = sum(s.size for s,*_ in staged)
             if size>200<<20:

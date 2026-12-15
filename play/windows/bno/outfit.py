@@ -41,9 +41,28 @@ def full_swap(raw, source, tone=0):
 
 
 def check_body_bounds(before,after,*,battle=False):
-    """Reject a smaller or incomplete body replacement, including the charge poses."""
+    """Reject incomplete bodies and extreme width/height collapse in visible actor poses."""
     original,_ = sprites(before)
     edited,_ = sprites(after)
+    fps, ids, clips = motion.timeline(before)
+    if battle:
+        idle,charge = motion.charge_body_tags(before,original)
+        body_keys = idle | charge
+    else:
+        body_keys = set()
+        for name,(duration,layers) in clips.items():
+            if name == 'C_idle' or name.startswith(('idle_', 'run_')):
+                body_keys.update(ids[row[2]] for row in layers if row[-1] > 0 and row[7] != 0 and row[8] != 0)
+        # Keep only body-sized poses; tiny effects, shadows and accessory layers are not bodies.
+        measured = {}
+        for key in body_keys:
+            box = picture(original[key]).convert('RGBA').getchannel('A').getbbox()
+            if box:
+                w,h = box[2]-box[0],box[3]-box[1]
+                if h >= 24 and w >= 10:
+                    measured[key] = (w,h)
+        max_h = max((h for w,h in measured.values()),default=0)
+        body_keys = {key for key,(w,h) in measured.items() if h >= max_h*.65 and w >= 10}
     for key,old in original.items():
         new = edited[key]
         if old==new:
@@ -54,20 +73,23 @@ def check_body_bounds(before,after,*,battle=False):
             if a!=b:
                 raise ValueError('Transparência incompatível no modelo')
             continue
-        height = a[3]-a[1]
-        if height>=24 and ((b[3]-b[1])*5<height*4 or abs(a[3]-b[3])*5>height):
+        old_w,old_h = a[2]-a[0],a[3]-a[1]
+        new_w,new_h = b[2]-b[0],b[3]-b[1]
+        if old_h>=24 and (new_h*5<old_h*4 or abs(a[3]-b[3])*5>old_h):
             raise ValueError('A veste alteraria a escala ou a altura do personagem')
+        if key in body_keys and old_h>=24:
+            # A cape or weapon may be narrow; only actor-body poses are guarded here.
+            if new_h*100 >= old_h*80 and (new_w*100 < old_w*62 or new_w*old_h*100 < old_w*new_h*62):
+                raise ValueError('A largura ou proporção da silhueta do personagem é incompatível')
 
-    if not battle:
-        return
-    idle,charge = motion.charge_body_tags(before,original)
-    def altered(key):
-        a = picture(original[key]).convert('RGBA').convert('RGBa')
-        b = picture(edited[key]).convert('RGBA').convert('RGBa')
-        return a.size!=b.size or a.tobytes()!=b.tobytes()
+    if battle:
+        def altered(key):
+            a = picture(original[key]).convert('RGBA').convert('RGBa')
+            b = picture(edited[key]).convert('RGBA').convert('RGBa')
+            return a.size!=b.size or a.tobytes()!=b.tobytes()
 
-    if charge and any(altered(key) for key in idle) and any(not altered(key) for key in charge):
-        raise ValueError('Traje sem todos os quadros de preparo do jutsu')
+        if charge and any(altered(key) for key in idle) and any(not altered(key) for key in charge):
+            raise ValueError('Traje sem todos os quadros de preparo do jutsu')
 
 
 def matching_poses(target, donor, reviewed=None):

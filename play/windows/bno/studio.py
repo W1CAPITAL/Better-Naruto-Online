@@ -299,6 +299,8 @@ class Studio:
             if cat in fx.ACTORS:
                 kinds = {cat}
             ids = {k for kind,k in self.pack.models if kind in kinds}
+            ids.update(tag.partition('-')[2] for tag in self.pack.costumes
+                       if tag.partition('-')[0] in kinds and tag.partition('-')[2].isdigit())
             ids.update(s.key for s in self.rows if s.kind in kinds and s.kind in fx.ACTORS)
             if cat=='Retrato':
                 ids = set(self.pack.faces)
