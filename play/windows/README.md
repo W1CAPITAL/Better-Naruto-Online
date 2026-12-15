@@ -157,6 +157,8 @@ Também é possível abrir uma árvore de arquivos com as pastas de versão, uma
 
 ## Importar fontes locais e recuperar mapas
 
+No launcher, abra **Visual e música**. Os botões **Importar fontes ZIP** e **Instalar mapas ZIP** executam essas operações sem exigir Python separado. Baixe os ZIPs da biblioteca para o computador e selecione-os no diálogo. Os comandos abaixo são alternativas para desenvolvimento e diagnóstico.
+
 A partir da revisão R8, os arquivos de origem locais podem ser aproveitados sem executar mods ou código ActionScript. O importador lê somente imagens, metadados de animação e MP3s de arquivos ZIP conhecidos. Modelos importados guardam o SWF de origem e só podem ser aplicados quando os nomes de ações, FPS, intervalos e camadas forem compatíveis com o modelo do cache.
 
 Na pasta `play/windows`, execute:
