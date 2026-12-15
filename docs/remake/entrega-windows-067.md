@@ -28,3 +28,5 @@ A revisão histórica acrescenta a comparação de builds PT e uma prévia de do
 A revisão da interface aplica o tema a ícones PNG da bolsa, habilidades e atributos encontrados no cache BR. [Cobertura de ícones, botões SWF pendentes e teste de restauração](interface-br.md)
 
 A atualização de camadas move a troca de cenários para os recursos que o próprio cliente carrega. Os mapas entram como conjuntos completos e a apresentação dá prioridade ao quadro atual em cortes e oclusões. [Correção e validação](camadas-br.md)
+
+A revisão **Cache BR** atualiza a busca por perfis, mostra as prévias do pacote e reaplica o tema quando o cliente sai. [Descoberta de cache e tema automático](cache-br.md)

@@ -166,7 +166,7 @@ def render(app, colors, index_path):
         app._background(scan,done)
 
     def select_cache():
-        folder=cache_location(app.install_path.get().strip())
+        folder=cache_location(app.install_path.get().strip(),app.settings.get("cache_path"))
         if not folder:
             folder=filedialog.askdirectory(title="Selecione a pasta Cache do cliente", parent=host)
         return Path(folder) if folder else None

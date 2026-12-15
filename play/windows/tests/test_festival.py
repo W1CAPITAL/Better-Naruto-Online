@@ -49,7 +49,7 @@ class FestivalTests(TestCase):
 
     def test_advisory_skip_for_open_game(self):
         with mock.patch.object(automatic,'prepare',side_effect=ValueError('Feche o cliente')):
-            self.assertIn('adiado',automatic.before_play('',''))
+            self.assertIn('quando ele fechar',automatic.before_play('',''))
 
     @mock.patch('bno.cosmetics.ensure_idle')
     def test_launch_restore_and_repeat(self,idle):
@@ -60,7 +60,7 @@ class FestivalTests(TestCase):
             (root/'Arte/Arenas/Natal 30013 Sala.jpg').write_bytes(jpg('blue',80))
             raw=jpg('red',90)
             example(root,body=raw,url=HOST+'PT_NarutoAlpha6.00Build300/assets/battle/scene/30013.jpg')
-            with mock.patch.object(automatic,'cache_location',return_value=root),mock.patch.object(automatic,'user_data_dir',return_value=root):
+            with mock.patch.object(automatic,'cache_locations',return_value=(root,)),mock.patch.object(automatic,'user_data_dir',return_value=root):
                 go=lambda:automatic.prepare('',root/'Arte')
                 self.assertIn('1 aplicados',go())
                 with mock.patch.object(cosmetics,'change',side_effect=AssertionError('duplicate edit')):
@@ -70,3 +70,24 @@ class FestivalTests(TestCase):
                 cosmetics.apply(d,rows,root/'arte.sqlite3',cosmetics.Pack(root/'Arte'),{},True)
                 self.assertEqual((d/'f_000007').read_bytes(),raw)
                 self.assertIn('1 aplicados',go())
+
+    @mock.patch('bno.cosmetics.ensure_idle')
+    def test_autofestival_uses_discovered_profile_after_first_visit(self,idle):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            roaming=root/'Roaming'
+            client=root/'Cliente'
+            (roaming/'Naruto Online/Browers/Cache').mkdir(parents=True)
+            art=root/'Arte'
+            (art/'Natal').mkdir(parents=True)
+            (art/'Arenas').mkdir()
+            (art/'Arenas/Natal 30013 Sala.jpg').write_bytes(jpg('blue',80))
+            raw=jpg('red',90)
+            url=HOST+'PT_NarutoAlpha6.00Build300/assets/battle/scene/30013.jpg'
+            with mock.patch('bno.cache_export.appdata_locations',return_value=[roaming]),mock.patch.object(
+                    automatic,'user_data_dir',return_value=root):
+                self.assertIn('Cache ainda não encontrado',automatic.before_play(client,art))
+                example(client,body=raw,url=url)
+                folder,slots=cosmetics.scan(client)[0]
+                self.assertIn('1 aplicados',automatic.before_play(client,art))
+                self.assertGreater(wardrobe.picture((folder/'f_000007').read_bytes()).getpixel((4,4))[2],230)

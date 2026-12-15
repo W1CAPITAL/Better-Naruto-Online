@@ -4,6 +4,7 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 from bno.cache_export import export_all, export_zip
@@ -129,3 +130,35 @@ class CacheExportTest(unittest.TestCase):
             export_zip(Inventory(INDEX).read(archive),archive)
         with self.assertRaises(ValueError):
             export_zip(Inventory(INDEX),self.out)
+
+
+class CacheDiscoveryTest(unittest.TestCase):
+    @mock.patch('bno.cache_export.appdata_locations')
+    def test_finds_late_appdata_nested_and_portable_caches(self, appdata):
+        from bno.cache_export import cache_locations
+        from bno.cosmetics import scan_locations
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            roaming,local,installation = (root/name for name in ('Roaming','Local','Install'))
+            (roaming/'Naruto Online'/'Browers'/'Cache').mkdir(parents=True)
+            appdata.return_value = [roaming,local]
+            self.assertEqual(cache_locations(installation),())
+            app = local/'OASGames'/'Naruto Online'
+            url = HOST+'PT_NarutoAlpha6.00Build300/assets/skill/40/11000101.png'
+            example(app,body=b'icon',url=url)
+            nested = app/'Browers'/'Cache'/'account@example.invalid'
+            (nested/'Cache').rename(nested/'Cache_Data')
+            example(installation,body=b'another icon',url=url)
+            profile = installation/'Browers'/'Cache'/'account@example.invalid'/'Cache'
+            example(roaming/'Naruto Online',url=HOST+'PT_NarutoAlpha6.00Build300/assets/bag/item/10002.png')
+            blocked = roaming/'Naruto Online'/'Browers'/'Cache'/'account@example.invalid'
+            (blocked/'Cache').rename(blocked/'GPUCache')
+            found = cache_locations(installation)
+            self.assertEqual(set(found),{profile,nested/'Cache_Data'})
+            self.assertEqual(cache_locations(installation,nested)[0],nested/'Cache_Data')
+            profiles,failed = scan_locations(found)
+            self.assertEqual(failed,0)
+            self.assertEqual({slot.kind for _,slots in profiles for slot in slots},{'Ícone'})
+            self.assertEqual(len(profiles),2)
+            self.assertEqual((nested/'Cookies').read_bytes(),b'private content')

@@ -100,6 +100,17 @@ def scan(root):
     return sorted(profiles,key=lambda p:-len(p[1]))
 
 
+def scan_locations(roots):
+    profiles = []
+    failed = 0
+    for root in roots:
+        try:
+            profiles.extend(scan(root))
+        except (OSError,ValueError):
+            failed += 1
+    return profiles,failed
+
+
 def ensure_idle():
     for proc in psutil.process_iter(['name']):
         if (proc.info.get('name') or '').casefold() in ('naruto online.exe','narutoonline.exe'):

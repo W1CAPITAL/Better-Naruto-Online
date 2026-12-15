@@ -9,7 +9,7 @@ import tkinter as tk
 from tkinter import filedialog,messagebox,ttk
 from PIL import Image,ImageTk,ImageOps
 from . import cosmetics as fx
-from .cache_export import cache_location
+from .cache_export import cache_locations
 from .core import user_data_dir
 from .wardrobe import WINTER,EXTENDED,THEMES,MAPS,grade,picture,sprites
 
@@ -26,7 +26,6 @@ def asset_root():
 class Studio:
     def __init__(self,app,colors):
         self.app,self.c,self.host = app,colors,app.content
-        self.base = cache_location(app.install_path.get())
         self.pack = fx.Pack(asset_root())
         self.pending = {'swaps':{},'tones':{},'arenas':{},'tracks':{}}
         self.profiles,self.rows,self.log = [],[],[]
@@ -36,6 +35,7 @@ class Studio:
         self.seq = 0
         self.edits = {}
         self.preview_job = None
+        self.cache_job = None
         self.message = tk.StringVar(value='Procurando recursos locais…')
         self.info = tk.StringVar()
         self.style()
@@ -48,6 +48,7 @@ class Studio:
         self.button(top,'Jogar online',app.on_play,'primary').pack(side='right')
         self.label(self.host,var=self.info,color='cyan').pack(anchor='w',pady=(5,6))
         foot = self.line(self.host,'bottom')
+        self.host.bind('<Destroy>',self.cancel_cache_refresh,add='+')
         self.button(foot,'Aplicar ao cache',self.commit,'primary').pack(side='left')
         self.button(foot,'Restaurar tudo',lambda:self.commit(True)).pack(side='left',padx=7)
         self.button(foot,'Relatório',self.report).pack(side='left')
@@ -163,15 +164,23 @@ class Studio:
             return
         folder = filedialog.askdirectory(title='Pasta Browers/Cache ou pasta Cache do perfil')
         if folder:
-            self.base = Path(folder)
+            self.app.settings['cache_path'] = folder
+            self.app._save_settings()
             self.refresh()
+
+    def cancel_cache_refresh(self,event=None):
+        if (event is None or event.widget is self.host) and self.cache_job is not None:
+            self.host.after_cancel(self.cache_job)
+            self.cache_job = None
 
     def refresh(self,keep=False):
         if self.busy:
             return
+        self.cancel_cache_refresh()
         self.seq += 1
         ticket = self.seq
-        base = self.base
+        installation = self.app.install_path.get().strip()
+        preferred = self.app.settings.get('cache_path')
         self.pack = fx.Pack(asset_root())
         self.song.configure(values=[fx.SAME,*self.pack.tracks])
         self.scene_to.configure(values=self.pack.options())
@@ -179,18 +188,31 @@ class Studio:
         self.folder = None
         if not keep:
             self.message.set('Lendo apenas os recursos gráficos e de áudio…')
+        def read():
+            roots = cache_locations(installation,preferred)
+            profiles,failed = fx.scan_locations(roots)
+            return roots,profiles,failed
+
         def done(result,err):
             if not self.host.winfo_exists() or ticket!=self.seq:
                 return
             old_folder = self.profile.current()
-            self.profiles = result or []
+            roots,self.profiles,failed = result or ((),[],0)
             names = [f'Perfil {i+1}   •   {len(rows)} arquivos' for i,(_,rows) in enumerate(self.profiles)]
             self.profile.configure(values=names)
-            self.profile.set(names[old_folder if 0<=old_folder<len(names) else 0] if names else 'Cache não localizado')
+            empty = 'Cache em uso' if failed or err else 'Aguardando recursos' if roots else 'Cache não localizado'
+            self.profile.set(names[old_folder if 0<=old_folder<len(names) else 0] if names else empty)
             self.select_profile(keep=keep)
-            if err:
-                self.message.set('Falha ao ler o cache. Selecione a pasta Cache do cliente.')
-        self.app._background(lambda:fx.scan(base),done)
+            if not self.profiles and not keep:
+                if failed or err:
+                    self.message.set('O cache está em uso ou inacessível. O BNO tenta novamente ao fechar o jogo.')
+                elif roots:
+                    self.message.set('Cache localizado. Visite uma vila ou batalha para o cliente carregar os modelos.')
+                else:
+                    self.message.set('Aguardando o cliente criar o cache. O BNO busca novamente com o jogo aberto.')
+            if self.app.game_process_id and not any(s.kind in fx.ACTORS for s in self.rows):
+                self.cache_job = self.host.after(6000,self.refresh)
+        self.app._background(read,done)
 
     def select_profile(self,event=None,keep=False):
         if self.busy:
@@ -239,13 +261,27 @@ class Studio:
                         (s.key.startswith('13') if category=='Veste' else True)}
         if category=='Veste':
             self.sources.update({s.key:s for s in self.rows if s.key.startswith('13') and s.kind in fx.ACTORS})
-        ids = sorted(self.sources)
+        self.sample_models = {}
+        if not self.sources:
+            for tag in self.pack.costumes:
+                kind,_,key = tag.partition('-')
+                if (kind in kinds or (category=='Veste' and kind in fx.ACTORS and key.startswith('13'))) and key.isdigit():
+                    self.sample_models.setdefault(key,kind)
+        ids = sorted(self.sources or self.sample_models)
         self.src.configure(values=ids)
         self.src.set('13104402' if '13104402' in ids else ids[0] if ids else '')
         self.actor_change()
 
     def actor_change(self,event=None):
         src = self.src.get()
+        readonly = src in self.sources
+        self.dest.configure(state='readonly' if readonly else 'disabled')
+        self.tone.configure(state='readonly' if readonly else 'disabled')
+        if src in self.sample_models:
+            self.dest.set(fx.SAME)
+            self.queue_text.set('Prévia do pacote. A aplicação está disponível após localizar o modelo no cache.')
+            self.preview()
+            return
         if event is not None and event.widget is self.tone:
             if not src or not self.tone.current():
                 self.pending['tones'].pop(src,None)
@@ -342,6 +378,10 @@ class Studio:
             if not key:
                 b.create_text(w//2,55,text='Nenhum modelo nesta categoria',fill=self.c['muted'])
                 return
+            if key in self.sample_models:
+                put(b,w//2,46,self.actor(key,self.sample_models[key],WINTER),(max(1,w-22),86))
+                b.create_text(w//2,102,text=f'{key} • Prévia do pacote',fill=self.c['muted'],font=('Segoe UI',9))
+                return
             kind = self.sources[key].kind
             dst = self.dest.get() if self.dest.get()!=fx.SAME else key
             put(b,w//4,46,self.actor(key,kind,0),(max(1,w//2-22),86))
@@ -398,7 +438,7 @@ class Studio:
             w.configure(state=state)
 
     def commit(self,restore=False):
-        if self.busy or self.app.launching or not self.rows:
+        if self.busy or self.app.launching or self.app.editing_media or not self.rows:
             self.message.set('Aguarde a leitura ou localize o cache do cliente fechado.')
             return
         try:

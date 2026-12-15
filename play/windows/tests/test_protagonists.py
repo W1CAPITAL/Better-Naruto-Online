@@ -103,7 +103,7 @@ class ProtagonistsTest(unittest.TestCase):
             pack=cosmetics.Pack(root/'Arte')
             backup=root/'arte.sqlite3'
             raw=actor(pt.STONE)
-            with patch.object(automatic,'cache_location',return_value=root),patch.object(
+            with patch.object(automatic,'cache_locations',return_value=(root,)),patch.object(
                     automatic,'user_data_dir',return_value=root):
                 def launch():
                     return automatic.prepare(None,root/'Arte')

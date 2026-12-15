@@ -1,0 +1,27 @@
+{
+  "cache_leaves": 2,
+  "profiles_with_compatible_assets": 1,
+  "recognized": {
+    "Ícone": 162,
+    "Retrato": 92,
+    "Ficha": 13,
+    "Efeito": 145,
+    "Vila": 62,
+    "Mapa": 240,
+    "Música": 14,
+    "Luta": 33,
+    "Arena": 4,
+    "Barreira": 3,
+    "Cena": 1
+  },
+  "updated_then_restored": {
+    "Ícone": 162,
+    "Retrato": 92,
+    "Ficha": 13,
+    "Efeito": 3,
+    "Vila": 57,
+    "Luta": 33
+  },
+  "original_hashes_restored": true,
+  "live_pc_tested": false
+}

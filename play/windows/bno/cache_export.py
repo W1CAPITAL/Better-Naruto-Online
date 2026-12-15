@@ -25,24 +25,96 @@ UNITS = {2:256, 3:1024, 4:4096}
 HEADER = struct.Struct('<18I')
 
 
-def cache_location(installation):
-    candidates = [Path(os.environ[k]) / "Naruto Online"
-                  for k in ('APPDATA','LOCALAPPDATA') if os.environ.get(k)]
+CACHE_LAYOUTS = ('Browers/Cache', 'Browsers/Cache', 'Browser/Cache', 'App/Cache',
+                 'EBWebView', 'Cache', 'Cache_Data')
+APP_LAYOUTS = ('Naruto Online', 'NarutoOnline', 'OAS/Naruto Online', 'OASGames/Naruto Online')
+CACHE_NAMES = frozenset(('cache', 'cache_data'))
+UNRELATED_DIRS = frozenset(('code cache', 'gpucache', 'shadercache', 'service worker',
+                            'dawnwebgpucache', 'dawngraphitecache', 'media cache'))
+
+
+def ordinary_directory(path):
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    return stat.S_ISDIR(info.st_mode) and not (
+        getattr(info,'st_file_attributes',0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def appdata_locations():
+    # The official client reads the shell's Roaming AppData folder. The
+    # process environment can point to a different folder after redirection.
+    folders = [Path(os.environ[key]) for key in ('APPDATA','LOCALAPPDATA') if os.environ.get(key)]
+    if os.name=='nt':
+        import ctypes
+        for folder_id in (0x1a,0x1c):
+            value = ctypes.create_unicode_buffer(260)
+            if ctypes.windll.shell32.SHGetFolderPathW(None,folder_id,None,0,value)==0 and value.value:
+                folders.append(Path(value.value))
+    return folders
+
+
+def profile_directories(container):
+    if not ordinary_directory(container):
+        return
+    pending = [(container,0)]
+    seen = 0
+    while pending and seen<512:
+        folder,depth = pending.pop()
+        seen += 1
+        if folder.name.lower() in CACHE_NAMES and (folder/'index').is_file() and (folder/'data_1').is_file():
+            yield folder
+            continue
+        if depth==4:
+            continue
+        try:
+            with os.scandir(folder) as children:
+                for child in children:
+                    if seen+len(pending)>=512:
+                        break
+                    if (child.name.lower() not in UNRELATED_DIRS and
+                            child.is_dir(follow_symlinks=False) and ordinary_directory(Path(child.path))):
+                        pending.append((Path(child.path),depth+1))
+        except OSError:
+            continue
+
+
+def cache_locations(installation,preferred=None):
+    roots = [base / name for base in appdata_locations() for name in APP_LAYOUTS]
     if installation:
-        candidates.append(Path(installation))
-    for root in candidates:
-        for name in ('Browers','Browsers'):
-            folder = root / name / 'Cache'
-            if folder.is_dir():
-                return folder
-    return None
+        local = Path(installation).expanduser()
+        if local.is_absolute():
+            roots.insert(0,local.parent if local.suffix.casefold()=='.exe' else local)
+    containers = [root / name for root in roots for name in CACHE_LAYOUTS]
+    if preferred and Path(preferred).is_absolute():
+        containers.insert(0,Path(preferred))
+    found = {}
+    for container in dict.fromkeys(containers):
+        for profile in profile_directories(container):
+            try:
+                key = os.path.normcase(str(profile.resolve()))
+                index = (profile/'index').stat()
+                found.setdefault(key,(profile,index.st_mtime_ns))
+            except (OSError,RuntimeError):
+                continue
+    # Preserve an explicitly chosen cache at the top. In automatic mode
+    # prefer recent profiles, but expose all eligible caches to the studio.
+    manually = Path(preferred) if preferred and Path(preferred).is_absolute() else None
+    ordered = sorted(found.values(),key=lambda row: (
+        bool(manually and row[0].is_relative_to(manually)),row[1]),reverse=True)
+    return tuple(path for path,_ in ordered)
+
+
+def cache_location(installation,preferred=None):
+    return next(iter(cache_locations(installation,preferred)),None)
 
 
 def cache_groups(names):
     groups = {}
     for item in names:
         prefix, _, name = item.rpartition('/')
-        if prefix.rsplit('/',1)[-1].lower()=='cache' and CACHE_FILES.fullmatch(name):
+        if prefix.rsplit('/',1)[-1].lower() in CACHE_NAMES and CACHE_FILES.fullmatch(name):
             groups.setdefault(prefix,{})[name] = item
     return [g for g in groups.values() if 'index' in g and 'data_1' in g]
 

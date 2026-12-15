@@ -72,7 +72,7 @@ def resource_path(relative: str) -> Path:
 class BetterNarutoLauncher:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"{APP_NAME} | Play {__version__}")
+        self.root.title(f"{APP_NAME} | Play {__version__} • Cache BR")
         width = min(1260, max(900, self.root.winfo_screenwidth() - 40))
         height = min(820, max(600, self.root.winfo_screenheight() - 96))
         self.root.geometry(f"{width}x{height}")
@@ -91,6 +91,7 @@ class BetterNarutoLauncher:
         self.game_launcher = GameLauncher()
         self.session = Session()
         self.inventory = None
+        self.visual_studio = None
         self.game_path = ""
         self.last_window = None
         self.missing_checks = 0
@@ -347,7 +348,7 @@ class BetterNarutoLauncher:
             render = {
                 "dashboard": self._render_dashboard,
                 "game": self._render_game,
-                "studio": lambda: studio.Studio(self,COLORS),
+                "studio": self._render_studio,
                 "offline": self._render_offline,
                 "resources": lambda: inventory_view.render(self, COLORS, resource_path("assets/catalog.tsv.gz")),
                 "events": self._render_events,
@@ -367,6 +368,9 @@ class BetterNarutoLauncher:
 
     def _compare_actions(self):
         self._open_companion("BNO-Jutsus-0.6.5.html", "Jutsus dos protagonistas")
+
+    def _render_studio(self):
+        self.visual_studio = studio.Studio(self,COLORS)
 
     def _render_dashboard(self):
         from PIL import ImageOps
@@ -556,7 +560,24 @@ class BetterNarutoLauncher:
             self.game_button.configure(text="INICIAR JOGO")
             self.game_status.set("Cliente encerrado. Os logs estão disponíveis.")
             self.status_text.set("Pronto para iniciar")
+            if self.auto_festival.get() and self.game_path and not self.editing_media:
+                self._prepare_closed_cache()
         self.poll_job = self.root.after(1500, check)
+
+    def _prepare_closed_cache(self):
+        path = self.game_path
+        preferred = self.settings.get("cache_path")
+        self.editing_media = True
+        self.status_text.set("Preparando o Natal…")
+
+        def prepared(message, error):
+            self.editing_media = False
+            self._log(message if not error else "Natal adiado • o próximo início tentará novamente")
+            self.status_text.set("Pronto para iniciar")
+            if self.current_page=="studio" and self.visual_studio:
+                self.visual_studio.refresh()
+
+        self._background(lambda:automatic.before_play(path,studio.asset_root(),preferred),prepared)
 
     def _try_embed_game_window(self):
         self.embed_job = None
@@ -868,10 +889,11 @@ class BetterNarutoLauncher:
         self.status_text.set("Preparando o cache de Natal…" if auto else "Iniciando o cliente…")
         self._save_settings()
         report = []
+        preferred = self.settings.get("cache_path")
 
         def start():
             if auto:
-                report.append(automatic.before_play(path,studio.asset_root()))
+                report.append(automatic.before_play(path,studio.asset_root(),preferred))
             if reopen:
                 return self.game_launcher.launch(path,reopen=True)
             return self.game_launcher.launch(path)

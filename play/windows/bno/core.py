@@ -53,6 +53,7 @@ OPTIONAL_FILES = (
 
 DEFAULT_SETTINGS: dict[str, Any] = {
     "install_path": "",
+    "cache_path": "",
     "theme": "dark",
     "language": "pt-BR",
     "last_page": "dashboard",
