@@ -21,8 +21,8 @@ from xml.etree.ElementTree import ParseError
 from .wardrobe import (LIMIT, WINTER, EXTENDED, picture, jpeg, landscape, fit_background, icon,
                        paint, sprites, inflate, tags)
 
-PANELS = ('Diálogo','Perfil','Fase','Recrutamento','Ilustração')
-PALETTE_BATTLE = frozenset(('11002161','11014001','11009631','11011741'))
+PANELS = ('Diálogo','Perfil','Fase','Recrutamento','Ilustração','Evento')
+PALETTE_BATTLE = frozenset(('11002161','11014001','11009631','11011741','11007911','11009321'))
 # The standalone art for these retail IDs depicts the next generation.
 # The corresponding cache models still depict the original characters.
 CROSS_GENERATION = {
@@ -35,7 +35,8 @@ PATTERNS = {
     'Provador': r'role/role_idle/(13[0-9]{6})\.swf',
     'Missão': r'role/npc/scene/npcres/([0-9]{8})_rpg\.swf',
     'Diálogo': r'newplot/dialog/([0-9]{8})/[0-9]{1,4}\.png',
-    'Perfil': r'user/ninja/ninjaBigImg/([0-9]{8})\.png',
+    'Perfil': r'(?:user/ninja/ninjaBigImg/(?:H120/)?|bag/ninja/preview/)([0-9]{8})\.png',
+    'Evento': r'(?:activityHub/preview|operatingActivity/dailyActivity)/([0-9]+|exercise_exp)\.(?:jpg|png)',
     'Fase': r'dungeon/dungeonImg/([0-9]{8})\.png',
     'Recrutamento': r'cardPackage/bg/([0-9]+)\.png',
     'Ilustração': r'plot/plotimg/([0-9]+)\.jpg',
@@ -263,6 +264,7 @@ class Pack:
         self.winter = root/'Natal'
         self.panoramas = files('Natal/Panoramas',('.jpg','.png'))
         self.cast = files('Natal/Atores',('.zip',))
+        self.ossia = files('Natal/OSSIA',('.png',))
         self.portraits = files('Natal/Retrato',('.png',))
         self.layout = {}
         self.last_map = (None,None)
@@ -353,7 +355,7 @@ def change(slot,raw,pack,settings,donor):
         return None
     if kind=='Ícone':
         if settings.get('theme') in (WINTER,EXTENDED):
-            return interface_icons.makeover(raw),0,0
+            return interface_icons.makeover(raw,key),0,0
         return None
     theme = settings.get('tones',{}).get(key,settings.get('theme',0))
     swap = settings.get('swaps',{}).get(key)
@@ -361,6 +363,11 @@ def change(slot,raw,pack,settings,donor):
     if safe and kind in ('Luta','Vila','Ficha','Missão') and key in ('19000301','19000701','19006002','19007201'):
         # Two wolves, the spider and the toad in the BR capture have no garments.
         return None
+    if (safe and theme==EXTENDED and kind=='Vila' and key=='10000401'
+            and not swap and sha256(raw).hexdigest()=='0e157660fb0b5c39a2b1becd1704c1090b5706a165486f9f7e18ee0a8ff952c3'):
+        # The packaged alternate idle pose is too tall for this BR revision.
+        tile = pack.fabrics.get(str(int(key)%6))
+        return winter_media.actor(raw,limited(tile),kind) if tile else None
     if safe and theme==EXTENDED and kind=='Luta' and key in PALETTE_BATTLE:
         # These BR models failed either the size or charge check with the old masks.
         # Retain their exact silhouettes and all semi-transparent pixels.
@@ -372,6 +379,13 @@ def change(slot,raw,pack,settings,donor):
                     sha256(raw).hexdigest()!='373d15b6b77252272b7f73469d45d82609a4037b0279350d8d852f6654b2fc0b'):
                 return None
             return jpeg(fit_background(raw,limited(pack.story[key])),len(raw),minimum=16),0,0
+        if kind=='Evento':
+            im = picture(raw)
+            if min(im.size)<64 or max(im.size)>1024:
+                return None
+            if im.format=='JPEG':
+                return jpeg(winter_media.border(im),len(raw)),0,0
+            return winter_media.panel(raw,kind),0,0
         fabric = pack.fabrics.get(str(int(key)%6))
         if kind in EXTRA_ACTORS:
             return winter_media.actor(raw,limited(fabric),kind) if fabric else None
@@ -411,6 +425,8 @@ def change(slot,raw,pack,settings,donor):
             raise ValueError('Vídeo não conferido')
         return clip,0,0
     if kind=='Efeito':
+        if settings.get('effects') and key in elemental.CAPTURE_5 and sha256(raw).hexdigest()==elemental.CAPTURE_5[key][0]:
+            return elemental.render(raw,key)
         if settings.get('effects') and key in elemental.SOURCES and key not in pack.jutsus:
             return elemental.render(raw,key)
         if settings.get('effects') and key in pack.jutsus:
@@ -478,6 +494,8 @@ def change(slot,raw,pack,settings,donor):
             if not swap:
                 frames,actions = sprites(raw)
                 if source==(frames,actions):
+                    if safe and settings.get('automatic') and settings.get('matching') is not None:
+                        settings['matching'][kind] += 1
                     return None
                 if source[1]!=actions or frames.keys()!=source[0].keys():
                     raise ValueError('Traje de outra versão do modelo')
@@ -504,9 +522,14 @@ def change(slot,raw,pack,settings,donor):
             if kind=='Retrato' and key in CROSS_GENERATION:
                 return None
             if kind=='Veste':
-                # The wardrobe thumbnail ID is not proof of a matching
-                # equipped model across classes and locations.
+                # Keep the exact garment. Never substitute a different cape.
+                if picture(raw).size==(71,84):
+                    return interface_icons.makeover(raw,'fashion/'),0,0
                 return None
+            source = portrait_source(slot,pack)
+            if source and picture(raw).size==picture(limited(source)).size:
+                frame = pack.borders.get('%dx%d'%picture(raw).size)
+                return interface_icons.portrait(raw,limited(source),limited(frame) if frame else None),0,0
         if kind=='Retrato' and not swap and key in pack.portraits:
             frame = pack.borders.get('%dx%d'%picture(raw).size)
             return festival.portrait(raw,limited(pack.portraits[key]),limited(frame) if frame else None),0,0
@@ -548,7 +571,32 @@ def unchanged_logic(before,after):
     return other(before)==other(after) or elemental.same_stone(before,after)
 
 
+def portrait_source(slot,pack):
+    if slot.key in CROSS_GENERATION:
+        return None
+    path = pack.ossia.get(slot.key)
+    if path:
+        size = picture(limited(path)).size
+        if size in ((176,68),(110,100)) and slot.name.endswith(
+                '/head_%d_%d/%s.png'%(*size,slot.key)):
+            return path
+    return None
+
+
 def revision(stamp,slot,pack):
+    if slot.kind=='Vila' and slot.key=='10000401':
+        stamp += '-vila7'
+        tile = pack.fabrics.get(str(int(slot.key)%6))
+        if tile:
+            stamp += '-'+sha256(limited(tile)).hexdigest()
+    if slot.kind=='Retrato':
+        digest = sha256()
+        for path in (pack.ossia.get(slot.key),pack.portraits.get(slot.key),*pack.borders.values()):
+            if path:
+                digest.update(sha256(limited(path)).digest())
+        return stamp+'-retratos7-'+digest.hexdigest()
+    if slot.kind=='Veste':
+        return stamp+'-roupa7'
     if slot.kind=='Ícone':
         return stamp+'-'+interface_icons.REVISION
     if slot.kind=='Arena':
@@ -557,11 +605,9 @@ def revision(stamp,slot,pack):
         art = pack.costumes.get(slot.kind+'-'+slot.key) or pack.fabrics.get(str(int(slot.key)%6))
     elif slot.kind=='Ilustração':
         art=pack.story.get(slot.key)
-    elif slot.kind=='Veste':
-        art=pack.winter/'Veste'/f'{slot.key}.png'
-        if not art.is_file():
-            art=None
     elif slot.kind=='Efeito':
+        if slot.key in elemental.CAPTURE_5:
+            stamp += '-efeito7'
         art=pack.jutsus.get(slot.key) or pack.effects.get(slot.key)
     elif slot.kind=='Luta' and slot.key in PALETTE_BATTLE:
         art=pack.fabrics.get(str(int(slot.key)%6))
@@ -600,21 +646,39 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
     for position,(prefix,slots) in enumerate(groups.items(),1):
         progress(position,len(groups),'Mapas')
         key = slots[0].key
-        names = {slot.name for slot in slots}
         tiles = expected.get(prefix,set())
+        if tiles:
+            background = tiles | {prefix+'sceneMap.jpg'}
+            extra = [slot for slot in slots if slot.name not in background]
+            if extra:
+                details.append(f'Mapa {key} • {len(extra)} arquivos fora da grade preservados')
+                slots = [slot for slot in slots if slot.name in background]
+        names = {slot.name for slot in slots}
         complete = bool(tiles and tiles | {prefix+'sceneMap.jpg'} == names and len(names)==len(slots))
         reason = 'cache incompleto' if tiles else 'coordenadas ausentes ou inválidas'
-        if complete and mode==WINTER:
-            direct = all((pack.winter/'Mapas'/key/Path(name).name).is_file() for name in names)
+        # Some clients retain only the visited portion of a map. Enable
+        # progressive coverage only for reviewed grids and their matching art.
+        partial = (not complete and mode==WINTER and settings.get('progressive_maps')
+                   and len(names)==len(slots) and prefix+'sceneMap.jpg' in names
+                   and bool(tiles & names) and key in pack.panoramas
+                   and panorama.reviewed(key,pack.layout[next(iter(tiles))],pack.panoramas[key]))
+        eligible = complete or partial
+        if eligible and mode==WINTER:
+            direct = all((pack.winter/'Mapas'/key/Path(name).name).is_file()
+                         for name in tiles | {prefix+'sceneMap.jpg'})
             if not direct and key in pack.panoramas:
                 pack.panorama_groups.add(prefix)
             elif not direct:
-                complete = False
+                eligible = False
                 reason = 'sem arte completa para este mapa'
-        version = recipe
-        if complete and prefix in pack.panorama_groups:
+        category = 'Mapas por trechos' if partial else 'Mapas completos'
+        coverage = (f'{len(tiles & names)}/{len(tiles)} blocos por trechos' if partial
+                    else f'conjunto completo de {len(slots)} arquivos')
+        signature = sha256(repr(sorted((n,pack.layout[n]) for n in tiles)).encode()).hexdigest()
+        version = recipe+'-'+signature
+        if eligible and prefix in pack.panorama_groups:
             version += '-'+sha256(limited(pack.panoramas[key])).hexdigest()
-        elif complete and mode==WINTER:
+        elif eligible and mode==WINTER:
             checksums = sha256()
             try:
                 for name in sorted(names):
@@ -622,18 +686,19 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
                     checksums.update(sha256(limited(path)).digest())
                 version += '-'+checksums.hexdigest()
             except (OSError, ValueError):
-                complete = False
+                eligible = False
                 reason = 'arte local indisponível'
-        if complete and stamp and all(db.execute(
+        if eligible and stamp and all(db.execute(
                 'select 1 from prepared where k=? and digest=? and version=?',
                 (backup_id(folder,slot),slot.digest,version)).fetchone() for slot in slots):
-            stats['Mapas completos'] += 1
+            stats[category] += 1
+            details.append(f'Mapa {key} • {coverage} • conferido')
             stats['Em dia'] += len(slots)
             stats['Verificado · Mapa'] += len(slots)
             continue
         originals = [(slot,*original(db,folder,slot)) for slot in slots]
         replacements = []
-        if complete:
+        if eligible:
             try:
                 for slot,current,base in originals:
                     result = change(slot,base,pack,settings,None)
@@ -641,11 +706,11 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
                         raise ValueError('Bloco incompatível')
                     replacements.append((slot,current,base,result[0]))
             except (ValueError,KeyError,IndexError,struct.error,OSError,OverflowError,Image.DecompressionBombError):
-                complete = False
+                eligible = False
                 reason = 'arte incompatível com os blocos ou tamanhos do cache'
-        if complete:
-            stats['Mapas completos'] += 1
-            details.append(f'Mapa {key} • conjunto completo de {len(slots)} arquivos')
+        if eligible:
+            stats[category] += 1
+            details.append(f'Mapa {key} • {coverage}')
         else:
             art = 'panorama local' if key in pack.panoramas else 'sem panorama local'
             details.append(f'Mapa {key} • {reason} • {len(tiles & names)}/{len(tiles)} blocos • {art}')
@@ -725,8 +790,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                     continue
                 # Only retire a previous automatic edit of this exact cache entry.
                 # An independent manual edit or a fresh download has no such receipt.
-                retire_kind = s.kind in (*ANIMATED,*EXTRA_ACTORS,*PANELS,'Veste','Cena') or (
-                    s.kind=='Retrato' and s.key in CROSS_GENERATION)
+                retire_kind = s.kind in (*ANIMATED,*EXTRA_ACTORS,*PANELS,'Veste','Cena','Retrato')
                 retire = stamp and retire_kind and current!=base and db.execute(
                     'select 1 from prepared where k=? and digest=?',
                     (backup_id(folder,s),s.digest)).fetchone()
@@ -735,10 +799,10 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         result = (base,0,0)
                     else:
                         result = change(s,base,pack,settings,donor)
-                    if result and s.kind in PANELS+('Ícone','Veste') and result[0]!=base:
+                    if result and s.kind in PANELS+('Ícone','Veste','Retrato') and result[0]!=base:
                         before = picture(base).convert('RGBA')
                         after = picture(result[0]).convert('RGBA')
-                        if s.kind in PANELS+('Ícone',) and before.getchannel('A').tobytes()!=after.getchannel('A').tobytes():
+                        if (s.kind in PANELS+('Ícone',) or (settings.get('safe_visuals') and s.kind=='Veste')) and before.getchannel('A').tobytes()!=after.getchannel('A').tobytes():
                             raise ValueError('A transparência do painel mudou')
                         if before.convert('RGBa').tobytes()==after.convert('RGBa').tobytes():
                             result = None

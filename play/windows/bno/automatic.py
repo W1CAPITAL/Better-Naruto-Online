@@ -105,12 +105,13 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         return message
     pack = fx.Pack(art_root)
     stats = Counter()
-    options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True,
+    options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, progressive_maps=True,
                    tracks={'stage01':'Combate 07'} if 'Combate 07' in pack.tracks else {},
                    automatic=__version__+'-compat6',mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
     reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
     for i,(folder,rows) in enumerate(profiles,1):
+        options['matching'] = Counter()
         def update(done,total,stage):
             if stage=='Gravando':
                 label='Gravando e conferindo'
@@ -128,13 +129,16 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         inventory = Counter(s.kind for s in rows)
         reports.append(f'Perfil {i} • Gravados no cache / encontrados')
         reports.extend(f"{kind}   {current['Verificado · '+kind]}/{n}" for kind,n in sorted(inventory.items()))
+        for kind,total in sorted(options['matching'].items()):
+            reports.append(f'{kind} • {total} com poses e imagens iguais às do pacote antes do preparo')
         reports.extend(item for item in details if item.startswith('Mapa ') or 'ignorado (' in item or 'restaurado (' in item)
     for key, character in fx.CROSS_GENERATION.items():
         if key in pack.portraits:
             reports.append(f'{character} ({key}) • retrato avulso preservado no pacote. '
                            'Troca integral do personagem pendente.')
-    reports.append('As capas de vestes mantêm a identidade das roupas equipáveis.')
-    reports.append('Ícone inclui PNGs de itens, habilidades e atalhos. Os controles internos do HUD Flash ficam originais.')
+    reports.append('Mapas por trechos usam os blocos disponíveis. Novas áreas entram no preparo após fechar o jogo.')
+    reports.append('Veste indica acabamento na miniatura original. O modelo equipado é independente.')
+    reports.append('Ícone inclui PNGs de eventos, avisos, títulos, itens, habilidades e atalhos. Os controles internos do HUD Flash ficam originais.')
     reports.append('Provador, vila, luta e capas de vestes usam arquivos separados. Os números não confirmam a renderização no jogo.')
     try:
         (user_data_dir()/'visual-br.txt').write_text('\n'.join(reports),encoding='utf-8')
@@ -152,8 +156,10 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
                 f"{stats['Ignorados']} incompatíveis · {stats['Mapas sem conjunto completo']} mapas em original")
     summary = (f"{stats['Gravações do tema']} aplicados · {stats['Em dia']} já ativos · "
                f"{stats['Verificado · Luta']} modelos de luta · {stats['Verificado · Vila']} de vila · "
-               f"{stats['Verificado · Provador']} no provador · {stats['Verificado · Veste']} capas · "
-               f"{stats['Verificado · Ícone']} PNGs avulsos · {stats['Mapas completos']} mapas completos")
+               f"{stats['Verificado · Provador']} no provador · {stats['Verificado · Veste']} miniaturas · "
+               f"{stats['Verificado · Retrato']} retratos · "
+               f"{stats['Verificado · Ícone']} PNGs avulsos · {stats['Mapas completos']} mapas completos · "
+               f"{stats['Mapas por trechos']} por trechos")
     incomplete = stats['Mapas sem conjunto completo']
     if incomplete:
         summary += f' · {incomplete} mapas em original'

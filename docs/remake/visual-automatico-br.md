@@ -84,3 +84,35 @@ A pasta Arte contém os recortes natalinos completos para 10054 e 10055. A prepa
 Os atalhos Leve e Arena respeitam uma meta selecionada de 90 ou 120 FPS. Ao entrar nesses perfis a partir de Sem limite, a meta efetiva é 60 FPS. A taxa é de apresentação no launcher. O FPS sustentado e os quadros nativos do cliente dependem de medição em partida e do equipamento.
 
 Continuam pendentes a troca integral de sprites e retratos, os ícones e logos internos do HUD, as variantes de inimigos, as habilidades e esotéricas sem arte vinculada e a verificação das cenas que ainda aparecem no original. A captura confirma a exibição da sala da Academia e mostra a ilustração de história ainda no original naquela sessão.
+
+## Revisão R7 • Windows BR • 15/12/2026
+
+Feche o cliente e o launcher. Extraia **BNO-0.6.7-Visual-Automatico-BR-R7.zip** na pasta BNO existente, ao lado de `Naruto Online`. Substitua o executável e mescle a pasta `Arte`. Não limpe o cache. Confira **Automático BR R7** no título e abra **Visual e música → Relatório**. O artefato do GitHub Actions contém o launcher. Os arquivos de arte enviados pelo usuário ficam no pacote privado.
+
+### Correções e limites
+
+- O leitor de mapas segue a ordem de campos gravada em cada grade. Confere o ID, as coordenadas e a quantidade de blocos. Imagens externas à grade permanecem intactas. A arte da torre voltou ao mapa 10004. Seis panoramas de inverno foram preparados a partir das referências BR para 10005, 10006, 10007, 10008, 10013 e 30074.
+- O modo automático pode preparar os trechos já baixados em mapas revisados com grade completa, visão geral e arte compatível. Um trecho baixado durante o jogo pode permanecer original até fechar o cliente e concluir o próximo preparo. Se uma peça presente falhar na validação, o grupo volta à versão de segurança. Uma URL reutilizada em várias posições impede recortes independentes.
+- O pacote contém 522 retratos do acervo OSSIA. A seleção exige o ID e o formato nativo correspondentes. A moldura é opcional quando o espaço é pequeno. O relatório separa modelos previamente iguais ao pacote das novas gravações. A contagem de retratos inclui acabamento e enquadramento, sem indicar mudança do personagem inteiro.
+- A interface contempla PNGs de eventos, avisos, títulos, habilidades, atalhos e itens, além dos perfis H120 e painéis de evento. As miniaturas de roupa preservam a peça. A prévia do provador e o modelo equipado usam recursos independentes.
+- A quinta captura permitiu verificar mais 17 efeitos com 593 texturas indexadas. O tratamento muda a paleta e conserva índices, transparência e ordem. Nos modelos de luta 11007911 e 11009321 e na edição conhecida do modelo de vila 10000401, o acabamento usa a silhueta da própria animação BR.
+
+### Teste de cache reconstruído
+
+A quinta exportação trouxe 2.581 recursos. O teste montou um índice CEF temporário com as entradas reconhecidas, aplicou o tema, conferiu os bytes, repetiu a operação e restaurou os arquivos. Cada exportação é um teste separado. Há recursos em comum entre elas.
+
+| Verificação | Captura 4 | Captura 5 |
+| --- | ---: | ---: |
+| Arquivos alterados e restaurados | 682 | 1.204 |
+| Novas gravações na repetição | 0 | 0 |
+| Retratos tratados | 110 | 315 |
+| Retratos tratados com fonte OSSIA | 78 | 245 |
+| Ícones PNG | 208 | 230 |
+| Mapas completos / por trechos / originais | 2 / 1 / 4 | 3 / 9 / 16 |
+| Miniaturas de veste / modelos de provador | 43 / 4 | 0 / 4 |
+
+Na captura 5 os mapas completos foram 10009, 10013 e 30074. Os trechos correspondem a 10004, 10005, 10006, 10007, 10008, 10054, 10055, 300302 e 300401. A captura não continha as miniaturas de veste do diretório fashion. A captura 4 foi usada para testar essa parte.
+
+### Pendências em partida
+
+Conferir alinhamento das áreas caminháveis, contorno vermelho e continuidade das vestes no carregamento, execução e retorno de cada jutsu. A troca integral por Boruto, Mitsuki e Sarada continua pendente. Ainda há inimigos, diálogos, artes de história, ícones, logos internos do Flash e mapas sem substituição. A meta de FPS precisa de medição em partida. O launcher visual não altera os cupons nem a concessão de prêmios pelo servidor.

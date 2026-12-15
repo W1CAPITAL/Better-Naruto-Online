@@ -9,6 +9,7 @@ from .wardrobe import PNG, encode, picture
 RESOURCE = re.compile(
     r'(?:bag/item|skill/40|user/ninja/(?:propertyIcon|ninjaPropertyIcon)|'
     r'ninjaManual/icons|dungeon/previewDungeonIcon|baoju/icon|arena3v3/taskIcon|'
+    r'activityHub/background|rank/title|user/notice|'
     r'mapAttack/skill|npc/functionIcon|cardPackage/toolbar)/[A-Za-z0-9_-]{1,80}\.png'
 )
 REVISION = 'interface-2'
@@ -63,13 +64,62 @@ def decorate(image):
     return output
 
 
-def makeover(source):
+def snow_seal(styled):
+    """Place a small enamel snowflake on an opaque corner of an event icon."""
+    from PIL import ImageDraw, ImageFilter
+    alpha = styled.getchannel('A')
+    core = alpha.filter(ImageFilter.MinFilter(13))
+    w,h = styled.size
+    spots = [(x,y) for y in range(7,h-7) for x in range(7,w-7) if core.getpixel((x,y))>225]
+    if not spots:
+        return
+    x,y = min(spots,key=lambda pt:pt[0]**2+(pt[1]-h)**2)
+    brush = ImageDraw.Draw(styled)
+    brush.ellipse((x-6,y-6,x+6,y+6),fill='#10344e',outline='#ffd580')
+    for dx,dy in ((0,4),(4,2),(4,-2)):
+        brush.line((x-dx,y-dy,x+dx,y+dy),fill='#aeeeff')
+    brush.point((x,y),fill='white')
+    styled.putalpha(alpha)
+
+
+def portrait(source, donor, border=None):
+    """Keep the native crop and dimensions, even in small indexed slots."""
+    from PIL import Image
+    face = picture(donor).convert('RGBA')
+    if face.size!=picture(source).size or not face.getbbox():
+        raise ValueError('Retrato de outro formato')
+    if border:
+        face = Image.alpha_composite(face,picture(border).convert('RGBA'))
+    try:
+        return encode(face,size=len(source))
+    except ValueError:
+        pass
+    rgb = face.convert('RGB')
+    mask = face.getchannel('A').point(lambda a:255 if a<105 else 0)
+    rgb.paste((0,0,0),mask=mask)
+    for n in (255,159,95,63,47,31,23,15):
+        indexed = rgb.quantize(n,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE)
+        indexed.paste(n,mask=mask)
+        indexed.putpalette(indexed.getpalette()[:3*n]+[0,0,0])
+        indexed.info['transparency'] = n
+        try:
+            return encode(indexed,size=len(source))
+        except ValueError:
+            continue
+    if border:
+        return portrait(source,donor)
+    raise ValueError('Retrato sem espaço em tamanho nativo')
+
+
+def makeover(source,key=''):
     if not source.startswith(PNG):
         raise ValueError('Ícone sem dados PNG')
     image = picture(source)
     if not 12 <= min(image.size) <= max(image.size) <= 256:
         raise ValueError('Ícone fora das dimensões aceitas')
     styled = decorate(image)
+    if key.startswith(('activityHub/background/','user/notice/')) and image.size==(60,60):
+        snow_seal(styled)
     if image.mode == 'RGB' and 'transparency' not in image.info:
         styled = styled.convert('RGB')
     try:

@@ -7,7 +7,27 @@ from .wardrobe import fixed_stream, inflate, tags, LIMIT
 WIND = 'fengnv-jlzw'
 WHIRL = 'tmr_ZanZanWu'
 EARTH = 'TUNANsyr'
+CAPTURE_5 = {
+    'ASM_huijishao': ('2da2bc5a6d744b5289e4bed30879d353bf6226fe964f0062b822569a4f1aa90c', 64),
+    'BJhjs3tx': ('2b8ea4789c7d4325153f41cd474268a173fd8939d76afb5367b4d74a02e2a3e9', 43),
+    'DASHEWAN_tongyongfuhuo': ('c1d561b344ea07f9e1f812e4da9abd22e609b4b67682355b229ad0f8061e1948', 52),
+    'DIYUANYUfh': ('370d18bd117e19688f7ac97cdda85a91e28b360a2aa69950a47171a4d2599ca2', 1),
+    'HEITUsdslb': ('83b9d2f0d00869079ffc16db8cf1aff6732fd576c94f5e22ac24c75156468725', 23),
+    'JIAODUdyy': ('f9f63c09f49c72dbab8a50a71148fa2763759dbf7d9e7060a0b1c49c5af05f55', 45),
+    'SHUINVdw': ('3187b539f97b7e7b11784ce19c5df74f25a1f5bb8da32e2a7d25a578b52df0fe', 37),
+    'TONGLINGSHOUOYpk': ('60105bd1c42ff585a4054aa828a3f89d4701bcb1df6504f85ac6ab7516d010ba', 73),
+    'Wuyinshu': ('cb5b94a9c340ffc69b017963540068573e0eae6a76871066f192eea5023c4443', 59),
+    'YUANFEI3hit': ('428d81d49ca580e5d663d64857a1d97e5456eec7e2432e56d22ba30b7c0ecbd3', 12),
+    'ZHUJUE_huinanguideng': ('62b1481461e9974ad59d2c7dcc7d892b504b780bd8f2ffaac69084083cd0d35b', 48),
+    'Zschuafa': ('7b97b2985e06c13c643f58e23fbf6246249e818a35247df7f8946ee4c567b751', 16),
+    'Zschuafamubiao': ('7b97b2985e06c13c643f58e23fbf6246249e818a35247df7f8946ee4c567b751', 16),
+    'fengxueqidong': ('9b04cec1fd1a6bf828917ed2c8b2908a4e45e4946e6e6c5567fa7c15b32b8839', 9),
+    'myw_yanwan': ('81a297c9463ad9688eefa4e4f1be1e887761abd62eb0b21befa0d957f8dc2ce4', 63),
+    'tianlaoqidong': ('1662c8b7ed09bfd070a70ae1a06fb2e3e48572049cbf4fb99d452f4068122846', 10),
+    'zhongdu': ('1ffd704f62a3a7b844d98a744490df960355ad1683d0dd855ff2b96eff0b309b', 22),
+}
 SOURCES = {
+    **CAPTURE_5,
     WIND: ('61961e0fbf2c8e410f21377bb12ed376ab1a32418b677b2b7ede7bd0ae6f09e5', 80),
     WHIRL: ('9f0cad97f0c3260fc99f744d79d8d4da58216ddef663c378ad3a20597364dbf3', 28),
     EARTH: ('e7d029bbfd6151fe80a91af3a061cbceced8a148e440e099d0f768e1526c5043', 21),
@@ -61,8 +81,8 @@ def palette(data, key):
         peak=max(r,g,b)
         for c,src in enumerate((r,g,b)):
             pixels[i+c]=min(a,(src*2+peak*tint[c]//255)//3)
-    if key==WIND:
-        # Fit the fixed PT slot without dropping any of the 80 textures.
+    if key==WIND or key in CAPTURE_5:
+        # Fit fixed PT slots without dropping textures.
         # Reduce RGB precision only, retaining every alpha value and pixel index.
         for i in range(length):
             if i%4 != 3:

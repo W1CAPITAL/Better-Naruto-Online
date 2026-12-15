@@ -145,7 +145,8 @@ def actor(raw, textile, kind):
 
 def reduce_rgb(image, bits):
     reduced = image.convert('RGB').point([v>>bits<<bits for v in range(256)]*3)
-    reduced.putalpha(image.getchannel('A'))
+    if 'A' in image.getbands():
+        reduced.putalpha(image.getchannel('A'))
     return reduced
 
 
@@ -224,6 +225,8 @@ def panel(raw, kind, textile=None):
             styled = patch[0]
     else:
         styled = border(im)
+    if im.mode=='RGB' and 'transparency' not in im.info:
+        styled=styled.convert('RGB')
     try:
         return encode(styled,size=len(raw))
     except ValueError:
