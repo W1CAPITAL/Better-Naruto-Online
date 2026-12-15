@@ -26,7 +26,7 @@ MODEL_PATHS = (
     (re.compile(r"user/ninja/ninjaImg/([0-9]{8})\.swf"), "Ficha"),
     (re.compile(r"role/npc/scene/npcres/([0-9]{8})_rpg\.swf"), "Missão"),
 )
-PORTRAIT = re.compile(r"battle/role/head_(?:176_68|110_100)/([0-9]{8})(?:/[0-9]+)?\.png")
+PORTRAIT = re.compile(r"battle/role/head_(?:176_68|110_100|45_45)/([0-9]{8})(?:/[0-9]+)?\.png")
 FASHION = re.compile(r"fashion/([0-9]{8})\.png")
 TRACK = re.compile(r"sound/scene/SE/([A-Za-z0-9_-]{1,90})\.mp3")
 EFFECT = re.compile(r"battle/effect/([A-Za-z0-9_-]{1,90})\.swf")
@@ -45,7 +45,7 @@ def _asset_path(name):
 
 
 def _build_priority(name):
-    normalized = name.replace("\\\\", "/")
+    normalized = name.replace("\\", "/")
     match = re.search(r"PT_NarutoAlpha([0-9.]+)Build([0-9]+)/assets/", normalized)
     if not match:
         return 4, "build-unknown"
@@ -148,7 +148,7 @@ def import_archives(archives, arte_root):
                 if match:
                     try:
                         im = picture(raw)
-                        if im.size not in ((176, 68), (110, 100)):
+                        if im.size not in ((176, 68), (110, 100), (45, 45)):
                             raise ValueError
                     except (OSError, ValueError):
                         counts["skipped"]["portrait_invalid"] += 1
