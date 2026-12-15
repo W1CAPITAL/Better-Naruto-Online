@@ -82,7 +82,7 @@ class SourceImportTests(TestCase):
             result = source_import.import_archives([archive], arte)
 
             self.assertEqual(destination.read_bytes(), b'preserve-existing')
-            self.assertEqual(result['models']['conflicts'], 1)
+            self.assertEqual(result['models']['conflict'], 1)
 
 
 class InstallableMapReviewTests(TestCase):
