@@ -223,7 +223,8 @@
       "status": "in_progress",
       "evidence": [
         "PT 9.44 Build 300. 105 caminhos de batalha únicos vinculados aos cinco protagonistas e a seis ninjas, 17 presentes e 88 ausentes. As 87 entradas dos cinco PKG não trazem os modelos faltantes. OSSIA e Kaguya sem novos vínculos de luta BR confirmados para esses IDs.",
-        "O conferidor aceita até 12 ZIPs. Separa os candidatos estrangeiros da cobertura BR por caminho, versão, tamanho e CRC. Teste Chromium de 390 e 1366 pixels com arquivos locais, inválidos e duplicados."
+        "O conferidor aceita até 12 ZIPs. Separa os candidatos estrangeiros da cobertura BR por caminho, versão, tamanho e CRC. Teste Chromium de 390 e 1366 pixels com arquivos locais, inválidos e duplicados.",
+        "A busca ampliada nos arquivos fornecidos recuperou dois candidatos OSSIA entre os 88 caminhos ausentes. Os tamanhos divergem do manifesto PT. Permanecem 17 originais localizados entre os 105 prioritários."
       ],
       "existing_evidence": [
         "6e61b7f: leitor BR audit.html/build_audit.py/verify_audit.py; 179 caminhos observados, 627 opções, não integração. Reutilizar antes de desenvolver."
@@ -319,7 +320,8 @@
       "acceptance": "Sem troca de fundo incorreta, halos invasivos, cores que mascaram estados, dessincronização, queda excessiva de FPS ou alteração da lógica.",
       "status": "in_progress",
       "evidence": [
-        "70 sequências conferidas no comparador, 108 registros de habilidade e modelo. 24 imagens de ativação exclusivas. A Trombeta perdeu o tubarão indevido. Faltam projéteis, cenas, técnicas e confirmação em jogo real."
+        "70 sequências conferidas no comparador, 108 registros de habilidade e modelo. 24 imagens de ativação exclusivas. A Trombeta perdeu o tubarão indevido. Faltam projéteis, cenas, técnicas e confirmação em jogo real.",
+        "BNO-Dragoes-BR-064.html reproduz as camadas de imagem dos efeitos 2088 e 2195 do OSSIA em prévia separada. Foram conferidos os eventos PT de disparo e impacto nas quatro variantes no Chromium, a 24 FPS de origem. Falta validar o encaixe e o impacto no cliente. Os dois efeitos não foram instalados pelo pacote 0.6.4."
       ]
     },
     {
@@ -631,7 +633,8 @@
       "distinct_paths": 105,
       "found": 17,
       "missing": 88,
-      "bytes_declared": 20646528
+      "bytes_declared": 20646528,
+      "ossia_candidates": 2
     },
     "private_candidate": "0.6.4",
     "code": "0dd4c8cb48c43d918c73004f0d82e5d5da20a25c",

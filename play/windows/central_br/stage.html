@@ -1,0 +1,57 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BNO • Os dois dragões</title>
+<style>
+*{box-sizing:border-box}body{background:#07111e;color:#f5f8ff;max-width:1150px;margin:auto;padding:clamp(14px,3vw,36px);font:15px/1.5 system-ui}header,nav,.controls,#marks{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,.controls,#marks{justify-content:space-between}small{color:#78dfdf;letter-spacing:1.8px;font-weight:700;font-size:12px}h1{font-size:clamp(25px,3vw,38px);margin:9px 0 14px;letter-spacing:-1px}button,select{color:inherit;cursor:pointer;background:#142a42;font:inherit;border-radius:8px;border:1px solid #294661;padding:10px 15px}button:hover{background:#244459}button[aria-pressed=true]{color:#91f5ea;border-color:#59c7bd;background:#102f36}main{position:relative;overflow:hidden;border:1px solid #34536e;border-radius:16px;margin-top:16px;background:#101e32}canvas{display:block;width:100%}#label{position:absolute;top:14px;left:15px;background:#050d1dd9;padding:5px 10px;border-radius:6px;font-size:13px;color:#e4f8ff}.controls{margin:9px 0}#play{min-width:108px;background:#ffc36d;color:#091320;font-weight:700;border:0}input{width:100%;accent-color:#ffc36d;margin:18px 0 8px;cursor:pointer}output{font-variant-numeric:tabular-nums;color:#d9e8f4}p,#marks{color:#a5bbd1;font-size:14px}p{padding-top:12px;border-top:1px solid #233647}#marks button{border:0;color:#85ddd7;background:none;padding:5px 0}#marks{justify-content:start;gap:18px}@media(max-width:570px){button,select{font-size:14px;padding:9px}#label{font-size:11px;top:4px;left:4px}#marks{gap:12px}header nav{margin-top:9px}}
+</style>
+<header><small>BNO　/　BR　 •　 PRÉVIA DOS EFEITOS</small><nav><button id="water" aria-pressed="true">Garra das Águas</button><button id="fire" aria-pressed="false">Olho das Chamas</button></nav></header>
+<h1 id="title">Jutsu do Dragão da Água</h1>
+<main><canvas id="screen" width="1440" height="702" aria-label="Reprodução da técnica"></canvas><span id="label">Preparando a cena…</span></main>
+<input aria-label="Quadro da animação" id="slider" type="range" min="0" max="73" value="0">
+<div class="controls"><nav><button id="play">Pausar</button><button id="back" aria-label="Quadro anterior">◀</button><button id="next" aria-label="Próximo quadro">▶</button><button id="speed">1×</button><select id="skin" aria-label="Modelo de luta"><option value="0">Modelo base</option><option value="1">Veste</option></select></nav><output id="frame"></output></div>
+<div id="marks"></div><p>Prévia local das camadas de imagem do OSSIA com os tempos do personagem BR. Os marcadores de impacto vêm da ação brasileira. O enquadramento é ilustrativo. A prévia omite formas vetoriais, filtros do Flash, áudio e o efeito separado no alvo. Esses dois projéteis ainda aguardam integração no cliente online.</p>
+<script>
+const D=/*STAGE*/, $=id=>document.getElementById(id), g=$('screen').getContext('2d'), images=new Map()
+let num=0,actor,fx,art,atlas,scene,f=0,total=0,ready=false,stamp=0,run=!matchMedia('(prefers-reduced-motion: reduce)').matches,speed=1,request=0
+function image(id,src,type='png'){if(!images.has(id)){let i=new Image();i.src='data:image/'+type+';base64,'+src;images.set(id,i)}return images.get(id)}
+function loadGroup(data,prefix){return Object.fromEntries(Object.entries(data).map(([k,b])=>[k,image(prefix+'-'+k,b)]))}
+async function load(){
+ const r=++request;ready=false;$('label').textContent='Preparando a cena…'
+ const model=[['10000101','13104401'],['10000201','13104402']][num][+$('skin').value]
+ actor=D.actors[model];fx=D.fx[actor.cue];art=loadGroup(D.images[model],model);atlas=loadGroup(fx.atlas,actor.cue)
+ scene=image('bg',D.scene,'jpeg')
+ await Promise.all([scene,...Object.values(art),...Object.values(atlas)].map(p=>p.decode()))
+ if(request!==r)return
+ $('title').textContent=num?'Jutsu Chama do Dragão':'Jutsu do Dragão da Água'
+ $('water').setAttribute('aria-pressed',!num);$('fire').setAttribute('aria-pressed',!!num)
+ total=actor.start+fx.frames.length;f=run?0:actor.start+(num?26:18);$('slider').max=total-1
+ $('marks').replaceChildren()
+ for(let [name,tick]of [['Disparo',actor.start],...actor.hits.map(h=>['Impacto',h])]){
+  let b=document.createElement('button');b.textContent=name+' · '+tick;b.onclick=()=>seek(tick);$('marks').append(b)}
+ stamp=performance.now();ready=true;play(run);draw()
+}
+function draw(){
+ if(!ready)return
+ const t=f-actor.start,s=1.16
+ g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='source-over'
+ g.drawImage(scene,0,0,1440,702);g.fillStyle='#040d20a6';g.fillRect(0,0,1440,702)
+ g.translate(240,498);g.scale(s,s)
+ g.fillStyle='#08091b99';g.beginPath();g.ellipse(0,0,56,11,0,0,Math.PI*2);g.fill()
+ const cast=f<actor.cast.length, clip=cast?actor.cast:actor.idle,pose=cast?f:(f-actor.cast.length)%actor.idle.length
+ for(const [start,end,key,x,y,u,v,a,b,d,o] of clip.layers){
+  if(pose<start||pose>=end)continue
+  g.save();g.translate(x,y);g.rotate(d*Math.PI/180);g.scale(a,b);g.globalAlpha=o;g.drawImage(art[key],u,v);g.restore()
+ }
+ g.translate(...fx.pos)
+ for(const [key,a,b,c,d,x,y,alpha,plus]of fx.frames[t]||[]){
+  g.save();g.transform(a,b,c,d,x,y);g.globalAlpha=alpha;g.globalCompositeOperation=plus?'lighter':'source-over';g.drawImage(atlas[key],0,0);g.restore()
+ }
+ $('slider').value=f;$('label').textContent=actor.hits.includes(f)?'Impacto BR':t<0?'Preparo':t===0?'Disparo':'Efeito '+(t+1)+' / '+fx.frames.length
+ $('frame').textContent='Quadro '+f+' de '+(total-1)+'　·　'+fx.fps+' FPS'
+}
+function play(flag){run=flag;stamp=performance.now();$('play').textContent=run?'Pausar':'Reproduzir'}
+function seek(v){if(ready){play(false);f=(v+total)%total;draw()}}
+function loop(now){if(ready&&run&&!document.hidden){let dt=1000/(fx.fps*speed),n=Math.floor((now-stamp)/dt);if(n>0){stamp+=n*dt;f=(f+n)%total;draw()}}requestAnimationFrame(loop)}
+$('play').onclick=()=>play(!run);$('back').onclick=()=>seek(f-1);$('next').onclick=()=>seek(f+1)
+$('water').onclick=()=>{num=0;load()};$('fire').onclick=()=>{num=1;load()};$('skin').onchange=load
+$('slider').oninput=e=>seek(+e.target.value);$('speed').onclick=e=>{speed=speed===1?.5:speed===.5?.25:1;e.target.textContent=String(speed).replace('.',',')+'×';stamp=performance.now()}
+document.onvisibilitychange=()=>stamp=performance.now();load();requestAnimationFrame(loop)
+</script></html>

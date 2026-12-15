@@ -93,6 +93,30 @@
     "BNO-Conferir-Recursos-BR-064.html": {
       "bytes": 698340,
       "sha256": "e0c768ef526d08db28abd4da05c9eb813c51a440d8da983b140be04aa847441d"
+    },
+    "BNO-Dragoes-BR-064.html": {
+      "bytes": 9494388,
+      "sha256": "cbce3d36f4ad7bec310fe89a5e5c1090683f2569f7b91515ca49297812548e0a"
+    }
+  },
+  "preview_donors": {
+    "zbz_shuilongdan.swf": {
+      "bytes": 3983957,
+      "sha256": "aaf5ad3f152f7b0909fc880b08661433ac68b494e6c5a1311bac3157f314a7c1",
+      "effect": "2088",
+      "symbol": "sld",
+      "frames": 71,
+      "fps": 24,
+      "in_game": false
+    },
+    "ZHUJUE_huinanhuolongyandan.swf": {
+      "bytes": 2872585,
+      "sha256": "77b64d1272892827a953ab0003a21e37db845fb6626f5387060bad3c6f483523",
+      "effect": "2195",
+      "symbol": "hlh",
+      "frames": 81,
+      "fps": 24,
+      "in_game": false
     }
   }
 }

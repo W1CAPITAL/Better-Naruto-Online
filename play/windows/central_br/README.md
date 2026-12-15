@@ -34,3 +34,14 @@ O leitor não envia dados, descompacta conteúdo ou altera o cache. Aceita ZIP c
 Em `play/windows`, execute `python prepare_outfit.py alvo-br.swf doador.swf teste.zip` em uma pasta de trabalho. Use arquivos fornecidos pelo jogador. A origem visual pode ser de outra região. O conversor exige uma correspondência sem conflito para cada imagem usada pelo modelo BR. Valida os intervalos nas ações compartilhadas e mantém os eventos e a ordem dos elementos BR. Se o código de ação for diferente, todas as imagens usadas nele precisam ter sido identificadas nas demais ações. O arquivo de saída guarda as imagens, a lista de ações BR e a assinatura dos eventos e símbolos. O conversor não executa o doador nem escreve no cache.
 
 Antes de integrar a arte ao pacote em `Arte/Natal/Modelos/Luta-ID.zip`, compare a técnica, os pontos de apoio e as poses com a ação PT. A compatibilidade estrutural sozinha não prova que o golpe é o correto. Efeitos específicos só cabem em imagens exclusivas da técnica. Quando habilidades diferentes usam a mesma imagem, mantenha o corpo neutro e o efeito separado.
+
+## Ver as duas técnicas recuperadas do OSSIA
+
+Execute em `play/windows` com os XML de ações e efeitos BR da mesma versão, os quatro modelos de batalha da comparação, a pasta Arte da 0.6.4 e os dois arquivos de efeito do acervo fornecido.
+
+```sh
+python -m central_br.build_stage PT pacote064/Arte origens saida/BNO-Dragoes-BR-064.html
+python central_br/verify_stage.py saida/BNO-Dragoes-BR-064.html
+```
+
+A prévia usa as imagens de `zbz_shuilongdan.swf` e `ZHUJUE_huinanhuolongyandan.swf` e os eventos PT. É uma ferramenta separada para comparar poses e disparos. Os arquivos do OSSIA têm tamanhos diferentes dos listados no catálogo PT. A posição é ilustrativa e ficam de fora vetores, filtros, som e o efeito separado de impacto. Nenhum script dos arquivos é executado. O HTML não altera o cliente. Não contar como golpes validados em batalha.
