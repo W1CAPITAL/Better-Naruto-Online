@@ -3,7 +3,7 @@ package br.w1.bno.rewards;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
+import java.util.Set;\nimport java.util.HashSet;
 
 public final class RewardModuleTest {
     private static final Instant START = Instant.parse("2026-12-25T03:00:00Z");
@@ -149,7 +149,7 @@ public final class RewardModuleTest {
             "outside event window must be skipped");
     }
 
-    private static void missingOfficialCatalogMappingFailsClosed() {
+    private static void repeatedCompletionDoesNotDuplicateGrants() {\n        FakeRepository repo = new FakeRepository();\n        RewardModule module = new RewardModule(policy(true, false, DeliveryMode.MAIL), repo);\n        MissionCompletion completion = event(MissionType.MAIN, 20);\n        check(module.onMissionCompleted(completion).status() == RewardModule.Status.GRANTED, "first completion should grant");\n        check(module.onMissionCompleted(completion).status() == RewardModule.Status.DUPLICATE, "repeat should be idempotent");\n        check(repo.committed.size() == 3, "repeat must not add new grant batches");\n    }\n\n    private static void missingOfficialCatalogMappingFailsClosed() {
         FakeRepository repo = new FakeRepository();
         repo.reject = true;
         RewardModule module = new RewardModule(policy(true, false, DeliveryMode.MAIL), repo);
