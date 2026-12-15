@@ -123,10 +123,10 @@ def import_archives(archives, arte_root):
     arte_root = Path(arte_root)
     counts = {
         "models": Counter(), "effects": Counter(), "tracks": Counter(),
-        "portraits": Counter(), "fashion": Counter(), "skipped": Counter()
+        "portraits": Counter(), "fashion": Counter(), "tracks": Counter(), "maps": Counter(), "skipped": Counter()
     }
     candidates = defaultdict(list)
-    portraits, fashion, tracks, effects = {}, {}, {}, {}
+    portraits, fashion, tracks, effects, map_tiles = {}, {}, {}, {}, {}
 
     for archive_path in archives:
         archive_path = Path(archive_path)
@@ -184,6 +184,19 @@ def import_archives(archives, arte_root):
                         counts["skipped"]["effect_incompatible"] += 1
                         continue
                     effects.setdefault(match.group(1), []).append((build_rank, archive_path.name, asset, raw, build_label))
+                    continue
+                match = MAP_TILE.fullmatch(asset)
+                if match:
+                    try:
+                        im = picture(raw)
+                        if im.format != "JPEG" or min(im.size) < 8:
+                            raise ValueError
+                    except (OSError, ValueError):
+                        counts["skipped"]["map_tile_invalid"] += 1
+                        continue
+                    map_tiles.setdefault((match.group(1), match.group(2)), []).append(
+                        (build_rank, archive_path.name, asset, raw, build_label)
+                    )
         except (OSError, zipfile.BadZipFile, ValueError):
             counts["skipped"]["invalid_archive"] += 1
             continue
@@ -235,6 +248,15 @@ def import_archives(archives, arte_root):
             counts["effects"]["incompatible"] += 1
             continue
         counts["effects"][_write_once(arte_root / "Natal" / "Efeitos" / f"{name}.zip", package)] += 1
+
+    for (map_id, tile_id), options in sorted(map_tiles.items()):
+        chosen, ambiguous = _select(options, 1, 3)
+        if ambiguous:
+            counts["maps"]["ambiguous"] += 1
+            continue
+        counts["maps"][_write_once(
+            arte_root / "Natal" / "Mapas" / map_id / f"{tile_id}.jpg", chosen[3]
+        )] += 1
 
     result = {key: dict(value) for key, value in counts.items()}
     report = {
