@@ -53,7 +53,7 @@ class SourceImportTests(TestCase):
             self.assertIsNotNone(cosmetics.portrait_source(portrait_slot, pack))
             self.assertEqual(result['models']['imported'], 2)
             self.assertEqual(result['tracks']['imported'], 1)
-            self.assertEqual(result['portraits']['imported'], 1)
+            self.assertEqual(result['portraits']['imported'], 2)
             self.assertFalse((root / 'outside.mp3').exists())
 
             imported = cosmetics.model(pack.models['Luta', '10000101'], raw)
