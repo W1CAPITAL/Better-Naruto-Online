@@ -67,3 +67,15 @@ O workflow compila com Java 21, executa os testes e publica o ZIP como artifact.
 ## Próximo passo técnico
 
 Receber o módulo/backend oficial BR (ou contrato documentado de evento de missão, catálogo, inventário, correio e transação) para escrever o adapter real. Sem isso, não declarar deploy plug-and-play nem afirmar que as recompensas foram concedidas.
+
+## Resultado de build — 15/12/2026
+
+- GitHub Actions run: [49593635275](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49593635275) — **success**.
+- O log confirmou `PASS: 8 reward module test groups`.
+- JAR compilado com JDK 21; ZIP empacotado e enviado como artifact `BNO-Official-BR-Mission-Rewards-Adapter-1.0.0`.
+- Artifact ID: `16903754686`.
+- SHA-256 do ZIP do módulo extraído e validado: `42c38b25d382b1328e65466a100c5a853e117e4854223f0cb17a822ed7d7462f`.
+- Tamanho do ZIP do módulo: 46.769 bytes; 32 entradas; CRC de todos os membros aprovado.
+- Download: artifact do workflow acima. O arquivo final também foi materializado nesta conversa como `BNO-Official-BR-Mission-Rewards-Module-1.0.0.zip`.
+
+**Importante:** build/teste aprovado valida o núcleo e seu contrato SPI. Não valida integração ao backend proprietário, nem credita itens em S728. O evento permanece desabilitado e em dry-run na configuração entregue.
