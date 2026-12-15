@@ -240,21 +240,38 @@ def limited(p):
 
 
 def model(f, battle=None):
-    # This package format contains only still images and action-to-index lists.
+    """Read a bitmap/action package and, when present, bind its SWF source timeline."""
     with zipfile.ZipFile(f) as z:
-        if len(z.infolist())>2050 or sum(i.file_size for i in z.infolist())>LIMIT:
+        entries = z.infolist()
+        if len(entries)>2050 or sum(i.file_size for i in entries)>LIMIT:
             raise ValueError('Modelo muito grande')
-        if battle is not None and 'timeline.sha256' in z.namelist():
+        names = set(z.namelist())
+        if battle is not None and 'timeline.sha256' in names:
             if z.read('timeline.sha256') != outfit.signature(battle).encode('ascii'):
-                raise ValueError('O traje não corresponde aos eventos de luta desta versão')
+                raise ValueError('O traje não corresponde aos eventos desta versão')
         actions = json.loads(z.read('acoes.json'))
         if not isinstance(actions,dict) or any(not isinstance(v,list) or
                 not all(type(i)==int and i>=0 for i in v) for v in actions.values()):
             raise ValueError('Lista de poses inválida')
-        frames = {int(n[:-4]):z.read(n) for n in z.namelist() if re.fullmatch(r'[0-9]+\.png',n)}
+        frames = {int(n[:-4]):z.read(n) for n in names if re.fullmatch(r'[0-9]+\.png',n)}
         if not frames or any(i not in frames for seq in actions.values() for i in seq):
             raise ValueError('Faltam poses')
-        return frames,actions
+        if battle is None or 'source.swf' not in names:
+            return frames,actions
+        # Source packages are remapped by action timing, not by nearest sprite index.
+        # The target SWF remains authoritative for events, symbols and playback.
+        donor_raw = z.read('source.swf')
+        donor_frames, donor_actions = sprites(donor_raw)
+        mapping = outfit.matching_poses(battle,donor_raw)
+        target_frames,target_actions = sprites(battle)
+        if set(mapping.values())-frames.keys() or set(mapping.values())-donor_frames.keys():
+            raise ValueError('Modelo sem todos os quadros mapeados')
+        if actions != donor_actions:
+            raise ValueError('Índice de ações divergente no pacote')
+        remapped = target_frames.copy()
+        for target_key,source_key in mapping.items():
+            remapped[target_key] = frames[source_key]
+        return remapped,target_actions
 
 
 class Pack:
@@ -280,6 +297,19 @@ class Pack:
         self.costumes = files('Natal/Modelos',('.zip',))
         self.arenas = files('Arenas',('.jpg','.png','.jpeg'))
         self.tracks = files('Trilhas',('.mp3',))
+        self.track_manifest = {}
+        manifest = root/'Trilhas'/'manifest.json'
+        if manifest.is_file():
+            try:
+                value = json.loads(manifest.read_text(encoding='utf-8'))
+                if isinstance(value,dict):
+                    self.track_manifest = {
+                        target:source for target,source in value.items()
+                        if isinstance(target,str) and re.fullmatch(r'[A-Za-z0-9_-]{1,90}',target)
+                        and isinstance(source,str) and re.fullmatch(r'[A-Za-z0-9 _-]{1,90}',source)
+                    }
+            except (OSError,UnicodeError,json.JSONDecodeError):
+                self.track_manifest = {}
         self.faces = files('Retratos',('.png',))
         self.outfits = files('Vestes',('.png',))
         self.models = {}
@@ -416,7 +446,7 @@ def change(slot,raw,pack,settings,donor):
         if theme and key in protagonists.ACTORS:
             base=hero_art(raw,kind,key,pack,allow_tailoring=not settings.get('safe_visuals'))
         else:
-            base = model(path, raw if kind=='Luta' else None) if path else None
+            base = model(path, raw) if path else None
         if theme==EXTENDED and not base and kind in ('Vila','Luta') and key.startswith(('10','11','13','19')):
             tile = pack.fabrics.get(str(int(key)%6))
             if tile:
@@ -500,7 +530,7 @@ def change(slot,raw,pack,settings,donor):
         if not path and not swap:
             path = pack.models.get((kind,key))
         if path:
-            source = model(path, raw if kind=='Luta' else None)
+            source = model(path, raw)
             if not swap:
                 frames,actions = sprites(raw)
                 if source==(frames,actions):
@@ -523,7 +553,7 @@ def change(slot,raw,pack,settings,donor):
                 if src:
                     return paint(raw,0,src)
         if swap:
-            src = donor(kind,swap)
+            src = donor(kind,swap,raw)
             if not src:
                 raise ValueError('Modelo ausente nesta categoria')
             return outfit.full_swap(raw,src)
@@ -559,7 +589,7 @@ def change(slot,raw,pack,settings,donor):
         dest = pack.faces if kind=='Retrato' else pack.outfits
         return (icon(raw,0,limited(dest[swap])),0,0) if swap in dest else None
     elif kind in ACTORS and (theme or swap):
-        src = donor(kind,swap) if swap else None
+        src = donor(kind,swap,raw) if swap else None
         if swap and not src and (not theme or kind=='Luta'):
             raise ValueError('Modelo ausente nesta categoria')
         if kind=='Luta' and swap:
@@ -603,6 +633,10 @@ def revision(stamp,slot,pack):
         return stamp+'-retratos7-'+digest.hexdigest()
     if slot.kind=='Veste':
         return stamp+'-roupa8-no-outline'
+    if slot.kind=='Música':
+        source = pack.tracks.get(pack.track_manifest.get(slot.key,slot.key))
+        digest = sha256(limited(source)).hexdigest() if source else 'sem-fonte'
+        return stamp+'-musica-'+digest
     if slot.kind=='Ícone':
         return stamp+'-'+interface_icons.REVISION
     if slot.kind=='Arena':
@@ -766,11 +800,11 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                 staged,revisions = plan_maps(folder,shown,db,pack,settings,stamp,stats,details,progress,index_stream)
             checked = []
             sources = {(s.kind,s.key):s for s in shown if s.kind in ACTORS}
-            def donor(kind,code):
+            def donor(kind,code,target_raw=None):
                 if (kind,code) in sources:
                     return sprites(original(db,folder,sources[kind,code])[1])
                 file = pack.costumes.get(kind+'-'+code) or pack.models.get((kind,code))
-                return model(file) if file else None
+                return model(file,target_raw) if file else None
             size = sum(s.size for s,*_ in staged)
             if size>200<<20:
                 raise ValueError('Selecione menos grupos por vez. Limite de 200 MiB por operação.')
