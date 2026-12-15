@@ -129,6 +129,14 @@ class InstallableMapReviewTests(TestCase):
                 with Image.open(BytesIO(z.read(name))) as restored:
                     self.assertEqual(restored.size, (64, 64))
                     self.assertEqual(restored.format, 'JPEG')
+            arte = root / 'Arte'
+            with mock.patch.object(recover_maps, 'coordinates',
+                                   return_value=((64, 64), {'assets/scene/map/10055/ImgItem/' + tile_id + '.jpg': (0, 0, 64, 64)})):
+                installed = recover_maps.install_review_tiles(review, arte)
+                repeated = recover_maps.install_review_tiles(review, arte)
+            self.assertEqual(installed['imported'], 1)
+            self.assertEqual(repeated['unchanged'], 1)
+            self.assertEqual(repeated['conflicts'], 0)
 
     def test_review_export_rejects_changed_capture_hash(self):
         with tempfile.TemporaryDirectory() as tmp:
