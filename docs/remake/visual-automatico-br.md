@@ -42,6 +42,17 @@ A primeira passagem gravou 2.025 e 1.419 arquivos. A segunda não regravou nenhu
 
 Para executar os testes públicos, use `python -m unittest discover -s tests -v` em `play/windows`. Os scripts `scripts/build_cast.py` e `scripts/build_local_costumes.py` compilam arquivos de poses a partir de capturas locais. O primeiro recebe a raiz de arte e os ZIPs. O segundo recebe a pasta de destino `Arte/Natal/Variantes` e os ZIPs. Os arquivos privados de arte não são enviados ao repositório.
 
+### Compilação R8.1 verificada
+
+[GitHub Actions 49623707719](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49623707719) executou 154 testes no Windows, compilou e verificou a abertura e o encerramento do launcher do [commit 02d72a2](https://github.com/W1CAPITAL/Better-Naruto-Online/commit/02d72a20043adea7e05a4436568945747812a701). Todos os testes passaram.
+
+| Arquivo | Bytes | SHA-256 |
+| --- | ---: | --- |
+| BetterNarutoOnline.exe | 26.017.695 | `4dd4d2da7c05ccb6f27a26235c9209e1084a102e52c99cdec7f1a7cb71931acb` |
+| BNO-0.6.7-Windows-BR-R8.1.zip | 470.268.771 | `b2b1d62052988b069dd15e3b85d2d019c5b0d6cb4c539d6fbe0a65452e92368d` |
+
+A distribuição privada contém 3.991 entradas, incluindo o manifesto SHA256.txt. O comparativo HTML mostra nove pares de quadros. Os relatórios de cada captura e as listas de efeitos sem substituição, trilhas e recortes estão em Documentacao. Os artefatos do GitHub contêm o launcher e a atualização do executável sem o pacote privado de artes.
+
 ## Histórico das versões anteriores
 
 A atualização **Automático BR** ativa o tema visual na primeira execução. A preferência salva nas versões antigas é reativada uma vez. A opção em **Mais → Configurações** continua disponível para pausar a aplicação depois da atualização.
