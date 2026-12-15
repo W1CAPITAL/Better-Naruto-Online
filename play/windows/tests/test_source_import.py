@@ -28,10 +28,12 @@ class SourceImportTests(TestCase):
             archive = root / 'sources.zip'
             raw = sample()
             portrait = wardrobe.encode(Image.new('RGBA', (176, 68), 'navy'))
+            portrait45 = wardrobe.encode(Image.new('RGBA', (45, 45), 'purple'))
             with zipfile.ZipFile(archive, 'w') as z:
                 z.writestr('assets/battle/role/left/10000101.swf', raw)
                 z.writestr('assets/role/npc/scene/npcres/10000101_outdoor.swf', raw)
                 z.writestr('assets/battle/role/head_176_68/10000101.png', portrait)
+                z.writestr('assets/battle/role/head_45_45/10000102.png', portrait45)
                 z.writestr('assets/sound/scene/SE/stage01.mp3', mp3_fixture())
                 z.writestr('../outside.mp3', mp3_fixture())
                 z.writestr('assets/battle/video/unknown.flv', b'not-a-validated-cutscene')
@@ -43,6 +45,12 @@ class SourceImportTests(TestCase):
             self.assertIn(('Vila', '10000101'), pack.models)
             self.assertIn('stage01', pack.tracks)
             self.assertIn('10000101', pack.ossia)
+            self.assertIn('10000102', pack.ossia)
+            portrait_slot = cosmetics.Slot(
+                'PT_NarutoAlpha6.00Build300/assets/battle/role/head_45_45/10000102.png',
+                'Retrato', '10000102', 'f_000002', 0, len(portrait45), b''
+            )
+            self.assertIsNotNone(cosmetics.portrait_source(portrait_slot, pack))
             self.assertEqual(result['models']['imported'], 2)
             self.assertEqual(result['tracks']['imported'], 1)
             self.assertEqual(result['portraits']['imported'], 1)
