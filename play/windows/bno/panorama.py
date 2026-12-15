@@ -204,8 +204,7 @@ def relight(raw):
     image = picture(raw)
     if image.format!='JPEG':
         raise ValueError('Fundo em formato desconhecido')
-    curve = [round(min(255,x*scale+offset)) for scale,offset in
-             ((.975,0),(.987,3),(.965,9)) for x in range(256)]
+    curve = [round(x+.035*x*(1.-x/255.)) for x in range(256)]*3
     image.info.pop('comment',None)
     return jpeg(image.convert('RGB').point(curve),len(raw),minimum=12)
 

@@ -416,7 +416,7 @@ def change(slot,raw,pack,settings,donor):
             if 'inks' in info and digest in effect_inks.REVIEWED:
                 result=effect_inks.render(raw,effect_inks.REVIEWED[digest])
             elif info.get('mixed'):
-                result=elemental.mixed(raw,indexed=bool(info.get('indexed')))
+                result=elemental.mixed(raw,indexed=bool(info.get('indexed')),neutral=bool(info.get('neutral')))
             else:
                 result=elemental.render(raw,key,(digest,info['textures']))
             if sha256(result[0]).hexdigest()!=info.get('output'):
@@ -920,7 +920,7 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
             coverage+=f' • cache {count}/{len(tiles)} • faltam {len(tiles)-count} • ' + (
                 'visão geral presente' if prefix+'sceneMap.jpg' in names else 'sem visão geral')
         signature = sha256(repr(sorted((n,pack.layout[n]) for n in tiles)).encode()).hexdigest()
-        version = recipe+'-'+signature+('-luz1' if lighting else '')
+        version = recipe+'-'+signature+('-luz2' if lighting else '')
         if prefix in pack.recovered_grids:
             version += '-grade-local'
         if consistent and not (settings.get('continuous_maps') and prefix in pack.panorama_groups):

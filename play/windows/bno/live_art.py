@@ -47,11 +47,16 @@ class Catalogue:
         if name in self.pack.layout or (name.endswith('/sceneMap.jpg') and name[:-12] in self.pack.panorama_groups):
             return True
         kind,key=fx.classify(name) or ('','')
-        return kind in fx.ACTORS+fx.EXTRA_ACTORS or kind in ('Veste','Ícone','Retrato','Arena','Barreira','Música','Efeito',*fx.PANELS) or (kind=='Cena' and key in self.pack.scenes)
+        # Unmapped tiles may have a verified, URL-specific relighting receipt.
+        # Observe them for exact replay, never invent coordinates for new input.
+        return kind in fx.ACTORS+fx.EXTRA_ACTORS or kind in ('Mapa','Veste','Ícone','Retrato','Arena','Barreira','Música','Efeito',*fx.PANELS) or (kind=='Cena' and key in self.pack.scenes)
 
     def render(self,slot,raw):
         if slot.kind=='Mapa':
-            if slot.name not in self or raw[:2]!=b'\xff\xd8':
+            if slot.name not in self.pack.layout and not (
+                    slot.name.endswith('/sceneMap.jpg') and slot.name[:-12] in self.pack.panorama_groups):
+                return
+            if raw[:2]!=b'\xff\xd8':
                 return
             if picture(raw).format!='JPEG':
                 return

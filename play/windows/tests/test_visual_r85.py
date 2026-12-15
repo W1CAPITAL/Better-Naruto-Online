@@ -61,6 +61,22 @@ class Edition(TestCase):
         self.tick()
         self.assertEqual(self.file.read_bytes(),data)
 
+    def test_unmapped_tiles_replay_only_verified_outputs(self):
+        raw=self.file.read_bytes()
+        slot=fx.scan(self.folder)[0][1][0]
+        self.pack.layout.clear()
+        self.pack.panorama_groups.clear()
+        self.assertIn(slot.name,self.cat)
+        self.assertIsNone(self.cat.render(slot,raw))
+        options=dict(map=fx.WINTER,automatic='test-compat85',consistent_maps=True,continuous_maps=True)
+        fx.apply(self.folder,[slot],self.db,self.pack,options)
+        expected=self.file.read_bytes()
+        self.assertNotEqual(raw,expected)
+        self.file.write_bytes(raw)
+        self.tick()
+        self.assertEqual(self.session.replays,1)
+        self.assertEqual(self.file.read_bytes(),expected)
+
     def test_hash_mismatch_blocks_mixed_installation(self):
         d=self.root/'Natal'/'Edicao85'
         d.mkdir(parents=True)

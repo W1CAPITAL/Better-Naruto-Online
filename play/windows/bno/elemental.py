@@ -58,7 +58,7 @@ def same_stone(before, after):
     return False
 
 
-def palette(data, key, compact=False):
+def palette(data, key, compact=False, *, neutral=False):
     if len(data)<9 or data[2]!=3:
         raise ValueError('Efeito sem paleta indexada')
     width,height=struct.unpack_from('<HH',data,3)
@@ -80,7 +80,7 @@ def palette(data, key, compact=False):
             tint=(255,229,169) if key==WIND else (225,255,249)
         peak=max(r,g,b)
         for c,src in enumerate((r,g,b)):
-            pixels[i+c]=min(a,(src*2+peak*tint[c]//255)//3)
+            pixels[i+c]=min(a,round(src*1.045) if neutral else (src*2+peak*tint[c]//255)//3)
     if compact or key==WIND or key in CAPTURE_5:
         # Fit fixed PT slots without dropping textures.
         # Reduce RGB precision only, retaining every alpha value and pixel index.
@@ -120,7 +120,7 @@ def render(raw, key, reviewed=None):
     return result,count,count
 
 
-def texture(data):
+def texture(data, *, neutral=False):
     """Grade an ARGB texture in premultiplied space without changing its alpha."""
     from PIL import Image, ImageChops
     w,h=struct.unpack_from('<HH',data,3)
@@ -136,16 +136,20 @@ def texture(data):
     peak=ImageChops.lighter(ImageChops.lighter(r,g),b)
     channels=[ImageChops.darker(a,Image.blend(channel,peak,weight).point(lambda v:v&252))
               for channel,weight in zip((r,g,b),(.04,.14,.27))]
+    if neutral:
+        channels=[ImageChops.darker(a,channel.point(lambda x:min(255,round(x*1.045))&248))
+                  for channel in (r,g,b)]
     result=Image.merge('RGBA',(a,*channels)).tobytes()
     if raw[::4]!=result[::4]:
         raise ValueError('Canal alfa divergente')
     return data[:7]+zlib.compress(result,6)
 
 
-def mixed(raw,*,indexed=False):
+def mixed(raw,*,indexed=False,neutral=False):
     """Rebuild only supported bitmap records. Preserve all vector and event bytes."""
     from .wardrobe import picture, encode, PNG
     body=inflate(raw)
+    factors=(1.045,)*3 if neutral else (.92,1.04,1.13)
     parts=[]
     cursor=count=total=0
     for tag,start,pos,data in tags(body):
@@ -154,20 +158,20 @@ def mixed(raw,*,indexed=False):
             total+=w*h
             if total>64_000_000:
                 raise ValueError('Lote de texturas grande')
-            row=texture(data) if data[2]==5 else palette(data,'',True)
+            row=texture(data,neutral=neutral) if data[2]==5 else palette(data,'',True,neutral=neutral)
         elif tag==35 and data[6:14]==PNG and int.from_bytes(data[2:6],'little')==len(data)-6:
             source=picture(data[6:])
             im=source.convert('RGBA')
             total+=im.width*im.height
             if total>64_000_000:
                 raise ValueError('Lote de texturas grande')
-            rgb=im.convert('RGB').point([max(0,min(255,round(i*s)))&248 for s in (.92,1.04,1.13) for i in range(256)])
+            rgb=im.convert('RGB').point([max(0,min(255,round(i*s)))&248 for s in factors for i in range(256)])
             rgb.putalpha(im.getchannel('A'))
             if indexed and source.mode=='P':
                 # Preserve the indexed PNG, including tRNS, without a second
                 # quantization or conversion of antialiased alpha into RGB.
                 from .winter_media import recolor_palette
-                source.putpalette([max(0,min(255,round(v*(.92,1.04,1.13)[i%3])))&248
+                source.putpalette([max(0,min(255,round(v*factors[i%3])))&248
                                    for i,v in enumerate(source.getpalette())])
                 png=recolor_palette(data[6:],source)
             else:
