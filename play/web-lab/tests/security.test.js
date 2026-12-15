@@ -50,3 +50,35 @@ test("reads only app identity metadata from an AIR descriptor", () => {
 test("returns empty metadata for an APK without an AIR descriptor", () => {
   assert.deepEqual(parseAirApplicationDescriptor(""), { id: "", version: "", name: "" });
 });
+
+import worker from "../worker.js";
+
+test("serves the public lab shell with local APK support", async () => {
+  const response = await worker.fetch(new Request("https://bno-web-lab.example.workers.dev/"));
+  const html = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /text\/html/);
+  assert.match(html, /PUBLIC LAB/);
+  assert.match(html, /\.apk/);
+  assert.match(html, /não são enviados/);
+});
+
+test("serves the APK parser as a JavaScript module", async () => {
+  const response = await worker.fetch(new Request("https://bno-web-lab.example.workers.dev/security.js"));
+  const body = await response.text();
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /javascript/);
+  assert.match(body, /isArchiveContainer/);
+  assert.match(body, /parseAirApplicationDescriptor/);
+});
+
+test("does not expose an upload endpoint or accept POST", async () => {
+  const response = await worker.fetch(new Request("https://bno-web-lab.example.workers.dev/upload", { method: "POST" }));
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("allow"), "GET, HEAD");
+});
+
+test("returns 404 for unlisted paths", async () => {
+  const response = await worker.fetch(new Request("https://bno-web-lab.example.workers.dev/private.zip"));
+  assert.equal(response.status, 404);
+});
