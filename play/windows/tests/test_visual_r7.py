@@ -135,7 +135,7 @@ class VisualR7(TestCase):
 
     def test_safe_battle_theme_does_not_fake_a_full_costume_with_fabric_only(self):
         slot = fx.Slot(PREFIX+'battle/role/left/11007911.swf','Luta','11007911','f_1',0,1,b'')
-        pack = SimpleNamespace(costumes={},models={},fabrics={'stray':Path('cape.png')})
+        pack = SimpleNamespace(costumes={},models={},fabrics={str(int('11007911')%6):Path('cape.png')})
         with mock.patch.object(fx,'winter_media') as winter:
             result = fx.change(slot,b'original',pack,{'safe_visuals':True,'theme':w.EXTENDED},None)
         self.assertIsNone(result)
