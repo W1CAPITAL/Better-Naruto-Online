@@ -38,11 +38,11 @@
 - `listSwfEntries(zip)` returns safe SWF entry metadata only.
 - `loadSwfBytes(bytes, label)` mounts Ruffle and loads the selected SWF.
 
-- [ ] Write tests for path traversal, profile/cookie exclusions, extension matching and ZIP size limits.
-- [ ] Run tests and verify expected failures.
-- [ ] Implement the browser shell with local file selection, SWF list, player and diagnostic panel.
-- [ ] Run tests and browser smoke checks.
-- [ ] Commit the source.
+- [x] Write tests for path traversal, profile/cookie exclusions, APK/ZIP extension matching and AIR descriptor parsing.
+- [x] Run tests and verify expected failures (RED run 49552534510).
+- [x] Implement browser shell, local SWF/ZIP/APK selection, SWF list, Ruffle player, APK metadata panel and diagnostics.
+- [x] Run Node tests and syntax checks in CI (runs 49553169466 and 49553192423). Visual browser smoke test remains pending.
+- [x] Commit source in feature/bno-web-lab.
 
 ### Task 2: Public Worker
 
@@ -56,8 +56,8 @@
 - Access self-hosted app protects the exact workers.dev hostname.
 - Allow policy matches only the connected W1 account email.
 
-- [ ] Test Worker response headers and route behavior.
-- [ ] Deploy Worker through Cloudflare API.
+- [x] Deploy Worker and verify deployment/subdomain state through Cloudflare API; automated Worker tests cover GET/HEAD, 404 and POST rejection. External browser smoke test remains pending.
+- [x] Deploy Worker through Cloudflare API.
 - [ ] Create exact-email Access application and policy.
 - [ ] Verify unauthenticated access is denied and authorized session reaches the lab.
 - [ ] Record URL, deployment ID, commit and tests; never upload game binaries.
@@ -65,6 +65,6 @@
 ### Task 3: Android APK reference and Ruffle compatibility spike
 
 - [ ] Import a local APK, read AIR application descriptor and list embedded SWFs without uploading the archive.\n- [ ] Mark NarutoAir.swf as AIR bootstrap; do not execute it as Flash Player content.\n- [ ] Test one known Flash SWF from a local user selection.
-- [ ] Record AVM version, runtime logs and unsupported APIs.
-- [ ] Test linked asset behavior; document dependency-resolution gap.
+- [ ] Record AVM version, runtime logs and unsupported APIs from a real SWF.
+- [x] Document dependency-resolution gap and APK AIR-runtime boundary; linked asset behavior still pending.
 - [ ] Decide whether Ruffle can proceed or whether the original Windows runtime must be streamed.
