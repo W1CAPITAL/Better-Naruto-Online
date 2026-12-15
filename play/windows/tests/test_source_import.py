@@ -29,6 +29,9 @@ class SourceImportTests(TestCase):
             raw = sample()
             portrait = wardrobe.encode(Image.new('RGBA', (176, 68), 'navy'))
             portrait45 = wardrobe.encode(Image.new('RGBA', (45, 45), 'purple'))
+            map_buffer = BytesIO()
+            Image.new('RGB', (64, 64), (40, 90, 130)).save(map_buffer, 'JPEG')
+            map_id = 'a' * 32
             with zipfile.ZipFile(archive, 'w') as z:
                 z.writestr('assets/battle/role/left/10000101.swf', raw)
                 z.writestr('assets/role/npc/scene/npcres/10000101_outdoor.swf', raw)
@@ -36,6 +39,7 @@ class SourceImportTests(TestCase):
                 z.writestr('assets/battle/role/head_45_45/10000102.png', portrait45)
                 z.writestr('assets/sound/scene/SE/stage01.mp3', mp3_fixture())
                 z.writestr('assets/sound/bgm/Combate 07.mp3', mp3_fixture())
+                z.writestr(f'assets/scene/map/10055/ImgItem/{map_id}.jpg', map_buffer.getvalue())
                 z.writestr('../outside.mp3', mp3_fixture())
                 z.writestr('assets/battle/video/unknown.flv', b'not-a-validated-cutscene')
 
@@ -55,6 +59,8 @@ class SourceImportTests(TestCase):
             self.assertIsNotNone(cosmetics.portrait_source(portrait_slot, pack))
             self.assertEqual(result['models']['imported'], 2)
             self.assertEqual(result['tracks']['imported'], 2)
+            self.assertEqual(result['maps']['imported'], 1)
+            self.assertTrue((root / 'Arte' / 'Natal' / 'Mapas' / '10055' / f'{map_id}.jpg').is_file())
             self.assertEqual(result['portraits']['imported'], 2)
             self.assertFalse((root / 'outside.mp3').exists())
 
