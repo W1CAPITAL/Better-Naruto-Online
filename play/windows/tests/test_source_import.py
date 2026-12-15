@@ -123,7 +123,7 @@ class InstallableMapReviewTests(TestCase):
 
             self.assertEqual(result['tiles'], 1)
             with zipfile.ZipFile(output) as z:
-                name = f'Arte/Natal/Mapas/10055/{tile_id}.jpg'
+                name = f'Natal/Mapas/10055/{tile_id}.jpg'
                 self.assertIn(name, z.namelist())
                 with Image.open(BytesIO(z.read(name))) as restored:
                     self.assertEqual(restored.size, (64, 64))
