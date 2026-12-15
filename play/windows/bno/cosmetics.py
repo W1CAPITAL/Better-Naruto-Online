@@ -629,7 +629,7 @@ def portrait_source(slot,pack):
     path = pack.ossia.get(slot.key)
     if path:
         size = picture(limited(path)).size
-        if size in ((176,68),(110,100)) and slot.name.endswith(
+        if size in ((176,68),(110,100),(45,45)) and slot.name.endswith(
                 '/head_%d_%d/%s.png'%(*size,slot.key)):
             return path
     return None
