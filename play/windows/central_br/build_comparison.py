@@ -66,8 +66,8 @@ for k,m in enumerate(['10000101','13104401','10000201','13104402']):
  for archive in z:archive.close()
  data[m]=dict(title=['Garra das Águas','Olho das Chamas'][k//2],fps=fps,actions=acts,images=used)
  print(m,len(acts),sum(x['modified']>0 for x in acts.values()))
-for filename,heading,records in [('Jutsus.csv',['Modelo','Habilidade PT','Nome PT','Ação','Duração em quadros','FPS do clipe','Impactos (base 0)','Imagens do ator com novos efeitos','Efeitos vinculados','Efeitos externos com alterações neste lote'],rows)]:
+for filename,heading,records in [('Jutsus.csv',['Modelo','Habilidade PT','Nome PT','Ação','Duração em quadros','FPS do clipe','Impactos (base 0)','Imagens do ator alteradas','Efeitos vinculados','Efeitos externos personalizados disponíveis no pacote'],rows)]:
  with open(args.output/filename,'w',encoding='utf-8-sig',newline='')as f:
   writer=csv.writer(f,delimiter=';');writer.writerow(heading);writer.writerows(records)
 print('map',len(rows))
-(args.output/'BNO-Jutsus-0.6.3.html').write_text(Path(__file__).with_name('compare.html').read_text(encoding='utf-8').replace('__DATA__',json.dumps(data,ensure_ascii=False).replace('</','<\\/')).replace('__PNG__',json.dumps(assets)), encoding="utf-8")
+(args.output/'BNO-Jutsus-0.6.4.html').write_text(Path(__file__).with_name('compare.html').read_text(encoding='utf-8').replace('__DATA__',json.dumps(data,ensure_ascii=False).replace('</','<\\/')).replace('__PNG__',json.dumps(assets)), encoding="utf-8")

@@ -16,7 +16,7 @@ import zipfile
 import psutil
 
 from .cache_export import cache_items, cache_groups, inputs
-from . import motion, festival, panorama, jutsu
+from . import motion, festival, panorama, jutsu, outfit
 from xml.etree.ElementTree import ParseError
 from .wardrobe import (LIMIT, WINTER, EXTENDED, picture, jpeg, landscape, fit_background, icon,
                        paint, sprites, inflate, tags)
@@ -207,11 +207,14 @@ def limited(p):
     return p.read_bytes()
 
 
-def model(f):
+def model(f, battle=None):
     # This package format contains only still images and action-to-index lists.
     with zipfile.ZipFile(f) as z:
         if len(z.infolist())>2050 or sum(i.file_size for i in z.infolist())>LIMIT:
             raise ValueError('Modelo muito grande')
+        if battle is not None and 'timeline.sha256' in z.namelist():
+            if z.read('timeline.sha256') != outfit.signature(battle).encode('ascii'):
+                raise ValueError('O traje não corresponde aos eventos de luta desta versão')
         actions = json.loads(z.read('acoes.json'))
         if not isinstance(actions,dict) or any(not isinstance(v,list) or
                 not all(type(i)==int and i>=0 for i in v) for v in actions.values()):
@@ -307,7 +310,7 @@ def change(slot,raw,pack,settings,donor):
         if swap or theme not in (0, WINTER, EXTENDED):
             raise ValueError('Escolha Original ou Natal sem trocar o modelo')
         path = pack.costumes.get(f'{kind}-{key}') if theme else None
-        base = model(path) if path else None
+        base = model(path, raw if kind=='Luta' else None) if path else None
         if theme==EXTENDED and not base and kind in ('Vila','Luta') and key.startswith(('10','11','13','19')):
             tile = pack.fabrics.get(str(int(key)%6))
             if tile:
@@ -374,7 +377,7 @@ def change(slot,raw,pack,settings,donor):
         if choice!=SAME:
             return music(limited(pack.tracks[choice]),len(raw)),0,0
     elif theme in (WINTER,EXTENDED) and kind in ACTORS:
-        if not swap and key in pack.cast:
+        if not swap and kind!='Luta' and key in pack.cast:
             try:
                 return festival.adapt(raw,slot,model(pack.cast[key]))
             except ValueError:
@@ -382,11 +385,13 @@ def change(slot,raw,pack,settings,donor):
                     raise
         path = pack.costumes.get(f'{kind}-{swap or key}')
         if path:
-            source = model(path)
+            source = model(path, raw if kind=='Luta' else None)
             if not swap:
                 frames,actions = sprites(raw)
                 if source[1]!=actions or frames.keys()!=source[0].keys():
                     raise ValueError('Traje de outra versão do modelo')
+            if kind=='Luta':
+                return outfit.full_swap(raw,source)
             return paint(raw,0,source)
         if not swap and theme==EXTENDED and kind in ('Vila','Luta') and key.startswith(('10','11','13','19')):
             swatch = pack.fabrics.get(str(int(key)%6))
@@ -398,7 +403,7 @@ def change(slot,raw,pack,settings,donor):
             src = donor(kind,swap)
             if not src:
                 raise ValueError('Modelo ausente nesta categoria')
-            return paint(raw,0,src)
+            return outfit.full_swap(raw,src) if kind=='Luta' else paint(raw,0,src)
         return None
     elif theme in (WINTER,EXTENDED) and kind in ('Retrato','Veste'):
         if kind=='Retrato' and not swap and key in pack.portraits:
@@ -420,8 +425,10 @@ def change(slot,raw,pack,settings,donor):
         return (icon(raw,0,limited(dest[swap])),0,0) if swap in dest else None
     elif kind in ACTORS and (theme or swap):
         src = donor(kind,swap) if swap else None
-        if swap and not src and not theme:
+        if swap and not src and (not theme or kind=='Luta'):
             raise ValueError('Modelo ausente nesta categoria')
+        if kind=='Luta' and swap:
+            return outfit.full_swap(raw,src,theme)
         return paint(raw,theme,src)
     elif kind in ('Retrato','Veste') and (theme or swap):
         dest = pack.faces if kind=='Retrato' else pack.outfits
@@ -444,7 +451,7 @@ def revision(stamp,slot,pack):
     if slot.kind=='Efeito':
         art=pack.jutsus.get(slot.key) or pack.effects.get(slot.key)
     elif slot.kind=='Luta':
-        art=pack.cast.get(slot.key) or pack.costumes.get('Luta-'+slot.key)
+        art=pack.costumes.get('Luta-'+slot.key) or pack.fabrics.get(str(int(slot.key)%6))
     else:
         return stamp
     if not art:
@@ -498,11 +505,18 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         stats['Em dia'] += 1
                         continue
                 current,base = original(db,folder,s)
+                # Only retire a previous automatic edit of this exact cache entry.
+                # An independent manual edit or a fresh download has no such receipt.
+                retire = stamp and s.kind in ('Luta','Efeito') and current!=base and db.execute(
+                    'select 1 from prepared where k=? and digest=?',
+                    (backup_id(folder,s),s.digest)).fetchone()
                 try:
                     if restore:
                         result = (base,0,0)
                     else:
                         result = change(s,base,pack,settings,donor)
+                    if not result and retire:
+                        result = (base,0,0)
                     if stamp and result and current==result[0] and base!=current:
                         checked.append((backup_id(folder,s),s.digest,version))
                         stats['Em dia'] += 1
@@ -518,8 +532,13 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                 except (ValueError,KeyError,IndexError,struct.error,OSError,ParseError,zipfile.BadZipFile) as e:
                     stats['Ignorados'] += 1
                     reason = str(e) if isinstance(e,ValueError) and len(str(e))<=60 else type(e).__name__
-                    details.append(f'{s.kind} {s.key} • ignorado ({reason})')
-                    continue
+                    if not retire:
+                        details.append(f'{s.kind} {s.key} • ignorado ({reason})')
+                        continue
+                    new,count,swapped = base,0,0
+                    # Retry on the next launch if the missing file is repaired.
+                    revisions[s.name] = 'retry'
+                    details.append(f'{s.kind} {s.key} • restaurado ({reason})')
                 size += len(new)
                 if size>200<<20:
                     raise ValueError('Selecione menos grupos por vez. Limite de 200 MiB por operação.')
@@ -533,7 +552,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                 with db:
                     db.executemany('insert or replace into originals values(?,?,?,?)',
                         ((backup_id(folder,s),sha256(new).digest(),base,sha256(base).digest())
-                         for s,old,base,new in staged))
+                         for s,old,base,new in staged if new!=base))
             written = []
             try:
                 for i,(s,old,base,new) in enumerate(staged):
@@ -554,7 +573,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                 with db:
                     db.executemany('insert or replace into prepared values (?,?,?)',
                         checked+[(backup_id(folder,s),sha256(new).digest(),revisions[s.name])
-                                 for s,_,_,new in staged])
+                                 for s,_,base,new in staged if new!=base])
             stats['Total'] = len(staged)
             return stats,details
     finally:

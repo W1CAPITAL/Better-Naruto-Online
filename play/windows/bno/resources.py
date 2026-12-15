@@ -9,6 +9,7 @@ import zipfile
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
+from . import priority
 
 LIMIT = 150_000
 FAILURES = {"ERROR", "BUSY", "TIMEOUT", "TRUNCATED", "TLS_ERROR", "SOCKET_ERROR", "OUTPUT_ERROR"}
@@ -138,9 +139,15 @@ class Inventory:
                     falhas=self.failures, recuperados=sum(state == 'Recuperado' for state, _ in self.found.values()),
                     foraDoIndice=self.unlisted, descartados=self.discarded)
 
+    def has_file(self, key):
+        return self.location is not None and self.found.get(key, ('', 0))[1] > 0
+
     def matches(self, query='', mode='Todos'):
         needle = query.strip().casefold()
         keys = self.index if mode in {'Todos', 'Sem registro'} else self.found
+        if mode in ('Prioridade BR','Coletados BR'):
+            wanted = priority.find(self.index)
+            keys = sorted(wanted if mode=='Prioridade BR' else filter(self.has_file, wanted))
         for key in keys:
             if needle and needle not in key.casefold():
                 continue

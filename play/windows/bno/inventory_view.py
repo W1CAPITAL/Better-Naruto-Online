@@ -47,8 +47,8 @@ def render(app, colors, index_path):
     search = tk.Frame(host, bg=colors['background'])
     search.pack(fill='x', pady=(0, 9))
     tk.Label(search, text='Buscar', bg=colors['background'], fg=colors['muted']).pack(side='left', padx=(0,8))
-    view = ttk.Combobox(search, width=14, state='readonly', textvariable=mode,
-                        values=('Todos', 'Identificados', 'Falhas', 'Recuperados', 'Sem registro'))
+    view = ttk.Combobox(search, width=17, state='readonly', textvariable=mode,
+                        values=('Todos', 'Identificados', 'Prioridade BR', 'Coletados BR', 'Falhas', 'Recuperados', 'Sem registro'))
     view.pack(side='right', padx=(10,0))
     entry = tk.Entry(search, textvariable=query, relief='flat', bg=colors['panel_soft'],
                      fg=primary, insertbackground=primary, font=('Segoe UI', 10))
@@ -96,6 +96,10 @@ def render(app, colors, index_path):
         table.yview_moveto(0)
         prev.configure(state='normal' if offset > 0 else 'disabled')
         nxt.configure(state='normal' if offset + page_size < len(rows) else 'disabled')
+        if mode.get() in ('Prioridade BR','Coletados BR'):
+            n=sum(app.inventory.has_file(k) for k,*_ in rows)
+            status.set(f'{n} de {len(rows)} com arquivo local. Exportar ZIP salva só os disponíveis.')
+            return
         status.set(f'{offset+1}–{min(len(rows), offset+page_size)} de {len(rows)}   ·   Clique duas vezes para detalhes' if rows else 'Nenhum item neste filtro.')
 
     def update(*_):
@@ -105,7 +109,7 @@ def render(app, colors, index_path):
             offset = 0
             move(0)
             for button in exports:
-                button.configure(state='normal' if app.inventory.location and rows else 'disabled')
+                button.configure(state='normal' if app.inventory.location and any(app.inventory.has_file(k) for k,*_ in rows) else 'disabled')
     query.trace_add('write',update)
     mode.trace_add('write',update)
 

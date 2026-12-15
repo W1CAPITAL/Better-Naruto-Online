@@ -51,12 +51,12 @@ COLORS = {
 }
 
 PAGE_TITLES = {
-    "dashboard": "Painel principal",
+    "dashboard": "Início",
     "game": "Naruto Online",
     "studio": "Visual e música",
     "offline": "Campanha offline",
     "resources": "Recursos",
-    "events": "Agenda de eventos",
+    "events": "Central BR",
     "installation": "Instalação do jogo",
     "settings": "Configurações",
 }
@@ -170,11 +170,11 @@ class BetterNarutoLauncher:
         self.shell = tk.Frame(self.root, bg=COLORS["background"])
         self.shell.pack(fill="both", expand=True)
 
-        self.sidebar = tk.Frame(self.shell, bg=COLORS["sidebar"], width=236)
+        self.sidebar = tk.Frame(self.shell, bg=COLORS["sidebar"], width=194)
         self.sidebar.pack(side="left", fill="y")
         self.sidebar.pack_propagate(False)
 
-        brand_row = tk.Frame(self.sidebar, bg=COLORS["sidebar"], padx=20, pady=22)
+        brand_row = tk.Frame(self.sidebar, bg=COLORS["sidebar"], padx=12, pady=20)
         brand_row.pack(fill="x")
         tk.Label(brand_row, image=self.brand_image, bg=COLORS["sidebar"]).pack(side="left")
         brand_text = tk.Frame(brand_row, bg=COLORS["sidebar"])
@@ -187,33 +187,43 @@ class BetterNarutoLauncher:
 
         self.nav_buttons: dict[str, tk.Button] = {}
         nav_items = [
-            ("dashboard", "Painel", "dashboard"),
+            ("dashboard", "Início", "dashboard"),
             ("game", "Jogo online", "play"),
             ("studio", "Visual e música", "combo"),
-            ("offline", "Jogar offline", "map"),
-            ("resources", "Recursos", "search"),
-            ("events", "Eventos", "calendar"),
-            ("installation", "Instalação", "folder"),
-            ("settings", "Configurações", "settings"),
+            ("events", "Central BR", "calendar"),
         ]
         for page, label, icon in nav_items:
             button = self._nav_button(self.sidebar, page, label, icon)
-            button.pack(fill="x", padx=13, pady=3)
+            button.pack(fill="x", padx=7, pady=3)
             self.nav_buttons[page] = button
 
-        spacer = tk.Frame(self.sidebar, bg=COLORS["sidebar"])
-        spacer.pack(fill="both", expand=True)
-        tk.Frame(self.sidebar, bg=COLORS["border"], height=1).pack(fill="x", padx=18, pady=(0, 14))
-        tk.Label(self.sidebar, text="BRASIL  /  BNO PLAY", bg=COLORS["sidebar"], fg=COLORS["cyan"], font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20)
-        tk.Label(self.sidebar, text="F11 abre a tela cheia. Escolha Arena Luar ou Direto na barra superior.", bg=COLORS["sidebar"], fg=COLORS["muted_2"], font=("Segoe UI", 8), wraplength=190, justify="left").pack(anchor="w", padx=20, pady=(5, 12))
-        tk.Label(self.sidebar, text=f"BUILD {__version__}", bg=COLORS["sidebar"], fg=COLORS["muted_2"], font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=20, pady=(0, 20))
+        more = self._nav_button(self.sidebar, "more", "Mais   ▾", "tools")
+        menu = tk.Menu(more, tearoff=False, bg=COLORS["panel"], fg=COLORS["text"],
+                       activebackground=COLORS["panel_alt"], activeforeground=COLORS["gold"])
+        for key in ("offline", "resources", "installation", "settings"):
+            menu.add_command(label=PAGE_TITLES[key], command=lambda k=key: self.show_page(k))
+        menu.add_separator()
+        menu.add_command(label="Comparar jutsus", command=self._compare_actions)
+        menu.add_command(label="Conferir arquivos BR", command=lambda: self._open_companion(
+            "BNO-Conferir-Recursos-BR.html", "Arquivos BR"))
+        menu.add_command(label="Lista de servidores", command=self.on_open_server_list)
+        menu.add_separator()
+        menu.add_command(label="Copiar logs", command=self.on_copy_diagnostic)
+        menu.add_command(label="Salvar logs em TXT", command=self.on_save_diagnostic)
+        more.configure(command=lambda: menu.tk_popup(more.winfo_rootx()+10,
+                                                      more.winfo_rooty()+more.winfo_height()))
+        more.pack(fill="x", padx=7, pady=3)
+        self.nav_buttons["more"] = more
+        tk.Frame(self.sidebar, bg=COLORS["sidebar"]).pack(fill="both", expand=True)
+        tk.Label(self.sidebar, text=f"BR   /   PLAY {__version__}", bg=COLORS["sidebar"],
+                 fg=COLORS["cyan"], font=("Segoe UI", -12, "bold")).pack(anchor="w", padx=20, pady=20)
 
         self.main = tk.Frame(self.shell, bg=COLORS["background"])
         self.main.pack(side="left", fill="both", expand=True)
 
         self.topbar = tk.Frame(self.main, bg=COLORS["background"], padx=30, pady=19)
         self.topbar.pack(fill="x")
-        self.page_title = tk.Label(self.topbar, text="Painel principal", bg=COLORS["background"], fg=COLORS["text"], font=("Segoe UI", 19, "bold"))
+        self.page_title = tk.Label(self.topbar, text="Início", bg=COLORS["background"], fg=COLORS["text"], font=("Segoe UI", 19, "bold"))
         self.page_title.pack(side="left")
         status = tk.Frame(self.topbar, bg=COLORS["panel"], padx=12, pady=8)
         status.pack(side="right")
@@ -247,7 +257,7 @@ class BetterNarutoLauncher:
             padx=13,
             pady=8,
             cursor="hand2",
-            font=("Segoe UI", 10, "bold"),
+            font=("Segoe UI", -14, "bold"),
             highlightthickness=0,
         )
 
@@ -308,12 +318,18 @@ class BetterNarutoLauncher:
             for panel in (self.sidebar,self.topbar,self.footer):
                 panel.pack_forget()
             self.content_area.configure(padx=0,pady=0)
+        if page=="game" and not self.view.full:
+            self._game_layout()
+        elif self.current_page=="game" and page not in ("game", "offline"):
+            self.topbar.pack(fill="x",before=self.content_area)
+            self.footer.pack(fill="x")
+            self.content_area.configure(padx=30,pady=5)
         self.current_page = page
         self.settings["last_page"] = "dashboard" if page == "game" else page
         self._save_settings()
         self.page_title.configure(text=PAGE_TITLES[page])
         for key, button in self.nav_buttons.items():
-            selected = key == page
+            selected = key == (page if page in self.nav_buttons else "more")
             button.configure(
                 bg=COLORS["panel_alt"] if selected else COLORS["sidebar"],
                 fg=COLORS["gold"] if selected else COLORS["muted"],
@@ -342,50 +358,63 @@ class BetterNarutoLauncher:
         if page=="offline" and self.offline:
             self.offline.enter()
 
+    def _game_layout(self):
+        self.topbar.pack_forget()
+        self.footer.pack_forget()
+        self.content_area.configure(padx=6, pady=6)
+
+    def _compare_actions(self):
+        self._open_companion("BNO-Jutsus-0.6.4.html", "Jutsus dos protagonistas")
+
     def _render_dashboard(self):
-        compact = self.root.winfo_screenheight() < 865
-        offset = 44 if compact else 0
-        hero = tk.Canvas(self.content, width=980, height=335-offset, bg=COLORS["panel"], highlightthickness=0)
-        hero.pack(fill="x", pady=(0, 19))
-        hero.create_image(0, 0, image=self.hero_image, anchor="nw")
-        hero.create_text(44, 43, text="BETTER NARUTO ONLINE", anchor="w", fill=COLORS["gold"], font=("Segoe UI", 10, "bold"))
-        hero.create_text(44, 107, text="Naruto Online\nServidor brasileiro", anchor="w", fill=COLORS["text"], font=("Segoe UI", 25, "bold"))
-        hero.create_text(46, 211-offset, text="Se houver atraso, escolha Direto ou Leve na barra superior. F11 alterna a tela cheia.", anchor="w", fill="#C2D0DD", font=("Segoe UI", 10))
-        toggle = tk.Checkbutton(hero, text="Jogar dentro do launcher (online)", variable=self.embed_game,
-            command=self._save_settings, bg=COLORS["panel"], fg=COLORS["text"],
-            activebackground=COLORS["panel"], activeforeground=COLORS["text"],
-            selectcolor=COLORS["panel_alt"], bd=0, highlightthickness=0)
-        hero.create_window(44, 248-offset, window=toggle, anchor="w")
-        play = self._button(hero,"JOGAR ONLINE   ›",self.on_play,"primary")
-        hero.create_window(139,294-offset,window=play,width=190,height=42)
-        video = self._button(hero,"FPS E IMAGEM",self.view.settings,"quiet")
-        hero.create_window(338,294-offset,window=video,width=181,height=42)
-        install = self._button(hero,"INSTALAÇÃO",lambda:self.show_page("installation"),"quiet")
-        hero.create_window(519,294-offset,window=install,width=154,height=42)
-
-        section = tk.Frame(self.content, bg=COLORS["background"])
-        section.pack(fill="x")
-        cards = [
-            ("server", "Servidores BR", "Consulte a lista oficial de servidores no navegador.", self.on_open_server_list, "VER SERVIDORES"),
-            ("search", "Recursos", "Compare arquivos locais e capturas com o catálogo mobile.", lambda: self.show_page("resources"), "VER RECURSOS"),
-            ("folder", "Diagnóstico", "Confira o cliente e os registros da sessão.", self.on_scan, "VERIFICAR JOGO"),
-        ]
-        for index, (icon, title, description, action, action_label) in enumerate(cards):
-            card = self._card(section, 17, 16)
-            card.grid(row=0, column=index, sticky="nsew", padx=(0 if index == 0 else 9, 0 if index == 2 else 9))
-            section.grid_columnconfigure(index, weight=1, uniform="tiles")
-            icon_label = tk.Label(card, image=self.icon_images.get(icon), bg=COLORS["panel"])
-            icon_label.pack(anchor="w")
-            tk.Label(card, text=title, bg=COLORS["panel"], fg=COLORS["text"], font=("Segoe UI", 12, "bold")).pack(anchor="w", pady=(11, 5))
-            tk.Label(card, text=description, bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 9), wraplength=196, justify="left", height=2).pack(anchor="w")
-            self._button(card, action_label, action, "quiet").pack(anchor="w", pady=(14, 0))
-
-        if compact:
+        from PIL import ImageOps
+        actions = tk.Frame(self.content, bg=COLORS["background"])
+        actions.pack(side="bottom", fill="x", pady=(16,4))
+        self._button(actions, "JOGAR ONLINE   ›", self.on_play, "primary", 18).pack(side="left")
+        self._button(actions, "FPS E VÍDEO", self.view.settings, "quiet").pack(side="left", padx=9)
+        tk.Checkbutton(actions, text="Jogar no launcher", variable=self.embed_game,
+            command=self._save_settings, bg=COLORS["background"], fg=COLORS["text"],
+            activebackground=COLORS["background"], activeforeground=COLORS["text"],
+            selectcolor=COLORS["panel_alt"], bd=0, highlightthickness=0).pack(side="right")
+        hero = tk.Canvas(self.content, bg=COLORS["panel"], highlightthickness=0)
+        hero.pack(fill="both", expand=True)
+        hero.create_image(0,0,image=self.hero_image,anchor="nw",tags="art")
+        caption="Festival da Folha" if self.auto_festival.get() else "Naruto Online"
+        hero.create_text(34,44,text="NARUTO ONLINE    /    BRASIL",anchor="w",
+                         fill=COLORS["gold"],font=("Segoe UI",-13,"bold"))
+        hero.create_text(32,91,text=caption,anchor="w",fill="white",font=("Segoe UI",-36,"bold"))
+        self._button(hero, "Comparar jutsus", self._compare_actions, "quiet").place(x=35,y=140)
+        path = studio.asset_root()/"Arenas"/"Natal 10022 Mercado de inverno.png"
+        if not (self.auto_festival.get() and path.is_file()):
             return
-        info = tk.Frame(self.content, bg=COLORS["background"])
-        info.pack(fill="x", pady=(17, 0))
-        tk.Label(info, text="JANELA DO JOGO", bg=COLORS["background"], fg=COLORS["muted_2"], font=("Segoe UI", 8, "bold")).pack(anchor="w")
-        tk.Label(info, text="No modo integrado, F11 alterna a tela cheia. Use F10 para ativar os filtros depois de entrar no jogo.", bg=COLORS["background"], fg=COLORS["muted"], font=("Segoe UI", 9), wraplength=930, justify="left").pack(anchor="w", pady=(5, 0))
+        # Decode only on the home page, never while playing.
+        pending = None
+        def render():
+            nonlocal pending
+            pending = None
+            if self.current_page != "dashboard" or not hero.winfo_ismapped():
+                return
+            try:
+                with Image.open(path) as art:
+                    if max(art.size)>4096:
+                        return
+                    size=(min(2560,hero.winfo_width()),min(1440,hero.winfo_height()))
+                    image=ImageOps.fit(art.convert("RGB"),size,Image.Resampling.BILINEAR,
+                                       centering=(.5,.15))
+                fade=Image.new("L",(256,1))
+                fade.putdata([round(232*max(0,1-x/190)**1.35) for x in range(256)])
+                image.paste(COLORS["background"], (0,0,*size), fade.resize(size))
+                hero.art=ImageTk.PhotoImage(image)
+                hero.itemconfigure("art",image=hero.art)
+            except (ValueError,OSError,Image.DecompressionBombError):
+                return
+        def resized(_):
+            nonlocal pending
+            if pending is not None:
+                hero.after_cancel(pending)
+            pending = hero.after(150,render)
+        hero.bind("<Configure>", resized)
+        hero.bind("<Destroy>", lambda _: hero.after_cancel(pending) if pending else None)
 
     def _render_offline(self):
         import sqlite3
@@ -406,8 +435,6 @@ class BetterNarutoLauncher:
         self.game_button.pack(side="left")
         self._button(header, "TELA CHEIA  F11", self.view.toggle, "quiet").pack(side="left", padx=7)
         self._button(header, "FPS E VÍDEO", self.view.settings, "quiet").pack(side="left")
-        self._button(header, "COPIAR LOGS", self.on_copy_diagnostic, "quiet").pack(side="left", padx=7)
-        self._button(header, "SALVAR TXT", self.on_save_diagnostic, "quiet").pack(side="left")
         tk.Label(header, textvariable=self.game_status, bg=COLORS["background"], fg=COLORS["muted"],
                  font=("Segoe UI", 9), wraplength=235, justify="left").pack(side="left", padx=12)
         self.game_host = tk.Frame(self.content, bg="#050A11", highlightbackground=COLORS["border"], highlightthickness=1)
@@ -599,8 +626,7 @@ class BetterNarutoLauncher:
         hub=self._card(self.content,15,10)
         hub.pack(fill="x",pady=(0,12))
         self._button(hub, "ABRIR CENTRAL BR", self._open_br, "primary").pack(side="right")
-        self._button(hub, "VER JUTSUS", lambda: self._open_companion(
-            "BNO-Jutsus-0.6.3.html", "Jutsus dos protagonistas")).pack(side="right", padx=8)
+        self._button(hub, "VER JUTSUS", self._compare_actions).pack(side="right", padx=8)
         tk.Label(hub,text="Brasil   /   Central e jutsus",bg=COLORS["panel"],
                  fg=COLORS["text"],font=("Segoe UI",12,"bold")).pack(anchor="w")
         tk.Label(hub,text="Planejamento no navegador. Sem acesso à conta.",bg=COLORS["panel"],

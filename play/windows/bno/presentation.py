@@ -310,9 +310,7 @@ class Presentation:
             elif state == "zoomed":
                 root.state("zoomed")
             a.sidebar.pack(side="left",fill="y",before=a.main)
-            a.topbar.pack(fill="x",before=a.content_area)
-            a.footer.pack(fill="x")
-            a.content_area.configure(padx=30,pady=5)
+            a._game_layout()
             a.game_host.configure(highlightthickness=1)
             a.game_header.pack(fill="x",pady=(0,10),before=a.game_host)
         root.update_idletasks()
