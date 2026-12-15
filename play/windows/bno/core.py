@@ -60,6 +60,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "show_startup_tips": True,
     "embed_game": True,
     "auto_festival": True,
+    "visual_auto_v1": False,
+    "visual_last_result": "",
     "auto_fullscreen": True,
     "video_detail": True,
     "video_color": False,

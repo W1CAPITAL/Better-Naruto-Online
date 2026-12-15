@@ -513,7 +513,7 @@ def map_prefix(slot):
     return slot.name.split('/assets/scene/map/',1)[0]+'/assets/scene/map/'+slot.key+'/'
 
 
-def plan_maps(folder,rows,db,pack,settings,stamp,stats,details):
+def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *_:None):
     """Stage complete maps on one source of art. Roll back old partial edits."""
     groups = {}
     for slot in rows:
@@ -530,7 +530,8 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details):
         expected.setdefault(prefix,set()).add(name)
     staged, revisions = [],{}
     version = str(stamp)+'-camadas-1-'+str(mode)
-    for prefix,slots in groups.items():
+    for position,(prefix,slots) in enumerate(groups.items(),1):
+        progress(position,len(groups),'Mapas')
         key = slots[0].key
         names = {slot.name for slot in slots}
         tiles = expected.get(prefix,set())
@@ -545,6 +546,7 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details):
                 'select 1 from prepared where k=? and digest=? and version=?',
                 (backup_id(folder,slot),slot.digest,version)).fetchone() for slot in slots):
             stats['Em dia'] += len(slots)
+            stats['Verificado · Mapa'] += len(slots)
             continue
         originals = [(slot,*original(db,folder,slot)) for slot in slots]
         replacements = []
@@ -565,6 +567,9 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details):
             if any(current!=base for _,current,base,_ in replacements):
                 details.append(f'Mapa {key} • conjunto parcial restaurado')
         for slot,current,base,new in replacements:
+            if stamp and current==new and base!=current:
+                stats['Em dia'] += 1
+                stats['Verificado · Mapa'] += 1
             if current!=new:
                 staged.append((slot,current,base,new))
                 revisions[slot.name]=version
@@ -574,6 +579,7 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details):
 
 def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:None):
     ensure_idle()
+    progress(0,len(shown),'Conferindo o perfil')
     fresh = scan(folder)
     if len(fresh)!=1 or fresh[0]!=(folder,shown):
         raise ValueError('A lista mudou. Clique em Atualizar antes de continuar.')
@@ -593,7 +599,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
             if restore:
                 staged,revisions = [],{}
             else:
-                staged,revisions = plan_maps(folder,shown,db,pack,settings,stamp,stats,details)
+                staged,revisions = plan_maps(folder,shown,db,pack,settings,stamp,stats,details,progress)
             checked = []
             sources = {(s.kind,s.key):s for s in shown if s.kind in ACTORS}
             def donor(kind,code):
@@ -620,6 +626,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                     if db.execute('select 1 from prepared where k=? and digest=? and version=?',
                                   (backup_id(folder,s),s.digest,version)).fetchone():
                         stats['Em dia'] += 1
+                        stats['Verificado · '+s.kind] += 1
                         continue
                 current,base = original(db,folder,s)
                 if stamp and current!=base and not db.execute(
@@ -642,6 +649,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                     if stamp and result and current==result[0] and base!=current:
                         checked.append((backup_id(folder,s),s.digest,version))
                         stats['Em dia'] += 1
+                        stats['Verificado · '+s.kind] += 1
                     if not result or current==result[0]:
                         continue
                     new,count,swapped = result
@@ -681,6 +689,11 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                     progress(i+1,len(staged),'Gravando')
                     checked_write(folder,s,old,new)
                     written.append((s,old,new))
+                    if new!=base:
+                        stats['Gravações do tema'] += 1
+                        stats['Verificado · '+s.kind] += 1
+                    else:
+                        stats['Restaurados pela preparação'] += 1
             except BaseException as err:
                 failed = 0
                 for s,old,new in reversed(written):

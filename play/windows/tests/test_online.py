@@ -10,6 +10,38 @@ from bno.core import DEFAULT_SETTINGS, SettingsStore, client_file_version
 from bno.presentation import Presentation, flags, measure, fps_value
 
 
+class AutomaticVisualLaunchTests(unittest.TestCase):
+    def test_startup_preparation_releases_queued_play(self):
+        from launcher import BetterNarutoLauncher
+
+        app=BetterNarutoLauncher.__new__(BetterNarutoLauncher)
+        app.install_path=Mock()
+        app.install_path.get.return_value='cliente'
+        app.current_page='dashboard'
+        app.auto_festival=Mock()
+        app.auto_festival.get.return_value=True
+        app.game_process_id=None
+        app.launching=app.visual_busy=app.editing_media=app.play_after_visual=False
+        app.settings={}
+        app.status_text=Mock()
+        app._background=Mock()
+        app._visual_finish=Mock()
+
+        def start():
+            app.visual_busy=True
+            return Mock()
+
+        app._visual_start=start
+        app._prepare_closed_cache()
+        app.on_play()
+        self.assertTrue(app.play_after_visual)
+        app.on_play=Mock()
+        app._background.call_args.args[1]('2 aplicados',None)
+        app._visual_finish.assert_called_once_with('2 aplicados')
+        app.on_play.assert_called_once_with(visual_prepared=True)
+        self.assertFalse(app.play_after_visual)
+
+
 class OnlineVideoTests(unittest.TestCase):
     def test_versions_are_file_metadata(self):
         fixed = (struct.pack("<3H", 92, 52, 0) + "VS_VERSION_INFO\0".encode("utf-16-le") +

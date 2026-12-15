@@ -61,8 +61,10 @@ class FestivalTests(TestCase):
             raw=jpg('red',90)
             example(root,body=raw,url=HOST+'PT_NarutoAlpha6.00Build300/assets/battle/scene/30013.jpg')
             with mock.patch.object(automatic,'cache_locations',return_value=(root,)),mock.patch.object(automatic,'user_data_dir',return_value=root):
-                go=lambda:automatic.prepare('',root/'Arte')
+                progress=[]
+                go=lambda:automatic.prepare('',root/'Arte',progress=lambda *state:progress.append(state))
                 self.assertIn('1 aplicados',go())
+                self.assertIn((1,1,'Gravando e conferindo · perfil 1/1'),progress)
                 with mock.patch.object(cosmetics,'change',side_effect=AssertionError('duplicate edit')):
                     self.assertIn('1 já ativos',go())
                 d,rows=cosmetics.scan(root)[0]

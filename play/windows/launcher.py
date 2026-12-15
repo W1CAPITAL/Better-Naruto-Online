@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from collections import deque
 import threading
 from time import monotonic
 import queue
@@ -9,7 +10,7 @@ from datetime import date, datetime
 import sys
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog, messagebox, simpledialog
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from PIL import Image, ImageTk
 
@@ -73,7 +74,7 @@ def resource_path(relative: str) -> Path:
 class BetterNarutoLauncher:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"{APP_NAME} | Play {__version__} • Cache e sessão BR")
+        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR")
         width = min(1260, max(900, self.root.winfo_screenwidth() - 40))
         height = min(820, max(600, self.root.winfo_screenheight() - 96))
         self.root.geometry(f"{width}x{height}")
@@ -110,7 +111,16 @@ class BetterNarutoLauncher:
         self.embedder = None
         self.embed_game = tk.BooleanVar(value=self.settings["embed_game"])
         self.embedding = False
+        if not self.settings["visual_auto_v1"]:
+            self.settings["auto_festival"] = True
+            self.settings["visual_auto_v1"] = True
         self.auto_festival = tk.BooleanVar(value=self.settings["auto_festival"])
+        self.visual_busy = False
+        self.play_after_visual = False
+        self.visual_status = tk.StringVar()
+        self.visual_result = tk.StringVar(value=self.settings["visual_last_result"])
+        self.visual_updates = deque(maxlen=1)
+        self.visual_tick_job = None
         self.editing_media = False
         self.launching = False
         self.poll_job = self.embed_job = None
@@ -133,6 +143,7 @@ class BetterNarutoLauncher:
 
         self._load_visual_assets()
         self._build_shell()
+        self._visual_idle_text()
         self.full_requested = False
         self.hermes_window = None
         self.view = Presentation(self, COLORS, resource_path("assets/video/BnoDisplay.exe"))
@@ -147,6 +158,8 @@ class BetterNarutoLauncher:
             self._refresh_install_status()
         if "--online" in sys.argv and not direct:
             self.root.after(250,self.on_play)
+        elif not self.online_pending:
+            self.root.after(300,self._prepare_closed_cache)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.after(15000, self._check_event_reminders)
 
@@ -238,6 +251,18 @@ class BetterNarutoLauncher:
         self.status_label = tk.Label(status, textvariable=self.status_text, bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 9, "bold"))
         self.status_label.pack(side="left", padx=(7, 0))
 
+        self.visual_panel = tk.Frame(self.main,bg=COLORS["panel"],padx=12,pady=5)
+        self.visual_panel.pack(fill="x",padx=6,pady=(0,5))
+        visual_labels = tk.Frame(self.visual_panel,bg=COLORS["panel"])
+        visual_labels.pack(side="left",fill="x",expand=True)
+        tk.Label(visual_labels,textvariable=self.visual_status,bg=COLORS["panel"],fg=COLORS["cyan"],
+                 anchor="w",font=("Segoe UI",10,"bold")).pack(fill="x")
+        visual_result_label = tk.Label(visual_labels,textvariable=self.visual_result,bg=COLORS["panel"],fg=COLORS["text"],
+                 anchor="w",justify="left",font=("Segoe UI",9),wraplength=710)
+        visual_result_label.pack(fill="x")
+        visual_labels.bind("<Configure>",lambda event:visual_result_label.configure(wraplength=max(440,event.width-6)))
+        self.visual_progress = ttk.Progressbar(self.visual_panel,length=155)
+
         self.content_area = tk.Frame(self.main, bg=COLORS["background"], padx=30, pady=5)
         self.content_area.pack(fill="both", expand=True)
         self.content = self.content_area
@@ -313,21 +338,23 @@ class BetterNarutoLauncher:
             if self.offline:
                 self.offline.leave()
             self.sidebar.pack(side="left",fill="y",before=self.main)
-            self.topbar.pack(fill="x",before=self.content_area)
+            self.visual_panel.pack(fill="x",padx=6,pady=(0,5),before=self.content_area)
+            self.topbar.pack(fill="x",before=self.visual_panel)
             self.footer.pack(fill="x")
             self.content_area.configure(padx=30,pady=5)
             if self.online_pending:
                 self.online_pending = False
                 self._locate_client()
                 self._refresh_install_status()
+                self.root.after(300,self._prepare_closed_cache)
         if page=="offline":
-            for panel in (self.sidebar,self.topbar,self.footer):
+            for panel in (self.sidebar,self.topbar,self.visual_panel,self.footer):
                 panel.pack_forget()
             self.content_area.configure(padx=0,pady=0)
         if page=="game" and not self.view.full:
             self._game_layout()
         elif self.current_page=="game" and page not in ("game", "offline"):
-            self.topbar.pack(fill="x",before=self.content_area)
+            self.topbar.pack(fill="x",before=self.visual_panel)
             self.footer.pack(fill="x")
             self.content_area.configure(padx=30,pady=5)
         self.current_page = page
@@ -367,6 +394,7 @@ class BetterNarutoLauncher:
     def _game_layout(self):
         self.topbar.pack_forget()
         self.footer.pack_forget()
+        self.visual_panel.pack(fill="x",padx=6,pady=(0,5),before=self.content_area)
         self.content_area.configure(padx=6, pady=6)
 
     def _compare_actions(self):
@@ -621,24 +649,88 @@ class BetterNarutoLauncher:
             self.game_button.configure(text="INICIAR JOGO")
             self.game_status.set("Cliente encerrado. Os logs estão disponíveis.")
             self.status_text.set("Pronto para iniciar")
-            if self.auto_festival.get() and self.game_path and not self.editing_media:
-                self._prepare_closed_cache()
+            self._visual_idle_text()
+            self._prepare_closed_cache(self.game_path)
         self.poll_job = self.root.after(1500, check)
 
-    def _prepare_closed_cache(self):
-        path = self.game_path
-        preferred = self.settings.get("cache_path")
-        self.editing_media = True
-        self.status_text.set("Preparando o Natal…")
+    def _visual_idle_text(self):
+        if self.visual_busy:
+            return
+        if not self.auto_festival.get():
+            state = "Tema visual automático desligado"
+        elif self.game_process_id:
+            state = "Jogo aberto · novos recursos serão preparados ao fechar"
+        else:
+            state = "Tema visual automático ativo"
+        self.visual_status.set(state)
 
-        def prepared(message, error):
-            self.editing_media = False
-            self._log(message if not error else "Natal adiado • o próximo início tentará novamente")
-            self.status_text.set("Pronto para iniciar")
-            if self.current_page=="studio" and self.visual_studio:
+    def _visual_auto_changed(self):
+        self._save_settings()
+        self._visual_idle_text()
+        if self.auto_festival.get():
+            self._prepare_closed_cache()
+
+    def _visual_start(self):
+        self.visual_busy = True
+        self.visual_updates.clear()
+        self.visual_status.set("Buscando o cache do jogo…")
+        self.visual_progress.configure(mode="indeterminate")
+        self.visual_progress.pack(side="right",padx=(9,0))
+        self.visual_progress.start(25)
+        self.visual_tick_job = self.root.after(80,self._visual_tick)
+        return lambda done,total,stage:self.visual_updates.append((done,total,stage))
+
+    def _visual_tick(self):
+        self.visual_tick_job = None
+        if not self.visual_busy:
+            return
+        try:
+            done,total,stage = self.visual_updates.pop()
+        except IndexError:
+            pass
+        else:
+            if total:
+                if self.visual_progress["mode"] != "determinate":
+                    self.visual_progress.stop()
+                self.visual_progress.configure(mode="determinate",maximum=total,value=done)
+                self.visual_status.set(f"{stage} · {done}/{total}")
+            else:
+                if self.visual_progress["mode"] != "indeterminate":
+                    self.visual_progress.configure(mode="indeterminate")
+                    self.visual_progress.start(25)
+                self.visual_status.set(stage+"…")
+        self.visual_tick_job = self.root.after(80,self._visual_tick)
+
+    def _visual_finish(self,message):
+        self.visual_busy = False
+        if self.visual_tick_job is not None:
+            self.root.after_cancel(self.visual_tick_job)
+            self.visual_tick_job = None
+        self.visual_progress.stop()
+        self.visual_progress.pack_forget()
+        self.visual_result.set("Último preparo · "+message)
+        self.settings["visual_last_result"] = self.visual_result.get()
+        self._visual_idle_text()
+        self._log(message)
+        self._save_settings()
+
+    def _prepare_closed_cache(self,path=None):
+        path = path or self.install_path.get().strip()
+        if (not path or self.current_page=="offline" or not self.auto_festival.get() or
+                self.game_process_id or self.launching or self.visual_busy or self.editing_media):
+            return
+        preferred = self.settings.get("cache_path")
+        progress = self._visual_start()
+
+        def prepared(message,error):
+            self._visual_finish(message if not error else "A preparação falhou · o próximo início tentará novamente")
+            if self.play_after_visual:
+                self.play_after_visual = False
+                self.on_play(visual_prepared=not error and path==self.install_path.get().strip())
+            elif self.current_page=="studio" and self.visual_studio:
                 self.visual_studio.refresh()
 
-        self._background(lambda:automatic.before_play(path,studio.asset_root(),preferred),prepared)
+        self._background(lambda:automatic.before_play(path,studio.asset_root(),preferred,progress),prepared)
 
     def _try_embed_game_window(self):
         self.embed_job = None
@@ -801,8 +893,8 @@ class BetterNarutoLauncher:
         card.pack(fill="x", pady=(0, 14))
         tk.Label(card, text="Preferencias do launcher", bg=COLORS["panel"], fg=COLORS["text"], font=("Segoe UI", 13, "bold")).pack(anchor="w")
         tk.Label(card, text="As preferencias ficam no perfil local do Windows. Nenhuma senha ou sessao do jogo e salva pelo Better Naruto Online.", bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 9), wraplength=870, justify="left").pack(anchor="w", pady=(6, 15))
-        tk.Checkbutton(card, text="Aplicar Natal automaticamente antes de jogar online", variable=self.auto_festival,
-                       command=self._save_settings, bg=COLORS["panel"], fg=COLORS["text"],
+        tk.Checkbutton(card, text="Preparar o tema visual automaticamente", variable=self.auto_festival,
+                       command=self._visual_auto_changed, bg=COLORS["panel"], fg=COLORS["text"],
                        selectcolor=COLORS["panel_alt"], activebackground=COLORS["panel"],
                        activeforeground=COLORS["text"], font=("Segoe UI",10)).pack(anchor="w")
         tk.Label(card, text="Para voltar ao original, use Visual e música → Restaurar tudo.",
@@ -904,7 +996,11 @@ class BetterNarutoLauncher:
                     self._refresh_install_status()
         self._background(lambda:client_file_version(Path(path)/GAME_EXE),finish)
 
-    def on_play(self, *, reopen=False):
+    def on_play(self, *, reopen=False, visual_prepared=False):
+        if self.visual_busy:
+            self.play_after_visual = True
+            self.status_text.set("O jogo abre após preparar o visual…")
+            return
         if self.editing_media:
             self.status_text.set("Aguarde a edição do cache…")
             return
@@ -946,7 +1042,8 @@ class BetterNarutoLauncher:
             self._log(f"Antes da abertura • BNO {__version__} • Cliente {self.client_version}")
         self._log("Início solicitado")
         self.embedding = bool(self.embed_game.get()) and os.name == "nt"
-        auto = self.auto_festival.get() and not reopen
+        auto = self.auto_festival.get() and not reopen and not visual_prepared
+        progress = self._visual_start() if auto else None
         self.status_text.set("Preparando o cache de Natal…" if auto else "Iniciando o cliente…")
         self._save_settings()
         report = []
@@ -954,15 +1051,16 @@ class BetterNarutoLauncher:
 
         def start():
             if auto:
-                report.append(automatic.before_play(path,studio.asset_root(),preferred))
+                report.append(automatic.before_play(path,studio.asset_root(),preferred,progress))
+                progress(0,0,"Abrindo o cliente")
             if reopen:
                 return self.game_launcher.launch(path,reopen=True)
             return self.game_launcher.launch(path)
 
         def launched(result, error):
             self.launching = False
-            for line in report:
-                self._log(line)
+            if auto:
+                self._visual_finish(report[0] if report else "A preparação falhou")
             if error or not result.process_id:
                 self.status_text.set("Confira o cliente")
                 self._log("Falha ao iniciar o cliente")
@@ -970,6 +1068,7 @@ class BetterNarutoLauncher:
                 messagebox.showinfo("Cliente oficial", "Confira a pasta do jogo." if error else result.message, parent=self.root)
                 return
             self.game_process_id = result.process_id
+            self._visual_idle_text()
             self._check_client_version()
             self.root.after(30000,self._check_client_version)
             self.show_page("game")
@@ -1088,6 +1187,9 @@ class BetterNarutoLauncher:
         self.root.after(15000, self._check_event_reminders)
 
     def close(self):
+        if self.visual_busy:
+            self.status_text.set("Aguarde a preparação do visual…")
+            return
         if self.editing_media:
             self.status_text.set("Aguarde a edição do cache…")
             return

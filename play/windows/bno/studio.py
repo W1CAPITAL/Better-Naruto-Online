@@ -49,7 +49,7 @@ class Studio:
         self.label(self.host,var=self.info,color='cyan').pack(anchor='w',pady=(5,6))
         foot = self.line(self.host,'bottom')
         self.host.bind('<Destroy>',self.cancel_cache_refresh,add='+')
-        self.button(foot,'Aplicar ao cache',self.commit,'primary').pack(side='left')
+        self.button(foot,'Aplicar escolhas',self.commit).pack(side='left')
         self.button(foot,'Restaurar tudo',lambda:self.commit(True)).pack(side='left',padx=7)
         self.button(foot,'Relatório',self.report).pack(side='left')
         if self.pack.winter.is_dir():
@@ -438,7 +438,7 @@ class Studio:
             w.configure(state=state)
 
     def commit(self,restore=False):
-        if self.busy or self.app.launching or self.app.editing_media or not self.rows:
+        if self.busy or self.app.launching or self.app.editing_media or self.app.visual_busy or not self.rows:
             self.message.set('Aguarde a leitura ou localize o cache do cliente fechado.')
             return
         try:
@@ -489,6 +489,7 @@ class Studio:
                 # A manual theme or restore is an explicit preference.
                 if restore or value[0]['Total']:
                     self.app.auto_festival.set(False)
+                    self.app._visual_idle_text()
                     self.app._save_settings()
                 stats,details = value
                 self.log = [*(f'{k}   {v}' for k,v in stats.items()),'',*details]

@@ -32,3 +32,5 @@ A atualização de camadas move a troca de cenários para os recursos que o pró
 A revisão **Cache BR** atualiza a busca por perfis, mostra as prévias do pacote e reaplica o tema quando o cliente sai. [Descoberta de cache e tema automático](cache-br.md)
 
 A revisão **Cache e sessão BR** adiciona **Fechar jogo** e exporta os arquivos do cache que estiverem legíveis durante a sessão. [Auditoria da cobertura BR e guia de exportação](acervo-e-exportacao-br.md)
+
+A revisão **Automático BR** prepara o tema ao abrir o launcher, antes do jogo e depois que o cliente fecha. O painel mostra o andamento e as gravações verificadas. [Fluxo e instalação da atualização](visual-automatico-br.md)

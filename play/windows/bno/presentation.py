@@ -296,7 +296,7 @@ class Presentation:
                 return
             self.saved = root.state(), root.geometry()
             self.full = True
-            for panel in (a.sidebar, a.topbar, a.footer, a.game_header):
+            for panel in (a.sidebar, a.topbar, a.visual_panel, a.footer, a.game_header):
                 panel.pack_forget()
             a.content_area.configure(padx=0,pady=0)
             a.game_host.configure(highlightthickness=0)
