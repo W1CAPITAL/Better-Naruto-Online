@@ -266,6 +266,41 @@ with tempfile.TemporaryDirectory() as profile:
                 root.update()
                 time.sleep(.05)
             assert app.inventory and len(app.inventory.index)==57806,errors
+    from zipfile import ZipFile
+    from bno.resources import Inventory
+    source_path, target_path = Path(profile)/"capture.zip", Path(profile)/"complete.zip"
+    prefix = "PT_NarutoAlpha6.00Build300/assets/scene/map/"
+    captures = {prefix+"10054/ImgItem/first.jpg": b"first", prefix+"10055/ImgItem/second.jpg": b"second"}
+    with ZipFile(source_path, "w") as archive:
+        for key,data in captures.items():
+            archive.writestr("resources/"+key, data)
+    app.inventory = Inventory({key:len(data) for key,data in captures.items()}).read(source_path)
+    app.show_page("events")
+    app.show_page("resources")
+    root.update()
+
+    def descendants(widget):
+        for child in widget.winfo_children():
+            yield child
+            yield from descendants(child)
+
+    search = next(w for w in descendants(app.content) if isinstance(w, tk.Entry))
+    search.insert(0, "first.jpg")
+    button = next(w for w in descendants(app.content) if isinstance(w, tk.Button)
+                  and w.cget("text") == "Exportar tudo em ZIP")
+    with patch("bno.inventory_view.filedialog.asksaveasfilename", return_value=str(target_path)), \
+         patch("bno.inventory_view.messagebox.showinfo") as info, \
+         patch("bno.inventory_view.messagebox.showwarning") as warning:
+        button.invoke()
+        end = time.monotonic()+15
+        while not (info.called or warning.called) and time.monotonic()<end:
+            root.update()
+            time.sleep(.02)
+        assert info.called and not warning.called, (errors, warning.call_args)
+    with ZipFile(target_path) as archive:
+        assert set(archive.namelist()) == {"inventario.json", "registros.json"} | {
+            "resources/"+key for key in captures}
+    print("PASS • exportação completa pelo botão com busca filtrada")
     app.show_page("events")
     app._open_hermes()
     end = time.monotonic()+12

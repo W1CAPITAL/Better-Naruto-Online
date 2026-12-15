@@ -4,7 +4,7 @@ from tkinter import filedialog, messagebox, ttk
 from pathlib import Path
 
 from .resources import Inventory, catalog
-from .cache_export import cache_location, export_zip
+from .cache_export import cache_location, export_all, export_zip
 
 
 def render(app, colors, index_path):
@@ -26,21 +26,25 @@ def render(app, colors, index_path):
 
     card = app._card(host, 14, 11)
     card.pack(fill='x', pady=(0, 9))
-    line(card, title, primary, 12, True)
-    line(card, info, colors['muted'], 9)
+    complete_zip = app._button(card, 'Exportar tudo em ZIP', lambda: save_files(complete=True), 'primary')
+    complete_zip.pack(side='right', padx=(12,0))
+    summary = tk.Frame(card, bg=card.cget('bg'))
+    summary.pack(side='left', fill='x', expand=True)
+    line(summary, title, primary, 12, True)
+    line(summary, info, colors['muted'], 9)
 
     buttons = tk.Frame(host, bg=colors['background'])
     buttons.pack(fill='x', pady=(0, 9))
-    tools = []
+    tools = [complete_zip]
     exports = []
     for name, action in [('Cache PC', lambda: load_cache()), ('Pasta', lambda: choose(True)),
                          ('ZIP ou JSON', lambda: choose(False)), ('Catálogo', lambda: load(None)),
-                         ('Exportar ZIP', lambda: save_files(False)), ('Imagens', lambda: save_files(True)),
+                         ('ZIP do filtro', lambda: save_files(False)), ('Imagens', lambda: save_files(True)),
                          ('JSON', lambda: export())]:
-        button = app._button(buttons, name, action, 'primary' if name == 'Exportar ZIP' else 'quiet')
+        button = app._button(buttons, name, action, 'quiet')
         button.configure(padx=10,pady=9)
         button.pack(side='left', padx=(0, 5))
-        if name in ('Exportar ZIP','Imagens'):
+        if name in ('ZIP do filtro','Imagens'):
             exports.append(button)
         tools.append(button)
 
@@ -98,7 +102,7 @@ def render(app, colors, index_path):
         nxt.configure(state='normal' if offset + page_size < len(rows) else 'disabled')
         if mode.get() in ('Prioridade BR','Coletados BR'):
             n=sum(app.inventory.has_file(k) for k,*_ in rows)
-            status.set(f'{n} de {len(rows)} com arquivo local. Exportar ZIP salva só os disponíveis.')
+            status.set(f'{n} de {len(rows)} com arquivo local. ZIP do filtro salva os arquivos locais da lista.')
             return
         status.set(f'{offset+1}–{min(len(rows), offset+page_size)} de {len(rows)}   ·   Clique duas vezes para detalhes' if rows else 'Nenhum item neste filtro.')
 
@@ -127,14 +131,14 @@ def render(app, colors, index_path):
         stats = app.inventory.summary()
         title.set('Recursos carregados   ·   '+app.inventory.source)
         if app.inventory.source == 'Catálogo mobile':
-            info.set('Para salvar arquivos, abra Cache PC, uma pasta ou um ZIP. O catálogo contém só nomes e tamanhos.')
+            info.set('Exportar tudo usa o cache do PC. Também é possível carregar uma pasta ou captura.')
         else:
             label = 'recebidos' if app.inventory.source == 'Log do Android' else 'com dados'
             detail = (f"{stats['falhas']} falhas   ·   {stats['recuperados']} recuperados" if label=='recebidos'
                       else f"{stats['foraDoIndice']} fora do índice")
             megabytes = f"{stats['bytesObservados']/1e6:.2f}".replace('.', ',')
             if app.inventory.location:
-                info.set(f"{stats['comBytes']} arquivos   ·   {megabytes} MB   ·   O ZIP segue o filtro. Imagens salva só PNG e JPEG.")
+                info.set(f"{stats['comBytes']} arquivos   ·   {megabytes} MB   ·   Exportar tudo ignora os filtros.")
             else:
                 info.set(f"{stats['comBytes']} {label}   ·   {detail}   ·   O JSON não contém arquivos.")
         update()
@@ -161,37 +165,69 @@ def render(app, colors, index_path):
             display()
         app._background(scan,done)
 
-    def load_cache():
+    def select_cache():
         folder=cache_location(app.install_path.get().strip())
         if not folder:
             folder=filedialog.askdirectory(title="Selecione a pasta Cache do cliente", parent=host)
-        if folder:
-            load(Path(folder))
+        return Path(folder) if folder else None
 
-    def save_files(images):
-        if busy or not app.inventory or not app.inventory.location:
+    def load_cache():
+        folder=select_cache()
+        if folder:
+            load(folder)
+
+    def save_files(images=False, *, complete=False):
+        if busy:
             return
-        target=filedialog.asksaveasfilename(defaultextension=".zip",parent=host,
-                initialfile="BNO-Imagens.zip" if images else "BNO-Recursos-PC.zip",
+        source = app.inventory
+        folder = None
+        if complete and (not source or source.source == 'Catálogo mobile'):
+            folder = select_cache()
+            if folder is None:
+                return
+        elif not source or (not source.location and not (complete and source.source == 'Log do Android')):
+            return
+
+        filename = 'BNO-Scraper-Completo.zip' if complete else 'BNO-Imagens.zip' if images else 'BNO-Recursos-PC.zip'
+        target=filedialog.asksaveasfilename(defaultextension=".zip",parent=host,initialfile=filename,
                 filetypes=[("Pacote de recursos","*.zip")])
         if not target:
             return
-        source, text, option=app.inventory, query.get(), mode.get()
+        text, option=query.get(), mode.get()
         lock(True)
-        status.set("Salvando os arquivos do filtro…")
+        status.set("Exportando a captura inteira…" if complete else "Salvando os arquivos do filtro…")
+
+        def operation():
+            current = Inventory(catalog(index_path)).read(folder) if folder else source
+            result = export_all(current,Path(target)) if complete else export_zip(
+                current,Path(target),text,option,images)
+            return current,result
+
         def done(result,error):
             if not host.winfo_exists():
                 return
             lock(False)
             if error:
+                update()
                 status.set("Falha na exportação.")
                 msg=(str(error) if type(error)==ValueError and str(error).startswith(("Escolha outro","Nenhum arquivo","Fonte alterada"))
                      else "Confira a pasta de destino e releia o cache. Se estiver em uso, tente com o jogo fechado.")
                 messagebox.showwarning("Exportar ZIP",msg,parent=host)
                 return
-            saved,missing=result
-            status.set(f"ZIP salvo   ·   {saved} arquivos   ·   {missing} ignorados")
-        app._background(lambda:export_zip(source,Path(target),text,option,images),done)
+            current,(saved,missing)=result
+            if folder:
+                app.inventory=current
+                mode.set('Identificados')
+                query.set('')
+                display()
+            else:
+                update()
+            if saved:
+                status.set(f"ZIP salvo   ·   {saved} arquivos   ·   {missing} ignorados")
+            else:
+                status.set("ZIP salvo   ·   registros do log, sem arquivos de mídia")
+            messagebox.showinfo("ZIP salvo",str(Path(target)),parent=host)
+        app._background(operation,done)
 
     def choose(folder):
         path = (filedialog.askdirectory(title='Pasta com recursos versionados',parent=host) if folder else

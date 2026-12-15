@@ -6,7 +6,7 @@ import tempfile
 import unittest
 import zipfile
 
-from bno.cache_export import export_zip
+from bno.cache_export import export_all, export_zip
 from bno.resources import Inventory
 
 KEY="PT_NarutoAlpha6.00Build300/assets/scene/map/10054/ImgItem/tile.jpg"
@@ -65,6 +65,33 @@ class CacheExportTest(unittest.TestCase):
                 self.assertEqual(doc["itens"][0]["sha256"],hashlib.sha256(b"image").hexdigest())
             for forbidden in (b"PRIVATE",b"account@",b"Cookies"):
                 self.assertNotIn(forbidden,self.out.read_bytes())
+
+    def test_export_all_reuses_complete_source_and_includes_records(self):
+        archive=self.path/"capture.zip"
+        with zipfile.ZipFile(archive,"w") as z:
+            z.writestr(KEY,b"image")
+            z.writestr(OTHER,b"code")
+            z.writestr("Cookies",b"session")
+        inv=Inventory(INDEX).read(archive)
+        self.assertEqual(export_all(inv,self.out),(2,0))
+        with zipfile.ZipFile(self.out) as z:
+            self.assertEqual(set(z.namelist()),{"resources/"+KEY,"resources/"+OTHER,
+                                              "inventario.json","registros.json"})
+            self.assertEqual(json.loads(z.read("registros.json"))["exibidos"],2)
+
+    def test_export_imported_log_uses_recognized_records_without_media(self):
+        log=self.path/"log.json"
+        log.write_text(json.dumps({"registros":[
+            {"recurso":KEY,"fase":"COMPLETE","bytes":5,"http":200,"private":"secret"},
+            {"recurso":OTHER,"fase":"ERROR","bytes":0,"http":404},
+        ]}))
+        inv=Inventory(INDEX).read(log)
+        self.assertEqual(export_all(inv,self.out),(0,0))
+        with zipfile.ZipFile(self.out) as z:
+            self.assertEqual(set(z.namelist()),{"inventario.json","registros.json"})
+            doc=z.read("registros.json")
+            self.assertNotIn(b"secret",doc)
+            self.assertEqual(json.loads(doc)["exibidos"],2)
 
     def test_cache_filters(self):
         for opts in (dict(status=404),dict(retired=1),dict(body=b"<html>err"),

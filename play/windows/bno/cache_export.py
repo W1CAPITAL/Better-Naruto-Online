@@ -215,17 +215,23 @@ def content(source,chosen):
                     yield name,data
 
 
-def export_zip(source,target,query='',mode='Identificados',images=False):
-    if not source.location:
+def export_all(source, target):
+    """Export all files from this capture and its recognized records."""
+    return export_zip(source, target, include_records=True)
+
+
+def export_zip(source,target,query='',mode='Identificados',images=False,*,include_records=False):
+    log_only = include_records and source.source == 'Log do Android' and not source.location
+    if not source.location and not log_only:
         raise ValueError('Abra um cache, uma pasta ou um ZIP com arquivos reais.')
     target=Path(target)
-    if target.resolve()==source.location.resolve():
+    if source.location and target.resolve()==source.location.resolve():
         raise ValueError('Escolha outro destino para preservar a origem.')
     chosen={name for name,_,_,size in source.matches(query,mode) if size and
             (not images or name.lower().endswith(('.jpg','.jpeg','.png'))) and
             re.fullmatch(r'PT_NarutoAlpha[0-9.]+Build[0-9]+/[^:?#\\]+',name) and
             not any(p in ('','.','..') for p in name.split('/'))}
-    if not chosen:
+    if not chosen and not (log_only and source.found):
         raise ValueError('Nenhum arquivo disponível nesse filtro.')
     records=[]
     seen=set()
@@ -234,15 +240,19 @@ def export_zip(source,target,query='',mode='Identificados',images=False):
         with tempfile.NamedTemporaryFile(dir=target.parent,prefix='.bno-',suffix='.tmp',delete=False) as temp:
             tmp=Path(temp.name)
         with zipfile.ZipFile(tmp,'w',zipfile.ZIP_STORED,allowZip64=True) as dest:
-            for name,data in content(source,chosen):
+            for name,data in (() if log_only else content(source,chosen)):
                 if name not in chosen or name.casefold() in seen:
                     continue
                 seen.add(name.casefold())
                 chosen.remove(name)
                 dest.writestr('resources/'+name,data)
                 records.append(dict(recurso=name,bytes=len(data),sha256=hashlib.sha256(data).hexdigest()))
-            if not records:
+            if not records and not log_only:
                 raise ValueError('Fonte alterada ou sem arquivos. Releia o cache.')
+            if log_only:
+                chosen.clear()
+            if include_records:
+                dest.writestr('registros.json',source.export('', 'Identificados').encode('utf-8'))
             meta=dict(arquivos=len(records),ignorados=len(chosen),itens=records)
             dest.writestr('inventario.json',json.dumps(meta,ensure_ascii=False,indent=2).encode('utf-8'))
         os.replace(tmp,target)
