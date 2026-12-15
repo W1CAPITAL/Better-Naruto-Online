@@ -29,6 +29,8 @@ class InterfaceIconTest(TestCase):
         self.assertIsNone(cosmetics.classify(ICON.replace('PT_','EN_',1)))
         self.assertIsNone(cosmetics.classify(PREFIX+'flash/hud/mainUI.swf'))
         self.assertIsNone(cosmetics.classify(PREFIX+'assets/user/ninja/propertyIcon/defConfig.xml'))
+        guild_icon = PREFIX+'assets/guild/guild_tech/30/10000004.png'
+        self.assertEqual(cosmetics.classify(guild_icon),('Ícone','guild/guild_tech/30/10000004.png'))
 
     @mock.patch('bno.cosmetics.ensure_idle')
     def test_automatic_cache_update_then_restore(self,idle):
