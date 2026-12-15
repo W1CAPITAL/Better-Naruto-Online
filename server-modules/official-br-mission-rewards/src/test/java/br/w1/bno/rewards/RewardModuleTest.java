@@ -186,7 +186,7 @@ public final class RewardModuleTest {
             "unknown item mapping must fail closed");
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         allMissionTypesReceiveTheBasePack();
         phaseAndChestCouponsAreSeparateAndIdempotent();
         levelPillChangesAtLevelSixtyAndEighty();
