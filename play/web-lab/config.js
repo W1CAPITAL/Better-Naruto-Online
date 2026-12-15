@@ -1,0 +1,1 @@
+window.RufflePlayer=window.RufflePlayer||{};window.RufflePlayer.config={autoplay:"on",unmuteOverlay:"visible",allowScriptAccess:false,allowNetworking:"none",letterbox:"on",warnOnUnsupportedContent:true};
