@@ -100,11 +100,8 @@ def import_archives(archives, arte_root):
     for archive_path in archives:
         archive_path = Path(archive_path)
         try:
-            entries = list(_read_archive(archive_path))
-        except (OSError, zipfile.BadZipFile, ValueError):
-            counts["skipped"]["invalid_archive"] += 1
-            continue
-        for asset, raw in entries:
+            entries = _read_archive(archive_path)
+            for asset, raw in entries:
             match = None
             for pattern, kind in MODEL_PATHS:
                 match = pattern.fullmatch(asset)
@@ -156,6 +153,9 @@ def import_archives(archives, arte_root):
                     counts["skipped"]["effect_incompatible"] += 1
                     continue
                 effects.setdefault(match.group(1), []).append((archive_path.name, asset, raw))
+        except (OSError, zipfile.BadZipFile, ValueError):
+            counts["skipped"]["invalid_archive"] += 1
+            continue
 
     for (kind, code), options in sorted(candidates.items()):
         options.sort(key=lambda item: (item[0], item[1], item[2]))
