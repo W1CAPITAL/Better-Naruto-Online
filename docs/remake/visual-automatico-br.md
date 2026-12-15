@@ -41,3 +41,26 @@ O total de ícones inclui apenas PNGs independentes. Os controles incorporados a
 A troca de tecido em batalha fica no interior da roupa. Quatro modelos BR que perderiam escala ou quadros de preparo usam uma adaptação de paleta. Os dois lobos, a aranha e o sapo identificados na captura ficam fora do tratamento de vestes. Os efeitos automáticos exigem uma fonte com hash compatível. Contornos de seleção, indicadores e efeitos externos ainda exigem conferência em partida.
 
 O mapa só entra com o conjunto completo de blocos e coordenadas. O arquivo de história 1071 é uma imagem fixa e exige o hash da versão capturada. A R5 mantém os dados oficiais de missões, prêmios e saldos. A verificação é feita por leitura dos bytes gravados. A confirmação da exibição depende do cliente.
+
+### Pacote, código e verificação
+
+- O arquivo `BNO-0.6.7-Visual-Automatico-BR-R5.zip` está na Biblioteca privada do projeto Better Naruto Online.
+- [Código usado para compilar a R5](https://github.com/W1CAPITAL/Better-Naruto-Online/commit/3234ce633a0f1b86efbdbeb0a232e98c93cdec4d)
+- [Compilação de Windows aprovada](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49577571700)
+
+SHA-256 do ZIP `59e7dbd6ad84051fa23607cfee53cc2dfc5ff41baa096f9e77ae4fd8ed6a9c60`. Dentro do pacote, `Documentacao/Comparar-R5.html` mostra o antes e o depois dos arquivos lidos do cache. O arquivo `Documentacao/Compilacao-Visual-BR.json` contém os hashes individuais e os resultados detalhados.
+
+### Resultados dos testes locais
+
+| Fonte | Primeira aplicação | Segundo preparo | Restauração |
+| --- | ---: | ---: | ---: |
+| Cache reconstruído da quarta exportação BR | 557 arquivos gravados | 557 já ativos, zero regravações | 557 originais conferidos por hash |
+| Cópia anterior do cache BR, com dois perfis | 833 arquivos gravados | 833 já ativos, zero regravações | 833 originais conferidos por hash |
+
+Na quarta exportação, foram alterados 23 modelos de luta, 81 de vila, 12 personagens de missão, quatro modelos de provador, 43 capas de veste, 198 ícones PNG avulsos, 26 miniaturas de fase, cinco painéis de recrutamento, 12 retratos de diálogo, sete cenários de batalha, três efeitos e uma ilustração de história. Os mapas `30101` e `10036` tinham conjuntos completos. A primeira aplicação na cópia anterior levou 69,34 segundos. Esse tempo depende da quantidade de recursos e do computador.
+
+### Pendências da R5
+
+- Conferir em partida no servidor BR o contorno vermelho, a escala dos personagens e a continuidade da roupa durante jutsus que usam modelos diferentes.
+- Completar os blocos dos mapas `10054`, `30007`, `10055`, `10026` e `30023` para preparar cada mapa como um conjunto.
+- Mapear os botões e ícones internos da interface Flash. Ampliar a cobertura de sprites, figurinos, animações, cenas e efeitos de jutsu.

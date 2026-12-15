@@ -36,3 +36,5 @@ A revisão **Cache e sessão BR** adiciona **Fechar jogo** e exporta os arquivos
 A revisão **Automático BR** prepara o tema ao abrir o launcher, antes do jogo e depois que o cliente fecha. O painel mostra o andamento e as gravações verificadas. [Fluxo e instalação da atualização](visual-automatico-br.md)
 
 A atualização **Automático BR R5** inclui o executável e as artes complementares da Academia e da história. Extraia também a pasta Arte. [Instalação, cobertura do cache e limites da revisão](visual-automatico-br.md#revisão-r5--windows-br--15122026)
+
+O pacote privado, o SHA-256, os resultados de gravação e restauração e as pendências da R5 estão no [registro de verificação da revisão](visual-automatico-br.md#pacote-código-e-verificação).
