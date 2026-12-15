@@ -297,6 +297,7 @@ class Pack:
         self.costumes = files('Natal/Modelos',('.zip',))
         self.arenas = files('Arenas',('.jpg','.png','.jpeg'))
         self.tracks = files('Trilhas',('.mp3',))
+        self._track_revision = None
         self.track_manifest = {}
         manifest = root/'Trilhas'/'manifest.json'
         if manifest.is_file():
@@ -317,6 +318,15 @@ class Pack:
             kind,_,code = key.partition('-')
             if kind in ACTORS and re.fullmatch('[0-9]{8}|OSSIA',code):
                 self.models[kind,code]=path
+
+    def track_revision(self):
+        if self._track_revision is None:
+            digest = sha256()
+            for name,path in sorted(self.tracks.items()):
+                digest.update(name.encode('utf-8'))
+                digest.update(sha256(limited(path)).digest())
+            self._track_revision = digest.hexdigest()
+        return self._track_revision
 
     def options(self):
         return [SAME,AUTO]+([NATAL] if self.winter.is_dir() else [])+list(self.arenas)
@@ -635,9 +645,7 @@ def revision(stamp,slot,pack):
     if slot.kind=='Veste':
         return stamp+'-roupa8-no-outline'
     if slot.kind=='Música':
-        source = pack.tracks.get(pack.track_manifest.get(slot.key,slot.key))
-        digest = sha256(limited(source)).hexdigest() if source else 'sem-fonte'
-        return stamp+'-musica-'+digest
+        return stamp+'-musica-'+pack.track_revision()
     if slot.kind=='Ícone':
         return stamp+'-'+interface_icons.REVISION
     if slot.kind=='Arena':
