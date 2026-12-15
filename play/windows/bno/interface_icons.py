@@ -12,7 +12,7 @@ RESOURCE = re.compile(
     r'activityHub/background|rank/title|user/notice|'
     r'mapAttack/skill|npc/functionIcon|cardPackage/toolbar)/[A-Za-z0-9_-]{1,80}\.png'
 )
-REVISION = 'interface-3-no-outline'
+REVISION = 'interface-4-guild-tech-no-outline'
 
 
 def accent(rgb):
