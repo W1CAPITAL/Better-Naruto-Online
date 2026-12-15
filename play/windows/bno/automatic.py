@@ -107,7 +107,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     stats = Counter()
     options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, progressive_maps=True,
                    tracks={'stage01':'Combate 07'} if 'Combate 07' in pack.tracks else {},
-                   automatic=__version__+'-compat6',mains_only=mains_only)
+                   automatic=__version__+'-compat7',mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
     reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
     for i,(folder,rows) in enumerate(profiles,1):
@@ -131,7 +131,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         reports.extend(f"{kind}   {current['Verificado · '+kind]}/{n}" for kind,n in sorted(inventory.items()))
         for kind,total in sorted(options['matching'].items()):
             reports.append(f'{kind} • {total} com poses e imagens iguais às do pacote antes do preparo')
-        reports.extend(item for item in details if item.startswith('Mapa ') or 'ignorado (' in item or 'restaurado (' in item)
+        reports.extend(item for item in details if item.startswith('Mapa ') or 'ignorado (' in item or 'restaurado (' in item or 'sem modelo completo' in item)
     for key, character in fx.CROSS_GENERATION.items():
         if key in pack.portraits:
             reports.append(f'{character} ({key}) • retrato avulso preservado no pacote. '
@@ -153,7 +153,8 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         if stats['Manuais']:
             return f"0 aplicados · {stats['Manuais']} edições manuais preservadas"
         return ('0 aplicados · '
-                f"{stats['Ignorados']} incompatíveis · {stats['Mapas sem conjunto completo']} mapas em original")
+                f"{stats['Ignorados']} incompatíveis · {stats['Sem modelo completo']} sem modelo completo · "
+                f"{stats['Mapas sem conjunto completo']} mapas em original")
     summary = (f"{stats['Gravações do tema']} aplicados · {stats['Em dia']} já ativos · "
                f"{stats['Verificado · Luta']} modelos de luta · {stats['Verificado · Vila']} de vila · "
                f"{stats['Verificado · Provador']} no provador · {stats['Verificado · Veste']} miniaturas · "
@@ -169,6 +170,8 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         summary += f" · {stats['Ignorados']} incompatíveis"
     if stats['Trajes sem preparo']:
         summary += f" · {stats['Trajes sem preparo']} sem poses de jutsu"
+    if stats['Sem modelo completo']:
+        summary += f" · {stats['Sem modelo completo']} sem modelo completo"
     if failures:
         summary += ' · '+failure_summary(failures)
     return summary
