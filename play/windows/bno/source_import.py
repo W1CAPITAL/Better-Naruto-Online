@@ -39,9 +39,10 @@ def _asset_path(name):
         return None
     try:
         index = parts.index("assets")
+        return "/".join(parts[index + 1:])
     except ValueError:
-        return None
-    return "/".join(parts[index + 1:])
+        # Some local soundtrack packs store audio under a top-level sound/ or music/ folder.
+        return "/".join(parts) if parts[0] in ("sound", "music") else None
 
 
 def _build_priority(name):
