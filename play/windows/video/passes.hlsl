@@ -224,7 +224,7 @@ float4 midpoint(Screen s) : SV_Target {
     // wherever the warped frames disagree.
     float3 delta = abs(a-b);
     float difference = max(delta.r,max(delta.g,delta.b));
-    if (v.w > 0.06 || difference > 0.07)
+    if (v.w > 0.075 || difference > 0.07)
         return float4(latest,1);
     return float4(lerp(a,b,phase),1);
 }
