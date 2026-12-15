@@ -13,6 +13,7 @@ WS_SYSMENU = 0x00080000
 WS_MINIMIZEBOX = 0x00020000
 WS_MAXIMIZEBOX = 0x00010000
 GWL_STYLE = -16
+WM_CLOSE = 0x0010
 SWP_NOZORDER = 0x0004
 SWP_FRAMECHANGED = 0x0020
 SWP_SHOWWINDOW = 0x0040
@@ -65,21 +66,41 @@ class NativeWindowEmbedder:
         self.original_style: int | None = None
         self.original_rect: tuple[int, int, int, int] | None = None
 
-    def find_window(self, process_id: int) -> int | None:
-        found: list[tuple[int, int]] = []
-        process_ids = {int(process_id)}
+    @staticmethod
+    def process_family(process_id: int) -> set[int]:
+        ids = {int(process_id)}
         try:
             import psutil
-            process = psutil.Process(int(process_id))
-            process_ids.update(child.pid for child in process.children(recursive=True))
-        except Exception:
+            process = psutil.Process(process_id)
+            ids.update(child.pid for child in process.children(recursive=True))
+        except (ImportError,OSError,ValueError):
             pass
+        except psutil.Error:
+            pass
+        return ids
+
+    def request_close(self, hwnd: int, process_id: int) -> bool:
+        if not hwnd or not self.user32.IsWindow(hwnd):
+            return False
+        pid = wintypes.DWORD()
+        self.user32.GetWindowThreadProcessId(hwnd,ctypes.byref(pid))
+        if pid.value not in self.process_family(process_id):
+            return False
+        sender = self.user32.PostMessageW
+        sender.argtypes = (wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM)
+        sender.restype = wintypes.BOOL
+        return bool(sender(hwnd,WM_CLOSE,0,0))
+
+    def find_window(self, process_id: int, *, include_hidden=False) -> int | None:
+        found: list[tuple[bool,int,int]] = []
+        process_ids = self.process_family(process_id)
         enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
         self.user32.EnumWindows.argtypes = [enum_proc, wintypes.LPARAM]
         self.user32.EnumWindows.restype = wintypes.BOOL
 
         def callback(hwnd, _lparam):
-            if not self.user32.IsWindowVisible(hwnd):
+            visible=bool(self.user32.IsWindowVisible(hwnd))
+            if not visible and not include_hidden:
                 return True
             pid = wintypes.DWORD()
             self.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
@@ -90,11 +111,11 @@ class NativeWindowEmbedder:
                 return True
             area = max(0, rect.right - rect.left) * max(0, rect.bottom - rect.top)
             if area > 0:
-                found.append((area, int(hwnd)))
+                found.append((visible,area,int(hwnd)))
             return True
 
         self.user32.EnumWindows(enum_proc(callback), 0)
-        return max(found)[1] if found else None
+        return max(found)[2] if found else None
 
     def restore_minimized(self, hwnd: int) -> bool:
         self.user32.IsIconic.argtypes = [wintypes.HWND]

@@ -4,7 +4,7 @@ from tkinter import filedialog, messagebox, ttk
 from pathlib import Path
 
 from .resources import Inventory, catalog
-from .cache_export import cache_location, export_all, export_zip
+from .cache_export import cache_locations, export_all, export_zip, profile_directories, scan_live
 
 
 def render(app, colors, index_path):
@@ -132,6 +132,8 @@ def render(app, colors, index_path):
         title.set('Recursos carregados   ·   '+app.inventory.source)
         if app.inventory.source == 'Catálogo mobile':
             info.set('Exportar tudo usa o cache do PC. Também é possível carregar uma pasta ou captura.')
+        elif app.inventory.source == 'Inventário do PC • só lista':
+            info.set('O JSON registra o inventário. Use Exportar tudo em ZIP para salvar os arquivos legíveis do cache.')
         else:
             label = 'recebidos' if app.inventory.source == 'Log do Android' else 'com dados'
             detail = (f"{stats['falhas']} falhas   ·   {stats['recuperados']} recuperados" if label=='recebidos'
@@ -143,13 +145,15 @@ def render(app, colors, index_path):
                 info.set(f"{stats['comBytes']} {label}   ·   {detail}   ·   O JSON não contém arquivos.")
         update()
 
-    def load(path):
+    def load(path,roots=()):
         if busy:
             return
         lock(True)
         status.set('Lendo os registros locais…')
         def scan():
             data = Inventory(catalog(index_path))
+            if roots:
+                return scan_live(data,roots)
             return data.read(path) if path else data
         def done(result, error):
             if not host.winfo_exists():
@@ -159,31 +163,44 @@ def render(app, colors, index_path):
                 status.set('Não foi possível ler essa fonte. Confira o formato e o acesso.')
                 return
             app.inventory = result
-            mode.set('Identificados' if path else 'Todos')
+            mode.set('Identificados' if path or roots else 'Todos')
             query.set('')
             lock(False)
             display()
+            if result.unavailable_reads:
+                status.set(f"{result.summary()['comBytes']} arquivos legíveis · {len(result.unavailable_reads)} leituras indisponíveis.")
+            elif roots and not result.found:
+                status.set('O cache ainda não tem recursos reconhecidos. Volte a esta tela após carregar o jogo.')
         app._background(scan,done)
 
+    def detected_caches():
+        return cache_locations(app.install_path.get().strip(),app.settings.get("cache_path"))
+
     def select_cache():
-        folder=cache_location(app.install_path.get().strip(),app.settings.get("cache_path"))
-        if not folder:
-            folder=filedialog.askdirectory(title="Selecione a pasta Cache do cliente", parent=host)
-        return Path(folder) if folder else None
+        roots=detected_caches()
+        if roots:
+            return roots
+        folder=filedialog.askdirectory(title="Selecione a pasta Cache do cliente", parent=host)
+        roots=tuple(profile_directories(Path(folder))) if folder else ()
+        if folder and not roots:
+            status.set('Nenhum perfil de cache em blocos foi localizado nessa pasta.')
+        return roots
 
     def load_cache():
-        folder=select_cache()
-        if folder:
-            load(folder)
+        roots=select_cache()
+        if roots:
+            load(None,roots)
 
     def save_files(images=False, *, complete=False):
         if busy:
             return
         source = app.inventory
-        folder = None
-        if complete and (not source or source.source == 'Catálogo mobile'):
-            folder = select_cache()
-            if folder is None:
+        roots = ()
+        if complete and source and source.cache_roots:
+            roots=tuple(dict.fromkeys((*source.cache_roots,*detected_caches())))
+        elif complete and (not source or source.source in ('Catálogo mobile','Inventário do PC • só lista')):
+            roots=select_cache()
+            if not roots:
                 return
         elif not source or (not source.location and not (complete and source.source == 'Log do Android')):
             return
@@ -198,7 +215,7 @@ def render(app, colors, index_path):
         status.set("Exportando a captura inteira…" if complete else "Salvando os arquivos do filtro…")
 
         def operation():
-            current = Inventory(catalog(index_path)).read(folder) if folder else source
+            current = scan_live(Inventory(catalog(index_path)),roots) if roots else source
             result = export_all(current,Path(target)) if complete else export_zip(
                 current,Path(target),text,option,images)
             return current,result
@@ -210,12 +227,12 @@ def render(app, colors, index_path):
             if error:
                 update()
                 status.set("Falha na exportação.")
-                msg=(str(error) if type(error)==ValueError and str(error).startswith(("Escolha outro","Nenhum arquivo","Fonte alterada"))
+                msg=(str(error) if type(error)==ValueError and str(error).startswith(("Escolha outro","Nenhum arquivo","Fonte alterada","Cache em uso"))
                      else "Confira a pasta de destino e releia o cache. Se estiver em uso, tente com o jogo fechado.")
                 messagebox.showwarning("Exportar ZIP",msg,parent=host)
                 return
             current,(saved,missing)=result
-            if folder:
+            if roots:
                 app.inventory=current
                 mode.set('Identificados')
                 query.set('')
@@ -223,7 +240,7 @@ def render(app, colors, index_path):
             else:
                 update()
             if saved:
-                status.set(f"ZIP salvo   ·   {saved} arquivos   ·   {missing} ignorados")
+                status.set(f"ZIP salvo · {saved} arquivos · {missing} mudaram · {len(current.unavailable_reads)} leituras indisponíveis")
             else:
                 status.set("ZIP salvo   ·   registros do log, sem arquivos de mídia")
             messagebox.showinfo("ZIP salvo",str(Path(target)),parent=host)
@@ -254,4 +271,4 @@ def render(app, colors, index_path):
     if app.inventory:
         display()
     else:
-        load(None)
+        load(None,detected_caches())

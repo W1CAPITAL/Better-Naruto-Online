@@ -185,3 +185,41 @@ class OnlineVideoTests(unittest.TestCase):
         measure(io.BytesIO(b"LOAD 59.2 18.3\n"),proc)
         self.assertIn("59.2/s",proc.load)
         self.assertIn("18%",proc.load)
+
+
+class CloseClientTests(unittest.TestCase):
+    def test_close_integrated_window_without_terminating_process(self):
+        from unittest.mock import patch
+        from launcher import BetterNarutoLauncher
+
+        app=BetterNarutoLauncher.__new__(BetterNarutoLauncher)
+        app.game_process_id=211
+        app.game_close_deadline=None
+        app.launching=False
+        app.embedding=True
+        app.game_window_hwnd=25
+        app.embed_job='pending'
+        app.root,app.view,app.game_launcher,app.embedder=Mock(),Mock(),Mock(),Mock()
+        app.game_launcher.running.return_value=True
+        app.embedder.request_close.return_value=True
+        app.game_status,app.status_text,app.close_game_button,app._log=Mock(),Mock(),Mock(),Mock()
+        with patch('launcher.monotonic',return_value=10):
+            app.on_close_game()
+        app.embedder.detach.assert_called_once()
+        app.embedder.request_close.assert_called_once_with(25,211)
+        app.game_launcher.terminate_current.assert_not_called()
+        app.root.destroy.assert_not_called()
+        self.assertEqual(app.game_close_deadline,16)
+        self.assertIsNone(app.game_window_hwnd)
+        self.assertFalse(app.embedding)
+
+    def test_force_close_targets_only_the_tracked_process(self):
+        from bno.core import GameLauncher
+
+        client=GameLauncher()
+        client.process=Mock(pid=41)
+        client.process.poll.return_value=None
+        self.assertFalse(client.terminate_current(42))
+        client.process.terminate.assert_not_called()
+        self.assertTrue(client.terminate_current(41))
+        client.process.terminate.assert_called_once()

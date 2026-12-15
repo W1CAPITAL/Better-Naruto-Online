@@ -1,0 +1,134 @@
+{
+  "caminhos_catalogados": 57806,
+  "bytes_declarados": 8344500149,
+  "caminhos_verificados": 2414,
+  "caminhos_sem_arquivo": 55392,
+  "variantes_por_caminho_e_sha256": 2422,
+  "bytes_variantes_por_caminho": 295231408,
+  "fontes": [
+    {
+      "arquivo": "BNO-Scraper-Completo.zip",
+      "caminhos_verificados": 1694,
+      "caminhos_novos_na_ordem_da_leitura": 1694
+    },
+    {
+      "arquivo": "BNO-Scraper-Completo(1).zip",
+      "caminhos_verificados": 1694,
+      "caminhos_novos_na_ordem_da_leitura": 0
+    },
+    {
+      "arquivo": "BNO-Recursos-PC.zip",
+      "caminhos_verificados": 1354,
+      "caminhos_novos_na_ordem_da_leitura": 496
+    },
+    {
+      "arquivo": "BNO-Recursos-PC(1).zip",
+      "caminhos_verificados": 644,
+      "caminhos_novos_na_ordem_da_leitura": 0
+    },
+    {
+      "arquivo": "Naruto_Captura_Privada_2026-12-11_14-42-18.zip",
+      "caminhos_verificados": 665,
+      "caminhos_novos_na_ordem_da_leitura": 224
+    },
+    {
+      "arquivo": "Roaming(1).zip",
+      "caminhos_verificados": 1694,
+      "caminhos_novos_na_ordem_da_leitura": 0
+    }
+  ],
+  "categorias": {
+    "Arena": {
+      "catalogados": 88,
+      "verificados": 6,
+      "bytes_declarados": 44224343
+    },
+    "Barreira": {
+      "catalogados": 48,
+      "verificados": 3,
+      "bytes_declarados": 28187546
+    },
+    "Configuração": {
+      "catalogados": 2548,
+      "verificados": 207,
+      "bytes_declarados": 49455178
+    },
+    "Efeito": {
+      "catalogados": 2017,
+      "verificados": 158,
+      "bytes_declarados": 1879023244
+    },
+    "Ficha": {
+      "catalogados": 867,
+      "verificados": 23,
+      "bytes_declarados": 5917046
+    },
+    "Interface": {
+      "catalogados": 741,
+      "verificados": 171,
+      "bytes_declarados": 199641729
+    },
+    "Item": {
+      "catalogados": 866,
+      "verificados": 12,
+      "bytes_declarados": 41122423
+    },
+    "Luta": {
+      "catalogados": 914,
+      "verificados": 38,
+      "bytes_declarados": 803209295
+    },
+    "Mapa": {
+      "catalogados": 18032,
+      "verificados": 432,
+      "bytes_declarados": 241089589
+    },
+    "Música": {
+      "catalogados": 116,
+      "verificados": 14,
+      "bytes_declarados": 63487399
+    },
+    "NPC": {
+      "catalogados": 167,
+      "verificados": 9,
+      "bytes_declarados": 85884662
+    },
+    "Outros": {
+      "catalogados": 17462,
+      "verificados": 118,
+      "bytes_declarados": 4227700953
+    },
+    "Retrato": {
+      "catalogados": 2723,
+      "verificados": 185,
+      "bytes_declarados": 15898689
+    },
+    "Veste": {
+      "catalogados": 240,
+      "verificados": 208,
+      "bytes_declarados": 1762392
+    },
+    "Vila": {
+      "catalogados": 1261,
+      "verificados": 245,
+      "bytes_declarados": 391887422
+    },
+    "Vídeo": {
+      "catalogados": 45,
+      "verificados": 1,
+      "bytes_declarados": 42935863
+    },
+    "Áudio": {
+      "catalogados": 4561,
+      "verificados": 206,
+      "bytes_declarados": 203364398
+    },
+    "Ícone": {
+      "catalogados": 5110,
+      "verificados": 378,
+      "bytes_declarados": 19707978
+    }
+  },
+  "builds_no_catalogo": 293,
+  "builds_com_arquivo": 173
+}

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import threading
+from time import monotonic
 import queue
 import subprocess
 from datetime import date, datetime
@@ -72,7 +73,7 @@ def resource_path(relative: str) -> Path:
 class BetterNarutoLauncher:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"{APP_NAME} | Play {__version__} • Cache BR")
+        self.root.title(f"{APP_NAME} | Play {__version__} • Cache e sessão BR")
         width = min(1260, max(900, self.root.winfo_screenwidth() - 40))
         height = min(820, max(600, self.root.winfo_screenheight() - 96))
         self.root.geometry(f"{width}x{height}")
@@ -103,6 +104,7 @@ class BetterNarutoLauncher:
         self.current_report = None
         self.page_frames: dict[str, tk.Frame] = {}
         self.game_process_id: int | None = None
+        self.game_close_deadline: float | None = None
         self.game_window_hwnd: int | None = None
         self.game_embed_attempts = 0
         self.embedder = None
@@ -210,6 +212,7 @@ class BetterNarutoLauncher:
         menu.add_command(label="Conferir arquivos BR", command=lambda: self._open_companion(
             "BNO-Conferir-Recursos-BR.html", "Arquivos BR"))
         menu.add_command(label="Lista de servidores", command=self.on_open_server_list)
+        menu.add_command(label="Fechar só o jogo", command=self.on_close_game)
         menu.add_separator()
         menu.add_command(label="Copiar logs", command=self.on_copy_diagnostic)
         menu.add_command(label="Salvar logs em TXT", command=self.on_save_diagnostic)
@@ -441,6 +444,9 @@ class BetterNarutoLauncher:
         self.game_button.pack(side="left")
         self._button(header, "TELA CHEIA  F11", self.view.toggle, "quiet").pack(side="left", padx=7)
         self._button(header, "FPS E VÍDEO", self.view.settings, "quiet").pack(side="left")
+        self.close_game_button = self._button(header, "FECHAR JOGO", self.on_close_game, "quiet")
+        self.close_game_button.pack(side="left",padx=(7,0))
+        self.close_game_button.configure(state="normal" if self.game_process_id else "disabled")
         tk.Label(header, textvariable=self.game_status, bg=COLORS["background"], fg=COLORS["muted"],
                  font=("Segoe UI", 9), wraplength=235, justify="left").pack(side="left", padx=12)
         self.game_host = tk.Frame(self.content, bg="#050A11", highlightbackground=COLORS["border"], highlightthickness=1)
@@ -451,7 +457,7 @@ class BetterNarutoLauncher:
                  fg=COLORS["gold"], font=("Segoe UI",10,"bold")).pack(anchor="w")
         self.recovery = tk.Frame(self.game_placeholder,bg=COLORS["panel"])
         self._button(self.recovery, "TENTAR NOVA ABERTURA", self._reopen_client, "primary").pack(side="left")
-        tk.Label(self.recovery,text="O processo está ativo, mas não há janela visível. O BNO não vai encerrar o processo.",
+        tk.Label(self.recovery,text="O jogo está ativo sem uma janela visível. Use Fechar jogo para encerrar a sessão.",
                  bg=COLORS["panel"], fg=COLORS["muted"], wraplength=385, justify="left").pack(side="left", padx=12)
         self.timeline = tk.Text(self.game_placeholder, bg=COLORS["panel"], fg=COLORS["text"],
                                 font=("Consolas",10),wrap="word",relief="flat", padx=0, pady=12)
@@ -496,8 +502,61 @@ class BetterNarutoLauncher:
         self._log("Nova abertura solicitada pelo usuário")
         self.on_play(reopen=True)
 
+    def on_close_game(self):
+        pid = self.game_process_id
+        if not pid or self.launching or not self.game_launcher.running():
+            return
+        now = monotonic()
+        if self.game_close_deadline is not None:
+            if now < self.game_close_deadline:
+                self.status_text.set("Aguardando o encerramento do cliente…")
+                return
+            if not self.game_launcher.running():
+                return
+            if messagebox.askyesno("Forçar fechamento do jogo",
+                                   "O cliente não encerrou. Forçar o fechamento do Naruto Online? "
+                                   "A sessão do jogo será encerrada imediatamente.",parent=self.root):
+                if self.game_launcher.terminate_current(pid):
+                    self.game_close_deadline = monotonic()+6
+                    self.status_text.set("Encerrando o jogo…")
+                    self._log("Fechamento forçado do cliente solicitado pelo usuário")
+                else:
+                    self.status_text.set("Não foi possível encerrar o cliente")
+            return
+
+        self.view.set_full(False)
+        self.view.stop()
+        self.embedding=False
+        if self.embed_job is not None:
+            self.root.after_cancel(self.embed_job)
+            self.embed_job=None
+        sent=False
+        if self.embedder:
+            try:
+                hwnd=self.game_window_hwnd or self.embedder.find_window(pid,include_hidden=True)
+                if self.game_window_hwnd:
+                    self.embedder.detach()
+                    if hwnd:
+                        self.embedder.restore_minimized(hwnd)
+                sent=bool(hwnd and self.embedder.request_close(hwnd,pid))
+            except OSError:
+                pass
+        self.game_window_hwnd = None
+        self.game_close_deadline = now+6 if sent else now
+        self.status_text.set("Encerrando o jogo…" if sent else "Cliente sem janela para fechar")
+        self.game_status.set("O BNO continua aberto. Aguarde o cliente fechar.")
+        self.close_game_button.configure(text="FECHANDO…" if sent else "FORÇAR FECHAMENTO")
+        self._log("Solicitado fechamento do jogo" if sent else "Janela indisponível para fechamento normal")
+
     def _watch_game(self):
         self.poll_job = None
+        closing = self.game_close_deadline is not None
+        if closing and self.game_launcher.running():
+            if monotonic()>=self.game_close_deadline:
+                self.close_game_button.configure(text="FORÇAR FECHAMENTO")
+                self.game_status.set("O jogo ainda está ativo. Confira a janela ou use Forçar fechamento.")
+            self.poll_job=self.root.after(500,self._watch_game)
+            return
         attached = self.game_window_hwnd and self.embedder and self.embedder.is_attached()
         if self.game_window_hwnd and not attached:
             self.view.set_full(False)
@@ -544,7 +603,7 @@ class BetterNarutoLauncher:
         def check():
             self._background(lambda: find_running_game_process(self.game_path), finish)
         def finish(pid, error):
-            if pid and self.game_launcher.follow(pid):
+            if not closing and pid and self.game_launcher.follow(pid):
                 self.game_process_id = pid
                 self._check_client_version()
                 self.game_status.set("Cliente reiniciado.")
@@ -555,6 +614,8 @@ class BetterNarutoLauncher:
                 self.poll_job = self.root.after(1600, self._watch_game)
                 return
             self.game_process_id = self.game_window_hwnd = self.last_window = None
+            self.game_close_deadline = None
+            self.close_game_button.configure(text="FECHAR JOGO",state="disabled")
             self.embedding = False
             self.recovery.pack_forget()
             self.game_button.configure(text="INICIAR JOGO")
@@ -847,7 +908,7 @@ class BetterNarutoLauncher:
         if self.editing_media:
             self.status_text.set("Aguarde a edição do cache…")
             return
-        if self.launching:
+        if self.launching or self.game_close_deadline is not None:
             return
         if self.game_process_id:
             self.show_page("game")
@@ -913,6 +974,7 @@ class BetterNarutoLauncher:
             self.root.after(30000,self._check_client_version)
             self.show_page("game")
             self.game_button.configure(text="VOLTAR AO JOGO")
+            self.close_game_button.configure(text="FECHAR JOGO",state="normal")
             self._log("Processo do cliente iniciado" if result.started else "Processo existente • buscando janela")
             self.status_text.set("Buscando janela…")
             for label in (self.status_label, self.status_dot):

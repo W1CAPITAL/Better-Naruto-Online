@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 from pathlib import Path
 import struct
 import tempfile
@@ -162,3 +163,67 @@ class CacheDiscoveryTest(unittest.TestCase):
             self.assertEqual({slot.kind for _,slots in profiles for slot in slots},{'Ícone'})
             self.assertEqual(len(profiles),2)
             self.assertEqual((nested/'Cookies').read_bytes(),b'private content')
+
+
+class LiveExportTest(unittest.TestCase):
+    def test_locked_media_is_skipped_and_readable_profile_is_exported(self):
+        from bno import cache_export as cx
+
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            example(root/'first')
+            example(root/'second',body=b'test',url=HOST+OTHER)
+            profiles=tuple(next((root/name).rglob('index')).parent for name in ('first','second'))
+            available=cx.shared_cache_read
+
+            def writer_lock(path,limit):
+                if path==profiles[0]/'f_000007':
+                    raise PermissionError('cache busy')
+                return available(path,limit)
+
+            archive=root/'capture.zip'
+            with mock.patch.object(cx,'shared_cache_read',side_effect=writer_lock):
+                inv=cx.scan_live(Inventory(INDEX),profiles)
+                self.assertEqual(set(inv.found),{OTHER})
+                self.assertEqual(cx.export_all(inv,archive),(1,0))
+            with zipfile.ZipFile(archive) as z:
+                self.assertEqual(z.read('resources/'+OTHER),b'test')
+                self.assertNotIn('resources/'+KEY,z.namelist())
+                meta=json.loads(z.read('inventario.json'))
+                self.assertEqual(meta['leiturasIndisponiveis'],1)
+                self.assertNotIn(b'PRIVATE',z.read('registros.json'))
+
+    def test_inventory_json_does_not_claim_to_contain_media(self):
+        with tempfile.TemporaryDirectory() as folder:
+            report=Path(folder)/'BNO-PC-recursos.json'
+            inv=Inventory(INDEX)
+            inv.found[KEY]=('Mesmo tamanho',5)
+            report.write_text(inv.export('', 'Todos'),encoding='utf-8')
+            read=Inventory(INDEX).read(report)
+            self.assertEqual(read.source,'Inventário do PC • só lista')
+            self.assertEqual(read.found,{KEY:('Listados no JSON',0)})
+            self.assertFalse(read.has_file(KEY))
+
+    @unittest.skipUnless(os.name=='nt','Teste de compartilhamento de arquivo no Windows')
+    def test_read_while_writer_holds_shared_windows_handle(self):
+        import ctypes
+        from ctypes import wintypes
+        from bno import cache_export as cx
+
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            example(root)
+            profile=next(root.rglob('index')).parent
+            kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+            create=kernel.CreateFileW
+            create.argtypes=(wintypes.LPCWSTR,wintypes.DWORD,wintypes.DWORD,wintypes.LPVOID,
+                             wintypes.DWORD,wintypes.DWORD,wintypes.HANDLE)
+            create.restype=wintypes.HANDLE
+            kernel.CloseHandle.argtypes=(wintypes.HANDLE,)
+            handle=create(str(profile/'f_000007'),0x40000000,3,None,3,0,None)
+            self.assertNotEqual(handle,ctypes.c_void_p(-1).value)
+            try:
+                current=cx.scan_live(Inventory(INDEX),(profile,))
+                self.assertEqual(cx.export_all(current,root/'live.zip'),(1,0))
+            finally:
+                kernel.CloseHandle(handle)

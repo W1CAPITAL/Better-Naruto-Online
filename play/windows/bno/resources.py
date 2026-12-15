@@ -70,15 +70,32 @@ class Inventory:
     discarded: int = 0
     location: Path | None = field(default=None, repr=False)
     fingerprints: dict[str,bytes] = field(default_factory=dict, repr=False)
+    cache_roots: tuple[Path,...] = field(default=(), repr=False)
+    unavailable_reads: set[Path] = field(default_factory=set, repr=False)
 
     def read(self, path: Path) -> Inventory:
         if path.is_file() and path.suffix.lower() == '.json':
-            self.source = 'Log do Android'
             with path.open('rb') as stream:
-                data = stream.read(4_194_305)
-            if len(data) > 4_194_304:
+                data = stream.read(16_777_217)
+            if len(data) > 16_777_216:
                 raise ValueError('JSON acima do limite')
             doc = json.loads(data.decode('utf-8-sig'))
+            report = doc.get('resumo') if isinstance(doc,dict) else None
+            if isinstance(report,dict):
+                rows=doc.get('itens')
+                if not isinstance(rows,list) or len(rows)>LIMIT:
+                    raise ValueError('Inventário do PC inválido')
+                self.source='Inventário do PC • só lista'
+                for row in rows:
+                    if not isinstance(row,dict) or row.get('estado')=='Sem registro' or not isinstance(row.get('recurso'),str):
+                        continue
+                    key=reference_key(row['recurso'],self.index)
+                    if key:
+                        self.found[key]=('Listados no JSON',0)
+                return self
+            if len(data)>4_194_304:
+                raise ValueError('Log do Android acima do limite')
+            self.source = 'Log do Android'
             rows = doc.get('registros') if isinstance(doc, dict) else None
             if not isinstance(rows, list) or len(rows) > 20000:
                 raise ValueError('Esperado um JSON do Scraper BNO')

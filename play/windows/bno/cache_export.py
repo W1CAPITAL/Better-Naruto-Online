@@ -146,6 +146,90 @@ def inputs(path):
             yield names,get
 
 
+def shared_cache_read(path, limit):
+    """Open a read-only handle compatible with the game's cache writer."""
+    if os.name!='nt':
+        fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
+        with os.fdopen(fd,'rb') as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                return b''
+            return stream.read(limit+1)
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL('kernel32', use_last_error=True)
+    open_file = kernel.CreateFileW
+    open_file.argtypes = (wintypes.LPCWSTR,wintypes.DWORD,wintypes.DWORD,wintypes.LPVOID,
+                          wintypes.DWORD,wintypes.DWORD,wintypes.HANDLE)
+    open_file.restype = wintypes.HANDLE
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    handle = open_file(str(path),0x80000000,7,None,3,0x00200000,None)
+    if handle==ctypes.c_void_p(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        fd = msvcrt.open_osfhandle(handle,os.O_RDONLY|os.O_BINARY)
+    except OSError:
+        kernel.CloseHandle(handle)
+        raise
+    with os.fdopen(fd,'rb') as stream:
+        info=os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or getattr(info,'st_file_attributes',0)&stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            return b''
+        return stream.read(limit+1)
+
+
+def live_cache(root, unavailable):
+    """Inventory only the names used by CEF's block cache in one profile."""
+    names = {}
+    try:
+        if not ordinary_directory(root):
+            unavailable.add(root)
+            return names, lambda name,limit: b''
+        with os.scandir(root) as entries:
+            for entry in entries:
+                if len(names)>=LIMIT:
+                    raise ValueError('Índice grande demais')
+                if not CACHE_FILES.fullmatch(entry.name):
+                    continue
+                try:
+                    info=entry.stat(follow_symlinks=False)
+                    if stat.S_ISREG(info.st_mode) and not getattr(info,'st_file_attributes',0)&stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                        names[entry.name]=info.st_size
+                except OSError:
+                    unavailable.add(root/entry.name)
+    except OSError:
+        unavailable.add(root)
+
+    def read(name,limit):
+        path=root/name
+        try:
+            return shared_cache_read(path,limit)
+        except OSError:
+            unavailable.add(path)
+            return b''
+
+    return names,read
+
+
+def scan_live(source,roots):
+    source.source='Cache do PC'
+    source.cache_roots=tuple(dict.fromkeys(roots))
+    source.location=source.cache_roots[0] if source.cache_roots else None
+    for root in source.cache_roots:
+        names,get=live_cache(root,source.unavailable_reads)
+        for name,data in cache_items({name:name for name in names},names,get,source.index):
+            remember(source,name,data)
+    return source
+
+
+def remember(source,name,data):
+    if name not in source.fingerprints:
+        state='Mesmo tamanho' if len(data)==source.index[name] else 'Tamanho difere'
+        source.found[name]=(state,len(data))
+        source.fingerprints[name]=hashlib.sha256(data).digest()
+
+
 def cache_items(group,names,get,index,choose=None,*,locations=False):
     # Read only the index, entry blocks and matching HTTP 200 response bodies.
     def read(key,limit):
@@ -252,6 +336,11 @@ def cache_items(group,names,get,index,choose=None,*,locations=False):
 
 
 def scan(source,path):
+    if path.is_dir():
+        directories=tuple(profile_directories(path))
+        if directories:
+            scan_live(source,directories)
+            return True
     with inputs(path) as (names,get):
         groups=cache_groups(names)
         if not groups:
@@ -260,15 +349,20 @@ def scan(source,path):
         source.location=path
         for group in groups:
             for name,data in cache_items(group,names,get,source.index):
-                if name in source.fingerprints:
-                    continue
-                state='Mesmo tamanho' if len(data)==source.index[name] else 'Tamanho difere'
-                source.found[name]=(state,len(data))
-                source.fingerprints[name]=hashlib.sha256(data).digest()
+                remember(source,name,data)
         return True
 
 
 def content(source,chosen):
+    if source.cache_roots:
+        for root in source.cache_roots:
+            if not chosen:
+                break
+            names,get=live_cache(root,source.unavailable_reads)
+            for name,data in cache_items({name:name for name in names},names,get,source.index,chosen):
+                if hashlib.sha256(data).digest()==source.fingerprints.get(name):
+                    yield name,data
+        return
     with inputs(source.location) as (names,get):
         if source.source=='Cache do PC':
             for group in cache_groups(names):
@@ -297,13 +391,17 @@ def export_zip(source,target,query='',mode='Identificados',images=False,*,includ
     if not source.location and not log_only:
         raise ValueError('Abra um cache, uma pasta ou um ZIP com arquivos reais.')
     target=Path(target)
-    if source.location and target.resolve()==source.location.resolve():
+    selected=target.resolve()
+    if any(selected.is_relative_to(root.resolve()) for root in source.cache_roots) or (
+            source.location and selected==source.location.resolve()):
         raise ValueError('Escolha outro destino para preservar a origem.')
     chosen={name for name,_,_,size in source.matches(query,mode) if size and
             (not images or name.lower().endswith(('.jpg','.jpeg','.png'))) and
             re.fullmatch(r'PT_NarutoAlpha[0-9.]+Build[0-9]+/[^:?#\\]+',name) and
             not any(p in ('','.','..') for p in name.split('/'))}
     if not chosen and not (log_only and source.found):
+        if source.unavailable_reads:
+            raise ValueError('Cache em uso ou inacessível. Nenhum arquivo ficou legível nesta leitura.')
         raise ValueError('Nenhum arquivo disponível nesse filtro.')
     records=[]
     seen=set()
@@ -325,7 +423,8 @@ def export_zip(source,target,query='',mode='Identificados',images=False,*,includ
                 chosen.clear()
             if include_records:
                 dest.writestr('registros.json',source.export('', 'Identificados').encode('utf-8'))
-            meta=dict(arquivos=len(records),ignorados=len(chosen),itens=records)
+            meta=dict(arquivos=len(records),ignorados=len(chosen),
+                      leiturasIndisponiveis=len(source.unavailable_reads),itens=records)
             dest.writestr('inventario.json',json.dumps(meta,ensure_ascii=False,indent=2).encode('utf-8'))
         os.replace(tmp,target)
         return len(records),len(chosen)

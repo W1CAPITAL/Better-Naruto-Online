@@ -363,7 +363,7 @@ class Presentation:
                                       (self.speed_label,self.change_rate,"quiet"),
                                       ("F9  Ao vivo",self.live,"quiet"),
                                       (self.hud_label,self.toggle_hud,"quiet"),
-                                      ("Fechar só o BNO",lambda:self.root.after_idle(self.app.close),"quiet"),
+                                      ("Fechar jogo",lambda:self.root.after_idle(self.app.on_close_game),"quiet"),
                                       ):
                 if title is self.pause_label:
                     row = tk.Frame(b,bg=self.c["panel"])

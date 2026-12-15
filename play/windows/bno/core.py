@@ -416,6 +416,18 @@ class GameLauncher:
         except psutil.Error:
             return False
 
+    def terminate_current(self, pid: int) -> bool:
+        """Explicit fallback for the same game the launcher already follows."""
+        if self.process is None or int(self.process.pid)!=pid or not self.running():
+            return False
+        try:
+            self.process.terminate()
+        except (OSError,ProcessLookupError):
+            return False
+        except psutil.Error:
+            return False
+        return True
+
     def result_code(self):
         return getattr(self.process, "returncode", None)
 
@@ -432,7 +444,7 @@ class GameLauncher:
         if not executable.is_file():
             return LaunchResult(False, f"Nao encontrei {GAME_EXE} nesta pasta.")
         # Only an explicit recovery click may ask the official client to
-        # open again. Never kill a process or discard an existing session.
+        # open again. The normal start reuses the session.
         existing_pid = None if reopen else find_running_game_process(root)
         if existing_pid is not None:
             if self.follow(existing_pid):
