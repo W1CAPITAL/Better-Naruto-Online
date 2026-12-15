@@ -12,6 +12,7 @@ from PIL import Image
 from bno import automatic, cosmetics, wardrobe, source_import
 from central_br import recover_maps
 from test_motion import sample
+from test_cache_export import HOST, example
 
 
 def mp3_fixture():
@@ -184,3 +185,55 @@ class MusicCoverageTests(TestCase):
             second = cosmetics.revision('r8', slot, pack)
 
             self.assertNotEqual(first, second)
+
+    def test_manual_village_and_ficha_swaps_replace_the_complete_actor_model(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / 'sources.zip'
+            target = sample()
+            frames, actions = wardrobe.sprites(target)
+            donor_frames = {
+                key: wardrobe.encode(Image.new('RGBA', (45, 65), 'green' if key == 8 else 'orange'))
+                for key in frames
+            }
+            donor_raw, _, _ = wardrobe.paint(target, 0, (donor_frames, actions))
+            with zipfile.ZipFile(archive, 'w') as z:
+                z.writestr('assets/role/npc/scene/npcres/10000102_outdoor.swf', donor_raw)
+                z.writestr('assets/user/ninja/ninjaImg/10000102.swf', donor_raw)
+
+            source_import.import_archives([archive], root / 'Arte')
+            pack = cosmetics.Pack(root / 'Arte')
+            donor = lambda kind, code, raw=None: cosmetics.model(pack.models[kind, code], raw)
+            for kind in ('Vila', 'Ficha'):
+                slot = cosmetics.Slot(
+                    f'PT_NarutoAlpha6.00Build300/assets/{kind}/10000101.swf',
+                    kind, '10000101', 'f_000001', 0, len(target), b''
+                )
+                result, changed, swapped = cosmetics.change(
+                    slot, target, pack,
+                    {'theme': 0, 'swaps': {'10000101': '10000102'}}, donor
+                )
+                self.assertGreater(changed, 0)
+                self.assertGreater(swapped, 0)
+                self.assertTrue(cosmetics.unchanged_logic(target, result))
+
+    @mock.patch('bno.cosmetics.ensure_idle')
+    def test_manual_mode_rejects_narrow_body_replacement(self, idle):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target = sample()
+            example(root, body=target,
+                    url=HOST + 'PT_NarutoAlpha6.00Build300/assets/battle/role/left/10000101.swf')
+            folder, rows = cosmetics.scan(root)[0]
+            frames, actions = wardrobe.sprites(target)
+            narrow = frames.copy()
+            narrow[8] = wardrobe.encode(Image.new('RGBA', (10, 65), 'red'))
+            narrow[2] = wardrobe.encode(Image.new('RGBA', (10, 65), 'blue'))
+            replacement, _, _ = wardrobe.paint(target, 0, (narrow, actions))
+            with mock.patch.object(cosmetics, 'change', return_value=(replacement, 2, 2)):
+                stats, _ = cosmetics.apply(
+                    folder, rows, root / 'arte.sqlite3', cosmetics.Pack(root / 'Arte'),
+                    {'theme': 1}
+                )
+            self.assertEqual(stats['Ignorados'], 1)
+            self.assertEqual(cosmetics.read_slot(folder, rows[0]), target)
