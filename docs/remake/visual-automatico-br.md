@@ -9,3 +9,9 @@ O painel **Tema visual automático** informa a etapa em andamento. Em **Último 
 A atualização ZIP substitui `BetterNarutoOnline.exe` na pasta portátil `BNO`, ao lado de `Arte` e `Naruto Online`. O executável exibe **Automático BR** no título.
 
 Os testes cobrem a fila de abertura, progressão do trabalho, aplicação repetida sem gravar novamente e restauração. A verificação de cache confirma o conteúdo dos arquivos. A reprodução em uma partida oficial depende de validação no cliente BR.
+
+## Revisão R2
+
+A leitura de `MapInfo.map` e `_scene_bg.cfg` reaproveita o índice já aberto pelo gravador. O Windows rejeitava uma segunda abertura do mesmo índice durante a preparação dos mapas. O perfil inteiro era descartado, incluindo personagens, ícones e fundos de batalha. O painel agora mostra o motivo de uma falha de cache sem expor o caminho do perfil.
+
+Em **Visual e música → Limpar cache**, o BNO remove os arquivos de blocos CEF dos perfis do Naruto Online que forem descobertos automaticamente. A opção pede confirmação e exige que o cliente esteja fechado. Cookies, preferências, a pasta `App` e a pasta `Arte` permanecem intactos. O jogo baixa os recursos novamente, que entram no tema na preparação seguinte. A limpeza é opcional.

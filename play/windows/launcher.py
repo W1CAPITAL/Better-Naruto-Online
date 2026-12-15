@@ -34,7 +34,7 @@ from bno.core import (
 from bno.windows import NativeWindowEmbedder, native_dpi
 from bno.presentation import Presentation
 from bno.session import Session
-from bno import inventory_view, studio, automatic
+from bno import inventory_view, studio, automatic, cache_maintenance
 from bno.hermes_view import HermesWindow
 COLORS = {
     "background": "#091321",
@@ -74,7 +74,7 @@ def resource_path(relative: str) -> Path:
 class BetterNarutoLauncher:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR")
+        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R2")
         width = min(1260, max(900, self.root.winfo_screenwidth() - 40))
         height = min(820, max(600, self.root.winfo_screenheight() - 96))
         self.root.geometry(f"{width}x{height}")
@@ -714,6 +714,31 @@ class BetterNarutoLauncher:
         self._log(message)
         self._save_settings()
 
+    def on_clear_cache(self):
+        if self.game_process_id or self.launching:
+            self.status_text.set("Feche o jogo para limpar o cache")
+            messagebox.showinfo("Limpar cache", "Use Fechar jogo e aguarde o encerramento do cliente.",parent=self.root)
+            return
+        if self.visual_busy or self.editing_media:
+            self.status_text.set("Aguarde a operação do cache terminar…")
+            return
+        if not messagebox.askyesno("Limpar cache do jogo",
+                                   "Remover os blocos de cache do Naruto Online? "
+                                   "O jogo vai baixar os recursos novamente. Seus logins, configurações e artes são preservados.",
+                                   parent=self.root):
+            return
+        path = self.install_path.get().strip()
+        self.editing_media = True
+        self._visual_start()(0,0,"Limpando o cache do jogo")
+
+        def finished(message,error):
+            self.editing_media = False
+            self._visual_finish(message if not error else "Falha na limpeza · "+automatic.cache_error(error))
+            if self.current_page=="studio" and self.visual_studio:
+                self.visual_studio.refresh()
+
+        self._background(lambda:cache_maintenance.clear(path),finished)
+
     def _prepare_closed_cache(self,path=None):
         path = path or self.install_path.get().strip()
         if (not path or self.current_page=="offline" or not self.auto_festival.get() or
@@ -997,12 +1022,12 @@ class BetterNarutoLauncher:
         self._background(lambda:client_file_version(Path(path)/GAME_EXE),finish)
 
     def on_play(self, *, reopen=False, visual_prepared=False):
+        if self.editing_media:
+            self.status_text.set("Aguarde a operação do cache terminar…")
+            return
         if self.visual_busy:
             self.play_after_visual = True
             self.status_text.set("O jogo abre após preparar o visual…")
-            return
-        if self.editing_media:
-            self.status_text.set("Aguarde a edição do cache…")
             return
         if self.launching or self.game_close_deadline is not None:
             return

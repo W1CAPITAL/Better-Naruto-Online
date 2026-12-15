@@ -52,6 +52,7 @@ class Studio:
         self.button(foot,'Aplicar escolhas',self.commit).pack(side='left')
         self.button(foot,'Restaurar tudo',lambda:self.commit(True)).pack(side='left',padx=7)
         self.button(foot,'Relatório',self.report).pack(side='left')
+        self.button(foot,'Limpar cache',app.on_clear_cache).pack(side='left',padx=7)
         if self.pack.winter.is_dir():
             self.button(foot,'Natal',self.christmas).pack(side='left',padx=7)
         self.button(foot,'Limpar escolhas',self.reset).pack(side='right')

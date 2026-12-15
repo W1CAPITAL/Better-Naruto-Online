@@ -93,3 +93,54 @@ class FestivalTests(TestCase):
                 folder,slots=cosmetics.scan(client)[0]
                 self.assertIn('1 aplicados',automatic.before_play(client,art))
                 self.assertGreater(wardrobe.picture((folder/'f_000007').read_bytes()).getpixel((4,4))[2],230)
+
+    @mock.patch('bno.cosmetics.ensure_idle')
+    def test_map_read_uses_locked_index_handle(self,idle):
+        # Windows refuses a second open while CreateFileW holds a share=0 handle.
+        # Emulate the same rule on POSIX and also take the real lock on Windows.
+        from contextlib import contextmanager
+        import io
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            url=HOST+'PT_NarutoAlpha6.00Build300/assets/scene/map/10054/sceneMap.jpg'
+            example(root,body=jpg('red',90),url=url)
+            (root/'Arte/Natal').mkdir(parents=True)
+            folder,rows=cosmetics.scan(root)[0]
+            index=folder/'index'
+            base_open=io.open
+            base_exclusive=cosmetics.exclusive
+            lock_active=False
+
+            @contextmanager
+            def exclusive(path,write=False):
+                nonlocal lock_active
+                with base_exclusive(path,write) as stream:
+                    lock_active=path==index
+                    try:
+                        yield stream
+                    finally:
+                        lock_active=False
+
+            def deny_second_open(path,*args,**kwargs):
+                if lock_active and path==index:
+                    raise PermissionError('test emulates Windows share=0')
+                return base_open(path,*args,**kwargs)
+
+            with mock.patch.object(cosmetics,'exclusive',exclusive),mock.patch('io.open',deny_second_open):
+                stats,_=cosmetics.apply(folder,rows,root/'arte.db',cosmetics.Pack(root/'Arte'),
+                                        {'map':wardrobe.WINTER,'automatic':'test'})
+            self.assertEqual(stats['Mapas sem conjunto completo'],1)
+
+    @mock.patch('bno.cosmetics.ensure_idle')
+    def test_failure_keeps_winerror_and_omits_local_paths(self,idle):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            error=PermissionError(13,'private folder','account@example.invalid')
+            error.winerror=32
+            slots=[(root,[])]
+            with mock.patch.object(automatic,'cache_locations',return_value=(root,)),mock.patch.object(
+                    cosmetics,'scan_locations',return_value=(slots,0)),mock.patch.object(
+                    cosmetics,'apply',side_effect=error):
+                result=automatic.prepare(root,root/'Arte')
+            self.assertIn('Windows 32',result)
+            self.assertNotIn('example.invalid',result)

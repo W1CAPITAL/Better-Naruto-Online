@@ -31,14 +31,20 @@ def rectangles(key,info,cfg):
     return {'ImgItem/'+name:(x,y,min(x+dx,w),min(y+dy,h),w,h) for (x,y),name in grid.items()}
 
 
-def layouts(folder,panoramas):
+def layouts(folder,panoramas,index_stream=None):
     class Metadata:
         def __contains__(self,name):
             match = LAYOUT.fullmatch(name)
             return bool(match and match[2] in panoramas)
 
     by_prefix = {}
-    with inputs(folder) as (names,get):
+    with inputs(folder) as (names,read):
+        def get(name,limit):
+            if index_stream is not None and name==folder.name+'/index':
+                index_stream.seek(0)
+                return index_stream.read(limit+1)
+            return read(name,limit)
+
         for group in cache_groups(names):
             if len(group['index'].split('/'))!=2:
                 continue

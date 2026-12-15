@@ -100,14 +100,15 @@ def scan(root):
     return sorted(profiles,key=lambda p:-len(p[1]))
 
 
-def scan_locations(roots):
+def scan_locations(roots,on_error=lambda _:None):
     profiles = []
     failed = 0
     for root in roots:
         try:
             profiles.extend(scan(root))
-        except (OSError,ValueError):
+        except (OSError,ValueError) as error:
             failed += 1
+            on_error(error)
     return profiles,failed
 
 
@@ -131,7 +132,7 @@ def exclusive(path,write=False):
                        wintypes.LPVOID,wintypes.DWORD,wintypes.DWORD,wintypes.HANDLE)
         handle = fn(str(path),0xc0000000 if write else 0x80000000,0,None,3,0,None)
         if handle==wintypes.HANDLE(-1).value:
-            raise OSError('Cache em uso. Feche o cliente e tente novamente.')
+            raise ctypes.WinError(ctypes.get_last_error())
         try:
             fd = msvcrt.open_osfhandle(handle,os.O_BINARY|(os.O_RDWR if write else os.O_RDONLY))
         except BaseException:
@@ -513,7 +514,7 @@ def map_prefix(slot):
     return slot.name.split('/assets/scene/map/',1)[0]+'/assets/scene/map/'+slot.key+'/'
 
 
-def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *_:None):
+def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *_:None,index_stream=None):
     """Stage complete maps on one source of art. Roll back old partial edits."""
     groups = {}
     for slot in rows:
@@ -522,7 +523,7 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
     mode = settings.get('map',0)
     if not mode or not groups:
         return [],{}
-    pack.layout = panorama.layouts(folder,{slots[0].key for slots in groups.values()})
+    pack.layout = panorama.layouts(folder,{slots[0].key for slots in groups.values()},index_stream)
     pack.panorama_groups.clear()
     expected = {}
     for name in pack.layout:
@@ -592,14 +593,14 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
         db.execute('create table if not exists prepared(k blob, digest blob, version text, primary key(k,digest))')
         stamp = settings.get('automatic') if not restore else None
         db.execute('pragma synchronous=FULL')
-        with exclusive(folder/'index'):
+        with exclusive(folder/'index') as index_stream:
             ensure_idle()
             stats = Counter()
             details = []
             if restore:
                 staged,revisions = [],{}
             else:
-                staged,revisions = plan_maps(folder,shown,db,pack,settings,stamp,stats,details,progress)
+                staged,revisions = plan_maps(folder,shown,db,pack,settings,stamp,stats,details,progress,index_stream)
             checked = []
             sources = {(s.kind,s.key):s for s in shown if s.kind in ACTORS}
             def donor(kind,code):
