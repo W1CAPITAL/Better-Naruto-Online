@@ -70,3 +70,45 @@ def rebuild(raw,source):
     if inflate(result)!=changed:
         raise ValueError('Falha na validação do jutsu')
     return result,len(seen),len(seen)
+
+
+def illustrated(raw, source):
+    """Replace the complete set of embedded PNGs, retaining all timeline records."""
+    frames, index = source
+    keys = index.get(sha256(raw).hexdigest())
+    if not keys or len(index) != 1 or len(keys) != len(frames) or set(keys) != set(frames):
+        raise ValueError('Sequência de efeito incompleta ou de outra versão')
+    body = inflate(raw)
+    parts = []
+    cursor = pixels = 0
+    seen = set()
+    for tag, start, pos, data in tags(body):
+        if tag != 35:
+            continue
+        key = int.from_bytes(data[:2], 'little')
+        if (key in seen or key not in frames or data[6:14] != PNG or
+                int.from_bytes(data[2:6], 'little') != len(data)-6):
+            raise ValueError('Textura do efeito não identificada')
+        png = frames[key]
+        original = picture(data[6:])
+        pixels += original.width * original.height
+        if pixels > LIMIT or not png.startswith(PNG) or picture(png).size != original.size:
+            raise ValueError('Dimensões de efeito divergentes')
+        if not picture(png).convert('RGBA').getbbox():
+            raise ValueError('Quadro de efeito vazio')
+        seen.add(key)
+        row = data[:2] + struct.pack('<I', len(png)) + png
+        parts.extend((body[cursor:start], struct.pack('<HI', 35*64+63, len(row)), row))
+        cursor = pos + len(data)
+    if seen != set(frames):
+        raise ValueError('Quadros ausentes no efeito')
+    changed = b''.join(parts + [body[cursor:]])
+    if len(changed) > LIMIT-8 or changed == body:
+        raise ValueError('Sem sequência compatível')
+    stream = fixed_stream(changed, len(raw)-8)
+    if not stream:
+        raise ValueError('Sequência maior que o espaço disponível')
+    result = raw[:4] + struct.pack('<I', len(changed)+8) + stream
+    if inflate(result) != changed:
+        raise ValueError('Efeito divergente')
+    return result, len(seen), len(seen)

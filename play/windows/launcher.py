@@ -74,7 +74,7 @@ def resource_path(relative: str) -> Path:
 class BetterNarutoLauncher:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.5")
+        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.6")
         width = min(1260, max(900, self.root.winfo_screenwidth() - 40))
         height = min(820, max(600, self.root.winfo_screenheight() - 96))
         self.root.geometry(f"{width}x{height}")

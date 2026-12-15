@@ -280,6 +280,7 @@ class Pack:
         self.story = files('Natal/Historia',('.png',))
         self.scenes = files('Natal/Cenas',('.flv',))
         self.jutsus = files('Natal/Jutsus',('.zip',))
+        self.illustrated = files('Natal/QuadrosFX',('.zip',))
         self.effects = files('Natal/Efeitos',('.zip',))
         self.sheets = files('Natal/Pranchas',('.zip',))
         self.busts = files('Natal/Personagens',('.png',))
@@ -408,6 +409,11 @@ def change(slot,raw,pack,settings,donor):
     if kind=='Efeito' and settings.get('effects') and not settings.get('edits',{}).get(slot.name):
         info=getattr(pack,'fx_index',{}).get(key,{})
         digest=sha256(raw).hexdigest()
+        atlas = getattr(pack,'illustrated',{}).get(key)
+        if atlas and settings.get('adaptive'):
+            frames, index = model(atlas)
+            if digest in index:
+                return jutsu.illustrated(raw,(frames,index))
         if digest==info.get('output'):
             if settings.get('matching') is not None:
                 settings['matching'][kind]+=1
@@ -790,6 +796,13 @@ def revision(stamp,slot,pack):
         meta = (getattr(pack,'fx_index',{}).get(slot.key) if slot.kind=='Efeito'
                 else getattr(pack,'repairs',{}).get(slot.name))
         stamp += '-'+sha256(json.dumps(meta,sort_keys=True).encode()).hexdigest()
+    if slot.kind=='Efeito':
+        atlas = getattr(pack,'illustrated',{}).get(slot.key)
+        if atlas:
+            stamp += '-fx-'+sha256(limited(atlas)).hexdigest()
+    if slot.kind=='Ícone':
+        choices = getattr(pack,'images',{}).get(slot.name,{})
+        stamp += '-icon-'+sha256(json.dumps(choices,sort_keys=True).encode()).hexdigest()
     if slot.kind=='Diálogo':
         pose=getattr(pack,'busts',{}).get(slot.key+'-'+Path(slot.name).stem)
         if pose:

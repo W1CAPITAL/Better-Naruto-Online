@@ -31,7 +31,7 @@ def verify_edition(root):
             if not path.resolve().is_relative_to(root.resolve()) or sha256(fx.limited(path)).hexdigest()!=digest:
                 raise ValueError
     except (OSError,ValueError,RuntimeError) as exc:
-        raise PreparationBlocked('Pacote R8.5 misturado ou incompleto. Extraia todas as partes na mesma pasta. Confira '+locals().get('name','Edicao85/pacote.json')) from exc
+        raise PreparationBlocked('Pacote R8.6 misturado ou incompleto. Extraia todas as partes na mesma pasta. Confira '+locals().get('name','Edicao85/pacote.json')) from exc
 
 
 def cache_stamp(installation,preferred=None):
