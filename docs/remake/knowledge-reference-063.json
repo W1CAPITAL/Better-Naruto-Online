@@ -1,0 +1,577 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-14",
+  "status": "reference_only",
+  "source": "Referências fornecidas pelo usuário em 14/12/2026; data e versão originais das tabelas não confirmadas. Não usar como regras de produção.",
+  "unlocks": {
+    "status": "historical_user_reference_unverified",
+    "levels": {
+      "3": [
+        "Interface de Ninjas"
+      ],
+      "5": [
+        "Salão de Benefícios"
+      ],
+      "7": [
+        "Talentos",
+        "Evolução/melhoria de equipamentos",
+        "Magatamas"
+      ],
+      "8": [
+        "Ficar Mais Forte"
+      ],
+      "11": [
+        "Recrutamento: Selo e Laços",
+        "Armazém"
+      ],
+      "12": [
+        "Ninja Teste"
+      ],
+      "13": [
+        "Amuleto da Sorte"
+      ],
+      "15": [
+        "Teste Shinobi"
+      ],
+      "16": [
+        "Guilda",
+        "Treino Diário"
+      ],
+      "17": [
+        "Expansão do Armazém"
+      ],
+      "18": [
+        "Jardim"
+      ],
+      "20": [
+        "Fases de Elite"
+      ],
+      "21": [
+        "Arena"
+      ],
+      "22": [
+        "Invasão da Nove Caudas"
+      ],
+      "23": [
+        "Sala da Abundância"
+      ],
+      "24": [
+        "Promoção"
+      ],
+      "25": [
+        "Vendedor Ambulante"
+      ],
+      "26": [
+        "Continuação da História",
+        "Luta pelo Pódio: 1 equipe"
+      ],
+      "27": [
+        "Templo da Glória"
+      ],
+      "28": [
+        "Teste de Sobrevivência",
+        "Treino"
+      ],
+      "30": [
+        "Continuação da História",
+        "Fases em Grupo",
+        "Batalha dos Sábios",
+        "Despertar",
+        "Colheita"
+      ],
+      "32": [
+        "Humor"
+      ],
+      "40": [
+        "Refino"
+      ],
+      "43": [
+        "Chegada dos Campeões",
+        "Veste"
+      ],
+      "44": [
+        "Roupas"
+      ],
+      "45": [
+        "Polimento",
+        "Luta pelo Pódio: 2 equipes"
+      ],
+      "48": [
+        "Caverna Misteriosa"
+      ],
+      "50": [
+        "Invocações"
+      ],
+      "53": [
+        "Captura de Invocações"
+      ],
+      "54": [
+        "Cinco Chakras"
+      ],
+      "55": [
+        "Estratégia"
+      ],
+      "56": [
+        "Luta pelo Pódio: 3 equipes",
+        "Tesouros",
+        "Assistência Ninja"
+      ],
+      "58": [
+        "Ajuda Ninja"
+      ],
+      "60": [
+        "Estratégia: elevar páginas"
+      ],
+      "64": [
+        "Monte Myouboku"
+      ],
+      "65": [
+        "Portões Internos",
+        "Amuletos"
+      ],
+      "68": [
+        "Artefatos"
+      ],
+      "70": [
+        "Dimensão Paralela",
+        "Pergaminho Secreto"
+      ],
+      "80": [
+        "Teste dos Cinco Elementos",
+        "Treino de Estilo"
+      ]
+    }
+  },
+  "cave": {
+    "source_file": "89957.png",
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "attributes": [
+      "primeiro_ataque",
+      "ataque_critico",
+      "dano_critico",
+      "combo",
+      "controle"
+    ],
+    "value": [
+      20,
+      40,
+      55,
+      75,
+      105,
+      130,
+      165,
+      210,
+      275,
+      370,
+      490,
+      660,
+      920,
+      1200
+    ],
+    "xp": [
+      5,
+      10,
+      20,
+      40,
+      80,
+      160,
+      320,
+      640,
+      1280,
+      1920,
+      3360,
+      5880,
+      7840,
+      13720
+    ]
+  },
+  "amulets": {
+    "source_file": "89956.png",
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "cost": [
+      0,
+      20,
+      30,
+      40,
+      70,
+      100,
+      200,
+      500,
+      1000
+    ],
+    "cumulative_bonus_percent": [
+      0,
+      15,
+      30,
+      50,
+      70,
+      90,
+      110,
+      130,
+      150
+    ],
+    "historical_coupon_cost_per_level": [
+      0,
+      1800,
+      2700,
+      3600,
+      6300,
+      9000,
+      18000,
+      45000,
+      90000
+    ],
+    "note": "Preço histórico de aniversário; não interpretar como custo vigente."
+  },
+  "magatamas": {
+    "source_file": "89958.png",
+    "levels": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "normal": {
+      "vida": [
+        15,
+        45,
+        69,
+        106,
+        162,
+        251,
+        384,
+        529,
+        912
+      ],
+      "ataque_ninjutsu": [
+        10,
+        30,
+        46,
+        71,
+        109,
+        168,
+        258,
+        397,
+        611
+      ],
+      "defesa_resistencia": [
+        6,
+        18,
+        30,
+        46,
+        71,
+        110,
+        169,
+        259,
+        399
+      ],
+      "xp": [
+        10,
+        30,
+        90,
+        270,
+        810,
+        2430,
+        7290,
+        21780,
+        65610
+      ]
+    },
+    "rainbow": {
+      "vida": [
+        5,
+        10,
+        20,
+        35,
+        55,
+        80,
+        110,
+        145,
+        185
+      ],
+      "ataque_ninjutsu": [
+        3,
+        6,
+        13,
+        23,
+        36,
+        53,
+        73,
+        97,
+        123
+      ],
+      "defesa_resistencia": [
+        2,
+        4,
+        8,
+        15,
+        24,
+        35,
+        48,
+        63,
+        81
+      ],
+      "xp": [
+        10,
+        30,
+        90,
+        270,
+        810,
+        1215,
+        2430,
+        4860,
+        4860
+      ]
+    },
+    "note": "Preservados 529 e XP final repetido conforme imagem; conferir."
+  },
+  "outfit": {
+    "source_file": "89955.png",
+    "rank": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "points": [
+      10,
+      10,
+      50,
+      100,
+      50,
+      200,
+      100,
+      200,
+      300
+    ],
+    "thread_count": [
+      10,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      800,
+      1600,
+      2400
+    ],
+    "thread_grade": [
+      "N",
+      "N",
+      "N",
+      "M",
+      "M",
+      "M",
+      "B",
+      "B",
+      "B"
+    ],
+    "grade_legend": {
+      "N": "normal",
+      "M": "média",
+      "B": "boa"
+    },
+    "note": "Sem inferir semântica dos pontos."
+  },
+  "elemental_skill_counts": {
+    "source_file": "89960.png",
+    "columns": [
+      "esoterica",
+      "perseguicao",
+      "ataque_basico"
+    ],
+    "fogo": [
+      26,
+      26,
+      9
+    ],
+    "agua": [
+      21,
+      24,
+      14
+    ],
+    "vento": [
+      27,
+      15,
+      8
+    ],
+    "terra": [
+      24,
+      28,
+      12
+    ],
+    "relampago": [
+      10,
+      12,
+      8
+    ],
+    "total": [
+      108,
+      105,
+      51
+    ],
+    "note": "Contagem agregada histórica; não catálogo atual de IDs."
+  },
+  "historical_event_returns": {
+    "source_file": "89951.png",
+    "columns": [
+      "cupons",
+      "lingotes"
+    ],
+    "rows": [
+      [
+        "Transporte",
+        40,
+        6
+      ],
+      [
+        "Mensal 300",
+        1800,
+        300
+      ],
+      [
+        "Mensal 600",
+        3600,
+        600
+      ],
+      [
+        "Saque",
+        50,
+        10
+      ],
+      [
+        "Martelinho",
+        150,
+        45
+      ],
+      [
+        "Carteira 500",
+        1580,
+        500
+      ],
+      [
+        "Carteira 9000",
+        22200,
+        9000
+      ],
+      [
+        "Carteira 5000",
+        12300,
+        5000
+      ],
+      [
+        "Carteira 1000",
+        2450,
+        1000
+      ],
+      [
+        "Tente Sua Sorte",
+        20,
+        10
+      ]
+    ],
+    "note": "Não assumir prêmio garantido, elegibilidade ou equivalência monetária."
+  },
+  "wallet_announcement": {
+    "status": "official_announcement_not_in_game_verified",
+    "source_url": "https://naruto.narutowebgame.com/pt/articlelist/notice/anuncio_de_manutencao_de_rotina_20261210",
+    "start": "2026-12-10",
+    "end": "2026-12-16",
+    "currency_in": "lingotes",
+    "currency_out": "cupons",
+    "subsequent_days": 6,
+    "tiers": [
+      {
+        "cost": 500,
+        "first_day": 500,
+        "next_day": 200,
+        "total": 1700
+      },
+      {
+        "cost": 1000,
+        "first_day": 800,
+        "next_day": 300,
+        "total": 2600
+      },
+      {
+        "cost": 5000,
+        "first_day": 4500,
+        "next_day": 1400,
+        "total": 12900
+      },
+      {
+        "cost": 9000,
+        "first_day": 7500,
+        "next_day": 2500,
+        "total": 22500
+      }
+    ],
+    "total_cost": 15500,
+    "total_coupons": 39700,
+    "requires_all_claims": true
+  },
+  "unparsed": [
+    {
+      "source_file": "89961.jpg",
+      "topic": "Afinidade/presentes",
+      "reason": "cabeçalhos e células visualmente distorcidos; manter imagem e verificar nomes, IDs e ganhos"
+    },
+    {
+      "source_file": "89959.png",
+      "topic": "Refino",
+      "reason": "tabela cortada e texto/números ambíguos; não inferir"
+    }
+  ],
+  "treasure_chamber": {
+    "status": "historical_explicitly_outdated",
+    "url": "https://docs.google.com/spreadsheets/d/1wFrmDHU6xIIo-NRek2p1fW9VYlPd4ZBImbEBb7xmZ7g/edit#gid=639942490",
+    "sheet": "Câmara de Tesouro",
+    "gid": 639942490,
+    "read_range": "B2:G1005",
+    "items": 85,
+    "columns": [
+      "Nome dos Itens",
+      "Limite de Compra",
+      "Preço Original",
+      "Nível Necessário",
+      "Desconto Maximo",
+      "Valor Mais Baixo"
+    ],
+    "note": "Snapshot privado no projeto; não republique tabela de terceiros sem autorização. Não tratar como catálogo atual."
+  }
+}

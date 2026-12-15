@@ -84,3 +84,8 @@ ID estável, nome PT, categoria, versão/servidor, aba/caminho, descrição, NPC
 - Atualização de 10/12/2026: https://naruto.narutowebgame.com/pt/articlelist/all/anuncio_de_manutencao_de_rotina_20261210
 
 **Entrega por rodada:** código/asset validado ou lacuna concreta resolvida, atualizar manifesto/checkpoint, não gerar relatório repetitivo. Se ambiente, cache ou jogo real estiver inacessível, registrar bloqueio e continuar o que for possível sem inventar integração, testes ou cobertura total.
+
+
+## Adendo de conhecimento (14/12/2026)
+
+Para progressão, eventos, dicas, formação e central de rotina, consulte **[Base de conhecimento](knowledge-base-063.md)** e **[dados referenciais JSON](knowledge-reference-063.json)**. Inclui todos os níveis de desbloqueio enviados, tabelas históricas legíveis, referência da Câmara do Tesouro (85 itens), Oito Portões, Ferramentas Ninja e Cinco Elementos, fontes comunitárias e correção da Carteira oficial de 10/12/2026. Não tratar dados históricos como regras ativas. As dez imagens originais, a planilha histórica e a transcrição estão no projeto privado. Não gastar tokens repetindo a pesquisa; atualizar somente informações divergentes ou novas, consultando a versão real do jogo. Manter todas as prioridades técnicas e de remake já descritas.
