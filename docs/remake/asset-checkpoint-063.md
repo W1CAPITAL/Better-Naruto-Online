@@ -26,3 +26,10 @@ Este inventário registra a arte preparada separadamente do código. As pranchas
 ## Pendências
 
 O lote de NPCs, ícones, personagem/inventário e capas foi arquivado. Garra das Águas e efeitos elementais repetidos não foram contabilizados como novos recursos. Recorte, mapeamento aos arquivos originais, integração e testes permanecem pendentes. Nenhuma nova execução, build ou release foi validada neste checkpoint.
+
+
+## Lote 04 — recorte offline com âncoras (14/12/2026)
+
+Os ZIPs 0.6.2 (419004390 e 331172215 bytes) e a prancha existente Garra das Águas Kazemaru (3379995 bytes) foram materializados novamente pela Biblioteca. O container funcionou antes da materialização, mas retornou ClientError duas vezes após a cópia; não houve leitura de ZIP, cálculo de hashes dos arquivos, recorte real ou teste local. IDs da Biblioteca permanecem privados no checkpoint. Não foi gerada nenhuma prancha duplicada.
+
+Implementação de desenvolvimento: `play/windows/actor_atlas.py` cria ZIP de staging neutro a partir de PNG com hash SHA-256, caixas e âncoras explicitamente informadas, separa corpo e VFX, preserva alpha visível e posição relativa sem redimensionar, rejeita opacidade integral, células vazias, sobreposição, corte de pixels e tamanho excessivo, registra hashes dos PNGs e poses distintas. Não escreve no cache, não atribui IDs do jogo e não produz `acoes.json` de ativação. Testes de regressão em `play/windows/tests/test_actor_atlas.py` foram escritos, mas não executados. O atlas existente de efeitos continua separado. Próximo: abrir as fontes recuperadas, conferir transparência/isolamento, fornecer caixas reais e âncoras, executar testes, extrair IDs e ações do MME original e só então produzir pacotes compatíveis. Nenhuma release ou main alterada.
