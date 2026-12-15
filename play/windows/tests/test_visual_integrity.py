@@ -12,7 +12,7 @@ class VisualIntegrityTest(TestCase):
         narrow = frames.copy()
         for key in (8, 2):
             narrow[key] = wardrobe.encode(Image.new('RGBA', (10, 65), 'red'))
-        rendered, _, _ = motion.paint(raw, 0, (narrow, actions))
+        rendered, _, _ = wardrobe.paint(raw, 0, (narrow, actions))
 
         with self.assertRaisesRegex(ValueError, 'largura|proporção|silhueta'):
             outfit.check_body_bounds(raw, rendered, battle=True)
