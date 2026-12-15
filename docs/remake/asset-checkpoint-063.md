@@ -1,5 +1,16 @@
 # Inventário de arte — checkpoint 0.6.3
 
+## Lote 05 • integração privada BR
+
+- Em `10000101` e `13104401`, a Garra das Águas recebeu efeitos em 115 imagens por modelo. Em `10000201` e `13104402`, o Olho das Chamas recebeu 56 por modelo. São 342 imagens. Há 17 ações de água e 18 de fogo, cada uma observada em dois modelos. As 70 combinações foram comparadas no Chromium. Uma ação pode atender a mais de uma técnica.
+- Quatro arquivos externos receberam 53 imagens no total. Cura tem 3, Trombeta de Água tem 16, impacto de Flor da Fênix tem 13 e Tempestade Explosiva tem 21. O editor ignora a referência externa da sombra com o mesmo número de uma pose. Tempos, lógica e âncoras originais foram mantidos. Projéteis ausentes, como o da Bomba Gigante do Tubarão, seguem pendentes.
+- Devastação Planetária foi tratada em 1080p, mantendo os 199 quadros, a ordem temporal e os 256 pacotes de áudio. A versão de origem é verificada por hash. É uma cena compatível.
+- A prancha Kazemaru de hash `a66b3e754a1d026408f98467d9c367bd2e183707a5b021d7883db5e6bebca8d5` rendeu 44 poses de corpo e 19 recortes de efeitos. Estão em estudo, com transparência e âncoras revisáveis. O pacote de edição guarda as caixas e a matriz de origem ajustada. Os recortes continuam fora do cache automático.
+- Na cópia de teste, 467 recursos ativos incluem a arte anterior. A migração de 0.6.2 para 0.6.3 preservou 458 e atualizou 9. Na nova abertura ocorreram zero gravações de mídia. Após restaurar, os hashes dos 667 arquivos coincidiram com a origem. O pacote atualizado e o completo resultaram em 1.945 arquivos de conteúdo idêntico.
+- [Verificação BR](verification-br-063.json) e [teste no Windows](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49445673572). Os 77 testes automatizados e a abertura do EXE não medem o desempenho em batalha online.
+
+## Histórico de produção
+
 Este inventário registra a arte preparada separadamente do código. As pranchas são preliminares e não representam integração funcional, animações completas ou uma nova versão executável. Os arquivos de arte permanecem no acervo privado do projeto.
 
 ## Recursos registrados

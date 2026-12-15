@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "region": "BR",
+  "date": "2026-12-14",
+  "version": "0.6.3",
+  "scope": "private-pc-candidate",
+  "source_commit": "803665e28378e6bfcf839dc96bf868f94c14b1fc",
+  "windows_commit": "50e5fc8c0325714a708fbe2b0a019170be67121f",
+  "files": {
+    "BetterNarutoOnline.exe": {
+      "bytes": 24414417,
+      "sha256": "b09f7c3f35f3da0b92d66c843b0e14edfb3959ec84ed4e3f2b6dbaefd9da9611"
+    },
+    "BNO-0.6.3-Atualizar-062.zip": {
+      "bytes": 37012181,
+      "sha256": "0f9e0c7c2797f3c2c811cacc23d9ddca70ffa579f46b52f79bf5188cfb7be1ab"
+    },
+    "BNO-Play-0.6.3-Natal-PC.zip": {
+      "bytes": 429522756,
+      "sha256": "4ef05150c97e8f79ab1239c289a431ee9322345fb7532b826185a77c0a3017b6"
+    },
+    "BNO-Estudio-0.6.3.zip": {
+      "bytes": 8177368,
+      "sha256": "b02e53d5e58f4ad0d2114f5ac2bbcac8f460827e03f07bfe78e55bb59dba39d2"
+    },
+    "Central-BR.html": {
+      "bytes": 317838,
+      "sha256": "40320f3d4863c4736a6141d179199467524a26a668a00e65c4ad6d813ed2127f"
+    },
+    "BNO-Jutsus-0.6.3.html": {
+      "bytes": 2873426,
+      "sha256": "97555b3a0c60ef3093d73f269821f275f0aad5a9602678e2e607d7b365c7760c"
+    },
+    "Jutsus.csv": {
+      "bytes": 10534,
+      "sha256": "3c4eff3daedcc34088f8403c1e04f5de91ab9204beead5925f5c091dd28e1b3d"
+    },
+    "Kazemaru.zip": {
+      "bytes": 289077,
+      "sha256": "73b5922278a9fcd4a8652bb3b4f3902c8e47777e7ddc7d3742ecef58ddf138b1"
+    }
+  },
+  "payload": {
+    "Arte/Efeitos-Sequencias/Agua-corte.zip": {
+      "sha256": "5357adffcb108f8760ebcd8de4b4e5a46d82d41cf8baad5269e6f7a36406055e",
+      "bytes": 238065
+    },
+    "Arte/Efeitos-Sequencias/Agua-tubarao.zip": {
+      "sha256": "5fb38179096001993128edfa75ce0820e25d47db1345862d19e836931a2070f5",
+      "bytes": 338275
+    },
+    "Arte/Efeitos-Sequencias/Chamas-azuis.zip": {
+      "sha256": "512fd352def6de8fe55637997db3ad0bebbc5b954a53b5e2e9578eb3dc9bde51",
+      "bytes": 216903
+    },
+    "Arte/Efeitos-Sequencias/Cura.zip": {
+      "sha256": "f893416b0fa02cbea90b38cd6fb1cfb8cb3debded6991ebf7852404f5cd6ea73",
+      "bytes": 257411
+    },
+    "Arte/Efeitos-Sequencias/Fogo-arco.zip": {
+      "sha256": "51229a3a06bec589f9f89fa4a777cf6d2c81eff2babf1a206003f98b687317c9",
+      "bytes": 179292
+    },
+    "Arte/Efeitos-Sequencias/Fogo-dragao.zip": {
+      "sha256": "1b3f2865d1adda867e26c3b1f4ab7112ca4dde6ab5d9dec098ea69c220457355",
+      "bytes": 304309
+    },
+    "Arte/Efeitos-Sequencias/Lotus.zip": {
+      "sha256": "13075dc5f6c5a9ae525cfe4044417e68e58ef7097025f3498caed2dcaa03b267",
+      "bytes": 302701
+    },
+    "Arte/Efeitos-Sequencias/Nevoa-venenosa.zip": {
+      "sha256": "5ffdf42198aacccfbc2dfb2326232e35ace01400838332f7bb7380493dab9bab",
+      "bytes": 278557
+    },
+    "Arte/Natal/Cenas/PeienTD_dibaotianxing.flv": {
+      "sha256": "35d6799eff4524e747fe299df8b92afc8ddd6d70085417e38ecd23ee26c15feb",
+      "bytes": 7344526
+    },
+    "Arte/Natal/Efeitos/zhihuozaishen.zip": {
+      "sha256": "4d30a267c28d49c23337f106f7532e8c58f1168779dc3e2e5a96e0e23c13ddb7",
+      "bytes": 6203
+    },
+    "Arte/Natal/Jutsus/HEITUsdslb.zip": {
+      "sha256": "802b90a45f1fc545c9de046176ff4edc419d1396c66587e511aedb68e5cc7835",
+      "bytes": 59953
+    },
+    "Arte/Natal/Jutsus/HUONANbflw.zip": {
+      "sha256": "ab1ab291ccc0ac0a2bc20787498e1d69727b01d1f45bc560db77219dbc2e5f2f",
+      "bytes": 226514
+    },
+    "Arte/Natal/Jutsus/OBT_huofengxianmingzhongda.zip": {
+      "sha256": "e5bbc51acd265ebd97c2b9c575ea1f5edc22e07d0889e2d62efe017b09310b2d",
+      "bytes": 31149
+    },
+    "Arte/Natal/Modelos/Luta-10000101.zip": {
+      "sha256": "bf5a8015b5eb5ab7739222cba7de5f05ca14046b1ecd7682f8e31f28159e6858",
+      "bytes": 605932
+    },
+    "Arte/Natal/Modelos/Luta-10000201.zip": {
+      "sha256": "93a0fe32b020b1a50bc4cf0a59da5e413e8e64d7e5e55801b87468d34e30f461",
+      "bytes": 555929
+    },
+    "Arte/Natal/Modelos/Luta-13104401.zip": {
+      "sha256": "21647df356a801d615135fd1b58287c1d98c4a0385ab8731472308e5a748708c",
+      "bytes": 626264
+    },
+    "Arte/Natal/Modelos/Luta-13104402.zip": {
+      "sha256": "0a60e5fed3777e27c311abec6eabba789a67d1177e9c92d6a1f9ad6c908b0d3b",
+      "bytes": 630322
+    }
+  }
+}

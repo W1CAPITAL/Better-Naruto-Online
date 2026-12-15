@@ -1,5 +1,15 @@
 # /compact — retomada BNO 0.6.3 (14/12/2026)
 
+## Lote 05 • PC Brasil • 14/12/2026
+
+A prioridade vigente é o cliente BR em português. Preservar os levantamentos estrangeiros para consulta histórica. O planejamento, os eventos e os testes usam somente referências brasileiras. As anotações abaixo registram etapas anteriores.
+
+O código inclui a [Central BR](../../play/windows/central_br) e a correção de sombras do editor em `803665e`. O [executável de teste](https://github.com/W1CAPITAL/Better-Naruto-Online/commit/50e5fc8c0325714a708fbe2b0a019170be67121f) foi verificado no Windows. O pacote privado do projeto contém o EXE, a arte e os dois HTML que o launcher abre em Eventos. Para instalação existente, aplicar o ZIP de atualização sobre 0.6.2 com o cliente fechado. [Hashes e tamanhos](verification-br-063.json). A main e a distribuição pública foram preservadas.
+
+Próximo lote visual — priorizar vínculos em falta da Garra das Águas. Conferir o objeto de cada técnica no XML PT, o projétil externo, o ponto de impacto e a cena da mesma variante. Reutilizar o comparador e os recortes em estudo. Validar em partida o que já foi integrado antes de promover a candidata. A [especificação de interface](launcher-ux-063.md) permanece no roteiro.
+
+A Central cobre cupons, calendário BR, simulação condicional, progressão histórica, rotina manual e guias. As transcrições verificadas, a simulação de turnos e a integração de rotinas nativas seguem pendentes. No Android foram exercitados os testes de transporte, o portal e a reconstrução DEX. Continuam pendentes a primeira missão em aparelho, o diagnóstico do fechamento e uma nova versão APK. Medir FPS nativo, atraso, consumo e navegação em dispositivo real.
+
 ## Instrução curta para o Work
 
 Retome o Better Naruto Online pela branch `feature/play-win-063-effects`, preservando a base `build/play-win-062`. Leia somente este arquivo, `docs/remake/asset-checkpoint-063.md`, o checkpoint privado do projeto e os módulos relevantes ao próximo item. Faça diff incremental da branch atual; não reanalise todo o histórico nem gere novamente artes existentes. Trabalhe por lacuna identificada, teste, salve e avance. Não confunda release, branch, arte conceitual, asset recortado, mapeado e integrado.
