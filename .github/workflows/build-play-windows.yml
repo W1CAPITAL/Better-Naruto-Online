@@ -81,19 +81,19 @@ jobs:
           $bundle = Join-Path $PWD 'dist/BNO-Play-0.6.7-R7.1-Hotfix'
           New-Item -ItemType Directory -Path $bundle -Force | Out-Null
           Copy-Item 'dist/BetterNarutoOnline.exe' (Join-Path $bundle 'BetterNarutoOnline.exe') -Force
-          @'
-          BNO Play 0.6.7 - R7.1 VISUAL HOTFIX
-          
-          1. Feche Naruto Online e o BNO Play.
-          2. Extraia este ZIP na pasta onde está o BetterNarutoOnline.exe atual.
-          3. Substitua somente BetterNarutoOnline.exe.
-          4. Mantenha a pasta Arte, o cache do jogo e arte.sqlite3. Não limpe o cache.
-          5. Abra o launcher e confira "Automático BR R7.1" no título.
-          6. Abra Visual e música > Relatório. O primeiro preparo reavalia os recursos.
-          
-          Esta é uma atualização do executável. Ela não contém nem substitui as artes privadas do pacote R7.
-          Recursos sem modelo integral compatível permanecem originais e são contados como "sem modelo completo".
-          ' @ | Set-Content (Join-Path $bundle 'LEIA-ME-R7.1.txt') -Encoding utf8
+          @(
+            'BNO Play 0.6.7 - R7.1 VISUAL HOTFIX',
+            '',
+            '1. Feche Naruto Online e o BNO Play.',
+            '2. Extraia este ZIP na pasta onde esta o BetterNarutoOnline.exe atual.',
+            '3. Substitua somente BetterNarutoOnline.exe.',
+            '4. Mantenha a pasta Arte, o cache do jogo e arte.sqlite3. Nao limpe o cache.',
+            '5. Abra o launcher e confira Automático BR R7.1 no titulo.',
+            '6. Abra Visual e musica > Relatorio. O primeiro preparo reavalia os recursos.',
+            '',
+            'Esta e uma atualizacao do executavel. Ela nao contem nem substitui as artes privadas do pacote R7.',
+            'Recursos sem modelo integral compativel permanecem originais e sao contados como sem modelo completo.'
+          ) | Set-Content (Join-Path $bundle 'LEIA-ME-R7.1.txt') -Encoding utf8
           Compress-Archive -Path (Join-Path $bundle '*') -DestinationPath 'dist/BNO-Play-0.6.7-R7.1-Hotfix.zip' -Force
       - name: Upload R7.1 hotfix ZIP
         if: github.event_name != 'pull_request'
