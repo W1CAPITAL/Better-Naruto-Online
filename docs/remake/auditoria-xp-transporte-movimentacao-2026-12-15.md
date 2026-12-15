@@ -175,9 +175,9 @@ Não há evidência de que alterar velocidade por memória, relógio local ou co
 
 ## O que já existe no BNO, mas é apenas local
 
-- `play/windows/bno/training.py`: treino offline com velocidade 1×/2×/3×, teleporte por clique direito no mapa de treino, XP/moedas próprios e dados em dados locais próprios em SQLite dentro do diretório de dados do usuário.
-- `local-admin/world.py`: mundo de desenvolvimento independente, banco SQLite próprio, velocidade local de 0,5× a 4× e teleporte entre três mapas de teste com validação de limites.
-- `local-admin/README.md` declara servidor HTTP somente em loopback, banco local e ausência de integração com o protocolo/conta do Naruto Online.
+- `play/windows/bno/training.py`: treino offline com velocidade 1×/2×/3×, teleporte por clique direito no mapa de treino, XP/moedas próprios e dados locais próprios em SQLite dentro do diretório de dados do usuário.
+- `local-admin/world.py`: mundo de desenvolvimento independente, banco SQLite próprio, velocidade local de 0,5× a 4× e teleporte entre três mapas de teste com validação de limites. O README declara explicitamente que não é patch do Naruto Online nem implementa seu protocolo.
+- `local-admin/README.md` declara servidor HTTP somente em loopback, banco local e ausência de integração com o protocolo/conta do Naruto Online. A campanha offline `A Última Lanterna` tem estado e controles próprios.
 
 Esses recursos não aceleram nem teleportam o personagem da conta oficial.
 
