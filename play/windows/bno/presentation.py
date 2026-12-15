@@ -2,7 +2,6 @@
 import os
 from collections import deque
 from math import isfinite
-import sys
 from pathlib import Path
 import subprocess
 import threading
@@ -25,7 +24,6 @@ def fps_name(value):
 
 # The live quick profiles always enable interpolation, even when the
 # previous choice was Lite or an older saved filter without generation.
-WINTER = 2048
 CINEMA = 512
 CONTRAST = 1024
 BATTLE = 64
@@ -39,8 +37,6 @@ UHD_FPS = BATTLE_FPS | 27
 def profile_name(mode):
     if mode & SPLIT:
         return "Esquerda original • Direita FX"
-    if mode & WINTER:
-        return "Natal"
     if mode & CINEMA:
         return "Cinema +" if mode & CONTRAST else "Cinema"
     if mode & BATTLE:
@@ -74,11 +70,6 @@ def measure(stream, proc):
     with stream:
         for line in stream:
             try:
-                if line.startswith(b"ARENA "):
-                    value=line.strip().split()[-1]
-                    if value in (b"READY",b"MISSING",b"ON"):
-                        proc.arena={b"READY":"Procurando cenário",b"MISSING":"Sem pacote",b"ON":("Neve" if getattr(proc,"mode",0)&WINTER else "Luar")}[value]
-                    continue
                 if line.startswith(b"LOAD "):
                     _,received,usage=line.split()
                     busy = float(usage)
@@ -172,7 +163,7 @@ class Presentation:
         self.start(mode=mode)
 
     def battle(self):
-        style = getattr(self.proc,"mode",0) & (CINEMA|CONTRAST|WINTER)
+        style = getattr(self.proc,"mode",0) & (CINEMA|CONTRAST)
         self.activate(BATTLE_FPS | style)
 
     def arena(self):
@@ -242,16 +233,16 @@ class Presentation:
             tk.Label(d, text=s, font=("Segoe UI",size,"bold" if size > 10 else "normal"),
                      fg=c[color], bg=c["panel"], wraplength=490, justify="left").pack(anchor="w", pady=(0,pad))
         label("FPS e imagem do jogo online", 15, "text")
-        label("Em tela cheia, Arena Luar usa o pacote Cenarios e aplica cor sem gerar quadros. Contraste ± muda a intensidade. Direto desliga o vídeo.", 9, pad=8)
+        label("Em tela cheia, Cinema ajusta a cor do quadro atual. Contraste ± muda a intensidade. Direto desliga o vídeo.", 9, pad=8)
         opts = {"video_fps":tk.IntVar(value=self.fps.get())}
         self._fps_row(d,opts["video_fps"])
-        label("Para baixar a carga, escolha Arena Luar sem clicar na taxa. Na barra, 60 ou mais também ligam a interpolação. Se houver sobrecarga, o vídeo pode desligar.", 9, pad=10)
+        label("Para baixar a carga, escolha Cinema ou Leve. Na barra, 60 ou mais também ligam a interpolação. Se houver sobrecarga, o vídeo pode desligar.", 9, pad=10)
         for key, name in (("auto_fullscreen", "Abrir em tela cheia ao integrar o cliente"),) + OPTIONS:
             opts[key] = tk.BooleanVar(value=self.app.settings[key])
             tk.Checkbutton(d, text=name, variable=opts[key], anchor="w", fg=c["text"], bg=c["panel"],
                            activebackground=c["panel"], activeforeground=c["gold"], selectcolor=c["background"],
                            font=("Segoe UI",10,"bold"), highlightthickness=0, bd=0).pack(fill="x", pady=(0,6))
-        label("F6 combina Batalha com ampliação até 4K. O filtro desenha sobre a imagem e preserva os arquivos do jogo. F10 alterna o perfil salvo.", 9, pad=10)
+        label("F6 combina Batalha com ampliação até 4K. O vídeo usa a imagem atual. As artes dos cenários são aplicadas pelo tema local. F10 alterna o perfil salvo.", 9, pad=10)
         label("Leitura de diálogos", 12, "gold")
         label("F7 pausa ou retoma a imagem com até 10 s de histórico. F8 troca a retomada entre 2× e 3×. F9 volta ao vivo. O jogo e o som continuam.", 9, pad=12)
         row = tk.Frame(d, bg=c["panel"])
@@ -360,7 +351,7 @@ class Presentation:
             self._fps_row(b, self.fps, live=True)
             row=tk.Frame(b,bg=self.c["panel"])
             row.pack()
-            for title,command,kind in (("Arena Luar",self.arena,"primary"),
+            for title,command,kind in (("Cinema",self.arena,"primary"),
                                        ("Contraste ±",self.contrast,"quiet"),
                                        ("Batalha + FPS",self.battle,"quiet"),
                                        ("Comparar",self.compare,"quiet"),
@@ -371,7 +362,6 @@ class Presentation:
                                       (self.pause_label,self.pause_video,"quiet"),
                                       (self.speed_label,self.change_rate,"quiet"),
                                       ("F9  Ao vivo",self.live,"quiet"),
-                                      ("Natal",lambda:self.activate(ARENA|WINTER),"primary"),
                                       (self.hud_label,self.toggle_hud,"quiet"),
                                       ("Fechar só o BNO",lambda:self.root.after_idle(self.app.close),"quiet"),
                                       ):
@@ -431,11 +421,9 @@ class Presentation:
                             if self.proc.counters and self.proc.mode & SMOOTH:
                                 self.app._log(self.proc.counters)
                             if self.proc.load:
-                                self.app._log(self.proc.load+(" • "+self.proc.arena if self.proc.arena else ""))
+                                self.app._log(self.proc.load)
                             self.proc.next_log=now+10.
                         label=self.proc.title
-                        if self.proc.arena and not self.proc.mode & SPLIT:
-                            label+= " • "+self.proc.arena
                         text=label+"   •   "+self.proc.metrics
                         if self.metrics.get()!=text:
                             self.metrics.set(text)
@@ -480,10 +468,6 @@ class Presentation:
         launch_flags = mode | (0 if self.show_hud or reading else 256)
         args=[str(self.binary),str(self.keys.owner(self.root)),str(os.getpid()),str(launch_flags),
               str(self.keys.owner(self.bar)),str(self.rate),str(int(reading)),str(self.fps.get())]
-        if mode & CINEMA:
-            directory=Path(sys.executable).parent if getattr(sys,"frozen",False) else Path(__file__).resolve().parents[1]
-            folder=directory/"Cenarios"
-            args.append(str(folder/"Natal" if mode & WINTER else folder))
         try:
             proc = subprocess.Popen(args, cwd=self.binary.parent, creationflags=subprocess.CREATE_NO_WINDOW,
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -492,7 +476,6 @@ class Presentation:
             return
         proc.metrics = None
         proc.counters = None
-        proc.arena = ""
         proc.load = ""
         proc.next_log = 0.
         proc.hermes_samples = deque(maxlen=20)
@@ -538,7 +521,7 @@ class Presentation:
             self.metrics.set(f"F7 pausa a imagem  •  Retomada em {self.rate}× até alcançar o jogo")
 
     def remaster(self):
-        style = getattr(self.proc,"mode",0) & (CINEMA|CONTRAST|WINTER)
+        style = getattr(self.proc,"mode",0) & (CINEMA|CONTRAST)
         active = self.proc and bool(self.proc.mode & 8)
         self.stop()
         if not active:

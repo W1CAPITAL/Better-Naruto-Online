@@ -26,3 +26,5 @@ Passaram 109 testes locais e o teste da interface no Windows. O cenário de inte
 A revisão histórica acrescenta a comparação de builds PT e uma prévia de dois SWFs confirmados. Aplique o ZIP complementar sobre a pasta `BNO` e abra **Mais → Conferir arquivos BR**. [Revisão de builds PT e evidências](versoes-pt-067.md)
 
 A revisão da interface aplica o tema a ícones PNG da bolsa, habilidades e atributos encontrados no cache BR. [Cobertura de ícones, botões SWF pendentes e teste de restauração](interface-br.md)
+
+A atualização de camadas move a troca de cenários para os recursos que o próprio cliente carrega. Os mapas entram como conjuntos completos e a apresentação dá prioridade ao quadro atual em cortes e oclusões. [Correção e validação](camadas-br.md)

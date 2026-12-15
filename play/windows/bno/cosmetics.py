@@ -237,6 +237,7 @@ class Pack:
         self.portraits = files('Natal/Retrato',('.png',))
         self.layout = {}
         self.last_map = (None,None)
+        self.panorama_groups = set()
         self.clips = files('Sequencias',('.zip',))
         self.effect_clips = files('Efeitos-Sequencias',('.zip',))
         self.fabrics = files('Natal/Tecidos',('.png',))
@@ -390,7 +391,7 @@ def change(slot,raw,pack,settings,donor):
             if classify(slot.name)!=('Mapa',key):
                 raise ValueError('Identificador de mapa inválido')
             path = pack.winter/'Mapas'/key/Path(slot.name).name
-            if not path.is_file():
+            if not path.is_file() or map_prefix(slot) in pack.panorama_groups:
                 box = pack.layout.get(slot.name)
                 if key not in pack.panoramas or (not box and not slot.name.endswith('/sceneMap.jpg')):
                     raise ValueError('Bloco sem arte ou coordenadas de Natal')
@@ -497,15 +498,74 @@ def revision(stamp,slot,pack):
     return stamp+'-'+sha256(limited(art)).hexdigest()
 
 
+def map_prefix(slot):
+    return slot.name.split('/assets/scene/map/',1)[0]+'/assets/scene/map/'+slot.key+'/'
+
+
+def plan_maps(folder,rows,db,pack,settings,stamp,stats,details):
+    """Stage complete maps on one source of art. Roll back old partial edits."""
+    groups = {}
+    for slot in rows:
+        if slot.kind == 'Mapa':
+            groups.setdefault(map_prefix(slot),[]).append(slot)
+    mode = settings.get('map',0)
+    if not mode or not groups:
+        return [],{}
+    pack.layout = panorama.layouts(folder,{slots[0].key for slots in groups.values()})
+    pack.panorama_groups.clear()
+    expected = {}
+    for name in pack.layout:
+        prefix = name.rsplit('ImgItem/',1)[0]
+        expected.setdefault(prefix,set()).add(name)
+    staged, revisions = [],{}
+    version = str(stamp)+'-camadas-1-'+str(mode)
+    for prefix,slots in groups.items():
+        key = slots[0].key
+        names = {slot.name for slot in slots}
+        tiles = expected.get(prefix,set())
+        complete = bool(tiles and tiles | {prefix+'sceneMap.jpg'} == names and len(names)==len(slots))
+        if complete and mode==WINTER:
+            direct = all((pack.winter/'Mapas'/key/Path(name).name).is_file() for name in names)
+            if not direct and key in pack.panoramas:
+                pack.panorama_groups.add(prefix)
+            elif not direct:
+                complete = False
+        if complete and stamp and all(db.execute(
+                'select 1 from prepared where k=? and digest=? and version=?',
+                (backup_id(folder,slot),slot.digest,version)).fetchone() for slot in slots):
+            stats['Em dia'] += len(slots)
+            continue
+        originals = [(slot,*original(db,folder,slot)) for slot in slots]
+        replacements = []
+        if complete:
+            try:
+                for slot,current,base in originals:
+                    result = change(slot,base,pack,settings,None)
+                    if not result or len(result[0])!=slot.size or picture(result[0]).size!=picture(base).size:
+                        raise ValueError('Bloco incompatível')
+                    replacements.append((slot,current,base,result[0]))
+            except (ValueError,KeyError,IndexError,struct.error,OSError,OverflowError,Image.DecompressionBombError):
+                complete = False
+        if not complete:
+            # Older builds could prepare only some tiles. Restore only media
+            # with an exact receipt in the existing backup database.
+            replacements = [(slot,current,base,base) for slot,current,base in originals]
+            stats['Mapas sem conjunto completo'] += 1
+            if any(current!=base for _,current,base,_ in replacements):
+                details.append(f'Mapa {key} • conjunto parcial restaurado')
+        for slot,current,base,new in replacements:
+            if current!=new:
+                staged.append((slot,current,base,new))
+                revisions[slot.name]=version
+                stats['Mapa'] += 1
+    return staged,revisions
+
+
 def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:None):
     ensure_idle()
     fresh = scan(folder)
     if len(fresh)!=1 or fresh[0]!=(folder,shown):
         raise ValueError('A lista mudou. Clique em Atualizar antes de continuar.')
-    if not restore and settings.get('map')==WINTER and pack.panoramas:
-        missing = {s.key for s in shown if s.kind=='Mapa' and s.key in pack.panoramas and
-                   not (pack.winter/'Mapas'/s.key/Path(s.name).name).is_file()}
-        pack.layout = panorama.layouts(folder,missing) if missing else {}
     saved = backup.parent
     saved.mkdir(exist_ok=True,parents=True)
     db = sqlite3.connect(backup)
@@ -519,8 +579,10 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
             ensure_idle()
             stats = Counter()
             details = []
-            staged = []
-            revisions = {}
+            if restore:
+                staged,revisions = [],{}
+            else:
+                staged,revisions = plan_maps(folder,shown,db,pack,settings,stamp,stats,details)
             checked = []
             sources = {(s.kind,s.key):s for s in shown if s.kind in ACTORS}
             def donor(kind,code):
@@ -528,9 +590,13 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                     return sprites(original(db,folder,sources[kind,code])[1])
                 file = pack.models.get((kind,code))
                 return model(file) if file else None
-            size = 0
+            size = sum(s.size for s,*_ in staged)
+            if size>200<<20:
+                raise ValueError('Selecione menos grupos por vez. Limite de 200 MiB por operação.')
             for i,s in enumerate(shown):
                 progress(i+1,len(shown),s.kind)
+                if s.kind=='Mapa' and not restore:
+                    continue
                 if stamp and settings.get('mains_only') and not main_resource(s):
                     continue
                 if stamp:

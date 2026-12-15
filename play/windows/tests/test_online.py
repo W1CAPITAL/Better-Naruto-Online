@@ -180,11 +180,8 @@ class OnlineVideoTests(unittest.TestCase):
         view.remaster()
         view.start.assert_called_with(mode=1631)
 
-    def test_arena_and_load_reports(self):
+    def test_load_reports(self):
         proc=SimpleNamespace()
-        measure(io.BytesIO(b"ARENA READY\nARENA ON\nLOAD 59.2 18.3\n"),proc)
-        self.assertEqual(proc.arena,"Luar")
+        measure(io.BytesIO(b"LOAD 59.2 18.3\n"),proc)
         self.assertIn("59.2/s",proc.load)
         self.assertIn("18%",proc.load)
-        measure(io.BytesIO(b"ARENA MISSING\n"),proc)
-        self.assertEqual(proc.arena,"Sem pacote")

@@ -184,14 +184,6 @@ def exercise_replay():
 
 native_dpi()
 if os.name == "nt":
-    import subprocess
-    from PIL import Image
-    with tempfile.TemporaryDirectory() as pack:
-        folder=Path(pack)
-        Image.new("RGB",(320,200),(188,124,40)).save(folder/"Base.jpg")
-        Image.new("RGB",(640,400),(24,100,222)).save(folder/"Luar.png")
-        helper=Path(__file__).resolve().parents[1]/"assets/video/BnoDisplay.exe"
-        subprocess.run([helper,"--arena-test",folder],check=True,timeout=15)
     exercise_replay()
 with tempfile.TemporaryDirectory() as profile:
     os.environ['APPDATA'] = os.environ['XDG_CONFIG_HOME'] = profile

@@ -150,3 +150,46 @@ class WinterTest(TestCase):
         mapping={1:4,2:5,3:8}
         self.assertEqual(w.moving_poses(frames,actions,{4:b'same',5:b'same',8:b'z'},mapping),{3:8})
         self.assertEqual(w.moving_poses(frames,actions,{4:b'd',5:b'e',8:b'z'},mapping),mapping)
+
+
+class MapCompositionTest(TestCase):
+    def test_complete_map_changes_together_and_partial_map_restores_previous_art(self):
+        with TemporaryDirectory() as temp:
+            folder = Path(temp)
+            prefix = 'PT_NarutoAlpha6.00Build300/assets/scene/map/10054/'
+            keys = ['ImgItem/'+'a'*32+'.jpg','ImgItem/'+'b'*32+'.jpg','sceneMap.jpg']
+            layout = {prefix+keys[0]:(0,0,320,200,640,200),
+                      prefix+keys[1]:(320,0,640,200,640,200)}
+            base = jpg('red',92)
+            # Build one edition from a single panorama, even when a supplied
+            # pre-cut image exists for one tile and belongs to another edit.
+            art = folder/'Natal'/'Panoramas'
+            art.mkdir(parents=True)
+            Image.new('RGB',(640,200),'blue').save(art/'10054.jpg')
+            tiles = folder/'Natal'/'Mapas'/'10054'
+            tiles.mkdir(parents=True)
+            Image.new('RGB',(320,200),'green').save(tiles/('a'*32+'.jpg'))
+            pack = fx.Pack(folder)
+            slots = [fx.Slot(prefix+key,'Mapa','10054','f_%06x'%i,0,len(base),b'')
+                     for i,key in enumerate(keys)]
+            with mock.patch.object(fx.panorama,'layouts',return_value=layout), \
+                 mock.patch.object(fx,'original',return_value=(base,base)) as original:
+                from collections import Counter
+                def plan(rows):
+                    return fx.plan_maps(folder,rows,None,pack,{'map':w.WINTER},None,Counter(),[])[0]
+
+                self.assertEqual(plan(slots[:1]),[])
+                edited = plan(slots)
+                self.assertEqual(len(edited),3)
+                self.assertTrue(all(w.picture(raw).getpixel((40,40))[2]>240 for _,_,_,raw in edited))
+                previous = edited[0][-1]
+                original.return_value = (previous,base)
+                restored = plan(slots[:1])
+                self.assertEqual(restored,[(slots[0],previous,base,base)])
+
+                # A geometrically incompatible tile makes the whole group revert.
+                original.side_effect = lambda db,path,slot: (previous,base) if slot!=slots[1] else (
+                    jpg('white',80),jpg('white',80)+b'\0'*10)
+                did = plan(slots)
+                self.assertTrue(did)
+                self.assertTrue(all(new==source for _,_,source,new in did))
