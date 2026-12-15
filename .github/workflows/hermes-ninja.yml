@@ -1,0 +1,27 @@
+name: Hermes Ninja validation
+on:
+  push:
+    branches: ['feature/hermes-ninja-065']
+    paths:
+      - 'play/windows/bno/hermes*.py'
+      - 'play/windows/tests/test_hermes.py'
+      - 'play/windows/launcher.py'
+      - '.github/workflows/hermes-ninja.yml'
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: play/windows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Hermes unit tests
+        run: python -m unittest discover -s tests -p test_hermes.py -v
+      - name: Syntax and launcher integration
+        run: python -m compileall -q bno launcher.py
