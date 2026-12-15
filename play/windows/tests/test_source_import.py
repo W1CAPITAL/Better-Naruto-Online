@@ -263,3 +263,31 @@ class MusicCoverageTests(TestCase):
                 )
             self.assertEqual(stats['Ignorados'], 1)
             self.assertEqual(cosmetics.read_slot(folder, rows[0]), target)
+
+    def test_map_and_outfit_revisions_change_with_imported_assets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            map_path = root / 'Natal' / 'Mapas' / '10055' / ('a' * 32 + '.jpg')
+            outfit_path = root / 'Natal' / 'Veste' / '13104402.png'
+            map_path.parent.mkdir(parents=True)
+            outfit_path.parent.mkdir(parents=True)
+            map_path.write_bytes(b'map-source-one')
+            outfit_path.write_bytes(b'outfit-source-one')
+            pack = cosmetics.Pack(root)
+            map_slot = cosmetics.Slot(
+                'PT_NarutoAlpha6.00Build300/assets/scene/map/10055/ImgItem/' + ('a' * 32) + '.jpg',
+                'Mapa', '10055', 'f_000003', 0, 14, b''
+            )
+            outfit_slot = cosmetics.Slot(
+                'PT_NarutoAlpha6.00Build300/assets/fashion/13104402.png',
+                'Veste', '13104402', 'f_000004', 0, 17, b''
+            )
+            map_before = cosmetics.revision('r8', map_slot, pack)
+            outfit_before = cosmetics.revision('r8', outfit_slot, pack)
+            map_path.write_bytes(b'map-source-two')
+            outfit_path.write_bytes(b'outfit-source-two')
+            map_after = cosmetics.revision('r8', map_slot, pack)
+            outfit_after = cosmetics.revision('r8', outfit_slot, pack)
+
+            self.assertNotEqual(map_before, map_after)
+            self.assertNotEqual(outfit_before, outfit_after)
