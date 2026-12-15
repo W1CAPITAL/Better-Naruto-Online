@@ -102,57 +102,57 @@ def import_archives(archives, arte_root):
         try:
             entries = _read_archive(archive_path)
             for asset, raw in entries:
-            match = None
-            for pattern, kind in MODEL_PATHS:
-                match = pattern.fullmatch(asset)
+                match = None
+                for pattern, kind in MODEL_PATHS:
+                    match = pattern.fullmatch(asset)
+                    if match:
+                        code = match.group(1)
+                        priority = 0 if "/left/" in "/" + asset else 1
+                        if kind != "Luta":
+                            priority = 0
+                        candidates[(kind, code)].append((priority, archive_path.name, asset, raw))
+                        break
                 if match:
-                    code = match.group(1)
-                    priority = 0 if "/left/" in "/" + asset else 1
-                    if kind != "Luta":
-                        priority = 0
-                    candidates[(kind, code)].append((priority, archive_path.name, asset, raw))
-                    break
-            if match:
-                continue
-            match = PORTRAIT.fullmatch(asset)
-            if match:
-                try:
-                    im = picture(raw)
-                    if im.size not in ((176, 68), (110, 100)):
-                        raise ValueError
-                except (OSError, ValueError):
-                    counts["skipped"]["portrait_invalid"] += 1
                     continue
-                portraits.setdefault(match.group(1), []).append((archive_path.name, asset, raw))
-                continue
-            match = FASHION.fullmatch(asset)
-            if match:
-                try:
-                    im = picture(raw)
-                    if im.size != (71, 84):
-                        raise ValueError
-                except (OSError, ValueError):
-                    counts["skipped"]["fashion_invalid"] += 1
+                match = PORTRAIT.fullmatch(asset)
+                if match:
+                    try:
+                        im = picture(raw)
+                        if im.size not in ((176, 68), (110, 100)):
+                            raise ValueError
+                    except (OSError, ValueError):
+                        counts["skipped"]["portrait_invalid"] += 1
+                        continue
+                    portraits.setdefault(match.group(1), []).append((archive_path.name, asset, raw))
                     continue
-                fashion.setdefault(match.group(1), []).append((archive_path.name, asset, raw))
-                continue
-            match = TRACK.fullmatch(asset)
-            if match:
-                try:
-                    cosmetics.music(raw, len(raw) + 10)
-                except (ValueError, IndexError):
-                    counts["skipped"]["track_invalid"] += 1
+                match = FASHION.fullmatch(asset)
+                if match:
+                    try:
+                        im = picture(raw)
+                        if im.size != (71, 84):
+                            raise ValueError
+                    except (OSError, ValueError):
+                        counts["skipped"]["fashion_invalid"] += 1
+                        continue
+                    fashion.setdefault(match.group(1), []).append((archive_path.name, asset, raw))
                     continue
-                tracks.setdefault(match.group(1), []).append((archive_path.name, asset, raw))
-                continue
-            match = EFFECT.fullmatch(asset)
-            if match:
-                try:
-                    _model_package(raw)
-                except (ValueError, OSError, zipfile.BadZipFile):
-                    counts["skipped"]["effect_incompatible"] += 1
+                match = TRACK.fullmatch(asset)
+                if match:
+                    try:
+                        cosmetics.music(raw, len(raw) + 10)
+                    except (ValueError, IndexError):
+                        counts["skipped"]["track_invalid"] += 1
+                        continue
+                    tracks.setdefault(match.group(1), []).append((archive_path.name, asset, raw))
                     continue
-                effects.setdefault(match.group(1), []).append((archive_path.name, asset, raw))
+                match = EFFECT.fullmatch(asset)
+                if match:
+                    try:
+                        _model_package(raw)
+                    except (ValueError, OSError, zipfile.BadZipFile):
+                        counts["skipped"]["effect_incompatible"] += 1
+                        continue
+                    effects.setdefault(match.group(1), []).append((archive_path.name, asset, raw))
         except (OSError, zipfile.BadZipFile, ValueError):
             counts["skipped"]["invalid_archive"] += 1
             continue
