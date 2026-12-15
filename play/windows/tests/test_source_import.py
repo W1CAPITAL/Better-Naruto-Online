@@ -72,7 +72,7 @@ class SourceImportTests(TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             arte = root / 'Arte'
-            destination = arte / 'Natal' / 'Modelos' / 'Luta-10000101.zip'
+            destination = arte / 'Modelos' / 'Luta-10000101.zip'
             destination.parent.mkdir(parents=True)
             destination.write_bytes(b'preserve-existing')
             archive = root / 'sources.zip'
@@ -190,6 +190,8 @@ class MusicCoverageTests(TestCase):
                                   'Música', 'stage01', 'f_000001', 0, 5004, b'')
             first = cosmetics.revision('r8', slot, pack)
             source.write_bytes(mp3_fixture()[:-417])
+            pack = cosmetics.Pack(root)
+            pack.tracks['stage01'] = source
             second = cosmetics.revision('r8', slot, pack)
 
             self.assertNotEqual(first, second)
