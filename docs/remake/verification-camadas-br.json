@@ -1,0 +1,10 @@
+[
+  {
+    "map_ids_seen": 5,
+    "map_layouts_validated": 5,
+    "blocks_in_valid_layouts": 625,
+    "map_blocks_changed": 0,
+    "map_blocks_restored": 0,
+    "maps_left_native_for_missing_parts": 5
+  }
+]

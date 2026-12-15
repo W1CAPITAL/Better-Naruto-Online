@@ -356,11 +356,13 @@ int offline() {
         const int base=layers.sample(layers.output,10,10);
         std::vector<unsigned> frame(96*60,0xffc2331f);
         for(int y=14;y<46;++y)
-            for(int x=22;x<66;++x) frame[y*96+x]=0xffba7528;
+            for(int x=22;x<66;++x) frame[y*96+x]=0xff3075ba;
         layers.context->UpdateSubresource(layers.source.data.get(),0,nullptr,frame.data(),96*4,0);
         layers.process();
         const int panel=layers.sample(layers.output,30,25);
-        if (std::abs(layers.sample(layers.output,10,10)-base)>1 || std::abs(panel-base)<3) return 43;
+        const int outside=layers.sample(layers.output,10,10);
+        printf("WARP current background %d, outside panel %d, inside panel %d\n",base,outside,panel);
+        if (std::abs(outside-base)>1 || std::abs(panel-base)<50) return 43;
         layers.context->ClearRenderTargetView(layers.source.write.get(),background);
         layers.process();
         if (std::abs(layers.sample(layers.output,30,25)-base)>1) return 44;

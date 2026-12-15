@@ -8,4 +8,6 @@ A apresentação usa uma superfície opaca para evitar transparência entre a sa
 
 A correção entra com o executável atualizado. O Natal automático mantém a preferência atual. Arquivos cuja arte ainda não está disponível e jutsus com fundos próprios continuam dependentes dos recursos do cliente BR. Falta conferir a sequência completa de mapas, animações e janelas numa partida no servidor.
 
-[Guia da versão Windows](entrega-windows-067.md)
+O teste local conferiu a grade dos cinco mapas (625 blocos declarados) em uma cópia do cache. Os cinco conjuntos estavam incompletos e permaneceram com a arte original. O teste controlado também cobriu um conjunto completo, a restauração de uma edição parcial anterior e um bloco incompatível.
+
+[Resultados no cache](verification-camadas-br.json) · [Guia da versão Windows](entrega-windows-067.md)
