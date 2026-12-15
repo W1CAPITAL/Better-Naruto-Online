@@ -266,6 +266,17 @@ with tempfile.TemporaryDirectory() as profile:
                 root.update()
                 time.sleep(.05)
             assert app.inventory and len(app.inventory.index)==57806,errors
+    app.show_page("events")
+    app._open_hermes()
+    end = time.monotonic()+12
+    while app.hermes_window.active and time.monotonic()<end:
+        root.update()
+        time.sleep(.05)
+    assert "HERMES NINJA" in app.hermes_window.box.get("1.0","end")
+    app.hermes_window.performance()
+    assert "Abra o jogo" in app.hermes_window.box.get("1.0","end")
+    app.hermes_window.window.destroy()
+    print("PASS • janela do Hermes, diagnóstico e ausência de sessão")
     app.show_page("game")
     exercise_fullscreen(app)
     if os.name == "nt":

@@ -1,5 +1,7 @@
 """Presentation of an embedded client. No account or network interfaces."""
 import os
+from collections import deque
+from math import isfinite
 import sys
 from pathlib import Path
 import subprocess
@@ -8,6 +10,7 @@ import time
 import tkinter as tk
 
 from .windows import GameKeys
+from .hermes_perf import capture_numbers
 
 FPS_COMMANDS = {30:b"d", 45:b"e", 60:b"a", 90:b"b", 120:b"c", 0:b"u"}
 
@@ -67,6 +70,7 @@ def flags(options):
 
 def measure(stream, proc):
     # Drain the pipe even when the UI is busy. Leave at most one value pending.
+    busy = None
     with stream:
         for line in stream:
             try:
@@ -76,7 +80,11 @@ def measure(stream, proc):
                         proc.arena={b"READY":"Procurando cenário",b"MISSING":"Sem pacote",b"ON":("Neve" if getattr(proc,"mode",0)&WINTER else "Luar")}[value]
                     continue
                 if line.startswith(b"LOAD "):
-                    _,received,busy=line.split()
+                    _,received,usage=line.split()
+                    busy = float(usage)
+                    if not isfinite(busy) or busy < 0:
+                        busy = None
+                        continue
                     proc.load=f"Captura {float(received):.1f}/s • tempo ocupado no vídeo {float(busy):.0f}%"
                     continue
                 if line.startswith(b"LIMIT "):
@@ -93,7 +101,15 @@ def measure(stream, proc):
                         if state[0]:
                             proc.was_delayed = True
                     continue
-                frames, extra, total, w, h, *display = map(float, line.split())
+                numbers = list(map(float, line.split()))
+                samples = getattr(proc, "hermes_samples", None)
+                if isinstance(samples, deque):
+                    sample = capture_numbers(numbers, busy, proc.limit,
+                                             getattr(proc, "view_state", (0,))[0], time.monotonic())
+                    if sample is None:
+                        continue
+                    samples.append(sample)
+                frames, extra, total, w, h, *display = numbers
                 info=f"Saída {total:.0f} FPS   •   {frames:.0f} capt. + {extra:.0f} ger./s   •   filtro {w:.0f} × {h:.0f}"
                 if len(display)>=3:
                     width,height,limited,*samples=display
@@ -479,6 +495,7 @@ class Presentation:
         proc.arena = ""
         proc.load = ""
         proc.next_log = 0.
+        proc.hermes_samples = deque(maxlen=20)
         proc.limit = None
         proc.view_state = (0,self.rate,0.)
         proc.was_delayed = False

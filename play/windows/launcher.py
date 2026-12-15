@@ -32,7 +32,8 @@ from bno.core import (
 from bno.windows import NativeWindowEmbedder, native_dpi
 from bno.presentation import Presentation
 from bno.session import Session
-from bno import inventory_view, studio, automatic, hermes
+from bno import inventory_view, studio, automatic
+from bno.hermes_view import HermesWindow
 COLORS = {
     "background": "#091321",
     "sidebar": "#0D1A2B",
@@ -130,6 +131,7 @@ class BetterNarutoLauncher:
         self._load_visual_assets()
         self._build_shell()
         self.full_requested = False
+        self.hermes_window = None
         self.view = Presentation(self, COLORS, resource_path("assets/video/BnoDisplay.exe"))
         self.view.auto_battle = not direct and "--online" in sys.argv and "--batalha" in sys.argv
         self.view.auto_arena = not direct and "--online" in sys.argv and "--luar" in sys.argv
@@ -623,52 +625,10 @@ class BetterNarutoLauncher:
             messagebox.showinfo(title, f"Abra {filename} na pasta do pacote.", parent=self.root)
 
     def _open_hermes(self):
-        from bno.core import user_data_dir
-        from datetime import timezone
-        from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-        window = tk.Toplevel(self.root)
-        window.title("Hermes Ninja • Central BR")
-        window.geometry("760x570")
-        window.configure(bg=COLORS["background"])
-        box = tk.Text(window, wrap="word", bg=COLORS["panel"], fg=COLORS["text"],
-                      font=("Segoe UI", 11), padx=15, pady=15)
-        box.pack(fill="both", expand=True, padx=12, pady=12)
-        box.insert("1.0", "Conferindo os registros locais…")
-        box.configure(state="disabled")
-        installation = self.current_report
-        snapshot = None if installation is None else {
-            "valid": installation.valid, "missing_required": len(installation.missing_required)}
-        inv = self.inventory
-        reminders = self.events_store.load()
-        path = studio.asset_root().parent / "Central-BR.html"
-        if not path.is_file():
-            path = resource_path("assets/central-br.html")
-        def operation():
-            from datetime import timedelta
-            now = datetime.now(timezone.utc)
-            try:
-                today = now.astimezone(ZoneInfo("America/Sao_Paulo")).date()
-            except ZoneInfoNotFoundError:
-                # The current BR schedule uses UTC-03; no historical conversion.
-                today = (now - timedelta(hours=3)).date()
-            report = hermes.analyze(snapshot, hermes.summarize_inventory(inv), reminders,
-                                    hermes.read_announcement(path), today)
-            output = hermes.format_report(report)
-            try:
-                history = hermes.remember(user_data_dir() / "hermes.sqlite3", report, now)
-                output += "\n\nHistórico local: " + str(history["count"]) + " observações distintas consecutivas."
-            except (OSError, hermes.sqlite3.Error):
-                output += "\n\nHistórico indisponível; diagnóstico atual preservado."
-            return output
-        def complete(value, error):
-            if not window.winfo_exists():
-                return
-            box.configure(state="normal")
-            box.delete("1.0", "end")
-            box.insert("1.0", value if error is None else "Diagnóstico indisponível. Confira as fontes locais.")
-            box.configure(state="disabled")
-        self._button(window, "FECHAR", window.destroy, "quiet").pack(pady=(0, 12))
-        self._background(operation, complete)
+        if self.hermes_window and self.hermes_window.window.winfo_exists():
+            self.hermes_window.window.lift()
+            return
+        self.hermes_window = HermesWindow(self, COLORS, resource_path)
 
     def _render_events(self):
         hub=self._card(self.content,15,10)
@@ -679,7 +639,7 @@ class BetterNarutoLauncher:
                  fg=COLORS["text"],font=("Segoe UI",12,"bold")).pack(anchor="w")
         tk.Label(hub,text="Planejamento no navegador. Sem acesso à conta.",bg=COLORS["panel"],
                  fg=COLORS["muted"],font=("Segoe UI",9)).pack(anchor="w")
-        self._button(self.content, "HERMES NINJA • DIAGNÓSTICO", self._open_hermes, "secondary").pack(anchor="w", pady=(0, 10))
+        self._button(self.content, "HERMES NINJA", self._open_hermes, "secondary").pack(anchor="w", pady=(0, 10))
         header = tk.Frame(self.content, bg=COLORS["background"])
         header.pack(fill="x", pady=(0, 13))
         left = tk.Frame(header, bg=COLORS["background"])

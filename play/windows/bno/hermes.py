@@ -4,6 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 import json
 import sqlite3
+from contextlib import contextmanager
 
 
 def summarize_inventory(inv):
@@ -19,20 +20,24 @@ def summarize_inventory(inv):
                 recovered=None if reference else sum(s == 'Recuperado' for s, _ in inv.found.values()))
 
 
-def read_announcement(path):
+def read_catalog(path):
     """Read only embedded JSON from the existing Central BR companion, never JS."""
     try:
         with Path(path).open('rb') as stream:
             raw = stream.read(8_388_609)
         if len(raw) > 8_388_608:
-            return None
+            return {}
         marker = 'const D='
         payload = raw.decode('utf-8-sig').split(marker, 1)[1].lstrip()
         value, _ = json.JSONDecoder().raw_decode(payload)
-        announcement = value.get('announcement') if isinstance(value, dict) else None
-        return announcement if isinstance(announcement, dict) else None
+        return value if isinstance(value, dict) else {}
     except (OSError, ValueError, IndexError, UnicodeError, RecursionError):
-        return None
+        return {}
+
+
+def read_announcement(path):
+    value = read_catalog(path).get('announcement')
+    return value if isinstance(value, dict) else None
 
 
 def calendar_snapshot(announcement, today):
@@ -97,13 +102,22 @@ def analyze(installation, inventory, reminders, announcement, today):
                 reminders=dict(count=len(reminders), state='manual'), queue=queue)
 
 
+@contextmanager
+def connection(path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(path, timeout=3)
+    try:
+        yield con
+    finally:
+        con.close()
+
+
 def remember(path, report, now):
     """Retain at most 100 changed observations; repeated snapshots are idempotent."""
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(report, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
     digest = sha256(payload.encode('utf-8')).hexdigest()
-    with sqlite3.connect(path, timeout=3) as con:
+    with connection(path) as con, con:
         con.execute('CREATE TABLE IF NOT EXISTS snapshots (id INTEGER PRIMARY KEY, at TEXT NOT NULL, digest TEXT NOT NULL, payload TEXT NOT NULL)')
         con.execute('BEGIN IMMEDIATE')
         row = con.execute('SELECT digest FROM snapshots ORDER BY id DESC LIMIT 1').fetchone()
