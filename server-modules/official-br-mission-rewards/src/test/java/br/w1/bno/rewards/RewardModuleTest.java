@@ -3,7 +3,10 @@ package br.w1.bno.rewards;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;\nimport java.util.HashSet;\nimport java.nio.file.Files;\nimport java.nio.file.Path;
+import java.util.Set;
+import java.util.HashSet;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 public final class RewardModuleTest {
     private static final Instant START = Instant.parse("2026-12-25T03:00:00Z");
@@ -149,7 +152,29 @@ public final class RewardModuleTest {
             "outside event window must be skipped");
     }
 
-    private static void checkedInPolicyLoadsSafeDefaultsAndRequestedAmounts() throws Exception {\n        Path path = Path.of("server-modules/official-br-mission-rewards/config/reward-policy.properties");\n        try (var input = Files.newInputStream(path)) {\n            RewardPolicy loaded = RewardPolicy.load(input);\n            check(!loaded.enabled(), "event must be disabled by default");\n            check(loaded.dryRun(), "dry run must be enabled by default");\n            check(loaded.couponsPerPhase() == 100_000, "phase coupons must match request");\n            check(loaded.couponsPerChest() == 1_000, "chest coupons must match request");\n            check(loaded.eligibleTypes().containsAll(Set.of(MissionType.MAIN, MissionType.SIDE, MissionType.ELITE, MissionType.DAILY, MissionType.ACTIVITY)), "all mission types must be included");\n            check(loaded.baseRewardsFor(60).stream().anyMatch(r -> Long.valueOf(18190002).equals(r.itemId())), "level 60 pill tier must be selected");\n        }\n    }\n\n    private static void repeatedCompletionDoesNotDuplicateGrants() {\n        FakeRepository repo = new FakeRepository();\n        RewardModule module = new RewardModule(policy(true, false, DeliveryMode.MAIL), repo);\n        MissionCompletion completion = event(MissionType.MAIN, 20);\n        check(module.onMissionCompleted(completion).status() == RewardModule.Status.GRANTED, "first completion should grant");\n        check(module.onMissionCompleted(completion).status() == RewardModule.Status.DUPLICATE, "repeat should be idempotent");\n        check(repo.committed.size() == 3, "repeat must not add new grant batches");\n    }\n\n    private static void missingOfficialCatalogMappingFailsClosed() {
+    private static void checkedInPolicyLoadsSafeDefaultsAndRequestedAmounts() throws Exception {
+        Path path = Path.of("server-modules/official-br-mission-rewards/config/reward-policy.properties");
+        try (var input = Files.newInputStream(path)) {
+            RewardPolicy loaded = RewardPolicy.load(input);
+            check(!loaded.enabled(), "event must be disabled by default");
+            check(loaded.dryRun(), "dry run must be enabled by default");
+            check(loaded.couponsPerPhase() == 100_000, "phase coupons must match request");
+            check(loaded.couponsPerChest() == 1_000, "chest coupons must match request");
+            check(loaded.eligibleTypes().containsAll(Set.of(MissionType.MAIN, MissionType.SIDE, MissionType.ELITE, MissionType.DAILY, MissionType.ACTIVITY)), "all mission types must be included");
+            check(loaded.baseRewardsFor(60).stream().anyMatch(r -> Long.valueOf(18190002).equals(r.itemId())), "level 60 pill tier must be selected");
+        }
+    }
+
+    private static void repeatedCompletionDoesNotDuplicateGrants() {
+        FakeRepository repo = new FakeRepository();
+        RewardModule module = new RewardModule(policy(true, false, DeliveryMode.MAIL), repo);
+        MissionCompletion completion = event(MissionType.MAIN, 20);
+        check(module.onMissionCompleted(completion).status() == RewardModule.Status.GRANTED, "first completion should grant");
+        check(module.onMissionCompleted(completion).status() == RewardModule.Status.DUPLICATE, "repeat should be idempotent");
+        check(repo.committed.size() == 3, "repeat must not add new grant batches");
+    }
+
+    private static void missingOfficialCatalogMappingFailsClosed() {
         FakeRepository repo = new FakeRepository();
         repo.reject = true;
         RewardModule module = new RewardModule(policy(true, false, DeliveryMode.MAIL), repo);
