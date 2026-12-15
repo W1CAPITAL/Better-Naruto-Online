@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kazemaru · Estudo de efeitos BR</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1000px;padding:24px;background:#091526;color:#f4f8ff;font:16px/1.45 system-ui}
+small,label,#marks{color:#b7cce3}h1{font-size:clamp(23px,5vw,34px);margin:8px 0 14px}
+header,.buttons{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+select,button{font:inherit;color:#eff6ff;background:#183353;border:1px solid #3b5273;border-radius:8px;padding:8px;max-width:100%}
+button{cursor:pointer}#play{background:#56dbda;color:#102939;font-weight:700}
+canvas{display:block;width:100%;margin:14px 0 6px;background:radial-gradient(ellipse at 45% 70%,#305978,#12253f 67%);border:1px solid #3b5273;border-radius:12px}
+#slider{width:100%;accent-color:#56dbda}#note{font-size:14px;color:#b7cce3;max-width:68ch}
+</style>
+<small>BETTER NARUTO ONLINE · BR</small>
+<h1>Kazemaru em movimento</h1>
+<header>
+<label>Modelo <select id="model"><option value="10000101">Garra das Águas</option><option value="13104401">Garra das Águas · veste</option></select></label>
+<label>Técnica <select id="skill"></select></label>
+</header>
+<canvas id="stage" width="900" height="477" aria-label="Prévia da animação e do efeito"></canvas>
+<input id="slider" type="range" min="0" max="0" aria-label="Quadro do estudo">
+<div class="buttons"><button id="play">Reproduzir</button><button id="fire">Ir ao disparo</button>
+<button id="impact">Ir ao impacto</button><button id="toggle" aria-pressed="true">Efeito ligado</button>
+<output id="marks" aria-live="off"></output></div>
+<p id="note">Estudo local com os recortes fornecidos de Kazemaru. Os marcadores de lançamento e impacto vêm do cliente BR. O encaixe visual é de estudo e pode diferir em partida. Os quadros apresentados após o lançamento são do atlas, com exposição de dois quadros por imagem. A prévia não é instalada no cliente.</p>
+<script>
+const D=/*REVIEW*/, $=id=>document.getElementById(id);
+const g=$('stage').getContext('2d'), images=new Map(), select=$('skill');
+let actor, move, pose, layer, f=0, version=0, running=false, fx=true, ready=false, since=0, total=0;
+function img(data){
+ if(!images.has(data)){const p=new Image();p.src='data:image/png;base64,'+data;images.set(data,p)}
+ return images.get(data)
+}
+function setPlay(value){running=value;since=performance.now();$('play').textContent=value?'Pausar':'Reproduzir'}
+async function load(){
+ const token=++version;
+ ready=false;setPlay(false);
+ const next=D.models[$('model').value], m=next.moves[select.value];
+ const symbols=Object.fromEntries(m.layers.map(row=>[row[2],img(next.parts[row[2]])]));
+ const bank=D.vfx[select.value].map(img);
+ await Promise.all([...Object.values(symbols),...bank].map(p=>p.decode()));
+ if(token!==version)return;
+ actor=next;move=m;pose=symbols;layer=bank;
+ total=Math.max(move.duration,move.start+bank.length*2);
+ $('slider').max=total-1;
+ $('fire').disabled=!move.code;
+ $('impact').disabled=!move.hits.length;
+ f=move.start;ready=true;draw();
+}
+function draw(){
+ if(!ready)return;
+ g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.clearRect(0,0,900,477);
+ g.translate(262,355);g.scale(1.48,1.48);
+ g.fillStyle='#00162980';g.beginPath();g.ellipse(0,0,46,8,0,0,Math.PI*2);g.fill();
+ const tick=Math.min(f,move.duration-1);
+ for(const [start,end,key,x,y,u,v,sx,sy,rotation,alpha] of move.layers){
+  if(tick<start||tick>=end)continue;
+  g.save();g.translate(x,y);g.rotate(rotation*Math.PI/180);g.scale(sx,sy);g.globalAlpha=Math.min(1,alpha);
+  g.drawImage(pose[key],u,v);g.restore()
+ }
+ const k=Math.floor((f-move.start)/2);
+ if(fx&&k>=0&&k<layer.length){
+  const x=move.stationary?0:move.offset[0]+k*14;
+  g.drawImage(layer[k],x-64,move.offset[1]-86)
+ }
+ $('slider').value=f;
+ $('marks').textContent='Quadro '+f+' / '+(total-1)+' · '+actor.fps+' FPS'+
+  (move.code?' · '+move.code+' · disparo '+move.start:'')+
+  (move.hits.length?' · impacto '+move.hits.join(', '):'');
+}
+function seek(frame){if(!ready)return;setPlay(false);f=frame;draw()}
+function update(now){if(ready&&running&&!document.hidden){
+ const current=Math.floor((now-since)*actor.fps/1000);
+ if(current!==f){f=current%total;draw()}
+}requestAnimationFrame(update)}
+for(const [key,move]of Object.entries(D.models['10000101'].moves))select.add(new Option(move.label,key));
+select.value='bisturi';
+select.onchange=$('model').onchange=load;
+$('slider').oninput=e=>seek(+e.target.value);
+$('fire').onclick=()=>seek(move.start);$('impact').onclick=()=>seek(move.hits[0]);
+$('play').onclick=()=>{if(!ready)return;setPlay(!running);if(running)since-=f*1000/actor.fps};
+$('toggle').onclick=e=>{fx=!fx;e.target.setAttribute('aria-pressed',fx);e.target.textContent=fx?'Efeito ligado':'Efeito desligado';draw()};
+document.onvisibilitychange=()=>{since=performance.now()-f*1000/(actor?.fps||24)};
+load();requestAnimationFrame(update);
+</script>
+</html>

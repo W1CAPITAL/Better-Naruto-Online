@@ -1,5 +1,7 @@
 # BNO Play 0.6.6 · Checkpoint Windows BR
 
+Atualização de revisão offline em [Mapas, protagonistas e cutscenes BR](checkpoint-mapas-cenas-br.md).
+
 ## Protagonistas
 
 | Personagem | Verificado em arquivos enviados | Falta confirmar |

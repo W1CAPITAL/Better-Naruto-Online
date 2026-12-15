@@ -1,0 +1,266 @@
+{
+  "maps": {
+    "count": 5,
+    "present": 320,
+    "expected": 625,
+    "recovered": 85,
+    "geometry_preserved": true,
+    "details": [
+      {
+        "id": "10054",
+        "width": 3000,
+        "height": 3000,
+        "expected": 144,
+        "present": 104,
+        "missing": 40,
+        "recovered": 0,
+        "files": {
+          "MapInfo.map": "eb6cfbf25d90fa200112bf0cab63d42ebaf0635003b3d474d058997679fbcde7",
+          "_scene_bg.cfg": "11e38fc7ce7459992d342dc34e05401a46d96daa057477a7bc00b49d991767f6",
+          "alphaMap.png": "aa191ecd3d0e3ddb9751c85132b78fc5fb5be825f378ba2988b071a659e6b8a4",
+          "sceneMap.jpg": "ef06beb2187bda10cebfbdf44605a4f4c81ecfad853e3f3cfb01c5b2b175e762",
+          "captura.png": "4cd26af888f3fb7d75821c49a8e5c4fa5dc1be35850cee5ae43284b34a484ddc"
+        }
+      },
+      {
+        "id": "10055",
+        "width": 2700,
+        "height": 3300,
+        "expected": 143,
+        "present": 113,
+        "missing": 30,
+        "recovered": 85,
+        "files": {
+          "MapInfo.map": "f1617d5f6cc8787f0ea96a59506e773f02ce83b4bc096071d8f3bed432a48255",
+          "_scene_bg.cfg": "7df3346d6983c27f34b605d62f75ad6697495969c58d7c828e9c7f89e55a1926",
+          "alphaMap.png": "53df0d011a4ad208ef7ef343ee009b2c66d639035558c27dae7fd85962709e7d",
+          "sceneMap.jpg": "a09fd6f451a1aa1db47a0062c6393b429b08bb1d32a49d55530fb3159d910680",
+          "captura.png": "2a657801d62956f7df1613948d9d357fd7be0ea11248302c31118146b50e56e9"
+        }
+      },
+      {
+        "id": "300140",
+        "width": 2600,
+        "height": 2200,
+        "expected": 99,
+        "present": 40,
+        "missing": 59,
+        "recovered": 0,
+        "files": {
+          "MapInfo.map": "a95b5c38c37ae201d0d21fc81f4257ac6a9db76d5a877bbdba3666c775437e81",
+          "_scene_bg.cfg": "bcde70e46f10a7a26e696adaf9396c5002070e7da69a158dc5e7af305adbee45",
+          "alphaMap.png": "e0a65820fb8e715928d258939eeee08305599b81d5a3a3d79313d3deb190a71d",
+          "sceneMap.jpg": "537945430330271142106f4becbd94e7ca03f541343bd966209ffd630e2f1d95",
+          "captura.png": "4e22ee1ec2aa007f5f055f497fd45adf6fcd6bb0753d42d70612d12e6f341126"
+        }
+      },
+      {
+        "id": "300302",
+        "width": 3500,
+        "height": 2500,
+        "expected": 140,
+        "present": 35,
+        "missing": 105,
+        "recovered": 0,
+        "files": {
+          "MapInfo.map": "3abf55fb268b4f0c2f75d22100a85b35084977d90ff2be0294d6988df3676231",
+          "_scene_bg.cfg": "76ed3ebf43eaba5374a20fc675021f033ef8f7440fd30b6e556ad52264a05d2e",
+          "alphaMap.png": "3a7a72d53d73e5cf220d396a3450f50ef8607c4985b94edee7b5cec0deac4a1d",
+          "sceneMap.jpg": "316fb692c92a31d91ca384ce5432bceceeda9f9a0641ea4edf0bd4819e98460e",
+          "captura.png": "b5485d696de8909b424b1ffb509d03bb63b5af96c6e8714bf8ad13d30bfdd0fe"
+        }
+      },
+      {
+        "id": "300401",
+        "width": 2600,
+        "height": 2100,
+        "expected": 99,
+        "present": 28,
+        "missing": 71,
+        "recovered": 0,
+        "files": {
+          "MapInfo.map": "b4f6f41f2ac31a92e614339ea23925e7e096bfb76b9e9590cc6cda08d5bd2b9a",
+          "_scene_bg.cfg": "22a8975844510a986295bdf61ad475176e1c76b5a44e74694d064212dca82e88",
+          "alphaMap.png": "d1d76bfc4d96c8bba9814b2af702914a0dcb6ea231e389a0a269e1dbf17899b9",
+          "sceneMap.jpg": "a163aac6339fc078af2a55378cff2123a214185aa4196c603f2a08b4c830f21c",
+          "captura.png": "ca39ff08690b5b2e2384833cdba78ff0a766715ca4bfb218e0675431462fe7a9"
+        }
+      }
+    ]
+  },
+  "kazemaru": {
+    "models": {
+      "10000101": {
+        "entrada": {
+          "start": 0,
+          "hits": [],
+          "fps": 24,
+          "length": 5
+        },
+        "taijutsu": {
+          "start": 5,
+          "hits": [
+            6
+          ],
+          "fps": 24,
+          "length": 5
+        },
+        "cura": {
+          "start": 14,
+          "hits": [
+            21
+          ],
+          "fps": 24,
+          "length": 3
+        },
+        "chicotada": {
+          "start": 3,
+          "hits": [
+            6
+          ],
+          "fps": 24,
+          "length": 3
+        },
+        "dragao": {
+          "start": 3,
+          "hits": [
+            21
+          ],
+          "fps": 24,
+          "length": 2
+        },
+        "bisturi": {
+          "start": 2,
+          "hits": [
+            12
+          ],
+          "fps": 24,
+          "length": 1
+        }
+      },
+      "13104401": {
+        "entrada": {
+          "start": 0,
+          "hits": [],
+          "fps": 24,
+          "length": 5
+        },
+        "taijutsu": {
+          "start": 5,
+          "hits": [
+            6
+          ],
+          "fps": 24,
+          "length": 5
+        },
+        "cura": {
+          "start": 14,
+          "hits": [
+            21
+          ],
+          "fps": 24,
+          "length": 3
+        },
+        "chicotada": {
+          "start": 3,
+          "hits": [
+            6
+          ],
+          "fps": 24,
+          "length": 3
+        },
+        "dragao": {
+          "start": 3,
+          "hits": [
+            21
+          ],
+          "fps": 24,
+          "length": 2
+        },
+        "bisturi": {
+          "start": 2,
+          "hits": [
+            12
+          ],
+          "fps": 24,
+          "length": 1
+        }
+      }
+    },
+    "source_frames": 19,
+    "client_eligible": false
+  },
+  "planetary_devastation": {
+    "original": {
+      "bytes": 7344526,
+      "sha256": "7fe20dcbbf83a8f8002e8ff1f53ed2986204343e9547637dd8e8d81bcdb5db35",
+      "width": 1920,
+      "height": 1080,
+      "video_codec": "flv1",
+      "pixel_format": "yuv420p",
+      "rate": "30/1",
+      "frames": 199,
+      "duration_s": "6.666000",
+      "container": "flv",
+      "audio_codec": "mp3",
+      "audio_rate": "44100",
+      "channels": 2
+    },
+    "review": {
+      "bytes": 18570402,
+      "sha256": "16797c004f81d62c46f01ba19bca12750de6896f53202e604aceb505a694fda7",
+      "width": 3840,
+      "height": 2160,
+      "video_codec": "h264",
+      "pixel_format": "yuv420p",
+      "rate": "30/1",
+      "frames": 199,
+      "duration_s": "6.687000",
+      "container": "flv",
+      "audio_codec": "mp3",
+      "audio_rate": "44100",
+      "channels": 2
+    },
+    "video_packets": [
+      199,
+      199
+    ],
+    "audio_packets": [
+      256,
+      256
+    ],
+    "frame_count_equal": true,
+    "video_pts_dts_equal": true,
+    "audio_payload_timing_equal": true,
+    "declared_duration_delta_ms": 21,
+    "compatibility_blockers": [
+      "tamanho_incompativel_com_a_entrada_fixa_do_cache",
+      "codec_ou_container_alterado",
+      "duracao_declarada_diverge"
+    ],
+    "client_tested": false
+  },
+  "ossia_candidate": {
+    "archive": "NARUTO ONLINE OSSIA MOD1.30.zip",
+    "catalog_path": "assets/battle/video/DAITUbanwdmx.flv",
+    "br_catalog_bytes": 603860,
+    "skill_id": "21006027",
+    "codec": "h264",
+    "width": 1920,
+    "height": 1080,
+    "duration_s": 5.738,
+    "client_eligible": false,
+    "bytes": 7433071,
+    "sha256": "3be08689f433735538e57790cd753fc44500948e451a7e094a712e69086db49f"
+  },
+  "outputs": {
+    "BNO-Mapas-Revisao-07.zip": {
+      "bytes": 30411955,
+      "sha256": "d9200ca82974b41b8721f3b29e117cd4e0e855d952614f7906dab95372a94773"
+    },
+    "BNO-Kazemaru-Efeitos-BR.html": {
+      "bytes": 396931,
+      "sha256": "3c7e391dc43aa4381dc4c2dc2e1405ecc2824571ea64633102982aec56d05544"
+    }
+  }
+}
