@@ -44,7 +44,7 @@ def check_body_bounds(before,after,*,battle=False):
     """Reject incomplete bodies and extreme width/height collapse in visible actor poses."""
     original,_ = sprites(before)
     edited,_ = sprites(after)
-    fps, ids, clips = motion.timeline(before)
+    fps, ids, clips = motion.timeline(before,bounds_only=not battle and signature(before)==signature(after))
     if battle:
         idle,charge = motion.charge_body_tags(before,original)
         body_keys = idle | charge
@@ -163,3 +163,16 @@ def signature(raw):
             h.update(len(data).to_bytes(4, 'little'))
             h.update(data)
     return h.hexdigest()
+
+
+def check_walk(frames,actions,output):
+    """Validate every visible body in a compiled movement variant."""
+    if not any(a.startswith(('idle_','run_')) for a in actions):
+        raise ValueError('Sem ciclo de movimento')
+    for k in {k for a,seq in actions.items() if a.startswith(('idle_','run_')) for k in seq}:
+        before=picture(frames[k]).convert('RGBA')
+        if min(before.size)<10 or before.height<36 or not before.getbbox():
+            continue
+        after=picture(output[k]).convert('RGBA')
+        if before.size!=after.size or before.convert('RGBa').tobytes()==after.convert('RGBa').tobytes():
+            raise ValueError('Pose sem figurino no ciclo de movimento')

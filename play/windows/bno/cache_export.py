@@ -230,7 +230,7 @@ def remember(source,name,data):
         source.fingerprints[name]=hashlib.sha256(data).digest()
 
 
-def cache_items(group,names,get,index,choose=None,*,locations=False):
+def cache_items(group,names,get,index,choose=None,*,locations=False,separate=False):
     # Read only the index, entry blocks and matching HTTP 200 response bodies.
     def read(key,limit):
         name=group.get(key)
@@ -302,6 +302,8 @@ def cache_items(group,names,get,index,choose=None,*,locations=False):
             if name not in index or (choose is not None and name not in choose):
                 continue
             if not 0<fields[10]<=65536 or not 0<fields[11]<=OBJECT:
+                continue
+            if separate and fields[15]>>28!=8:
                 continue
             head=address(fields[14],fields[10])
             status=re.search(rb'HTTP/[0-9.]+ (\d{3})\b',head)

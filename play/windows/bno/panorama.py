@@ -2,7 +2,7 @@
 import re
 import struct
 
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageFilter
 
 from .cache_export import inputs, cache_groups, cache_items
 from .wardrobe import picture, jpeg
@@ -160,6 +160,19 @@ def transitions(tiles,names,layout):
         result[n]=(x>0 and (x-dx,y) not in occupied, r<w and (r,y) not in occupied,
                    y>0 and (x,y-dy) not in occupied, b<h and (x,b) not in occupied)
     return result
+
+
+def canvas(art,size):
+    """Resolve the whole painting once. The sharpen kernel crosses tile boundaries."""
+    w,h=size
+    if not 0<w<=4096 or not 0<h<=4096 or w*h>12_000_000:
+        raise ValueError('Dimensões de panorama fora do limite')
+    painted=art.convert('RGB').resize(size,Image.Resampling.LANCZOS)
+    detail=painted.filter(ImageFilter.UnsharpMask(radius=1.25,percent=82,threshold=3))
+    # Prevent overshoot on ink, highlights and flat snow.
+    lower=painted.filter(ImageFilter.MinFilter(3))
+    upper=painted.filter(ImageFilter.MaxFilter(3))
+    return ImageChops.lighter(lower,ImageChops.darker(upper,detail))
 
 
 def render(raw,art,box,edges=None):

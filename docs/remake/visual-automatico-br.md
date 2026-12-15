@@ -1,5 +1,33 @@
 # Visual automático no BNO Play 0.6.7 para Windows
 
+## R8.2 para Windows · 15 de dezembro de 2026
+
+Use o executável e a pasta `Arte` da mesma distribuição. Com o jogo fechado, extraia o ZIP completo na pasta do BNO e mantenha o cache e o banco `arte.sqlite3`. O título deve mostrar **Automático BR R8.2**. A compilação pública do executável não inclui as artes privadas do pacote.
+
+### Veste e movimento
+
+O arquivo de vila 13104401 tinha duas versões com a mesma tabela de animação. Na captura 7, a roupa mudava entre repouso e corrida. A R8.2 parte das poses da captura 2, aplica veludo vinho e bordado claro e confere todos os 96 quadros de repouso e 72 de corrida nas oito direções. As duas entradas geram o mesmo modelo. A pasta Movimento tem variantes por assinatura. Cada ciclo disponível precisa manter o tamanho das imagens, os eventos e a ordem das poses. Para os demais modelos, a mudança pode ser de desenho, tecido ou paleta. Objetos sem corrida são avaliados nas ações que possuem.
+
+### Mapas e vídeo
+
+O panorama é ampliado uma vez na dimensão da grade. A nitidez é limitada às cores dos pixels vizinhos e calculada antes da divisão em blocos. O modo automático não mistura a borda do cenário anterior quando um bloco está ausente. A visão geral pode chegar depois dos blocos. Uma edição manual permanece no seu próprio arquivo. O filtro de batalha reforça detalhes de luminância sem adicionar um traço âmbar.
+
+| Cenário | Blocos na captura 7 | Blocos da arte privada |
+| --- | --- | --- |
+| Sul da Aldeia da Folha (10054) | 141 de 144 | 144 |
+| Campo de Treinamento (10006) | 24 de 64 | 64 |
+| Vale do Fim (10013) | 24 de 48 | 48 |
+
+A grade privada tem 1.359 recortes em 13 mapas. O relatório distingue a arte preparada dos arquivos que o cliente realmente armazenou. Os blocos ausentes dependem do carregamento pelo cliente. Portais, rotas, objetos de cena e colisões continuam sob controle do jogo.
+
+### Sincronização local
+
+Mantenha o launcher aberto e o tema automático ativo. Durante a partida, a cada 1,6 s mais o tempo da leitura, o BNO procura mídias independentes alteradas no cache. A gravação exige duas observações estáveis, arquivo liberado, tamanho exato, cópia de segurança e conferência após gravar. O limite é de oito gravações por perfil em cada passagem. Um arquivo em uso é tentado novamente. O modo sem mods continua disponível.
+
+A sincronização atende blocos JPEG das grades revisadas e modelos de assinatura conhecida. Não escreve no índice nem nos blocos compartilhados durante a sessão. Estes e as demais mídias passam pelo preparo antes da abertura e depois do encerramento. Uma textura que o Flash já guardou em memória pode aparecer atualizada só ao recarregar o cenário ou reabrir o cliente. O contador da sessão mede arquivos atualizados no disco. Não há proxy, mudança da conexão, escrita na memória do jogo ou alteração de conta.
+
+Os testes de sessão usam um índice local reconstruído. Simulam arquivos novos, sobrescrita, bloqueio, repetição e restauração. A validação de tela com o cliente BR conectado ainda depende da execução no PC do jogador. Para voltar ao estado salvo, feche o cliente e use **Visual e música → Restaurar tudo**.
+
 ## R8.1 para Windows · 15 de dezembro de 2026
 
 O pacote privado inclui o executável e a pasta `Arte`. Extraia os dois na pasta do BNO, mantendo o cliente `Naruto Online`, seus arquivos pessoais e a cópia `arte.sqlite3`. Feche o cliente durante o preparo. Para voltar ao estado anterior, use **Visual e música → Restaurar tudo**. A restauração recupera os bytes registrados antes do preparo. Uma captura que já continha modificações pode retornar a essa versão.

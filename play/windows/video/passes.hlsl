@@ -75,13 +75,13 @@ float3 battle(float2 uv,float3 rgb) {
     float light=luma(rgb);
     float contrast=luma(max(max(a,b),max(c,d))-min(min(a,b),min(c,d)));
     float edgeGain=smoothstep(.035,.26,contrast);
-    float3 col=rgb+(rgb-mean)*.52;
+    // Sharpen luminance only where the local range contains useful detail.
+    float3 low=min(rgb,min(min(a,b),min(c,d)));
+    float3 high=max(rgb,max(max(a,b),max(c,d)));
+    float gain=smoothstep(.012,.075,contrast)*(1.-smoothstep(.23,.52,contrast));
+    float3 col=clamp(rgb+gain*.68*(light-luma(mean)),low,high);
     float sat=max(rgb.r,max(rgb.g,rgb.b))-min(rgb.r,min(rgb.g,rgb.b));
-    col=lerp(light.xxx,col,1.24-.15*sat);
-    // Cool ink in shadow and amber on the lit side of drawn contours.
-    float highlight=saturate(2.9*luma(c+d-a-b));
-    col*=1.-edgeGain*.25*(1.-highlight);
-    col+=float3(.20,.146,.095)*highlight*edgeGain;
+    col=lerp(light.xxx,col,1.+(.16-.11*sat)*(1.-edgeGain));
     float cloth=smoothstep(.04,.14,light)*(1.-smoothstep(.22,.41,light))*
                 (1.-smoothstep(.10,.29,sat))*(1.-edgeGain);
     float2 pix=floor(uv*dest);
@@ -96,9 +96,9 @@ float3 battle(float2 uv,float3 rgb) {
         float3 tap=current.SampleLevel(edge,uv+q,0).rgb;
         halo+=tap*smoothstep(.68,.98,max(tap.r,max(tap.g,tap.b)));
     }
-    col+=halo*.078*(1.-saturate(col));
+    col+=halo*.035*(1.-saturate(col))*(1.-edgeGain);
     float weight=smoothstep(.09,.19,uv.y)*(1.-smoothstep(.78,.91,uv.y));
-    return lerp(rgb,saturate(col),weight);
+    return lerp(rgb,clamp(col,low,high),weight);
 }
 
 float3 film(float3 col,float strength) {

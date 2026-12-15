@@ -105,9 +105,9 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         return message
     pack = fx.Pack(art_root)
     stats = Counter()
-    options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, consistent_maps=True, progressive_maps=True,
+    options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, consistent_maps=True, progressive_maps=True, continuous_maps=True,
                    tracks={},
-                   automatic=__version__+'-compat81',mains_only=mains_only)
+                   automatic=__version__+'-compat82',mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
     reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
     for i,(folder,rows) in enumerate(profiles,1):
@@ -126,15 +126,17 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
             failed(error)
             continue
         stats.update(current)
+        stats["Iguais"]+=sum(options["matching"].values())
         inventory = Counter(s.kind for s in rows)
         reports.append(f'Perfil {i} • Gravados no cache / encontrados')
         reports.extend(f"{kind}   {current['Verificado · '+kind]}/{n}" for kind,n in sorted(inventory.items()))
         for kind,total in sorted(options['matching'].items()):
             reports.append(f'{kind} • {total} com conteúdo já igual ao pacote antes do preparo')
         reports.extend(item for item in details if item.startswith('Mapa ') or 'ignorado (' in item or 'restaurado (' in item or 'sem modelo completo' in item or 'camada transparente' in item)
-        reports.extend(line for line in details if any(' • '+v+' • ' in line for v in ('Elenco','Variantes','Acabamento')))
+        reports.extend(line for line in details if any(' • '+v+' • ' in line for v in ('Elenco','Variantes','Acabamento','Movimento')))
+    reports.append('Movimento identifica os ciclos disponíveis de repouso e corrida conferidos no arquivo. A alteração pode ser de desenho, tecido ou cor.')
     reports.append('Elenco substitui desenhos compatíveis. Variantes têm bordados. Acabamento preserva a roupa e trata a paleta.')
-    reports.append('Os panoramas entram pelo ID e pelas coordenadas do mapa. A transição acompanha os limites dos blocos carregados.')
+    reports.append('Os panoramas entram pelo ID e pelas coordenadas do mapa. Os mapas revisados usam uma imagem contínua até a borda. A cobertura mede blocos presentes no cache.')
     reports.append('Os retratos de Boruto, Mitsuki e Sarada são visuais locais. Consulte as linhas Elenco para confirmar as poses aplicadas.')
     reports.append('Veste indica acabamento na miniatura original. O modelo equipado é independente.')
     reports.append('Ícone inclui PNGs de eventos, avisos, títulos, itens, habilidades e atalhos. Os controles internos do HUD Flash ficam originais.')
@@ -160,6 +162,8 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
                f"{stats['Verificado · Retrato']} retratos · "
                f"{stats['Verificado · Ícone']} PNGs avulsos · {stats['Mapas completos']} mapas completos · "
                f"{stats['Mapas por trechos']} por trechos · {stats['Mapas com luz local']} com luz local · {stats['Verificado · Música']} músicas")
+    if stats['Iguais']:
+        summary += f" · {stats['Iguais']} arquivos já iguais ao pacote"
     incomplete = stats['Mapas sem conjunto completo']
     if incomplete:
         summary += f' · {incomplete} mapas em original'

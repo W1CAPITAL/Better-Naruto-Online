@@ -180,10 +180,14 @@ def read_slot(folder,slot):
     return data
 
 
-def checked_write(folder,slot,before,after):
+def checked_write(folder,slot,before,after,*,whole=False):
     if len(before)!=len(after) or len(before)!=slot.size or slot.file=='index':
         raise ValueError('Tamanho incompatível')
+    if whole and (slot.offset or not re.fullmatch(r'f_[0-9a-f]{6,7}',slot.file)):
+        raise ValueError('Mídia compartilhada')
     with exclusive(folder/slot.file,True) as f:
+        if whole and os.fstat(f.fileno()).st_size!=slot.size:
+            raise ValueError('O conteúdo do cache mudou')
         f.seek(slot.offset)
         if f.read(slot.size)!=before:
             raise ValueError('O conteúdo do cache mudou')
@@ -278,7 +282,7 @@ class Pack:
         self.jutsus = files('Natal/Jutsus',('.zip',))
         self.effects = files('Natal/Efeitos',('.zip',))
         self.variants = {}
-        for folder in ('Acabamento','Variantes','Elenco'):
+        for folder in ('Acabamento','Variantes','Elenco','Movimento'):
             self.variants.update(files('Natal/'+folder,('.zip',)))
         def manifest(name):
             try:
@@ -399,7 +403,7 @@ def change(slot,raw,pack,settings,donor):
                 settings['matching'][kind]+=1
             return None
         if digest==info.get('original'):
-            result=elemental.mixed(raw) if info.get('mixed') else elemental.render(raw,key,(digest,info['textures']))
+            result=elemental.mixed(raw,indexed=bool(info.get('indexed'))) if info.get('mixed') else elemental.render(raw,key,(digest,info['textures']))
             if sha256(result[0]).hexdigest()!=info.get('output'):
                 raise ValueError('Assinatura divergente no efeito de cena')
             return result
@@ -419,13 +423,15 @@ def change(slot,raw,pack,settings,donor):
             frames,actions = sprites(raw)
             if source[1]!=actions or source[0].keys()!=frames.keys():
                 raise ValueError('Sequência incompatível')
-            actor = path.parent.name=='Elenco'
+            actor = path.parent.name in ('Elenco','Movimento')
             for k,data in source[0].items():
                 if data!=frames[k]:
                     a = picture(frames[k]).convert('RGBA')
                     b = picture(data).convert('RGBA')
                     if a.size!=b.size or (not actor and a.getchannel('A').tobytes()!=b.getchannel('A').tobytes()):
                         raise ValueError('Máscara incompatível com o figurino')
+            if path.parent.name=='Movimento':
+                outfit.check_walk(frames,actions,source[0])
             result = paint(raw,0,source,exact_only=True)
             if sprites(result[0])!=source:
                 raise ValueError('Substituição incompleta de poses')
@@ -547,15 +553,14 @@ def change(slot,raw,pack,settings,donor):
                 box = pack.layout.get(slot.name)
                 if key not in pack.panoramas or (not box and not slot.name.endswith('/sceneMap.jpg')):
                     raise ValueError('Bloco sem arte ou coordenadas de Natal')
-                if box and map_prefix(slot) in pack.recovered_grids:
-                    local=pack.winter/'Grades'/key/Path(slot.name).name
-                    if local.is_file():
-                        tile=picture(limited(local)).convert('RGB')
-                        if tile.size!=picture(raw).size:
-                            raise ValueError('Dimensões incompatíveis na grade recuperada')
-                        return panorama.render(raw,tile,None,pack.seams.get(slot.name)),0,0
-                if pack.last_map[0]!=key:
-                    pack.last_map = key,picture(limited(pack.panoramas[key])).convert('RGB')
+                # All reviewed blocks, including recovered grids, share one raster.
+                size=panorama.REVIEWED.get(key)
+                if box and size!=box[-2:]:
+                    size=None
+                identity=(key,size)
+                if pack.last_map[0]!=identity:
+                    art=picture(limited(pack.panoramas[key])).convert('RGB')
+                    pack.last_map=identity,panorama.canvas(art,size) if size else art
                 return panorama.render(raw,pack.last_map[1],box,pack.seams.get(slot.name)),0,0
             data = limited(path)
             im = picture(data)
@@ -769,7 +774,7 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
         prefix = name.rsplit('ImgItem/',1)[0]
         expected.setdefault(prefix,set()).add(name)
     staged, revisions = [],{}
-    recipe = str(stamp)+'-camadas-2-'+str(mode)
+    recipe = str(stamp)+'-panorama-3-'+str(mode)
     for position,(prefix,slots) in enumerate(groups.items(),1):
         progress(position,len(groups),'Mapas')
         key = slots[0].key
@@ -788,18 +793,18 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
                 details.append(f'Mapa {key} • {len(extra)} arquivos fora da grade preservados')
                 slots = [slot for slot in slots if slot.name in background]
         names = {slot.name for slot in slots}
-        complete = bool(tiles and tiles | {prefix+'sceneMap.jpg'} == names and len(names)==len(slots))
+        complete = bool(tiles and tiles | {prefix+'sceneMap.jpg'} == names and (len(names)==len(slots) or settings.get('continuous_maps')))
         reason = 'cache incompleto' if tiles else 'coordenadas ausentes ou inválidas'
         # Some clients retain only the visited portion of a map. Enable
         # progressive coverage only for reviewed grids and their matching art.
         partial = (not complete and mode==WINTER and settings.get('progressive_maps')
-                   and len(names)==len(slots) and prefix+'sceneMap.jpg' in names
+                   and (prefix+'sceneMap.jpg' in names or settings.get('continuous_maps'))
                    and bool(tiles & names) and key in pack.panoramas
                    and panorama.reviewed(key,pack.layout[next(iter(tiles))],pack.panoramas[key]))
         consistent = settings.get('consistent_maps') and mode==WINTER
-        if partial and consistent:
+        if partial and consistent and not settings.get('continuous_maps'):
             pack.seams.update(panorama.transitions(tiles,names,pack.layout))
-        lighting = bool(consistent and not complete and not partial and len(names)==len(slots))
+        lighting = bool(consistent and not complete and not partial and (len(names)==len(slots) or settings.get('continuous_maps')))
         eligible = complete or partial or lighting
         if eligible and mode==WINTER and not lighting:
             direct = all((pack.winter/'Mapas'/key/Path(name).name).is_file()
@@ -816,11 +821,15 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
         if lighting:
             category = 'Mapas com luz local'
             coverage = f'iluminação da arte nativa • {len(slots)} arquivos • {len(tiles & names)}/{len(tiles)} blocos identificados'
+        if tiles:
+            count=len(tiles & names)
+            coverage+=f' • cache {count}/{len(tiles)} • faltam {len(tiles)-count} • ' + (
+                'visão geral presente' if prefix+'sceneMap.jpg' in names else 'sem visão geral')
         signature = sha256(repr(sorted((n,pack.layout[n]) for n in tiles)).encode()).hexdigest()
         version = recipe+'-'+signature+('-luz1' if lighting else '')
         if prefix in pack.recovered_grids:
             version += '-grade-local'
-        if consistent:
+        if consistent and not (settings.get('continuous_maps') and prefix in pack.panorama_groups):
             version += '-'+sha256(repr(sorted(names)).encode()).hexdigest()
         if eligible and prefix in pack.panorama_groups:
             version += '-'+sha256(limited(pack.panoramas[key])).hexdigest()
@@ -842,13 +851,30 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
             stats['Em dia'] += len(slots)
             stats['Verificado · Mapa'] += len(slots)
             continue
+        if stamp and eligible and settings.get('continuous_maps') and prefix in pack.panorama_groups:
+            pending=[]
+            for slot in slots:
+                if db.execute('select 1 from prepared where k=? and digest=? and version=?',
+                              (backup_id(folder,slot),slot.digest,version)).fetchone():
+                    stats['Em dia']+=1
+                    stats['Verificado · Mapa']+=1
+                else:
+                    pending.append(slot)
+            slots=pending
         originals = [(slot,*original(db,folder,slot)) for slot in slots]
-        if stamp and any(current!=base and not db.execute(
+        manual=[slot for slot,current,base in originals if stamp and current!=base and not db.execute(
                 'select 1 from prepared where k=? and digest=?',
-                (backup_id(folder,slot),slot.digest)).fetchone() for slot,current,base in originals):
-            stats['Manuais']+=len(slots)
-            details.append(f'Mapa {key} • conjunto manual preservado')
-            continue
+                (backup_id(folder,slot),slot.digest)).fetchone()]
+        if manual:
+            if not settings.get('continuous_maps'):
+                stats['Manuais']+=len(slots)
+                details.append(f'Mapa {key} • conjunto manual preservado')
+                continue
+            stats['Manuais']+=len(manual)
+            details.append(f'Mapa {key} • {len(manual)} edições manuais preservadas')
+            originals=[row for row in originals if row[0] not in manual]
+            category='Mapas por trechos'
+            coverage=coverage.replace('conjunto completo','conjunto com edição manual')
         replacements = []
         if eligible:
             try:

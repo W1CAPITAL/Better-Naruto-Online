@@ -34,7 +34,7 @@ from bno.core import (
 from bno.windows import NativeWindowEmbedder, native_dpi
 from bno.presentation import Presentation
 from bno.session import Session
-from bno import inventory_view, studio, automatic, cache_maintenance
+from bno import inventory_view, studio, automatic, cache_maintenance, live_art
 from bno.hermes_view import HermesWindow
 COLORS = {
     "background": "#091321",
@@ -74,7 +74,7 @@ def resource_path(relative: str) -> Path:
 class BetterNarutoLauncher:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.1")
+        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.2")
         width = min(1260, max(900, self.root.winfo_screenwidth() - 40))
         height = min(820, max(600, self.root.winfo_screenheight() - 96))
         self.root.geometry(f"{width}x{height}")
@@ -119,6 +119,7 @@ class BetterNarutoLauncher:
         self.play_after_visual = None
         self.prepared_visual = None
         self.playing_original = False
+        self.media_session = None
         self.visual_status = tk.StringVar()
         self.visual_result = tk.StringVar(value=self.settings["visual_last_result"])
         self.visual_updates = deque(maxlen=1)
@@ -529,6 +530,7 @@ class BetterNarutoLauncher:
             if job is not None:
                 self.root.after_cancel(job)
         self.embed_job = self.poll_job = None
+        self._stop_media()
         self.game_process_id = None
         self.recovery.pack_forget()
         self._log("Nova abertura solicitada pelo usuário")
@@ -580,7 +582,21 @@ class BetterNarutoLauncher:
         self.close_game_button.configure(text="FECHANDO…" if sent else "FORÇAR FECHAMENTO")
         self._log("Solicitado fechamento do jogo" if sent else "Janela indisponível para fechamento normal")
 
+    def _stop_media(self):
+        if self.media_session:
+            self.media_session.close()
+            self._log(f"Mídias locais atualizadas na sessão • {self.media_session.written}")
+            self.media_session=None
+
+    def _sync_media(self):
+        if not self.auto_festival.get() or self.playing_original or not self.game_process_id:
+            self._stop_media()
+        elif not self.media_session:
+            self.media_session=live_art.begin(self.game_path,self.settings.get("cache_path"),studio.asset_root())
+
     def _watch_game(self):
+        if self.media_session:
+            self._visual_idle_text()
         self.poll_job = None
         closing = self.game_close_deadline is not None
         if closing and self.game_launcher.running():
@@ -645,6 +661,7 @@ class BetterNarutoLauncher:
                     self.embed_job = self.root.after(300, self._try_embed_game_window)
                 self.poll_job = self.root.after(1600, self._watch_game)
                 return
+            self._stop_media()
             self.game_process_id = self.game_window_hwnd = self.last_window = None
             self.game_close_deadline = None
             self.close_game_button.configure(text="FECHAR JOGO",state="disabled")
@@ -664,6 +681,12 @@ class BetterNarutoLauncher:
             return
         if not self.auto_festival.get():
             state = "Tema visual automático desligado"
+        elif self.media_session and self.media_session.failed:
+            state = "Falha na sincronização local · nova conferência ao fechar"
+        elif self.media_session:
+            state = f"Sincronização local · {self.media_session.written} arquivos atualizados nesta sessão"
+            if self.media_session.errors:
+                state += " · houve pendências, nova conferência ao fechar"
         elif self.game_process_id:
             state = ("Jogo aberto sem mods" if self.playing_original else
                      "Jogo aberto · novos recursos serão preparados ao fechar")
@@ -673,6 +696,7 @@ class BetterNarutoLauncher:
 
     def _visual_auto_changed(self):
         self._save_settings()
+        self._sync_media()
         self._visual_idle_text()
         if self.auto_festival.get():
             self._prepare_closed_cache()
@@ -1141,6 +1165,7 @@ class BetterNarutoLauncher:
                 return
             self.playing_original = original
             self.game_process_id = result.process_id
+            self._sync_media()
             self._visual_idle_text()
             self._check_client_version()
             self.root.after(30000,self._check_client_version)
@@ -1276,6 +1301,7 @@ class BetterNarutoLauncher:
         self._save_settings()
         if self.embedder:
             self.embedder.detach()
+        self._stop_media()
         self.root.destroy()
 
 

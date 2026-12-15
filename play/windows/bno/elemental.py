@@ -142,7 +142,7 @@ def texture(data):
     return data[:7]+zlib.compress(result,6)
 
 
-def mixed(raw):
+def mixed(raw,*,indexed=False):
     """Rebuild only supported bitmap records. Preserve all vector and event bytes."""
     from .wardrobe import picture, encode, PNG
     body=inflate(raw)
@@ -156,13 +156,22 @@ def mixed(raw):
                 raise ValueError('Lote de texturas grande')
             row=texture(data) if data[2]==5 else palette(data,'',True)
         elif tag==35 and data[6:14]==PNG and int.from_bytes(data[2:6],'little')==len(data)-6:
-            im=picture(data[6:]).convert('RGBA')
+            source=picture(data[6:])
+            im=source.convert('RGBA')
             total+=im.width*im.height
             if total>64_000_000:
                 raise ValueError('Lote de texturas grande')
             rgb=im.convert('RGB').point([max(0,min(255,round(i*s)))&248 for s in (.92,1.04,1.13) for i in range(256)])
             rgb.putalpha(im.getchannel('A'))
-            png=encode(rgb)
+            if indexed and source.mode=='P':
+                # Preserve the indexed PNG, including tRNS, without a second
+                # quantization or conversion of antialiased alpha into RGB.
+                from .winter_media import recolor_palette
+                source.putpalette([max(0,min(255,round(v*(.92,1.04,1.13)[i%3])))&248
+                                   for i,v in enumerate(source.getpalette())])
+                png=recolor_palette(data[6:],source)
+            else:
+                png=encode(rgb)
             row=data[:2]+struct.pack('<I',len(png))+png
         else:
             continue

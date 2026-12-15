@@ -9,7 +9,7 @@ from PIL import Image, ImageOps, ImageChops, ImageFilter
 from .wardrobe import inflate, tags, sprites, picture, encode, LIMIT, PNG, paint
 
 
-def timeline(raw):
+def timeline(raw,*,bounds_only=False):
     """Map MME public asset numbers to internal SWF bitmap tags and frame intervals."""
     frames, actions = sprites(raw)
     ids, clips = {}, {}
@@ -30,6 +30,11 @@ def timeline(raw):
         raise ValueError('Não há sequência numérica MME')
     def num(e, attr, default=0):
         n = float(e.get(attr, default))
+        # Some BR scenery exports have a NaN rotation on spark layers. The
+        # silhouette check only reads membership, scale and visibility. Do not
+        # change the file or accept NaN for rendering, positions or scales.
+        if bounds_only and attr=='rotation' and math.isnan(n):
+            return 0.
         if not math.isfinite(n) or abs(n)>100000:
             raise ValueError('Coordenada fora do limite')
         return n
