@@ -52,3 +52,15 @@ class InterfaceIconTest(TestCase):
             self.assertEqual(apply(restore=True)['Ícone'],1)
             self.assertEqual((cache/'f_000007').read_bytes(),raw)
             self.assertEqual((cache/'index').read_bytes(),original_index)
+
+
+    def test_no_generated_gold_outline_or_event_badge(self):
+        source = wardrobe.encode(Image.new('RGBA',(60,60),(72,120,190,255)),size=10000)
+        result = interface_icons.makeover(source,'activityHub/background/1.png')
+        before = wardrobe.picture(source).convert('RGBA')
+        after = wardrobe.picture(result).convert('RGBA')
+        self.assertEqual(before.getchannel('A').tobytes(),after.getchannel('A').tobytes())
+        pixels = set(after.getdata())
+        self.assertNotIn((251,199,102,255),pixels)
+        self.assertNotIn((255,213,128,255),pixels)
+        self.assertNotIn((255,247,213,255),pixels)
