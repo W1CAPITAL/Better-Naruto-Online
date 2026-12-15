@@ -18,6 +18,10 @@ Foi criada a primeira interface de laboratório para avaliar a compatibilidade d
 
 O importador exclui caminhos absolutos, drive letters, segmentos `.`/`..`, arquivos de Cookies/Login Data/Web Data/History/Local Storage/Session Storage/IndexedDB e bancos SQLite/DB/log/journal. O ZIP é limitado a 512 MiB e 12.000 entradas; SWFs individuais são limitados a 64 MiB. O Worker não aceita POST/PUT e não oferece endpoint de upload.
 
+## Testes
+
+O workflow GitHub Actions `BNO Web Lab tests` executou com sucesso no commit do workflow `d32c924a3759557e0da428f8e998b7f50551d266` (run `49551094144`). A suíte Node cobre SWF em caminho BR, traversal/absolutos, Cookies, Local Storage, IndexedDB, Login Data, History, Cache, bancos locais e recursos normais.
+
 ## Estado Cloudflare
 
 A conta conectada é `Corporacaow1capital@gmail.com's Account`, subdomínio Workers `corporacaow1capital`. O subdomínio workers.dev já existe. A API retornou que R2 ainda não está habilitado (`10042`) e que Cloudflare Access ainda não foi habilitado (`access.api.error.not_enabled`). Nenhum bucket, app Access ou Worker foi criado. **Não publiquei a página porque, sem Access habilitado, o protótipo ficaria público.**
