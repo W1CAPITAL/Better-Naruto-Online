@@ -48,8 +48,10 @@
       "action": "Criar branch de integração a partir do HEAD mais recente, identificar merge-base, comparar alterações de ambos os lados e preservar correções de sombras, editor, Central BR, recortes, testes e manifesto privado. Não resetar, forçar push nem publicar main. Se o HEAD mudou, refazer apenas o diff incremental.",
       "deliverable": "Diff revisado, origem de cada patch e commit de integração; conflitos resolvidos sem perda de funcionalidade.",
       "acceptance": "Testes de movimento, ator, jutsu e launcher; verificar arquivos presentes nos dois lados; nenhuma regressão em relação aos checkpoints.",
-      "status": "pending",
-      "evidence": []
+      "status": "verified_offline",
+      "evidence": [
+        "86195cb vs 0e33b3f, base 18d5873. Os arquivos em comum de play são idênticos. A feature acrescenta central_br. Contra 50e5fc8 há somente quatro adições na Central. 77 testes e smoke de oito telas passaram em Xvfb."
+      ]
     },
     {
       "id": "BNO-002",
@@ -66,8 +68,10 @@
       "action": "Localizar BNO-Play-0.6.3-Natal-PC.zip, atualização 062, Estudio 0.6.3, Central-BR.html, BNO-Jutsus-0.6.3.html, Jutsus.csv e Kazemaru.zip. Conferir tamanhos e SHA-256 antes de extrair; usar diretório de trabalho isolado, impedir caminhos relativos maliciosos, guardar originais. Usar 0.6.2 só como origem de migração/rollback.",
       "deliverable": "Manifesto de artefatos reais e inventário por estado, sem copiar binários privados para GitHub.",
       "acceptance": "Hashes coincidem ou discrepâncias são explicitamente bloqueadas. A ausência de algum arquivo não apaga os demais nem justifica gerar tudo novamente.",
-      "status": "pending",
-      "evidence": [],
+      "status": "verified_offline",
+      "evidence": [
+        "SHA-256 e tamanhos de 9 entregas e 17 arquivos de mídia verificados com verification-br-063.json. CRC do ZIP completo válido."
+      ],
       "existing_evidence": [
         "6e61b7f: leitor BR audit.html/build_audit.py/verify_audit.py; 179 caminhos observados, 627 opções, não integração. Reutilizar antes de desenvolver."
       ]
@@ -212,8 +216,10 @@
       "action": "Inventariar arte existente por ID/variante/mapa/ação/frame/camada/hash e pacote. Separar referência, recortado, mapeado, integrado localmente, teste automatizado, teste visual em jogo e rejeitado. A lista de 57.806 caminhos não é cobertura funcional. Conferir os ZIPs OSSIA/Kaguya e outras referências autorizadas sem copiá-los integralmente.",
       "deliverable": "Manifesto de cobertura e lacunas por família, sem duplicações; registrar origem e direito de uso.",
       "acceptance": "Não contar nova ilustração repetida como nova cobertura; cada recurso integrado tem vínculo real e evidência.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "PT 9.44 Build 300. 105 caminhos de batalha únicos vinculados aos cinco protagonistas e a seis ninjas, 17 presentes e 88 ausentes. As 87 entradas dos cinco PKG não trazem os modelos faltantes. OSSIA e Kaguya sem novos vínculos de luta BR confirmados para esses IDs."
+      ],
       "existing_evidence": [
         "6e61b7f: leitor BR audit.html/build_audit.py/verify_audit.py; 179 caminhos observados, 627 opções, não integração. Reutilizar antes de desenvolver."
       ]
@@ -594,8 +600,22 @@
       "action": "A cada lote registrar tarefa, diff/commit, fontes e hashes, comandos/testes, status e bloqueios; não refazer pesquisas/arte. Usar checkpoint como índice, referências só quando necessárias. Distinguir resultado local, teste sintético, teste em jogo, pacote privado e release pública.",
       "deliverable": "Checkpoint único com próximo ID pronto, evidências e caminho dos artefatos; JSON de execução atualizado.",
       "acceptance": "Não marcar concluído sem artefato e evidência; não duplicar tarefas; reavaliar HEAD antes de escrita.",
-      "status": "pending",
-      "evidence": []
+      "status": "in_progress",
+      "evidence": [
+        "Origem e reconciliação anotadas na integração."
+      ]
     }
-  ]
+  ],
+  "integration": {
+    "branch": "integration/play-br-064",
+    "parent": "86195cb2db2ca7cb4c2de2d091844af2a1ea99bb",
+    "candidate": "50e5fc8c0325714a708fbe2b0a019170be67121f",
+    "base_br": "803665e28378e6bfcf839dc96bf868f94c14b1fc",
+    "priority": {
+      "distinct_paths": 105,
+      "found": 17,
+      "missing": 88,
+      "bytes_declared": 20646528
+    }
+  }
 }
