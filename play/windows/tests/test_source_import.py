@@ -9,7 +9,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from bno import cosmetics, wardrobe, source_import
+from bno import automatic, cosmetics, wardrobe, source_import
 from central_br import recover_maps
 from test_motion import sample
 
@@ -142,3 +142,35 @@ class InstallableMapReviewTests(TestCase):
 
             with self.assertRaisesRegex(ValueError, 'hash|integridade|alterado'):
                 recover_maps.export_installable_tiles(review, output)
+
+class MusicCoverageTests(TestCase):
+    def test_auto_mapping_uses_manifest_and_exact_names_only(self):
+        from types import SimpleNamespace
+        pack = SimpleNamespace(
+            tracks={'Combate 07': Path('combat.mp3'), 'stage05': Path('stage05.mp3'), 'random': Path('random.mp3')},
+            track_manifest={'stage01': 'Combate 07', 'stage05': 'random'}
+        )
+        rows = [
+            SimpleNamespace(kind='Música', key='stage01'),
+            SimpleNamespace(kind='Música', key='stage05'),
+            SimpleNamespace(kind='Música', key='ev26'),
+        ]
+
+        choices = automatic.track_choices(pack, rows)
+
+        self.assertEqual(choices, {'stage01': 'Combate 07', 'stage05': 'random'})
+
+    def test_track_revision_changes_when_source_audio_changes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / 'stage01.mp3'
+            source.write_bytes(mp3_fixture())
+            pack = cosmetics.Pack(root)
+            pack.tracks['stage01'] = source
+            slot = cosmetics.Slot('PT_NarutoAlpha6.00Build300/assets/sound/scene/SE/stage01.mp3',
+                                  'Música', 'stage01', 'f_000001', 0, 5004, b'')
+            first = cosmetics.revision('r8', slot, pack)
+            source.write_bytes(mp3_fixture()[:-417])
+            second = cosmetics.revision('r8', slot, pack)
+
+            self.assertNotEqual(first, second)
