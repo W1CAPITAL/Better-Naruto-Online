@@ -159,8 +159,10 @@ def import_archives(archives, arte_root):
 
     for (kind, code), options in sorted(candidates.items()):
         options.sort(key=lambda item: (item[0], item[1], item[2]))
-        chosen = options[0]
-        if any(sha256(item[3]).digest() != sha256(chosen[3]).digest() for item in options[1:]):
+        best_priority = options[0][0]
+        preferred = [item for item in options if item[0] == best_priority]
+        chosen = preferred[0]
+        if any(sha256(item[3]).digest() != sha256(chosen[3]).digest() for item in preferred[1:]):
             counts["models"]["ambiguous"] += 1
             continue
         try:
