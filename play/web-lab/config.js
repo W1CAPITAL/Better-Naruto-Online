@@ -1,1 +1,1 @@
-window.RufflePlayer=window.RufflePlayer||{};window.RufflePlayer.config={autoplay:"on",unmuteOverlay:"visible",allowScriptAccess:false,allowNetworking:"none",letterbox:"on",warnOnUnsupportedContent:true};
+window.RufflePlayer=window.RufflePlayer||{};window.RufflePlayer.config={playerRuntime:"flashPlayer",autoplay:"on",unmuteOverlay:"visible",allowScriptAccess:false,allowNetworking:"none",letterbox:"on",warnOnUnsupportedContent:true};
