@@ -785,12 +785,22 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         stats['Ignorados'] += 1
                         continue
                     revisions[s.name]=version
+                    no_full_source = version.endswith('-sem-modelo-completo')
                     if db.execute('select 1 from prepared where k=? and digest=? and version=?',
                                   (backup_id(folder,s),s.digest,version)).fetchone():
-                        stats['Em dia'] += 1
-                        stats['Verificado · '+s.kind] += 1
+                        if no_full_source:
+                            stats['Sem modelo completo'] += 1
+                            details.append(f'{s.kind} {s.key} • sem modelo completo compatível')
+                        else:
+                            stats['Em dia'] += 1
+                            stats['Verificado · '+s.kind] += 1
                         continue
+                else:
+                    no_full_source = False
                 current,base = original(db,folder,s)
+                if no_full_source:
+                    stats['Sem modelo completo'] += 1
+                    details.append(f'{s.kind} {s.key} • sem modelo completo compatível')
                 if stamp and current!=base and not db.execute(
                         'select 1 from prepared where k=? and digest=?',
                         (backup_id(folder,s),s.digest)).fetchone():
@@ -816,6 +826,10 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                             result = None
                     if not result and retire:
                         result = (base,0,0)
+                    if no_full_source and stamp:
+                        # Remember the missing-source state, but not as an active visual.
+                        # A later package with a full model gets a different content hash.
+                        checked.append((backup_id(folder,s),s.digest,version))
                     if (settings.get('safe_visuals') and not restore and result and result[0]!=base
                             and s.kind in ACTORS+EXTRA_ACTORS):
                         outfit.check_body_bounds(base,result[0],battle=s.kind=='Luta')
