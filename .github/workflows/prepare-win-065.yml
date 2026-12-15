@@ -1,0 +1,78 @@
+name: Verificar e preparar Play Windows 0.6.5
+on:
+  push:
+    branches: [build/play-win-065-br]
+    paths: ['play/windows/**', '.github/workflows/prepare-win-065.yml']
+permissions:
+  contents: write
+jobs:
+  windows:
+    if: github.ref == 'refs/heads/build/play-win-065-br'
+    runs-on: windows-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Testar os módulos e as oito telas no Windows
+        working-directory: play/windows
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install -r requirements.txt
+          if ($LASTEXITCODE) { exit 1 }
+          python scripts/generate_assets.py
+          if ($LASTEXITCODE) { exit 1 }
+          python scripts/build_index.py
+          if ($LASTEXITCODE) { exit 1 }
+          python scripts/build_video.py
+          if ($LASTEXITCODE) { exit 1 }
+          ./assets/video/BnoDisplay.exe --window-test
+          if ($LASTEXITCODE) { exit 1 }
+          python -m unittest discover -s tests -v
+          if ($LASTEXITCODE) { exit 1 }
+          python tests/smoke.py
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Gerar EXE x64 e verificar a janela do binário portátil
+        working-directory: play/windows
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name BetterNarutoOnline --icon assets/app.ico --add-data "assets;assets" --collect-all psutil launcher.py
+          if ($LASTEXITCODE) { exit 1 }
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP 'bno-tests'
+          New-Item -ItemType Directory -Path $env:APPDATA -Force | Out-Null
+          $app = Join-Path $env:APPDATA 'BetterNarutoOnline'
+          New-Item -ItemType Directory -Path $app -Force | Out-Null
+          '{"last_page":"dashboard"}' | Set-Content (Join-Path $app 'settings.json') -Encoding ascii
+          $p = Start-Process -FilePath (Resolve-Path './dist/BetterNarutoOnline.exe') -PassThru
+          $ok = $false
+          try {
+            foreach ($n in 1..50) {
+              Start-Sleep -Seconds 1
+              $ui = Get-Process -Name BetterNarutoOnline -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like 'Better Naruto Online*0.6.5*' } | Select-Object -First 1
+              if ($null -ne $ui) {
+                Write-Host $ui.MainWindowTitle
+                $ok = $ui.CloseMainWindow()
+                break
+              }
+              if ($p.HasExited) { break }
+            }
+            if (-not $ok -or -not $p.WaitForExit(20000) -or $p.ExitCode -ne 0) { throw 'Falha na abertura ou no fechamento do launcher' }
+          } finally {
+            if (-not $p.HasExited) { $p.Kill($true) }
+          }
+      - name: Conferir o par e gravar somente na branch de preparação
+        run: |
+          python tools/prepare_play.py --windows 0.6.5 play/windows/dist/BetterNarutoOnline.exe
+          if ($LASTEXITCODE) { exit 1 }
+          python tools/prepare_play.py --check
+          if ($LASTEXITCODE) { exit 1 }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add release/BetterNarutoOnline.exe release/versions.json release/SHA256SUMS.txt
+          git commit -m 'Prepara Play 0.6.5 após conferir o executável no Windows'
+          if ($LASTEXITCODE) { exit 1 }
+          git push origin HEAD:refs/heads/build/play-win-065-br

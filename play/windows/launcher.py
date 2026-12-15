@@ -364,7 +364,7 @@ class BetterNarutoLauncher:
         self.content_area.configure(padx=6, pady=6)
 
     def _compare_actions(self):
-        self._open_companion("BNO-Jutsus-0.6.4.html", "Jutsus dos protagonistas")
+        self._open_companion("BNO-Jutsus-0.6.5.html", "Jutsus dos protagonistas")
 
     def _render_dashboard(self):
         from PIL import ImageOps

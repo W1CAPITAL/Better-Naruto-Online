@@ -21,7 +21,8 @@ concurrency:
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    # A verified candidate may land on main before a user has played it online.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[candidata]'))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -48,7 +49,7 @@ jobs:
           title="BNO Play · Windows $win + Android $android"
           notes="$RUNNER_TEMP/notes.md"
           cat > "$notes" <<EOF
-          **Windows $win** · Windows 10/11 x64. Na janela online integrada, use F11, leve o mouse ao centro da borda superior e escolha **Batalha + FPS** e **60**. Clique em **Comparar** para ver o original à esquerda e os novos efeitos à direita. F6 liga os efeitos com escala interna até 4K. O BNO procura imagens repetidas antes de interpolar. O contador separa a meta da saída medida e mostra os quadros gerados por segundo. As artes e o relógio da partida permanecem originais. [Controles e requisitos](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/play/windows).
+          **Windows $win** · Windows 10/11 x64. Na janela online integrada, use F11, leve o mouse ao centro da borda superior e escolha **Batalha + FPS** e **60**. Clique em **Comparar** para ver o original à esquerda e os novos efeitos à direita. F6 liga os efeitos com escala interna até 4K. O BNO procura imagens repetidas antes de interpolar. O contador separa a meta da saída medida e mostra os quadros gerados por segundo. Os trajes compatíveis são aplicados localmente quando o tema está ativo. O relógio da partida permanece original. [Controles e requisitos](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/play/windows).
 
           **Android $android** · Baixe **BetterNarutoOnline.apk** para Android 7 ou superior, ARM64. Abra o aplicativo na horizontal e escolha o servidor brasileiro habitual. A versão 1.3.23 instala ao lado da 1.3.22 e pede novo login. Se o jogo emitir uma exceção depois de receber o mapa, o BNO mantém a sessão e mostra um aviso em **Controles**. Se a missão parar, use **Copiar logs** e **Scraper → Salvar** antes de voltar aos servidores. [Diagnóstico e testes](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/play/androidwork).
 

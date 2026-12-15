@@ -7,8 +7,7 @@ from .wardrobe import WINTER, EXTENDED
 
 
 def prepare(installation,art_root):
-    if not (art_root/'Natal').is_dir():
-        return 'Sem pacote visual instalado'
+    mains_only = not (art_root/'Natal').is_dir()
     fx.ensure_idle()
     base = cache_location(installation)
     if not base:
@@ -20,12 +19,13 @@ def prepare(installation,art_root):
     stats = Counter()
     options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER,
                    tracks={'stage01':'Combate 07'} if 'Combate 07' in pack.tracks else {},
-                   automatic=__version__)
+                   automatic=__version__,mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
     for folder,rows in profiles:
         current,_ = fx.apply(folder,rows,backup,pack,options)
         stats.update(current)
-    return (f"Natal • {stats['Total']} aplicados • {stats['Em dia']} já ativos • "
+    mode='Protagonistas BR' if mains_only else 'Natal'
+    return (f"{mode} • {stats['Total']} aplicados • {stats['Em dia']} já ativos • "
             f"{stats['Ignorados']} incompatíveis • {stats['Poses trocadas']} poses gravadas")
 
 

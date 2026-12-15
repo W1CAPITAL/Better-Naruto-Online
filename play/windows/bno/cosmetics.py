@@ -16,7 +16,7 @@ import zipfile
 import psutil
 
 from .cache_export import cache_items, cache_groups, inputs
-from . import motion, festival, panorama, jutsu, outfit
+from . import motion, festival, panorama, jutsu, outfit, protagonists, elemental
 from xml.etree.ElementTree import ParseError
 from .wardrobe import (LIMIT, WINTER, EXTENDED, picture, jpeg, landscape, fit_background, icon,
                        paint, sprites, inflate, tags)
@@ -292,6 +292,27 @@ def preview_base(folder,slot,backup):
         db.close()
 
 
+def main_resource(slot):
+    return ((slot.kind in ACTORS and slot.key in protagonists.ACTORS)
+            or (slot.kind=='Efeito' and slot.key in elemental.SOURCES))
+
+
+def hero_art(raw,kind,key,pack):
+    # Older packs can contain a partial ZIP with the same name. Accept only
+    # the set compiled from this exact source and recipe, otherwise fit locally.
+    path=pack.costumes.get(kind+'-'+key)
+    if path:
+        with zipfile.ZipFile(path) as z:
+            if ('fonte-065.sha256' in z.namelist() and z.getinfo('fonte-065.sha256').file_size==64
+                    and z.read('fonte-065.sha256')==sha256(raw).hexdigest().encode('ascii')):
+                source=model(path, raw)
+                frames,actions=sprites(raw)
+                if source[1]!=actions or source[0].keys()!=frames.keys():
+                    raise ValueError('Traje incompleto')
+                return source
+    return protagonists.prepare(raw,kind,key)
+
+
 def change(slot,raw,pack,settings,donor):
     kind,key = slot.kind,slot.key
     theme = settings.get('tones',{}).get(key,settings.get('theme',0))
@@ -310,7 +331,10 @@ def change(slot,raw,pack,settings,donor):
         if swap or theme not in (0, WINTER, EXTENDED):
             raise ValueError('Escolha Original ou Natal sem trocar o modelo')
         path = pack.costumes.get(f'{kind}-{key}') if theme else None
-        base = model(path, raw if kind=='Luta' else None) if path else None
+        if theme and key in protagonists.ACTORS:
+            base=hero_art(raw,kind,key,pack)
+        else:
+            base = model(path, raw if kind=='Luta' else None) if path else None
         if theme==EXTENDED and not base and kind in ('Vila','Luta') and key.startswith(('10','11','13','19')):
             tile = pack.fabrics.get(str(int(key)%6))
             if tile:
@@ -326,6 +350,8 @@ def change(slot,raw,pack,settings,donor):
             raise ValueError('Vídeo não conferido')
         return clip,0,0
     if kind=='Efeito':
+        if settings.get('effects') and key in elemental.SOURCES and key not in pack.jutsus:
+            return elemental.render(raw,key)
         if settings.get('effects') and key in pack.jutsus:
             return jutsu.rebuild(raw,model(pack.jutsus[key]))
         if settings.get('effects') and key in pack.effects:
@@ -377,6 +403,8 @@ def change(slot,raw,pack,settings,donor):
         if choice!=SAME:
             return music(limited(pack.tracks[choice]),len(raw)),0,0
     elif theme in (WINTER,EXTENDED) and kind in ACTORS:
+        if not swap and key in protagonists.ACTORS:
+            return outfit.full_swap(raw,hero_art(raw,kind,key,pack))
         if not swap and kind!='Luta' and key in pack.cast:
             try:
                 return festival.adapt(raw,slot,model(pack.cast[key]))
@@ -444,12 +472,14 @@ def unchanged_logic(before,after):
         # Keep definition order, IDs and indexed bitmap dimensions, plus all non-image bytes.
         return [(t,d[:2] if t==35 else d[:7] if t==36 and d[2:3]==b'\x03' else d)
                 for t,_,_,d in tags(inflate(data))]
-    return other(before)==other(after)
+    return other(before)==other(after) or elemental.same_stone(before,after)
 
 
 def revision(stamp,slot,pack):
     if slot.kind=='Efeito':
         art=pack.jutsus.get(slot.key) or pack.effects.get(slot.key)
+    elif slot.kind in ACTORS and slot.key in protagonists.ACTORS:
+        art=pack.costumes.get(slot.kind+'-'+slot.key)
     elif slot.kind=='Luta':
         art=pack.costumes.get('Luta-'+slot.key) or pack.fabrics.get(str(int(slot.key)%6))
     else:
@@ -493,6 +523,8 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
             size = 0
             for i,s in enumerate(shown):
                 progress(i+1,len(shown),s.kind)
+                if stamp and settings.get('mains_only') and not main_resource(s):
+                    continue
                 if stamp:
                     try:
                         version=revision(stamp,s,pack)
@@ -505,6 +537,11 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         stats['Em dia'] += 1
                         continue
                 current,base = original(db,folder,s)
+                if stamp and current!=base and not db.execute(
+                        'select 1 from prepared where k=? and digest=?',
+                        (backup_id(folder,s),s.digest)).fetchone():
+                    stats['Manuais'] += 1
+                    continue
                 # Only retire a previous automatic edit of this exact cache entry.
                 # An independent manual edit or a fresh download has no such receipt.
                 retire = stamp and s.kind in ('Luta','Efeito') and current!=base and db.execute(
