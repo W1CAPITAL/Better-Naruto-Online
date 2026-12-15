@@ -94,8 +94,8 @@ def illustrated(raw, source):
         pixels += original.width * original.height
         if pixels > LIMIT or not png.startswith(PNG) or picture(png).size != original.size:
             raise ValueError('Dimensões de efeito divergentes')
-        if not picture(png).convert('RGBA').getbbox():
-            raise ValueError('Quadro de efeito vazio')
+        if bool(picture(png).convert('RGBA').getbbox()) != bool(original.convert('RGBA').getbbox()):
+            raise ValueError('Visibilidade divergente no quadro de efeito')
         seen.add(key)
         row = data[:2] + struct.pack('<I', len(png)) + png
         parts.extend((body[cursor:start], struct.pack('<HI', 35*64+63, len(row)), row))

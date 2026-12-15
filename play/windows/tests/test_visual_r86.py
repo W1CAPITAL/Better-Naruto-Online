@@ -21,6 +21,11 @@ class IllustratedAtlas(TestCase):
         self.assertTrue(cosmetics.unchanged_logic(self.raw,result))
         self.assertEqual(next(wardrobe.tags(wardrobe.inflate(result)))[-1][6:],blue)
 
+    def test_cannot_erase_visible_frame(self):
+        blank = wardrobe.encode(Image.new('RGBA',(12,16)))
+        with self.assertRaises(ValueError):
+            jutsu.illustrated(self.raw,({7:blank},self.index))
+
     def test_wrong_version_and_size_rejected(self):
         for src in [({7:self.png},{'0'*64:[7]}),({7:wardrobe.encode(Image.new('RGBA',(12,17),'red'))},self.index),({},self.index)]:
             with self.assertRaises(ValueError):
