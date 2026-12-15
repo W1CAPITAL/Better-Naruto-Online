@@ -28,7 +28,7 @@ MODEL_PATHS = (
 )
 PORTRAIT = re.compile(r"battle/role/head_(?:176_68|110_100|45_45)/([0-9]{8})(?:/[0-9]+)?\.png")
 FASHION = re.compile(r"fashion/([0-9]{8})\.png")
-TRACK = re.compile(r"sound/scene/SE/([A-Za-z0-9_-]{1,90})\.mp3")
+TRACK = re.compile(r"(?:sound|music)/(?:[A-Za-z0-9_-]+/)*([A-Za-z0-9 _-]{1,90})\.mp3")
 EFFECT = re.compile(r"battle/effect/([A-Za-z0-9_-]{1,90})\.swf")
 
 
