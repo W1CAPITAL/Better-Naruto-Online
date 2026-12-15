@@ -14,6 +14,8 @@ A pasta Costura fornece desenhos vinculados à assinatura de entrada. A roupa 13
 
 No ensaio local, as capturas 5, 6 e 7 trouxeram respectivamente 18, 28 e 25 modelos de batalha. A captura 5 inclui quatro modelos de provador. A captura 6 inclui um vídeo de Pain igual ao pacote. Na 7 não há nenhum desses arquivos específicos. Miniaturas, poses de vila, efeitos e vídeos têm contagens separadas. A verificação dos recursos em disco não confirma sua exibição durante a sessão.
 
+A R8.3 também trata as cores de preenchimentos vetoriais em 16 versões verificadas de efeitos. A validação exige que transparência, geometria, eventos e todos os demais dados permaneçam intactos.
+
 ## Histórico
 ## R8.2 para Windows · 15 de dezembro de 2026
 
@@ -95,6 +97,8 @@ Para executar os testes públicos, use `python -m unittest discover -s tests -v`
 | BNO-0.6.7-Windows-BR-R8.1.zip | 470.268.771 | `b2b1d62052988b069dd15e3b85d2d019c5b0d6cb4c539d6fbe0a65452e92368d` |
 
 A distribuição privada contém 3.991 entradas, incluindo o manifesto SHA256.txt. O comparativo HTML mostra nove pares de quadros. Os relatórios de cada captura e as listas de efeitos sem substituição, trilhas e recortes estão em Documentacao. Os artefatos do GitHub contêm o launcher e a atualização do executável sem o pacote privado de artes.
+
+A R8.3 também trata as cores de preenchimentos vetoriais em 16 versões verificadas de efeitos. A validação exige que transparência, geometria, eventos e todos os demais dados permaneçam intactos.
 
 ## Histórico das versões anteriores
 

@@ -65,3 +65,29 @@ class LocalWardrobeTest(TestCase):
         raw=indexed()
         with self.assertRaises(ValueError):
             atelier.render(raw,'13104401','Luta',(w.sprites(raw)[0],{}))
+
+
+    def test_ink_does_not_touch_alpha_geometry_or_events(self):
+        from bno import effect_inks as inks
+        from unittest.mock import patch
+        def shape(tag,data):
+            return struct.pack('<HI',tag*64+63,len(data))+data
+        shape_data=bytes([1,0,0,1,0,217,47,20,191,0,16,0,0])
+        event=bytes([217,47,20,191])*8
+        body=bytes(5)+shape(32,shape_data)+shape(87,event)+bytes(2)
+        def wrap(body):
+            return b'CWS'+bytes([10])+struct.pack('<I',len(body)+8)+w.fixed_stream(body,800)
+        raw=wrap(body)
+        edited,count,_=inks.render(raw,1)
+        self.assertEqual(count,1)
+        self.assertEqual([j for j,(a,b) in enumerate(zip(body,w.inflate(edited))) if a!=b],[16,17,18])
+        self.assertFalse(fx.unchanged_logic(raw,edited))
+        with patch.dict(inks.REVIEWED,{sha256(raw).hexdigest():1}):
+            self.assertTrue(fx.unchanged_logic(raw,edited))
+            self.assertTrue(fx.unchanged_logic(edited,raw))
+            self.assertFalse(fx.unchanged_logic(raw,wrap(w.inflate(edited).replace(event,b'X'*len(event)))))
+
+    def test_gradient_stops_skip_matrix_offsets_and_opacity(self):
+        from bno import effect_inks as inks
+        data=bytes([3,0,0,1,16,0,2,0,31,40,42,63,255,178,90,56,220,0,0])
+        self.assertEqual(inks.fills(data,32),[8,13])

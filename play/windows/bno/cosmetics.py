@@ -16,7 +16,7 @@ import zipfile
 import psutil
 
 from .cache_export import cache_items, cache_groups, inputs
-from . import atelier, winter_media, motion, festival, panorama, jutsu, outfit, protagonists, elemental, interface_icons
+from . import effect_inks, atelier, winter_media, motion, festival, panorama, jutsu, outfit, protagonists, elemental, interface_icons
 from xml.etree.ElementTree import ParseError
 from .wardrobe import (LIMIT, WINTER, EXTENDED, picture, jpeg, landscape, fit_background, icon,
                        paint, sprites, inflate, tags)
@@ -403,7 +403,12 @@ def change(slot,raw,pack,settings,donor):
                 settings['matching'][kind]+=1
             return None
         if digest==info.get('original'):
-            result=elemental.mixed(raw,indexed=bool(info.get('indexed'))) if info.get('mixed') else elemental.render(raw,key,(digest,info['textures']))
+            if 'inks' in info and digest in effect_inks.REVIEWED:
+                result=effect_inks.render(raw,effect_inks.REVIEWED[digest])
+            elif info.get('mixed'):
+                result=elemental.mixed(raw,indexed=bool(info.get('indexed')))
+            else:
+                result=elemental.render(raw,key,(digest,info['textures']))
             if sha256(result[0]).hexdigest()!=info.get('output'):
                 raise ValueError('Assinatura divergente no efeito de cena')
             return result
@@ -696,7 +701,7 @@ def unchanged_logic(before,after):
         # Keep definition order, IDs and indexed bitmap dimensions, plus all non-image bytes.
         return [(t,d[:2] if t==35 else d[:7] if t==36 and d[2:3] in (b'\x03',b'\x05') else d)
                 for t,_,_,d in tags(inflate(data))]
-    return other(before)==other(after) or elemental.same_stone(before,after)
+    return other(before)==other(after) or elemental.same_stone(before,after) or effect_inks.same(before,after)
 
 
 def portrait_source(slot,pack):
