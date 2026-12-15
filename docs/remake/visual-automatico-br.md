@@ -116,3 +116,30 @@ Na captura 5 os mapas completos foram 10009, 10013 e 30074. Os trechos correspon
 ### Pendências em partida
 
 Conferir alinhamento das áreas caminháveis, contorno vermelho e continuidade das vestes no carregamento, execução e retorno de cada jutsu. A troca integral por Boruto, Mitsuki e Sarada continua pendente. Ainda há inimigos, diálogos, artes de história, ícones, logos internos do Flash e mapas sem substituição. A meta de FPS precisa de medição em partida. O launcher visual não altera os cupons nem a concessão de prêmios pelo servidor.
+
+
+## Hotfix R7.1 • Windows BR • 15/12/2026
+
+### Correções de regressões confirmadas no código
+
+- **Ícones sem contorno artificial:** removidos o traço dourado na silhueta e o selo circular com aro dourado dos PNGs de eventos/avisos. O tratamento agora só aplica uma gradação de cor aos pixels existentes e preserva o canal alpha. A revisão do cache de ícones foi elevada para `interface-3-no-outline`, e a das miniaturas de vestes para `roupa8-no-outline`.
+- **Mapas em cache aninhado:** o leitor de `MapInfo.map` e `_scene_bg.cfg` não rejeita mais grupos CEF cujo índice esteja em caminhos com mais de dois segmentos (por exemplo, perfil/Cache/index). Isso corrige a exclusão silenciosa de metadados em perfis aninhados. A geometria e a validação de grade continuam obrigatórias.
+- **Modelos completos em Arte/Modelos:** o preparo automático agora procura ZIPs em `Natal/Modelos` e também em `Modelos`. A busca usa ID e categoria exatos e valida ações/IDs de quadros antes de substituir. Para protagonistas, os modelos completos do pacote têm prioridade sobre as receitas de tecido já revisadas.
+- **Sem falsa troca de roupa:** em modo automático seguro, ninjas, modelos de vila e fichas sem modelo integral compatível não recebem mais uma textura isolada de tecido como se fosse uma veste completa. As receitas de tecido dos três protagonistas revisados permanecem separadas. NPCs de missão usam a adaptação de poses isoladas apenas quando existe arte correspondente; provador usa modelo completo.
+- **Sem falso “já ativo”:** a revisão do cache diferencia “modelo integral ausente” de “modelo aplicado”. Se houver recibo de uma edição automática antiga e a nova versão não tiver modelo integral, o cache volta ao original verificado. Edições manuais sem recibo continuam preservadas. O relatório passa a contar “sem modelo completo” separadamente.
+
+### Reprocessamento
+
+O identificador automático mudou de `compat6` para `compat7`. Na primeira execução da R7.1, os recursos são reavaliados; o backup original é preservado. Recursos com fonte integral são reprocessados. Alterações automáticas antigas sem fonte integral podem ser restauradas. Não apague `arte.sqlite3` nem o cache do cliente.
+
+### Limites que permanecem explícitos
+
+- O pacote de arte continua sendo a fonte dos modelos. Se um ID não existir em `Natal/Modelos`, `Modelos` ou `Natal/Atores`, a R7.1 não inventa um ninja, inimigo ou animação; registra ausência de modelo completo.
+- A preparação só pode modificar recursos que já foram baixados no cache. Mapas e eventos ainda não visitados serão avaliados quando o jogo os carregar e o cliente for fechado.
+- A cobertura de mapas continua condicionada a MapInfo, grade e blocos suficientes. Um panorama não substitui colisões nem geometria do mapa.
+- As imagens de comparação são arquivos de prévia. Só a captura do jogo após o preparo confirma a renderização real.
+- Nenhuma regra de batalha, atributo, XP, inventário, autenticação ou servidor oficial foi alterada.
+
+### Testes de regressão R7.1
+
+A suíte adiciona casos para: ausência de contorno dourado; cache CEF aninhado; seleção de modelo completo em `Arte/Modelos`; recusa de fallback de tecido como veste integral; e estado distinto para modelo sem fonte. A execução Windows do PR é a validação necessária antes de substituir o executável da R7.
