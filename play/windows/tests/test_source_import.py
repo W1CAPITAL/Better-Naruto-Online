@@ -1,0 +1,144 @@
+import hashlib
+import json
+import struct
+import tempfile
+import zipfile
+from pathlib import Path
+from unittest import TestCase, mock
+from io import BytesIO
+
+from PIL import Image
+
+from bno import cosmetics, wardrobe, source_import
+from central_br import recover_maps
+from test_motion import sample
+
+
+def mp3_fixture():
+    header = bytes((0xff, 0xfb, 0x90, 0x64))
+    frame = header + bytes(413)
+    return frame * 12
+
+
+class SourceImportTests(TestCase):
+    def test_imports_only_recognized_media_and_builds_timeline_bound_models(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / 'sources.zip'
+            raw = sample()
+            portrait = wardrobe.encode(Image.new('RGBA', (176, 68), 'navy'))
+            with zipfile.ZipFile(archive, 'w') as z:
+                z.writestr('assets/battle/role/left/10000101.swf', raw)
+                z.writestr('assets/role/npc/scene/npcres/10000101_outdoor.swf', raw)
+                z.writestr('assets/battle/role/head_176_68/10000101.png', portrait)
+                z.writestr('assets/sound/scene/SE/stage01.mp3', mp3_fixture())
+                z.writestr('../outside.mp3', mp3_fixture())
+                z.writestr('assets/battle/video/unknown.flv', b'not-a-validated-cutscene')
+
+            result = source_import.import_archives([archive], root / 'Arte')
+
+            pack = cosmetics.Pack(root / 'Arte')
+            self.assertIn(('Luta', '10000101'), pack.models)
+            self.assertIn(('Vila', '10000101'), pack.models)
+            self.assertIn('stage01', pack.tracks)
+            self.assertIn('10000101', pack.ossia)
+            self.assertEqual(result['models']['imported'], 2)
+            self.assertEqual(result['tracks']['imported'], 1)
+            self.assertEqual(result['portraits']['imported'], 1)
+            self.assertFalse((root / 'outside.mp3').exists())
+
+            imported = cosmetics.model(pack.models['Luta', '10000101'], raw)
+            target_frames, target_actions = wardrobe.sprites(raw)
+            self.assertEqual(imported[1], target_actions)
+            self.assertEqual(imported[0].keys(), target_frames.keys())
+
+    def test_model_source_timeline_mismatch_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / 'sources.zip'
+            target = sample()
+            donor = sample(b'<layer><frame index="3" length="8"><element assetId="52"/></frame></layer>')
+            with zipfile.ZipFile(archive, 'w') as z:
+                z.writestr('assets/battle/role/left/10000101.swf', donor)
+
+            source_import.import_archives([archive], root / 'Arte')
+            pack = cosmetics.Pack(root / 'Arte')
+
+            with self.assertRaisesRegex(ValueError, 'Duração incompatível|Intervalo incompatível'):
+                cosmetics.model(pack.models['Luta', '10000101'], target)
+
+    def test_import_does_not_overwrite_conflicting_existing_model(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            arte = root / 'Arte'
+            destination = arte / 'Natal' / 'Modelos' / 'Luta-10000101.zip'
+            destination.parent.mkdir(parents=True)
+            destination.write_bytes(b'preserve-existing')
+            archive = root / 'sources.zip'
+            with zipfile.ZipFile(archive, 'w') as z:
+                z.writestr('assets/battle/role/left/10000101.swf', sample())
+
+            result = source_import.import_archives([archive], arte)
+
+            self.assertEqual(destination.read_bytes(), b'preserve-existing')
+            self.assertEqual(result['models']['conflicts'], 1)
+
+
+class InstallableMapReviewTests(TestCase):
+    def test_review_archive_exports_only_verified_recovered_tiles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            review = root / 'review.zip'
+            output = root / 'installable.zip'
+            tile_id = 'a' * 32
+            tile_path = f'PT_NarutoAlpha6.00Build300/assets/scene/map/10055/ImgItem/{tile_id}.jpg'
+            image = Image.new('RGB', (64, 64), (30, 120, 90))
+            capture = BytesIO()
+            image.save(capture, 'PNG')
+            metadata = {
+                'MapInfo.map': struct.pack('>4I', 64, 64, 64, 64),
+                '_scene_bg.cfg': b'validated-map-grid',
+                'alphaMap.png': b'validated-alpha',
+                'sceneMap.jpg': b'validated-overview',
+                'captura.png': capture.getvalue(),
+            }
+            manifest = {
+                'id': '10055',
+                'tiles': [{
+                    'path': tile_path, 'box': [0, 0, 64, 64],
+                    'present': True, 'recovered': True,
+                    'sha256': 'a' * 64, 'source': 'BNO-Scraper-Completo.zip'
+                }],
+                'files': {name: hashlib.sha256(data).hexdigest() for name, data in metadata.items()}
+            }
+            with zipfile.ZipFile(review, 'w') as z:
+                z.writestr('10055/manifest.json', json.dumps(manifest))
+                for name, data in metadata.items():
+                    z.writestr('10055/' + name, data)
+                z.writestr('verification.json', json.dumps([{'id': '10055'}]))
+
+            with mock.patch.object(recover_maps, 'coordinates',
+                                   return_value=((64, 64), {'assets/scene/map/10055/ImgItem/' + tile_id + '.jpg': (0, 0, 64, 64)})):
+                result = recover_maps.export_installable_tiles(review, output)
+
+            self.assertEqual(result['tiles'], 1)
+            with zipfile.ZipFile(output) as z:
+                name = f'Arte/Natal/Mapas/10055/{tile_id}.jpg'
+                self.assertIn(name, z.namelist())
+                with Image.open(BytesIO(z.read(name))) as restored:
+                    self.assertEqual(restored.size, (64, 64))
+                    self.assertEqual(restored.format, 'JPEG')
+
+    def test_review_export_rejects_changed_capture_hash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            review = root / 'review.zip'
+            output = root / 'installable.zip'
+            with zipfile.ZipFile(review, 'w') as z:
+                z.writestr('10055/manifest.json', json.dumps({
+                    'id': '10055', 'tiles': [], 'files': {'captura.png': '0' * 64}
+                }))
+                z.writestr('10055/captura.png', b'changed')
+
+            with self.assertRaisesRegex(ValueError, 'hash|integridade|alterado'):
+                recover_maps.export_installable_tiles(review, output)
