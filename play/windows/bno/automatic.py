@@ -81,6 +81,22 @@ def failure_summary(failures):
     return ' · '.join(f'{count}× {label}' for label,count in failures.items())
 
 
+def track_choices(pack,rows):
+    """Use exact-name or explicitly reviewed source mappings; never guess a soundtrack."""
+    targets = {s.key for s in rows if s.kind=='Música'}
+    choices = {}
+    for target in sorted(targets):
+        source = pack.track_manifest.get(target)
+        if source in pack.tracks:
+            choices[target] = source
+        elif target in pack.tracks:
+            choices[target] = target
+    # The original R7 choice remains a reviewed alias, not a blanket replacement.
+    if 'stage01' in targets and 'stage01' not in choices and 'Combate 07' in pack.tracks:
+        choices['stage01'] = 'Combate 07'
+    return choices
+
+
 def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,strict=False):
     progress(0,0,'Buscando o cache do jogo')
     mains_only = not (art_root/'Natal').is_dir()
@@ -106,12 +122,13 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     pack = fx.Pack(art_root)
     stats = Counter()
     options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, progressive_maps=True,
-                   tracks={'stage01':'Combate 07'} if 'Combate 07' in pack.tracks else {},
-                   automatic=__version__+'-compat7',mains_only=mains_only)
+                   tracks={},
+                   automatic=__version__+'-compat8',mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
     reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
     for i,(folder,rows) in enumerate(profiles,1):
         options['matching'] = Counter()
+        options['tracks'] = track_choices(pack,rows)
         def update(done,total,stage):
             if stage=='Gravando':
                 label='Gravando e conferindo'
@@ -127,6 +144,8 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
             continue
         stats.update(current)
         inventory = Counter(s.kind for s in rows)
+        music_targets = {s.key for s in rows if s.kind=='Música'}
+        reports.append(f"Trilhas • {len(options['tracks'])}/{len(music_targets)} com fonte identificada")
         reports.append(f'Perfil {i} • Gravados no cache / encontrados')
         reports.extend(f"{kind}   {current['Verificado · '+kind]}/{n}" for kind,n in sorted(inventory.items()))
         for kind,total in sorted(options['matching'].items()):

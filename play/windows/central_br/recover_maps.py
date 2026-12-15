@@ -4,7 +4,8 @@ from contextlib import ExitStack
 from hashlib import sha256
 from io import BytesIO
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import tempfile
 import re
 import struct
 from zipfile import ZipFile
@@ -179,6 +180,130 @@ def compose(review_path, archives, output):
                      "MapInfo, alphaMap, sceneMap e o CFG são cópias verificadas dos arquivos anteriores.\n"
                      "A imagem de captura mantém as coordenadas originais e não é um arquivo de instalação.\n")
     return manifest
+
+
+def export_installable_tiles(review_path, output):
+    """Export reviewed recovered map blocks as installable BNO visual overrides.
+
+    The review archive contains a verified composite PNG rather than the original
+    recovered JPEG bytes. Crops are therefore re-encoded as JPEG at the original
+    tile dimensions and are explicitly labelled as visual reconstructions.
+    """
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    manifest = []
+    total_tiles = 0
+    with ZipFile(review_path) as review, ZipFile(output, "w", compression=8) as out:
+        maps = sorted(n for n in review.namelist() if re.fullmatch(r"[0-9]+/manifest\.json", n))
+        if not maps:
+            raise ValueError("Pacote sem mapas revisados")
+        for name in maps:
+            map_id = name.split("/")[0]
+            base = json.loads(review.read(name))
+            if str(base.get("id")) != map_id:
+                raise ValueError(f"ID divergente no mapa {map_id}")
+            metadata = {p: review.read(f"{map_id}/{p}") for p in
+                        ("MapInfo.map", "_scene_bg.cfg", "alphaMap.png", "sceneMap.jpg", "captura.png")}
+            for path, data in metadata.items():
+                expected = base.get("files", {}).get(path)
+                if not isinstance(expected, str) or sha256(data).hexdigest() != expected:
+                    raise ValueError(f"Hash ou integridade divergente • {map_id}/{path}")
+            dimensions, boxes = coordinates(map_id, metadata["MapInfo.map"], metadata["_scene_bg.cfg"])
+            with Image.open(BytesIO(metadata["captura.png"])) as image:
+                capture = image.convert("RGBA")
+            if capture.size != dimensions:
+                raise ValueError(f"Dimensões da captura divergentes • {map_id}")
+            exported = []
+            for tile in base.get("tiles", []):
+                if not tile.get("recovered"):
+                    continue
+                match = PREFIX.fullmatch(tile.get("path", ""))
+                if not match or match[2] != map_id:
+                    raise ValueError(f"Caminho de bloco inválido • {map_id}")
+                relative = match[1].split("/", 1)[1]
+                box = boxes.get(relative)
+                if not box or tuple(tile.get("box", ())) != box:
+                    raise ValueError(f"Coordenadas divergentes • {map_id}/{relative}")
+                crop = capture.crop(box)
+                if crop.size != (box[2]-box[0], box[3]-box[1]) or not crop.getbbox():
+                    raise ValueError(f"Bloco recuperado vazio • {map_id}/{relative}")
+                if crop.getchannel("A").getextrema() != (255, 255):
+                    raise ValueError(f"Bloco recuperado contém transparência • {map_id}/{relative}")
+                encoded = BytesIO()
+                crop.convert("RGB").save(encoded, format="JPEG", quality=95, subsampling=0, optimize=True)
+                data = encoded.getvalue()
+                target = f"Natal/Mapas/{map_id}/{Path(relative).name}"
+                out.writestr(target, data)
+                exported.append({
+                    "path": target,
+                    "source_path": tile["path"],
+                    "source_archive": tile.get("source"),
+                    "source_sha256": tile.get("sha256"),
+                    "sha256": sha256(data).hexdigest(),
+                    "width": crop.width,
+                    "height": crop.height,
+                    "encoding": "JPEG re-encoded from verified review composite"
+                })
+            total_tiles += len(exported)
+            manifest.append({"id": map_id, "tiles": len(exported), "items": exported})
+        if not total_tiles:
+            raise ValueError("Nenhum bloco recuperado e validado para instalação")
+        out.writestr("mapas-importados.json", json.dumps({
+            "format": 1,
+            "tiles": total_tiles,
+            "maps": manifest,
+            "notes": [
+                "Extraia o conteúdo dentro da pasta Arte, preservando a pasta Natal.",
+                "Os blocos são recortes re-encodados de capturas de revisão verificadas.",
+                "A alteração é somente visual; MapInfo, CFG, colisões e dados do servidor não são modificados."
+            ]
+        }, ensure_ascii=False, indent=2))
+        out.writestr("LEIA-ME.txt",
+                     "BNO • Blocos de mapas revisados\n\n"
+                     "Feche o Naruto Online e o BNO Play. Extraia a pasta Natal dentro de Arte. "
+                     "Abra o launcher e execute novamente a preparação visual. "
+                     "Os arquivos são blocos visuais re-encodados; colisões e dados do servidor permanecem originais.\n")
+    return {"maps": len(manifest), "tiles": total_tiles, "output": str(output)}
+
+
+def install_review_tiles(review_path, arte_root):
+    """Install verified review crops into Arte without replacing existing files."""
+    arte_root = Path(arte_root).resolve()
+    with tempfile.TemporaryDirectory(prefix="bno-map-review-") as tmp:
+        package = Path(tmp) / "mapas-instalaveis.zip"
+        result = export_installable_tiles(review_path, package)
+        imported = unchanged = conflicts = 0
+        with ZipFile(package) as archive:
+            manifest = json.loads(archive.read("mapas-importados.json"))
+            for group in manifest.get("maps", []):
+                for item in group.get("items", []):
+                    relative = PurePosixPath(item.get("path", ""))
+                    if (not relative.parts or relative.parts[0] != "Natal" or
+                            any(part in ("", ".", "..") for part in relative.parts)):
+                        raise ValueError("Caminho de instalação inválido")
+                    data = archive.read(relative.as_posix())
+                    if sha256(data).hexdigest() != item.get("sha256"):
+                        raise ValueError("Hash do bloco exportado diverge")
+                    destination = arte_root.joinpath(*relative.parts)
+                    if not destination.resolve().is_relative_to(arte_root):
+                        raise ValueError("Destino fora da pasta Arte")
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    if destination.exists():
+                        old = destination.read_bytes()
+                        if sha256(old).digest() == sha256(data).digest():
+                            unchanged += 1
+                        else:
+                            conflicts += 1
+                        continue
+                    destination.write_bytes(data)
+                    imported += 1
+        return {
+            "maps": result["maps"],
+            "tiles": result["tiles"],
+            "imported": imported,
+            "unchanged": unchanged,
+            "conflicts": conflicts
+        }
 
 
 if __name__ == "__main__":

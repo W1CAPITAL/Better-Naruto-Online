@@ -155,6 +155,32 @@ Também é possível abrir uma árvore de arquivos com as pastas de versão, uma
 - Uma diferença de tamanho pode indicar uma versão ou representação diferente. A igualdade também não garante integridade. O leitor de recursos não altera a pasta do jogo.
 - Dê dois cliques em uma linha para ver o caminho completo. **JSON** inclui todas as páginas do filtro atual. O relatório usa somente os nomes da referência e contagens locais.
 
+## Importar fontes locais e recuperar mapas
+
+No launcher, abra **Visual e música**. Os botões **Importar fontes ZIP** e **Instalar mapas ZIP** executam essas operações sem exigir Python separado. Baixe os ZIPs da biblioteca para o computador e selecione-os no diálogo. Os comandos abaixo são alternativas para desenvolvimento e diagnóstico.
+
+A partir da revisão R8, os arquivos de origem locais podem ser aproveitados sem executar mods ou código ActionScript. O importador lê somente imagens, metadados de animação e MP3s de arquivos ZIP conhecidos. Modelos importados guardam o SWF de origem e só podem ser aplicados quando os nomes de ações, FPS, intervalos e camadas forem compatíveis com o modelo do cache.
+
+Na pasta `play/windows`, execute:
+
+```powershell
+python import_sources.py --arte Arte "NARUTO ONLINE OSSIA MOD1.30.zip" "Naruto Online Morningstar Kaguya v1.06.zip" "BNO-Scraper-Completo(6).zip"
+```
+
+O importador pode preencher `Arte/Modelos`, `Arte/Natal/OSSIA`, `Arte/Natal/Veste`, `Arte/Natal/Efeitos`, `Arte/Natal/Mapas` e `Arte/Trilhas`. Ele prioriza arquivos do cliente `PT_NarutoAlpha6.00Build300`, quando essa origem existe, e valida a cronologia dos modelos no momento da troca. Não substitui arquivos existentes: variantes conflitantes ficam registradas em `Arte/importacao-fontes.json`. MP3s são validados, mas não atribuídos a faixas diferentes por adivinhação; use nomes iguais ou um mapeamento revisado em `Arte/Trilhas/manifest.json`.
+
+O lote 07 de mapas é uma revisão offline. Para transformar somente os 85 blocos marcados como recuperados em um pacote visual instalável, execute:
+
+```powershell
+python -m central_br.install_map_review "BNO-Mapas-Revisao-07.zip" "BNO-Mapas-Revisao-07-Instalavel.zip"
+```
+
+Extraia a pasta `Natal` do ZIP resultante dentro da pasta `Arte` existente. Os blocos são recortados da captura de revisão verificada e re-encodados em JPEG nas dimensões originais. Isso recupera a arte visual disponível no lote; não cria os outros 305 blocos ausentes, não altera MapInfo/CFG, colisões, rotas ou dados do servidor. O relatório `mapas-importados.json` registra cada bloco e seu hash.
+
+Os blocos de mapa importados só podem ser aplicados a entradas já existentes no cache. Se uma entrada ainda não estiver no cache, entre no jogo, visite o mapa para o cliente baixá-la, feche o jogo e atualize o perfil no BNO. O importador não cria entradas CEF nem inventa os blocos que não existem nas fontes.
+
+O cache só é atualizado com o cliente fechado. Depois de importar, abra o BNO, atualize o perfil em **Visual e música** e execute a preparação. Confira o relatório e use **Restaurar tudo** se algum recurso não aparecer corretamente.
+
 ## Compilar
 
 Na raiz desta pasta, use Windows x64, Python 3.11 com Tk, Visual Studio com C++ x64, Windows SDK com FXC e o repositório completo. O primeiro build baixa os dois cabeçalhos do FSR 1 de uma revisão fixa e verifica o SHA-256 de ambos. Execute `build_windows.bat`. O script gera a arte original do launcher e monta o índice a partir do `resource.cfg` no diretório Resources do projeto, após conferir seu SHA-256. Uma alteração da base exige revisar o formato e os totais de referência. O EXE fica em `dist`. A etapa de instalador requer Inno Setup 6 e é opcional.
