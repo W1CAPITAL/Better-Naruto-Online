@@ -114,3 +114,8 @@ Consultar [launcher-ux-063.md](launcher-ux-063.md) para remodelar o launcher, oi
 ## Plano mestre de execução Astra — BR
 
 Entrada única: [execution-master-063.md](execution-master-063.md) e [execution-backlog-063.json](execution-backlog-063.json). 28 tarefas com IDs, dependências, arquivos, entregáveis e critérios de aceite. Preservar o lote 05 e o leitor BR publicado em 6e61b7f; reconciliar branches antes de gerar pacote. Inclui reaproveitamento W1/W2, desempenho, arte, UX, Central BR, rotina autorizada, Android, testes e distribuição. Página: https://chatgpt.com/space/page_48901541090c819188ba1c4e57efda7a. Documento de planejamento; não é implementação nem validação nova. Atualizar evidências e próxima tarefa a cada lote, sem repetir pesquisa ou arte.
+
+
+## Hermes Ninja 0.6.5
+
+Consultar [Hermes Ninja](hermes-ninja-065.md). Integração inicial no launcher Central BR, diagnóstico local e histórico SQLite, testes focados em branch feature/hermes-ninja-065. Preservar o código e ampliar por lacunas após CI e smoke Windows; não confundir com release ou monitoramento remoto implementado.
