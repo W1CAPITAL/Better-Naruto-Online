@@ -123,7 +123,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     stats = Counter()
     options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, progressive_maps=True,
                    tracks={},
-                   automatic=__version__+'-compat7',mains_only=mains_only)
+                   automatic=__version__+'-compat8',mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
     reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
     for i,(folder,rows) in enumerate(profiles,1):
