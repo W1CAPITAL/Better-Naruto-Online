@@ -332,20 +332,30 @@ def main_resource(slot):
             or (slot.kind=='Efeito' and slot.key in elemental.SOURCES) or slot.kind=='Ícone')
 
 
-def hero_art(raw,kind,key,pack):
-    # Older packs can contain a partial ZIP with the same name. Accept only
-    # the set compiled from this exact source and recipe, otherwise fit locally.
+def hero_art(raw,kind,key,pack,*,allow_tailoring=True):
+    # Prefer a complete costume ZIP compiled for this exact client revision.
     path=pack.costumes.get(kind+'-'+key)
     if path:
         with zipfile.ZipFile(path) as z:
             if ('fonte-065.sha256' in z.namelist() and z.getinfo('fonte-065.sha256').file_size==64
                     and z.read('fonte-065.sha256')==sha256(raw).hexdigest().encode('ascii')):
-                source=model(path, raw)
+                source=model(path,raw)
                 frames,actions=sprites(raw)
                 if source[1]!=actions or source[0].keys()!=frames.keys():
                     raise ValueError('Traje incompleto')
                 return source
-    return protagonists.prepare(raw,kind,key)
+    # R7 stored some full actor models under Arte/Modelos rather than
+    # Arte/Natal/Modelos. The automatic path must inspect both locations.
+    path=pack.models.get((kind,key))
+    if path:
+        source=model(path,raw if kind=='Luta' else None)
+        frames,actions=sprites(raw)
+        if source[1]!=actions or source[0].keys()!=frames.keys():
+            raise ValueError('Modelo integral de outra versão')
+        return source
+    # Texture tailoring is retained for manual experiments only. Automatic
+    # mode must not call a recolored cape a complete ninja costume.
+    return protagonists.prepare(raw,kind,key) if allow_tailoring else None
 
 
 def change(slot,raw,pack,settings,donor):
@@ -363,16 +373,6 @@ def change(slot,raw,pack,settings,donor):
     if safe and kind in ('Luta','Vila','Ficha','Missão') and key in ('19000301','19000701','19006002','19007201'):
         # Two wolves, the spider and the toad in the BR capture have no garments.
         return None
-    if (safe and theme==EXTENDED and kind=='Vila' and key=='10000401'
-            and not swap and sha256(raw).hexdigest()=='0e157660fb0b5c39a2b1becd1704c1090b5706a165486f9f7e18ee0a8ff952c3'):
-        # The packaged alternate idle pose is too tall for this BR revision.
-        tile = pack.fabrics.get(str(int(key)%6))
-        return winter_media.actor(raw,limited(tile),kind) if tile else None
-    if safe and theme==EXTENDED and kind=='Luta' and key in PALETTE_BATTLE:
-        # These BR models failed either the size or charge check with the old masks.
-        # Retain their exact silhouettes and all semi-transparent pixels.
-        tile = pack.fabrics.get(str(int(key)%6))
-        return winter_media.actor(raw,limited(tile),kind) if tile else None
     if theme in (WINTER,EXTENDED) and kind in PANELS+EXTRA_ACTORS:
         if kind=='Ilustração':
             if (key!='1071' or key not in pack.story or
@@ -388,7 +388,14 @@ def change(slot,raw,pack,settings,donor):
             return winter_media.panel(raw,kind),0,0
         fabric = pack.fabrics.get(str(int(key)%6))
         if kind in EXTRA_ACTORS:
-            return winter_media.actor(raw,limited(fabric),kind) if fabric else None
+            path = pack.costumes.get(f'{kind}-{key}')
+            if path:
+                return outfit.full_swap(raw,model(path))
+            if kind=='Missão' and key in pack.cast:
+                return festival.adapt(raw,slot,model(pack.cast[key]))
+            if not safe and fabric:
+                return winter_media.actor(raw,limited(fabric),kind)
+            return None
         if not fabric and kind in ('Diálogo','Perfil'):
             return None
         rendered = winter_media.panel(raw,kind,limited(fabric) if fabric else None)
@@ -405,9 +412,9 @@ def change(slot,raw,pack,settings,donor):
             raise ValueError('O modelo mudou. Reabra a animação.')
         if swap or theme not in (0, WINTER, EXTENDED):
             raise ValueError('Escolha Original ou Natal sem trocar o modelo')
-        path = pack.costumes.get(f'{kind}-{key}') if theme else None
+        path = (pack.costumes.get(f'{kind}-{key}') or pack.models.get((kind,key))) if theme else None
         if theme and key in protagonists.ACTORS:
-            base=hero_art(raw,kind,key,pack)
+            base=hero_art(raw,kind,key,pack,allow_tailoring=not settings.get('safe_visuals'))
         else:
             base = model(path, raw if kind=='Luta' else None) if path else None
         if theme==EXTENDED and not base and kind in ('Vila','Luta') and key.startswith(('10','11','13','19')):
@@ -481,14 +488,17 @@ def change(slot,raw,pack,settings,donor):
             return music(limited(pack.tracks[choice]),len(raw)),0,0
     elif theme in (WINTER,EXTENDED) and kind in ACTORS:
         if not swap and key in protagonists.ACTORS:
-            return outfit.full_swap(raw,hero_art(raw,kind,key,pack))
-        if not settings.get('safe_visuals') and not swap and kind!='Luta' and key in pack.cast:
+            source = hero_art(raw,kind,key,pack,allow_tailoring=not safe)
+            return outfit.full_swap(raw,source) if source else None
+        if not safe and not swap and kind!='Luta' and key in pack.cast:
             try:
                 return festival.adapt(raw,slot,model(pack.cast[key]))
             except ValueError:
                 if f'{kind}-{key}' not in pack.costumes:
                     raise
         path = pack.costumes.get(f'{kind}-{swap or key}')
+        if not path and not swap:
+            path = pack.models.get((kind,key))
         if path:
             source = model(path, raw if kind=='Luta' else None)
             if not swap:
@@ -499,16 +509,17 @@ def change(slot,raw,pack,settings,donor):
                     return None
                 if source[1]!=actions or frames.keys()!=source[0].keys():
                     raise ValueError('Traje de outra versão do modelo')
-            if kind=='Luta' or settings.get('safe_visuals'):
+            if kind=='Luta' or safe:
                 return outfit.full_swap(raw,source)
             return paint(raw,0,source)
-        if safe and not swap and theme==EXTENDED and kind in ('Vila','Ficha'):
-            tile = pack.fabrics.get(str(int(key)%6))
-            return winter_media.actor(raw,limited(tile),kind) if tile else None
-        if (not settings.get('safe_visuals') or kind=='Luta') and not swap and theme==EXTENDED and kind in ('Vila','Luta') and key.startswith(('10','11','13','19')):
+        if safe and not swap:
+            # Safe automatic mode only reports a full-model miss; it does not
+            # recolor a cape/fabric fragment and label it as a complete outfit.
+            return None
+        if not swap and theme==EXTENDED and kind in ('Vila','Luta') and key.startswith(('10','11','13','19')):
             swatch = pack.fabrics.get(str(int(key)%6))
             if swatch:
-                src = motion.embroidery(raw,limited(swatch),battle=settings.get('safe_visuals') and kind=='Luta')
+                src = motion.embroidery(raw,limited(swatch),battle=kind=='Luta')
                 if src:
                     return paint(raw,0,src)
         if swap:
@@ -584,11 +595,6 @@ def portrait_source(slot,pack):
 
 
 def revision(stamp,slot,pack):
-    if slot.kind=='Vila' and slot.key=='10000401':
-        stamp += '-vila7'
-        tile = pack.fabrics.get(str(int(slot.key)%6))
-        if tile:
-            stamp += '-'+sha256(limited(tile)).hexdigest()
     if slot.kind=='Retrato':
         digest = sha256()
         for path in (pack.ossia.get(slot.key),pack.portraits.get(slot.key),*pack.borders.values()):
@@ -596,12 +602,18 @@ def revision(stamp,slot,pack):
                 digest.update(sha256(limited(path)).digest())
         return stamp+'-retratos7-'+digest.hexdigest()
     if slot.kind=='Veste':
-        return stamp+'-roupa7'
+        return stamp+'-roupa8-no-outline'
     if slot.kind=='Ícone':
         return stamp+'-'+interface_icons.REVISION
     if slot.kind=='Arena':
         art = pack.arenas.get(pack.scene(slot.key,NATAL))
-    elif slot.kind in EXTRA_ACTORS+('Vila','Ficha','Perfil','Diálogo'):
+    elif slot.kind=='Provador':
+        art = pack.costumes.get('Provador-'+slot.key)
+    elif slot.kind=='Missão':
+        art = pack.costumes.get('Missão-'+slot.key) or pack.cast.get(slot.key)
+    elif slot.kind in ('Vila','Ficha','Luta'):
+        art = pack.costumes.get(slot.kind+'-'+slot.key) or pack.models.get((slot.kind,slot.key))
+    elif slot.kind in ('Perfil','Diálogo'):
         art = pack.costumes.get(slot.kind+'-'+slot.key) or pack.fabrics.get(str(int(slot.key)%6))
     elif slot.kind=='Ilustração':
         art=pack.story.get(slot.key)
@@ -609,15 +621,11 @@ def revision(stamp,slot,pack):
         if slot.key in elemental.CAPTURE_5:
             stamp += '-efeito7'
         art=pack.jutsus.get(slot.key) or pack.effects.get(slot.key)
-    elif slot.kind=='Luta' and slot.key in PALETTE_BATTLE:
-        art=pack.fabrics.get(str(int(slot.key)%6))
-    elif slot.kind=='Luta' and slot.key in protagonists.ACTORS:
-        art=pack.costumes.get(slot.kind+'-'+slot.key)
-    elif slot.kind=='Luta':
-        art=pack.costumes.get('Luta-'+slot.key) or pack.fabrics.get(str(int(slot.key)%6))
     else:
         return stamp
     if not art:
+        if slot.kind in ACTORS+EXTRA_ACTORS:
+            return stamp+'-sem-modelo-completo'
         return stamp
     return stamp+'-'+sha256(limited(art)).hexdigest()
 
