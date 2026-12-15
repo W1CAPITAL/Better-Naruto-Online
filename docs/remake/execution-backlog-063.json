@@ -642,5 +642,22 @@
     "windows_run": "https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49450848125",
     "hashes": "docs/remake/verification-br-064.json",
     "online_verified": false
+  },
+  "integration_066": {
+    "version": "0.6.6",
+    "region": "BR",
+    "test_count": 107,
+    "actor_evidence": "verification-br-066.json",
+    "checkpoint": "checkpoint-066.md",
+    "first_open_patched": 470,
+    "second_open_patched": 0,
+    "restore_matching_files": 667,
+    "live_online_test": false,
+    "hermes": {
+      "online_events": "public official site, interactive refresh",
+      "farm": "analysis of Central BR profile",
+      "team": "conditional pursuit chain comparison",
+      "performance": "video counters and local process measurements"
+    }
   }
 }

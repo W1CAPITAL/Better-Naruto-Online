@@ -1,6 +1,10 @@
-# BNO Play 0.6.3 para Windows
+# BNO Play 0.6.6 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
+
+## Central BR
+
+Abra **Hermes Ninja** para diagnóstico, busca de eventos BR, formação, farm e medição de vídeo. [Como usar](../../docs/remake/hermes-ninja-066.md) · [Cobertura dos protagonistas](../../docs/remake/checkpoint-066.md)
 
 ## Jogar online
 

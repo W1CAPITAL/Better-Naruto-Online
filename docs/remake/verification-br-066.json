@@ -1,0 +1,59 @@
+{
+  "assets": {
+    "Luta-13105204": {
+      "images": 286,
+      "clips": 173,
+      "fps": 24.0,
+      "sha256": "a3da0f11f8832838df2dd4b01806a50031677fe816c86ce8a3ff29ce305afd23"
+    },
+    "Vila-10000301": {
+      "images": 72,
+      "clips": 42,
+      "fps": 24.0,
+      "sha256": "102770bcf2597209e0c39989338fe95bb49a1804e91f998157a8d99ad6fdad59"
+    },
+    "Efeito-tmr_ZanZanWu": {
+      "images": 28,
+      "sha256": "9f0cad97f0c3260fc99f744d79d8d4da58216ddef663c378ad3a20597364dbf3"
+    },
+    "Efeito-fengnv-jlzw": {
+      "images": 80,
+      "sha256": "61961e0fbf2c8e410f21377bb12ed376ab1a32418b677b2b7ede7bd0ae6f09e5"
+    },
+    "Vila-13105204": {
+      "images": 128,
+      "clips": 16,
+      "fps": 24.0,
+      "sha256": "bd158526ea5be416cee17ce3135065a727d5f327f41f4f390648f87d635e73b1"
+    },
+    "Efeito-TUNANsyr": {
+      "images": 21,
+      "sha256": "e7d029bbfd6151fe80a91af3a061cbceced8a148e440e099d0f768e1526c5043"
+    },
+    "Vila-10000401": {
+      "images": 61,
+      "clips": 42,
+      "fps": 24.0,
+      "sha256": "0e157660fb0b5c39a2b1becd1704c1090b5706a165486f9f7e18ee0a8ff952c3"
+    },
+    "Vila-10000501": {
+      "images": 71,
+      "clips": 42,
+      "fps": 24.0,
+      "sha256": "bb54789db0c34ae10a058fafd6edd84c2935d7e764b1144dcac475c586873d4e"
+    },
+    "Ficha-10000501": {
+      "images": 1,
+      "clips": 1,
+      "fps": 24.0,
+      "sha256": "85bf5e923e691e1e20621c7db2e0f81aa12c32eaba455b2fa1981729ba9ef0bd"
+    }
+  },
+  "cache": {
+    "applied": 470,
+    "second_open_writes": 0,
+    "restored": 470,
+    "matching_files": 667
+  },
+  "tests": 107
+}

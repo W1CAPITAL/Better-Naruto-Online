@@ -1,3 +1,4 @@
+from contextlib import closing
 from datetime import date, datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -94,7 +95,7 @@ class HermesTest(TestCase):
         self.assertEqual(remember(self.db, report, NOW)['changed'], False)
         second = analyze({'valid': False, 'missing_required': 2}, None, [], ANN, NOW.date())
         self.assertEqual(remember(self.db, second, NOW)['changed'], True)
-        with sqlite3.connect(self.db) as con:
+        with closing(sqlite3.connect(self.db)) as con:
             self.assertEqual(con.execute('SELECT count(*) FROM snapshots').fetchone()[0], 2)
 
     def test_reminders_are_manual_and_not_written_as_private_names(self):

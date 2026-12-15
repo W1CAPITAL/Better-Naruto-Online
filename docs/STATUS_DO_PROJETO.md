@@ -1,4 +1,8 @@
-# Estado do projeto — 14/12/2026
+# Estado do projeto — 15/12/2026
+
+## Candidata 0.6.6
+
+A edição Windows BR reúne os três protagonistas e o Hermes Ninja. O [checkpoint de retomada](remake/checkpoint-066.md) documenta o que foi verificado nos arquivos BR e quais ações aguardam partida. As versões da tabela abaixo correspondem à última publicação pública.
 
 ## Publicação atual
 
@@ -9,7 +13,7 @@
 
 [Versões e notas da última publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest) · [Verificar SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/SHA256SUMS.txt) · [Histórico](https://github.com/W1CAPITAL/Better-Naruto-Online/releases)
 
-A edição Play começou com o EXE portátil 0.4.1 e o APK 1.3.21. As [versões preparadas na main](../release/versions.json) são publicadas juntas após a conferência dos arquivos. O instalador 0.3.5 e o ZIP 0.3.4 são anteriores à linha Play.
+A edição Play começou com o EXE portátil 0.4.1 e o APK 1.3.21. As [versões preparadas na main](../release/versions.json) incluem a candidata Windows. A publicação pública exige a promoção do par Windows e Android. O instalador 0.3.5 e o ZIP 0.3.4 são anteriores à linha Play.
 
 O [Windows Play 0.5.0](../play/windows/) substitui o treino pela campanha offline original **A última lanterna**. O teste completou as 12 missões e o primeiro andar da torre com 101 recargas de estado, uma após cada turno, sem acesso à rede. O modo solo usa banco próprio, três perfis, melhorias, teleporte pelo mouse, movimento em 1×, 2× e 3× e edição de nível. O executável inclui a arte e as regras da campanha. O inventário mobile de 57.806 caminhos contém metadados e continua separado do jogo offline.
 
@@ -17,7 +21,7 @@ O [Windows Play 0.5.5](../play/windows/) aplica o modo **Batalha + FPS** na saí
 
 O Direct3D testa uma grade de até 256 × 144 pontos para descartar imagens repetidas antes de interpolar. No teste sintético WARP, após a primeira imagem, 30 imagens novas e 30 repetidas resultaram em 30 intermediárias e 60 apresentações. O contador é da saída de vídeo. Uma captura envolve também os elementos de interface. Esse teste não mede o FPS interno do jogo nem garante que a tela reproduza todas as apresentações.
 
-A aba **Recursos** lê o cache local em blocos do cliente de PC e exporta arquivos identificados com seus hashes SHA-256. O catálogo de referência e os logs contêm metadados. O BNO não substitui as texturas originais nem altera a velocidade da partida.
+A aba **Recursos** lê o cache local em blocos do cliente de PC e exporta arquivos identificados com seus hashes SHA-256. O catálogo de referência e os logs contêm metadados. O tema do Windows usa substituições reversíveis no cache local. A duração da partida depende do cliente.
 
 No Android 1.3.22, o aparelho confirmou a sessão e recebeu os dois descritores de mapa. Uma exceção do AIR na primeira missão provocou o encerramento da sessão pelo próprio aplicativo. O [Android Play 1.3.23](../play/androidwork/) preserva a sessão nesse caso e registra o aviso, o tipo de exceção e as últimas operações. O teste de regressão reproduziu a sequência dos eventos e simulou a exceção. A reprodução offline passou em 663 transferências individuais, 239 transferências de mapas em lotes e 169 módulos SWF, 80 deles com cabeçalho legado. A validação em jogo no Windows e no Android ainda está pendente. [Instruções de publicação](../release/README.md).
 

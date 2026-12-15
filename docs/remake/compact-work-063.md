@@ -1,4 +1,8 @@
-# /compact — retomada BNO 0.6.3 (14/12/2026)
+# /compact — retomada BNO Windows BR
+
+## Ponto atual · Windows 0.6.6 · 15/12/2026
+
+Retomar a partir da main e do [checkpoint 0.6.6](checkpoint-066.md). O [Hermes Ninja](hermes-ninja-066.md) reúne scanner BR, formação, farm e medição. A matriz de protagonistas inclui a veste 13105204 e os arquivos de vila dos três. Para a próxima verificação de combate, obtenha os SWFs-base de luta pelo cache gerado numa partida BR e confira as esotéricas por ação e efeito. Os lotes anteriores permanecem registrados abaixo.
 
 ## Lote 05 • PC Brasil • 14/12/2026
 

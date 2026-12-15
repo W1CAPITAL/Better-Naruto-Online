@@ -1,5 +1,9 @@
 # Better Naruto Online
 
+## Windows BR · 0.6.6 para teste
+
+A main reúne o launcher, os ajustes de Lâmina das Trevas, Dançarina dos Ventos e Punho de Pedra e o Hermes Ninja. Abra o Hermes pela Central BR para consultar avisos, analisar formação e cupons ou medir o desempenho. [Checkpoint](docs/remake/checkpoint-066.md) · [Guia do Hermes](docs/remake/hermes-ninja-066.md)
+
 ## Baixar a edição Play
 
 | Plataforma | Download | Requisitos |
@@ -9,7 +13,7 @@
 
 [Versões e notas da última publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest) · [Verificar SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/SHA256SUMS.txt) · [Histórico](https://github.com/W1CAPITAL/Better-Naruto-Online/releases)
 
-No [Windows Play 0.5.5](play/windows/) marque **Jogar dentro do launcher** e clique em **Jogar online**. Após o login, em tela cheia (F11), leve o mouse ao centro da borda superior. Escolha **Batalha + FPS** e **60**. Use **Comparar** para conferir o efeito na metade direita. F6 combina os efeitos e a geração de quadros com escala interna até 4K. Para desligar o vídeo, use **Direto**. A duração da partida e as artes originais permanecem iguais.
+No [BNO Play para Windows](play/windows/) marque **Jogar dentro do launcher** e clique em **Jogar online**. Após o login, em tela cheia (F11), leve o mouse ao centro da borda superior. Escolha **Batalha + FPS** e **60**. Use **Comparar** para conferir o efeito na metade direita. F6 combina os efeitos e a geração de quadros com escala interna até 4K. Para desligar o vídeo, use **Direto**. O tratamento de vídeo mantém o tempo da partida. As artes instaladas pelo tema usam o cache local.
 
 Em **Recursos → Cache PC**, use **Exportar ZIP** para salvar os arquivos reconhecidos ou **Imagens** para selecionar somente JPEG e PNG. A busca também filtra a exportação.
 
