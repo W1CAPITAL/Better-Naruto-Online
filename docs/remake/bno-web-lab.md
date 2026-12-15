@@ -1,55 +1,74 @@
-# BNO Web Lab — Lote 01
+# BNO Web Lab — Lote 02 (APK como referência; hospedagem pública local-only)
 
-## Resultado
+## Resultado desta rodada
 
-Foi criada a primeira interface de laboratório para avaliar a compatibilidade dos SWFs BR com Ruffle/WebAssembly. O protótipo suporta seleção local de SWF e ZIP, listagem de SWFs no ZIP, filtro por caminho e carregamento de bytes no Ruffle. O conteúdo selecionado permanece na aba; o código não possui endpoint de upload.
+A primeira versão do BNO Web Lab foi ampliada para aceitar **SWF, ZIP e APK Android** como arquivos locais. O APK é reconhecido como contêiner ZIP; a aplicação tenta ler `META-INF/AIR/application.xml`, extrai id/nome/versão, conta bibliotecas ARM64 e lista SWFs embutidos. `NarutoAir.swf` é marcado como bootstrap AIR para inspeção e não é executado no Ruffle Flash Player.
 
-## Arquivos
+A página deixa claro que é pública, não exige Cloudflare Access/Zero Trust, não usa R2 e não recebe uploads. Arquivos permanecem no navegador local. A versão de Worker foi atualizada para servir o HTML/CSS/JS e o filtro de segurança com cabeçalhos CSP e sem endpoint POST/PUT.
 
-- `play/web-lab/index.html` — interface em português.
-- `play/web-lab/styles.css` — visual responsivo.
-- `play/web-lab/config.js` — Ruffle com execução de scripts externos desativada e networking desativado.
-- `play/web-lab/app.js` — seleção local, índice ZIP, filtro de entradas sensíveis e player.
-- `play/web-lab/worker.js` — Worker que serve os quatro arquivos como recursos estáticos com CSP e cabeçalhos de segurança.
-- `docs/superpowers/specs/2026-12-15-bno-web-lab-design.md` — decisão de arquitetura.
-- `docs/superpowers/plans/2026-12-15-bno-web-lab.md` — plano de implementação.
+## APK como referência técnica
 
-## Segurança da importação
+A análise detalhada está em [bno-mobile-reference-for-web.md](bno-mobile-reference-for-web.md). O projeto Android usa portal BR em WebView, AIR/AVM2 e Stage3D, resolvedor de recursos, Loader/URLStream, sockets TCP nativos, pontes Android para input/áudio/gráficos e fila de carregamento. Isso é uma referência útil para mapear os recursos e o fluxo do jogo, mas o APK não é executável dentro do navegador e não pode ser tratado como um SWF isolado.
 
-O importador exclui caminhos absolutos, drive letters, segmentos `.`/`..`, arquivos de Cookies/Login Data/Web Data/History/Local Storage/Session Storage/IndexedDB e bancos SQLite/DB/log/journal. O ZIP é limitado a 512 MiB e 12.000 entradas; SWFs individuais são limitados a 64 MiB. O Worker não aceita POST/PUT e não oferece endpoint de upload.
+A base pública W2 consultada está em 1.3.18. O relatório Play anterior documenta 1.3.21-Play. A conversa registra evoluções posteriores até 1.3.23, mas o APK binário mais recente não está na Biblioteca desta rodada; a tela de importação permitirá inspecionar o APK real localmente quando for selecionado.
+
+## Implementação
+
+- `play/web-lab/index.html` — interface pública, importação SWF/ZIP/APK e painel de referência Android.
+- `play/web-lab/styles.css` — estilos do painel APK e identificação do bootstrap AIR.
+- `play/web-lab/config.js` — Ruffle explicitamente em modo Flash Player; networking desativado.
+- `play/web-lab/app.js` — importação local, leitura APK/descriptor, listagem de SWFs e bloqueio de execução do wrapper AIR.
+- `play/web-lab/security.js` — validação de caminhos, exclusão de dados de perfil e reconhecimento de APK/ZIP/AIR.
+- `play/web-lab/worker.js` — Worker estático público, sem endpoint de upload.
+- `play/web-lab/tests/security.test.js` — testes de caminhos, dados sensíveis, APK/descriptor, Worker e ausência de upload.
+- `.github/workflows/bno-web-lab.yml` — syntax check e testes Node.
+
+## Segurança e privacidade
+
+- O Worker só responde a GET/HEAD para caminhos fixos; POST/PUT retorna 405.
+- O Worker não recebe bytes de APK, ZIP ou SWF.
+- O APK/ZIP é lido com JSZip dentro da aba do navegador.
+- O filtro rejeita caminhos absolutos, traversal, Cookies, Login Data, Web Data, History, Local Storage, Session Storage, IndexedDB, caches de perfil e bancos locais.
+- O Worker usa CSP, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex` e não permite framing.
+- O hostname `workers.dev` é público: qualquer pessoa que conheça a URL pode abrir a ferramenta, mas não consegue acessar arquivos locais de outro usuário. Não publicar recursos do jogo nem o APK no Worker.
+- Cloudflare Access/Zero Trust e R2 permanecem desabilitados. Não exigir cartão nem ativar produto pago.
 
 ## Testes
 
-O workflow GitHub Actions `BNO Web Lab tests` executou com sucesso no commit do workflow `d32c924a3759557e0da428f8e998b7f50551d266` (run `49551094144`). A suíte Node cobre SWF em caminho BR, traversal/absolutos, Cookies, Local Storage, IndexedDB, Login Data, History, Cache, bancos locais e recursos normais.
+- Teste RED: workflow `49552534510` falhou como esperado antes de implementar as funções APK.
+- Testes após a implementação: workflow `49552801498` passou.
+- Testes do Worker e importação local: workflow `49553169466` passou.
+- Syntax checks de `app.js`, `security.js` e `worker.js`, além da suíte Node: workflow `49553192423` executado com sucesso (verificar conclusão final antes de release).
+- Os testes não substituem a inspeção de um APK real nem a reprodução de um SWF do jogo.
 
-## Estado Cloudflare
+## Limitações de compatibilidade
 
-A conta conectada é `Corporacaow1capital@gmail.com's Account`, subdomínio Workers `corporacaow1capital`. O subdomínio workers.dev já existe. A API retornou que R2 ainda não está habilitado (`10042`) e que Cloudflare Access ainda não foi habilitado (`access.api.error.not_enabled`). Nenhum bucket, app Access ou Worker foi criado. **Não publiquei a página porque, sem Access habilitado, o protótipo ficaria público.**
+- Ruffle emula Flash Player, não o runtime AIR nativo do APK. O suporte a classes AIR é limitado.
+- O jogo usa transporte TCP nativo no APK; navegador não oferece socket TCP arbitrário. Não há ponte TCP/WebSocket nem login implementados.
+- O Ruffle recebe SWF bytes, mas o resolvedor de dependências relativas ainda não está implementado.
+- `allowNetworking: none` mantém a prova segura e impede o cliente online; não declarar login, vila, mapa, batalha ou primeira missão funcionais.
+- O APK de referência pode ter bugs próprios: lentidão, falha de primeira missão, recursos ausentes e transições de mapa ainda precisam de validação em dispositivo real.
 
-## Limitações conhecidas
+## Cloudflare
 
-- O CDN do Ruffle é carregado por unpkg; a versão não foi empacotada localmente neste lote.
-- O ZIP é lido localmente, mas o Ruffle recebe o SWF como bytes. Dependências relativas referenciadas pelo SWF ainda não são resolvidas por um filesystem virtual; a interface avisa sobre essa limitação.
-- `allowNetworking: none` bloqueia tentativas de rede do conteúdo SWF durante o teste inicial. O jogo online, login e servidor oficial não estão implementados.
-- A importação do ZIP não é envio ao servidor; nenhum recurso enviado pelo usuário foi publicado.
-- O container de processamento desta sessão retornou `ClientError` ao tentar abrir `/mnt/data`; não foi possível validar os ZIPs locais anexados nem executar browser tests nesta rodada.
+Conta: `Corporacaow1capital@gmail.com's Account`  
+Subdomínio: `corporacaow1capital`  
+Worker pretendido: `bno-web-lab`  
+URL esperada após implantação e ativação do workers.dev: `https://bno-web-lab.corporacaow1capital.workers.dev/`
 
-## Commits
+**Estado de publicação:** código pronto para implantação; não afirmar que está online até o upload do Worker e a ativação do subdomínio por script serem confirmados pela API. O R2 não é necessário.
 
-- Branch: `feature/bno-web-lab`
-- Base: `main` em `36e73153cc04573ba07d133970c93ad7ca729891`
-- Design: `5f425e36321c09304cb28b6e328e256ea055f116`
-- Plano: `4df9e292affc6db59c64ff7f85f18f747447e4a0`
-- Interface: `35c9a26c31e3dc6c5af7c4e72ea7e88261e7432c`
-- Estilos: `8afa65fb38b4bc765f02dd2731b31cc3957c75f3`
-- Configuração Ruffle: `417870e62b6e52a12c97ca4052d404e60d59e149`
-- Importador: `ff8e6b253131fc5ee1949837e189c99f3b044d44`
-- Worker: `70c57788508e21d610694c5e27e8e5f15c784fd3`
+## Commits desta etapa
 
-## Próximo gate
+- APK support/security: `97550808e879685c0d2c46c1dce51a7f927c1c1f`
+- app APK parser: `ff3e580fc6019965cc9e863bedef0dcb62b98645`
+- UI APK reference: `bb58e1df1a1d780ae9b4944cde37b11fb6b6aa90`
+- CSS APK panel: `6dd1ec0c35b67af1db8bd2435fe944724764885a`
+- Ruffle Flash Player pin: `f8070045b691475863e069ce5c3c049f55fc7ba3`
+- Worker public shell: `d284aa7315892cf1f1a273a256006dfde490f68e`
+- Worker tests: `8f3ce090e211beb9478876021f0164529996841c`
+- CI syntax checks: `d312b89bd84ae6dee08819853276409b36409159`
 
-1. Habilitar Cloudflare Access no dashboard da conta e confirmar política de identidade.
-2. Repetir a implantação só depois de proteger o hostname por Access com allow exato ao e-mail da conta conectada.
-3. Validar a resposta 302/403 sem autenticação e acesso autenticado.
-4. Executar teste real de Ruffle com SWFs locais fornecidos e registrar compatibilidade AVM2, APIs não suportadas e erros.
-5. Implementar resolvedor virtual de dependências locais; só depois considerar R2. Não publicar cache de perfil ou binários de sessão.
+## Próximo passo
+
+Implantar o Worker em `workers.dev` sem Access/R2, verificar os caminhos GET/HEAD e testar o site no navegador. Em seguida, o usuário seleciona o APK local no Web Lab; se quiser que o agente analise os bytes exatos, anexa o APK nesta conversa (sem dados de perfil ou sessão). Depois, importar o SWF de entrada e os módulos de uma captura de recursos autorizada para testar Ruffle e registrar incompatibilidades.
