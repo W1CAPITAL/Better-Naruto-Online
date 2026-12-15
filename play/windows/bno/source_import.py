@@ -44,6 +44,24 @@ def _asset_path(name):
     return "/".join(parts[index + 1:])
 
 
+def _build_priority(name):
+    normalized = name.replace("\\\\", "/")
+    match = re.search(r"PT_NarutoAlpha([0-9.]+)Build([0-9]+)/assets/", normalized)
+    if not match:
+        return 4, "build-unknown"
+    version, build = match.group(1), int(match.group(2))
+    label = f"{version}Build{build}"
+    if version == "6.00" and build == 300:
+        return 0, label
+    if version == "6.00":
+        return 1, label
+    if version.startswith("6."):
+        return 2, label
+    if version.startswith("7."):
+        return 3, label
+    return 4, label
+
+
 def _read_archive(path):
     with zipfile.ZipFile(path) as archive:
         infos = archive.infolist()
@@ -58,7 +76,16 @@ def _read_archive(path):
             asset = _asset_path(info.filename)
             if asset is None:
                 continue
-            yield asset, archive.read(info)
+            rank, label = _build_priority(info.filename)
+            yield asset, archive.read(info), rank, label
+
+
+def _select(options, priority_fields, data_index):
+    options = sorted(options, key=lambda item: tuple(item[:priority_fields]) + tuple(item[priority_fields:data_index]))
+    best_priority = tuple(options[0][:priority_fields])
+    preferred = [item for item in options if tuple(item[:priority_fields]) == best_priority]
+    hashes = {sha256(item[data_index]).digest() for item in preferred}
+    return (preferred[0], False) if len(hashes) == 1 else (None, True)
 
 
 def _model_package(raw):
@@ -104,7 +131,7 @@ def import_archives(archives, arte_root):
         archive_path = Path(archive_path)
         try:
             entries = _read_archive(archive_path)
-            for asset, raw in entries:
+            for asset, raw, build_rank, build_label in entries:
                 match = None
                 for pattern, kind in MODEL_PATHS:
                     match = pattern.fullmatch(asset)
@@ -113,7 +140,7 @@ def import_archives(archives, arte_root):
                         priority = 0 if "/left/" in "/" + asset else 1
                         if kind != "Luta":
                             priority = 0
-                        candidates[(kind, code)].append((priority, archive_path.name, asset, raw))
+                        candidates[(kind, code)].append((build_rank, priority, archive_path.name, asset, raw, build_label))
                         break
                 if match:
                     continue
@@ -126,7 +153,7 @@ def import_archives(archives, arte_root):
                     except (OSError, ValueError):
                         counts["skipped"]["portrait_invalid"] += 1
                         continue
-                    portraits.setdefault(match.group(1), []).append((archive_path.name, asset, raw))
+                    portraits.setdefault(match.group(1), []).append((build_rank, archive_path.name, asset, raw, build_label))
                     continue
                 match = FASHION.fullmatch(asset)
                 if match:
@@ -137,7 +164,7 @@ def import_archives(archives, arte_root):
                     except (OSError, ValueError):
                         counts["skipped"]["fashion_invalid"] += 1
                         continue
-                    fashion.setdefault(match.group(1), []).append((archive_path.name, asset, raw))
+                    fashion.setdefault(match.group(1), []).append((build_rank, archive_path.name, asset, raw, build_label))
                     continue
                 match = TRACK.fullmatch(asset)
                 if match:
@@ -146,7 +173,7 @@ def import_archives(archives, arte_root):
                     except (ValueError, IndexError):
                         counts["skipped"]["track_invalid"] += 1
                         continue
-                    tracks.setdefault(match.group(1), []).append((archive_path.name, asset, raw))
+                    tracks.setdefault(match.group(1), []).append((build_rank, archive_path.name, asset, raw, build_label))
                     continue
                 match = EFFECT.fullmatch(asset)
                 if match:
@@ -155,21 +182,18 @@ def import_archives(archives, arte_root):
                     except (ValueError, OSError, zipfile.BadZipFile):
                         counts["skipped"]["effect_incompatible"] += 1
                         continue
-                    effects.setdefault(match.group(1), []).append((archive_path.name, asset, raw))
+                    effects.setdefault(match.group(1), []).append((build_rank, archive_path.name, asset, raw, build_label))
         except (OSError, zipfile.BadZipFile, ValueError):
             counts["skipped"]["invalid_archive"] += 1
             continue
 
     for (kind, code), options in sorted(candidates.items()):
-        options.sort(key=lambda item: (item[0], item[1], item[2]))
-        best_priority = options[0][0]
-        preferred = [item for item in options if item[0] == best_priority]
-        chosen = preferred[0]
-        if any(sha256(item[3]).digest() != sha256(chosen[3]).digest() for item in preferred[1:]):
+        chosen, ambiguous = _select(options, 2, 4)
+        if ambiguous:
             counts["models"]["ambiguous"] += 1
             continue
         try:
-            package = _model_package(chosen[3])
+            package = _model_package(chosen[4])
         except (ValueError, OSError, zipfile.BadZipFile):
             counts["models"]["incompatible"] += 1
             continue
@@ -179,33 +203,33 @@ def import_archives(archives, arte_root):
         counts["models"]["sources"] += 1
 
     for code, options in sorted(portraits.items()):
-        unique = {sha256(item[2]).digest(): item for item in options}
-        if len(unique) != 1:
+        chosen, ambiguous = _select(options, 1, 3)
+        if ambiguous:
             counts["portraits"]["ambiguous"] += 1
             continue
-        counts["portraits"][_write_once(arte_root / "Natal" / "OSSIA" / f"{code}.png", next(iter(unique.values()))[2])] += 1
+        counts["portraits"][_write_once(arte_root / "Natal" / "OSSIA" / f"{code}.png", chosen[3])] += 1
 
     for code, options in sorted(fashion.items()):
-        unique = {sha256(item[2]).digest(): item for item in options}
-        if len(unique) != 1:
+        chosen, ambiguous = _select(options, 1, 3)
+        if ambiguous:
             counts["fashion"]["ambiguous"] += 1
             continue
-        counts["fashion"][_write_once(arte_root / "Natal" / "Veste" / f"{code}.png", next(iter(unique.values()))[2])] += 1
+        counts["fashion"][_write_once(arte_root / "Natal" / "Veste" / f"{code}.png", chosen[3])] += 1
 
     for name, options in sorted(tracks.items()):
-        unique = {sha256(item[2]).digest(): item for item in options}
-        if len(unique) != 1:
+        chosen, ambiguous = _select(options, 1, 3)
+        if ambiguous:
             counts["tracks"]["ambiguous"] += 1
             continue
-        counts["tracks"][_write_once(arte_root / "Trilhas" / f"{name}.mp3", next(iter(unique.values()))[2])] += 1
+        counts["tracks"][_write_once(arte_root / "Trilhas" / f"{name}.mp3", chosen[3])] += 1
 
     for name, options in sorted(effects.items()):
-        unique = {sha256(item[2]).digest(): item for item in options}
-        if len(unique) != 1:
+        chosen, ambiguous = _select(options, 1, 3)
+        if ambiguous:
             counts["effects"]["ambiguous"] += 1
             continue
         try:
-            package = _model_package(next(iter(unique.values()))[2])
+            package = _model_package(chosen[3])
         except (ValueError, OSError, zipfile.BadZipFile):
             counts["effects"]["incompatible"] += 1
             continue
