@@ -1,0 +1,58 @@
+{
+  "base": "0.6.7",
+  "package": {
+    "name": "BNO-0.6.7-Revisao-Versoes-BR.zip",
+    "bytes": 459449,
+    "sha256": "ffd0cdb3b8e39464529a8c799d5394b986386e190d4d5d6c3ce9e018523bf61e",
+    "files": {
+      "BNO-Conferir-Recursos-BR.html": "1bbb1aff9281c351bafbf037bacb5a38de617c1386dc20c282acfdbdc9b417b3",
+      "LEIA-ME-VERSOES-PT.txt": "48d71f025bf97f7ddd45ee87e5b7c231fdca2559db4385c976fcac684397e141",
+      "Revisao/Acervo-PT/BNO-Previa-Acervo-PT.html": "9d2804488a7f9ee959abf048bdb37e9b0541997139ab4d11c36536e0e8ba8a62",
+      "Revisao/Acervo-PT/Evidencias.md": "a60b757e721bb73951d40b879f283f95438f0251d69f0c61e9ebb88b7c6f3913"
+    }
+  },
+  "audit": {
+    "pt_builds": 110,
+    "pt_builds_with_battle_media": 33,
+    "observed_battle_paths": 181,
+    "expected_catalog_paths": 2380,
+    "local_archives_checked": 9
+  },
+  "previews": [
+    {
+      "path": "PT_NarutoAlpha7.77Build300/assets/battle/effect/heiyan.swf",
+      "sha256": "4a4303c8dc1ac028b2ccf3723470e882618912a86ca0c6e6cc2c950de6d15068",
+      "fps": 24.0,
+      "clips": 1,
+      "images": 14
+    },
+    {
+      "path": "PT_NarutoAlpha6.20Build302/assets/battle/role/left/11004842.swf",
+      "sha256": "7643079b67a411e4691927513ff9a5ec88a1948cecd4c8a000de7c4c5a148dfa",
+      "fps": 24.0,
+      "clips": 42,
+      "images": 93
+    }
+  ],
+  "verification": {
+    "browser_test": "PASS • ZIP histórico, F4V, candidatos, CSV, 43 sequências e layout de 390 px",
+    "zip_crc": "pass",
+    "video_gameplay_tested": false,
+    "swfs_applied_to_client": 0
+  },
+  "pending": {
+    "map_blocks": 305,
+    "base_models": [
+      "10000301",
+      "10000401",
+      "10000501"
+    ],
+    "outfits": [
+      "13104403",
+      "13104404",
+      "13104405"
+    ],
+    "remaining_battle_video_remasters": 41,
+    "gaara_file": "PT_NarutoAlpha6.00Build300/assets/battle/video/21001304.f4v"
+  }
+}

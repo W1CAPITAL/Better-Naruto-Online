@@ -22,3 +22,5 @@ Passaram 109 testes locais e o teste da interface no Windows. O cenário de inte
 [Checkpoint de mapas, protagonistas e cutscenes](checkpoint-mapas-cenas-br.md) · [Base de validação 0.6.6](checkpoint-066.md)
 
 [Manifesto do ZIP completo e hashes](verification-windows-067.json)
+
+A revisão histórica acrescenta a comparação de builds PT e uma prévia de dois SWFs confirmados. Aplique o ZIP complementar sobre a pasta `BNO` e abra **Mais → Conferir arquivos BR**. [Revisão de builds PT e evidências](versoes-pt-067.md)

@@ -55,3 +55,15 @@ python central_br/add_protagonists.py BNO-Jutsus-0.6.4.html Central-BR.html Skil
 ```
 
 O nome de saída é o que o launcher abre para manter compatibilidade. O programa reutiliza as poses e marcas de impacto e confere a sequência antes de desenhar. A prévia HTML permanece no pacote distribuído.
+
+## Comparar builds PT históricos e abrir os quadros do acervo
+
+A revisão Windows 0.6.7 usa a saída de `build_audit.py` como índice de personagens e técnicas. Os novos geradores consomem o catálogo do projeto e as capturas locais. Execute em `play/windows`, com `saida/Revisao/Acervo-PT` criada.
+
+```sh
+python central_br/build_version_audit.py indice-anterior.html assets/catalog.tsv.gz ../../docs/remake/ossia-indice-067.json saida/BNO-Conferir-Recursos-BR.html BNO-Recursos-PC.zip BNO-Recursos-PC-Historico.zip
+python -m central_br.build_archive_preview BNO-Recursos-PC-Historico.zip saida/Revisao/Acervo-PT/BNO-Previa-Acervo-PT.html
+python central_br/verify_version_review.py saida/BNO-Conferir-Recursos-BR.html saida/Revisao/Acervo-PT/BNO-Previa-Acervo-PT.html
+```
+
+O ZIP histórico contém `heiyan.swf` e `11004842.swf` nas árvores PT. O leitor aceita arquivos `.f4v` e caminhos sob `upstream/cdnnaruto-pt.oasgames.com/Versões/` e preserva os registros de outros builds. O teste usa Playwright e Chromium. Os HTML gerados ficam na distribuição privada. [Evidências da revisão PT](../../../docs/remake/versoes-pt-067.md)

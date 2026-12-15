@@ -1,0 +1,86 @@
+[
+  {
+    "path": "assets/role/npc/scene/npcres/11002251_outdoor.swf",
+    "bytes": 118690,
+    "sha256": "d3ea89163f202ee52e95cc9b97f6428407e57d6e210f4cf0169a760c3678d516",
+    "source": "NARUTO ONLINE OSSIA MOD1.30.exe"
+  },
+  {
+    "path": "assets/battle/role/left/11002251.swf",
+    "bytes": 360805,
+    "sha256": "e7d9dab867e3c24985258dd3fbb1ba7710b4673bb7e251c8637768ffabfdb63a",
+    "source": "NARUTO ONLINE OSSIA MOD1.30.exe"
+  },
+  {
+    "path": "assets/battle/role/left/11000271.swf",
+    "bytes": 681873,
+    "sha256": "5ff42a8f77080deb18b7d8f5f78afc8eaf15f0309649eb865e6d53c614ac4e7a",
+    "source": "NARUTO ONLINE OSSIA MOD1.30.exe"
+  },
+  {
+    "path": "assets/role/npc/scene/npcres/11014111_outdoor.swf",
+    "bytes": 210454,
+    "sha256": "f834caed45c6cc50b621f8effee41d52896018a7161b93a76bc4aa8c043feec1",
+    "source": "NARUTO ONLINE OSSIA MOD1.30.exe"
+  },
+  {
+    "path": "assets/battle/role/left/11014111.swf",
+    "bytes": 802014,
+    "sha256": "8e7c30f02ec721db3a7cec635150291a66f071c4fc61dbb0d75e6db44c1814e1",
+    "source": "NARUTO ONLINE OSSIA MOD1.30.exe"
+  },
+  {
+    "path": "assets/battle/effect/Zilaiyepugong.swf",
+    "bytes": 1268394,
+    "sha256": "a5f1382011cf0f11553b016c3ac04ebd1f1f2e2210a0555c3c9821d82f2f34ab",
+    "source": "NARUTO ONLINE OSSIA MOD1.30.exe"
+  },
+  {
+    "path": "assets/battle/effect/ZLYABhmyd.swf",
+    "bytes": 803492,
+    "sha256": "90515be460f95c71ae7a7081459550e354c6760a944b25584bc5ca0d1ec59377",
+    "source": "NARUTO ONLINE OSSIA MOD1.30.exe"
+  },
+  {
+    "path": "assets/battle/effect/zbz_shuilongdan.swf",
+    "bytes": 3983957,
+    "sha256": "aaf5ad3f152f7b0909fc880b08661433ac68b494e6c5a1311bac3157f314a7c1",
+    "source": "NARUTO ONLINE OSSIA MOD1.30.exe"
+  },
+  {
+    "path": "assets/battle/effect/Youmuren_aoy.swf",
+    "bytes": 3495543,
+    "sha256": "6ce4865dd7f847d6182e277e8dc2ce3e9a036aa32f967878b2c9e0b7fcaf98ae",
+    "source": "NARUTO ONLINE OSSIA MOD1.30.exe"
+  },
+  {
+    "path": "assets/battle/effect/Youmuren_zhuida.swf",
+    "bytes": 518899,
+    "sha256": "bb147b56c1dca102ebd6e45f7a1ee9c120f809772b3074201e2760af0358eb44",
+    "source": "NARUTO ONLINE OSSIA MOD1.30.exe"
+  },
+  {
+    "path": "assets/role/npc/scene/npcres/11009021_outdoor.swf",
+    "bytes": 117617,
+    "sha256": "ae52476bbc7844f95e9789d6233ed25aba572892f5a22f97d6af023020184b43",
+    "source": "NARUTO ONLINE OSSIA MOD1.30.exe"
+  },
+  {
+    "path": "assets/battle/role/left/11009021.swf",
+    "bytes": 1842159,
+    "sha256": "95b7ce15b5f8b476f06b0e97ee5c60b6eef50181f002ba90b972422030c3506f",
+    "source": "NARUTO ONLINE OSSIA MOD1.30.exe"
+  },
+  {
+    "path": "assets/battle/video/DAITUbanwdmx.flv",
+    "bytes": 7433071,
+    "sha256": "3be08689f433735538e57790cd753fc44500948e451a7e094a712e69086db49f",
+    "source": "NARUTO ONLINE OSSIA MOD1.30.zip"
+  },
+  {
+    "path": "assets/battle/effect/ZHUJUE_huinanhuolongyandan.swf",
+    "bytes": 2872585,
+    "sha256": "77b64d1272892827a953ab0003a21e37db845fb6626f5387060bad3c6f483523",
+    "source": "OSSIA · arquivo fornecido"
+  }
+]

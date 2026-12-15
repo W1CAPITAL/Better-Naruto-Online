@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>BNO · Arquivos BR por versão</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1160px;background:#091625;color:#eff7ff;font:15px/1.5 system-ui;padding:clamp(14px,4vw,36px)}
+header{border-bottom:1px solid #2b4058;padding-bottom:12px;margin-bottom:16px}small,p,label{color:#acc4dd}
+h1{font-size:clamp(26px,6vw,40px);margin:5px 0 10px;letter-spacing:-1px}p{margin:6px 0 12px}.eyebrow{font-weight:750;letter-spacing:.12em;color:#80dfda}
+.row,.filters,.result-meta{display:flex;gap:9px;flex-wrap:wrap;align-items:baseline}
+button,input,select{color:#eff7ff;background:#172c43;padding:9px 10px;border:1px solid #38516d;border-radius:7px;font:inherit}
+button{cursor:pointer;font-weight:650}button:disabled{cursor:progress;opacity:.55}#pick{background:#82e2d8;color:#0f252a}
+label{flex:1 1 min(214px,100%);display:grid;gap:3px}select,input{min-width:0;width:100%}#message{min-height:24px;color:#95e9dd}
+article{padding:12px 14px;margin-top:9px;background:#102237;border:1px solid #294158;border-radius:9px}
+.result-meta{justify-content:space-between}b,code,li{overflow-wrap:anywhere}.tag{color:#ffda9a}.match{color:#91e6b9}.missing{color:#e6b3ac}
+ul{padding-left:20px;margin:5px 0}.foot{margin:16px 0 0}details{margin-top:8px}summary{cursor:pointer;color:#9de4e6}a{color:#9de4e6}
+</style>
+<header>
+<small class="eyebrow">BETTER NARUTO ONLINE · BR</small>
+<h1>Arquivos por versão</h1>
+<p>Veja o build esperado e os arquivos que aparecem nas capturas. Um arquivo histórico ou sem build ainda precisa de teste no cliente.</p>
+</header>
+<div class="row">
+<button id="pick">Comparar ZIPs do scraper</button>
+<button id="reset">Limpar ZIPs adicionados</button>
+<button id="export">Salvar seleção em CSV</button>
+<a href="Revisao/Acervo-PT/BNO-Previa-Acervo-PT.html">Abrir prévia das animações</a>
+<input type="file" id="files" accept=".zip" multiple hidden>
+</div>
+<p id="message" role="status"></p>
+<div class="filters">
+<label>Personagem<select id="unit"></select></label>
+<label>Técnica, ID ou arquivo<input id="query" placeholder="Ex. 21001304, Madara, Chidori"></label>
+<label>Presença<select id="state"><option value="">Todas</option><option value="match">Build e tamanho esperados</option><option value="historical">Outros arquivos PT</option><option value="candidate">Candidatos</option><option value="missing">Ausentes</option></select></label>
+<label>Build observado<select id="build"></select></label>
+</div>
+<p id="counts"></p>
+<main id="results"></main>
+<button id="next" class="foot">Mostrar mais</button>
+<p class="foot">O leitor usa o índice do ZIP e recebe até 12 arquivos locais. Ele não extrai mídia nem aplica mudanças no cliente. A comparação de build, tamanho e CRC orienta a conferência.</p>
+<script>
+const D=/*INDEX*/, el=id=>document.getElementById(id);
+const norm=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const labels={match:'Build e tamanho esperados',historical:'Outro arquivo PT',candidate:'Candidato para revisar',missing:'Ausente'};
+const priority=['10000301','10000401','10000501','13105204','10000101','13104401','10000201','13104402'];
+const sortVersion=(a,b)=>b.localeCompare(a,'pt-BR',{numeric:true});
+const matches=path=>!path.split('/').some(part=>!part||part==='.'||part==='..');
+const pattern=/^(?:resources\/)?(?:upstream\/cdnnaruto-pt\.oasgames\.com\/)?(?:Versões\/)?([a-z]{2,5}_NarutoAlpha\d+(?:\.\d+)+Build\d+)\/(assets\/battle\/(?:role\/(?:left|right)|effect|video)\/[a-z\d_./-]+\.(?:swf|flv|f4v|mp4))$/i;
+const units=Object.entries(D.units).sort((a,b)=>a[1][0].localeCompare(b[1][0],'pt-BR'));
+const allActions=Object.keys(D.actions);
+const known=new Set([...Object.keys(D.catalog),...Object.keys(D.base),...allActions.flatMap(id=>D.actions[id][2].map(ref=>ref[1].toLowerCase()))]);
+for(const info of Object.values(D.units))if(info[1])for(const side of ['left','right'])known.add('assets/battle/role/'+side+'/'+info[1]+'.swf');
+let imported={}, rows=[], limit=30;
+el('unit').add(new Option('Todos os arquivos catalogados','@all'));
+for(const key of new Set([...priority,...units.map(row=>row[0])])){
+ if(D.units[key])el('unit').add(new Option(D.units[key][0]+' · '+key,key));
+}
+el('unit').value='10000301';
+
+function addText(parent,tag,text,cls){
+ const node=document.createElement(tag);node.textContent=text;
+ if(cls)node.className=cls;
+ parent.append(node);return node;
+}
+
+function rebuildVersions(){
+ const wanted=el('build').value;
+ const tags=new Set([...Object.values(D.base),...Object.values(imported)].flatMap(rows=>rows.map(row=>row[0])));
+ el('build').replaceChildren(new Option('Todos os builds',''));
+ for(const tag of [...tags].sort(sortVersion))el('build').add(new Option(tag,tag));
+ if(tags.has(wanted))el('build').value=wanted;
+}
+
+function observed(path, build){
+ const entries=new Map();
+ for(const [tag,size,crc,src] of [...(D.base[path]||[]),...(imported[path]||[])]){
+  if(build && build.toLowerCase()!==tag.toLowerCase())continue;
+  const key=[tag.toLowerCase(),size,crc].join('|');
+  if(!entries.has(key))entries.set(key,[tag,size,crc,new Set()]);
+  for(const source of src)entries.get(key)[3].add(source);
+ }
+ return [...entries.values()].sort((a,b)=>sortVersion(a[0],b[0]));
+}
+
+function filter(){
+ const unit=el('unit').value, build=el('build').value, state=el('state').value, q=norm(el('query').value.trim());
+ const people=unit==='@all'?Object.values(D.units):[D.units[unit]];
+ const ref=new Map();
+ function append(type,path,keyword){
+  const key=path.toLowerCase(), link=ref.get(key)||{types:new Set(),keywords:new Set(),path};
+  link.types.add(type);link.keywords.add(keyword);ref.set(key,link);
+ }
+ for(const [name,id]of people)if(id)append('Modelo','assets/battle/role/left/'+id+'.swf',name);
+ for(const [name,id]of people)if(id){
+  const path='assets/battle/role/right/'+id+'.swf';
+  if(D.base[path]||imported[path]||D.catalog[path])append('Modelo à direita',path,name);
+ }
+ for(const code of (unit==='@all'?allActions:people[0][2])){
+  const [name,action,refs]=D.actions[code];
+  for(const [type,path,id] of refs)append(type,path, [name,code,action,id].filter(Boolean).join(' · '));
+ }
+ if(unit==='@all'){
+  for(const path of new Set([...known,...Object.keys(imported)]))if(!ref.has(path))append('Caminho sem vínculo',path,'');
+ }
+ rows=[];limit=30;
+ for(const [path,item] of ref){
+  const entries=observed(path,build), expected=D.catalog[path]||[], embedded=build?[]:D.embedded[path]||[];
+  const match=entries.some(([tag,size])=>expected.some(([v,n])=>tag.toLowerCase()===v.toLowerCase()&&size===n));
+  const pt=entries.some(([tag])=>/^PT_/i.test(tag));
+  const status=match?'match':pt?'historical':entries.length||embedded.length?'candidate':'missing';
+  if(state&&status!==state||build&&!entries.length)continue;
+  if(q&&!norm([path,...item.keywords].join(' ')).includes(q))continue;
+  rows.push({path:item.path,keywords:[...item.keywords],types:[...item.types],status,entries,expected,embedded});
+ }
+ rows.sort((a,b)=>Number(b.status==='missing')-Number(a.status==='missing')||a.path.localeCompare(b.path));
+ el('counts').textContent=rows.length+' caminhos na seleção · '+rows.filter(x=>x.status==='match').length+' com build e tamanho esperados · '+rows.filter(x=>x.status==='missing').length+' ausentes';
+ el('export').disabled=!rows.length;draw();
+}
+
+function draw(){
+ const results=el('results');results.replaceChildren();
+ for(const r of rows.slice(0,limit)){
+  const box=document.createElement('article');results.append(box);
+  const meta=document.createElement('div');meta.className='result-meta';box.append(meta);
+  addText(meta,'small',r.types.join(' · '));addText(meta,'small',labels[r.status],['match','missing'].includes(r.status)?r.status:'tag');
+  addText(box,'code',r.path);
+  addText(box,'p',r.keywords.slice(0,2).join(' / '));
+  for(const [build,bytes]of r.expected)addText(box,'small','Esperado · '+build+' · '+bytes.toLocaleString('pt-BR')+' bytes');
+  if(r.entries.length||r.embedded.length){
+   const details=document.createElement('details');box.append(details);
+   addText(details,'summary','Arquivos encontrados · '+(r.entries.length+r.embedded.length));
+   for(const [name,size,crc,src]of r.entries)addText(details,'p',name+' · '+size.toLocaleString('pt-BR')+' bytes · CRC '+crc+' · '+[...src].join(' / '));
+   for(const emb of r.embedded)addText(details,'p',emb.source+' · versão do arquivo sem confirmação · '+emb.bytes.toLocaleString('pt-BR')+' bytes · SHA-256 '+emb.digest);
+  }
+ }
+ el('next').hidden=limit>=rows.length;
+}
+
+async function readZip(file){
+ const tail=new DataView(await file.slice(Math.max(0,file.size-65557)).arrayBuffer());
+ let eof=tail.byteLength-22;
+ while(eof>=0&&(tail.getUint32(eof,true)!==0x06054b50||eof+22+tail.getUint16(eof+20,true)!==tail.byteLength))eof--;
+ if(eof<0)throw Error('ZIP inválido');
+ const size=tail.getUint32(eof+12,true), offset=tail.getUint32(eof+16,true), count=tail.getUint16(eof+10,true);
+ if(count===65535||tail.getUint32(eof+4,true)||count!==tail.getUint16(eof+8,true)||size>(24<<20)||offset+size>file.size-tail.byteLength+eof)
+  throw Error('ZIP dividido, ZIP64 ou índice acima de 24 MiB');
+ const buf=new DataView(await file.slice(offset,offset+size).arrayBuffer()),text=new TextDecoder(),found=Object.create(null);
+ let pos=0;
+ for(let i=0;i<count;i++){
+  if(pos+46>size||buf.getUint32(pos,true)!==0x02014b50)throw Error('Índice truncado');
+  const len=buf.getUint16(pos+28,true), end=pos+46+len+buf.getUint16(pos+30,true)+buf.getUint16(pos+32,true);
+  if(end>size)throw Error('Nome truncado');
+  const path=text.decode(new Uint8Array(buf.buffer,pos+46,len)).replaceAll('\\','/');
+  const m=pattern.exec(path), length=buf.getUint32(pos+24,true), crc=buf.getUint32(pos+16,true).toString(16).padStart(8,'0');
+  if(m&&matches(path)&&length>0&&length!==4294967295&&!(buf.getUint16(pos+8,true)&1))
+   (found[m[2].toLowerCase()]??=[]).push([m[1],length,crc,[file.name]]);
+  pos=end;
+ }
+ if(!Object.keys(found).length)throw Error('Nenhum caminho de combate reconhecido');
+ return found;
+}
+
+el('pick').onclick=()=>el('files').click();
+el('files').onchange=async event=>{
+ const files=[...event.target.files];
+ if(!files.length)return;
+ if(files.length>12){el('message').textContent='Selecione até 12 ZIPs por vez.';event.target.value='';return}
+ el('pick').disabled=true;
+ const next=Object.create(null), skipped=[];
+ try{
+  for(const file of files){
+   try{for(const [key,rows]of Object.entries(await readZip(file)))(next[key]??=[]).push(...rows)}
+   catch(error){skipped.push(file.name+' · '+error.message)}
+  }
+  imported={...next};
+  el('message').textContent=files.length-skipped.length+' ZIPs lidos · '+Object.keys(imported).length+' caminhos. '+skipped.join(' / ');
+  rebuildVersions();filter();
+ }finally{el('pick').disabled=false;event.target.value=''}
+};
+el('reset').onclick=()=>{imported={};el('message').textContent='Base local · '+D.sources.map(s=>s[0]).join(' / ');rebuildVersions();filter()};
+el('next').onclick=()=>{limit+=45;draw()};
+for(const id of ['unit','query','state','build'])el(id).oninput=filter;
+el('export').onclick=()=>{
+ const content=[['Arquivo','Camada','Técnica','Status','Esperado','Observado','Fonte sem build'],
+  ...rows.map(r=>[r.path,r.types.join(' / '),r.keywords.join(' / '),labels[r.status],
+                r.expected.map(v=>v.join(' · ')).join(' / '),
+                r.entries.map(v=>[v[0],v[1],v[2],[...v[3]].join(', ')].join(' · ')).join(' / '),
+                r.embedded.map(v=>v.source+' · '+v.digest).join(' / ')])]
+ .map(row=>row.map(x=>'"'+String(x).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(';')).join('\r\n');
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['\uFEFF'+content],{type:'text/csv'}));
+ link.download='BNO-Arquivos-BR.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),0);
+};
+el('reset').click();
+</script>
+</html>
