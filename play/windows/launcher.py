@@ -585,18 +585,23 @@ class BetterNarutoLauncher:
                 pass
 
     def _open_br(self):
+        self._open_companion('Central-BR.html', 'Central BR')
+
+    def _open_companion(self, filename, title):
         import webbrowser
-        path=studio.asset_root().parent/'Central-BR.html'
+        path = studio.asset_root().parent / filename
         if not path.is_file():
-            path=resource_path("assets/central-br.html")
+            path = resource_path("assets/" + filename.lower())
         if not path.is_file() or not webbrowser.open(path.resolve().as_uri(),new=2):
-            messagebox.showinfo("Central BR","Abra Central-BR.html na pasta do pacote.",parent=self.root)
+            messagebox.showinfo(title, f"Abra {filename} na pasta do pacote.", parent=self.root)
 
     def _render_events(self):
         hub=self._card(self.content,15,10)
         hub.pack(fill="x",pady=(0,12))
         self._button(hub, "ABRIR CENTRAL BR", self._open_br, "primary").pack(side="right")
-        tk.Label(hub,text="Brasil   /   Cupons, formação e calendário",bg=COLORS["panel"],
+        self._button(hub, "VER JUTSUS", lambda: self._open_companion(
+            "BNO-Jutsus-0.6.3.html", "Jutsus dos protagonistas")).pack(side="right", padx=8)
+        tk.Label(hub,text="Brasil   /   Central e jutsus",bg=COLORS["panel"],
                  fg=COLORS["text"],font=("Segoe UI",12,"bold")).pack(anchor="w")
         tk.Label(hub,text="Planejamento no navegador. Sem acesso à conta.",bg=COLORS["panel"],
                  fg=COLORS["muted"],font=("Segoe UI",9)).pack(anchor="w")
