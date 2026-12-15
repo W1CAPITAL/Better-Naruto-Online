@@ -60,6 +60,8 @@ struct Screen {
     com_ptr<ID3D11ComputeShader> locate;
     com_ptr<ID3D11VertexShader> buttonVS;
     com_ptr<ID3D11PixelShader> buttonPS;
+    com_ptr<ID3D11Buffer> priorCenters, currentCenters;
+    com_ptr<ID3D11ShaderResourceView> priorPositions;
     com_ptr<ID3D11ShaderResourceView> positions;
     com_ptr<ID3D11UnorderedAccessView> matches;
     Clock::time_point nextSearch{};
@@ -154,10 +156,16 @@ struct Screen {
             bd.BindFlags=D3D11_BIND_SHADER_RESOURCE|D3D11_BIND_UNORDERED_ACCESS;
             com_ptr<ID3D11Buffer> hits;
             check_hresult(device->CreateBuffer(&bd,nullptr,hits.put()));
+            currentCenters=hits;
+            std::vector<UINT> initial(32,~0u);
+            D3D11_SUBRESOURCE_DATA init{};
+            init.pSysMem=initial.data();
+            check_hresult(device->CreateBuffer(&bd,&init,priorCenters.put()));
             D3D11_SHADER_RESOURCE_VIEW_DESC rd{};
             rd.Format=DXGI_FORMAT_R32_UINT;
             rd.ViewDimension=D3D11_SRV_DIMENSION_BUFFER;
             rd.Buffer.NumElements=32;
+            check_hresult(device->CreateShaderResourceView(priorCenters.get(),&rd,priorPositions.put()));
             check_hresult(device->CreateShaderResourceView(hits.get(),&rd,positions.put()));
             D3D11_UNORDERED_ACCESS_VIEW_DESC ud{};
             ud.Format=DXGI_FORMAT_R32_UINT;
@@ -240,17 +248,20 @@ struct Screen {
         ID3D11ShaderResourceView* none[2]{};
         const auto now=Clock::now();
         if (now>=nextSearch) {
-            nextSearch=now+std::chrono::milliseconds(300);
+            nextSearch=now+std::chrono::milliseconds(185);
             const UINT empty[4]={~0u,~0u,~0u,~0u};
             auto hits=matches.get();
             context->ClearUnorderedAccessViewUint(hits,empty);
             context->CSSetShader(locate.get(),nullptr,0);
+            auto prior=priorPositions.get();
+            context->CSSetShaderResources(1,1,&prior);
             context->CSSetShaderResources(0,1,inputs);
             context->CSSetUnorderedAccessViews(0,1,&hits,nullptr);
             context->Dispatch((source.w+15)/16,(source.h+15)/16,1);
             hits=nullptr;
             context->CSSetUnorderedAccessViews(0,1,&hits,nullptr);
-            context->CSSetShaderResources(0,1,none);
+            context->CSSetShaderResources(0,2,none);
+            context->CopyResource(priorCenters.get(),currentCenters.get());
         }
         const D3D11_VIEWPORT vp={0,0,float(target.w),float(target.h),0,1};
         context->RSSetViewports(1,&vp);
@@ -363,6 +374,14 @@ int offline() {
         bar.context->UpdateSubresource(bar.source.data.get(),0,nullptr,rgb.data(),194*4,0);
         bar.process();
         if(bar.sample(bar.output,45,45)==0x56 || bar.sample(bar.output,45,69)!=64) return 52;
+        // A transient highlight covers the search anchor and two more samples.
+        for(int j=0;j<3;++j)
+            for(int x=0;x<2;++x) for(int y=0;y<2;++y)
+                rgb[194*(45+y+dy[j])+45+x+dx[j]]=0xffffffffu;
+        bar.context->UpdateSubresource(bar.source.data.get(),0,nullptr,rgb.data(),194*4,0);
+        bar.nextSearch={};
+        bar.process();
+        if(bar.sample(bar.output,45,24)==64) return 54;
         float gray[]={.25f,.25f,.25f,1.f};
         bar.context->ClearRenderTargetView(bar.source.write.get(),gray);
         bar.process();

@@ -19,10 +19,34 @@ float errorUI(int2 c,uint id) {
     }
     return score;
 }
+// A glow or counter may cover several samples, but not most of the glyph.
+// Relax the check only at a previously verified native toolbar position.
+bool stillVisible(int2 c,uint id) {
+    uint votes=0;
+    float sumError=0.;
+    [loop] for(uint i=0;i<12;i++) {
+        float3 delta=measureUI(c+deltaUI[i])-sampleUI(id,i);
+        float e=dot(delta,delta);
+        if(e<4700.) {votes++;sumError+=e;}
+    }
+    return votes>=8u && sumError<26000.;
+}
 #ifdef SEARCH_UI
+Buffer<uint> priorUI : register(t1);
 RWBuffer<uint> resultsUI : register(u0);
 [numthreads(16,16,1)]
 void locateUI(uint3 dispatchID : SV_DispatchThreadID) {
+    // Seed a search with confirmed positions from the preceding pass.
+    // A fresh match always wins against a retained position.
+    if(dispatchID.y==0u && dispatchID.x<32u) {
+        uint id=dispatchID.x;
+        uint prior=priorUI[id];
+        if(prior!=0xffffffffu) {
+            int2 old=int2(prior&4095u,(prior>>12)&4095u);
+            if(stillVisible(old,id))
+                InterlockedMin(resultsUI[id],(prior&0xffffffu)|0xff000000u);
+        }
+    }
     int2 c=int2(dispatchID.xy);
     if(any(c<18)||any(c>=int2(sizeUI)-18)) return;
     uint region=(c.y<364?0x007fffffu:0u)|(c.y>=sizeUI.y-166?0xff800000u:0u);
@@ -64,7 +88,7 @@ Button buttonVS(uint v:SV_VertexID,uint id:SV_InstanceID) {
         int2 offset=abs(c-int2(other&4095u,(other>>12)&4095u));
         if(other!=0xffffffffu && offset.y<=5 && offset.x>=48 && offset.x<310) {paired=true;break;}
     }
-    if(!paired || errorUI(c,id)>=17424.) return r;
+    if(!paired || !stillVisible(c,id)) return r;
     float radius=id<23?24.:21.;
     float2 corner=float2(v==1||v==4||v==5?1:-1,v==2||v==3||v==5?1:-1);
     r.local=corner*radius;
@@ -79,16 +103,24 @@ float4 buttonPS(Button s):SV_Target {
     clip(radius-edge);
     clip(18.5-q.y);
     float3 ink=captureUI.Load(int3(int2(s.pos.xy),0)).rgb;
-    float l=dot(ink,float3(.25,.65,.10));
-    float3 hue=s.style%3==0?float3(.20,.85,1.):s.style%3==1?float3(.77,.56,1.):float3(.21,.96,.74);
-    float3 low=float3(.035,.059,.17);
-    float3 enamel=lerp(low,hue,saturate(l*1.36));
-    enamel=lerp(enamel,float3(1.,.96,.81),smoothstep(.60,.97,l));
-    float3 art=lerp(ink,enamel,.64)+.12*exp(-abs(q.x+.53*q.y+8.)*.55);
+    // Carved bezel, inset brass keylines, ivory corner studs and a top gem.
+    // The source pictogram keeps its own color and animation.
+    int2 p=int2(s.pos.xy);
+    float3 around=(captureUI.Load(int3(p+int2(1,0),0)).rgb+
+                   captureUI.Load(int3(p-int2(1,0),0)).rgb+
+                   captureUI.Load(int3(p+int2(0,1),0)).rgb+
+                   captureUI.Load(int3(p-int2(0,1),0)).rgb)*.25;
+    float3 art=saturate(ink+.48*(ink-around));
     float gap=radius-edge;
-    float3 bevel=lerp(hue*.48,float3(.96,.99,1.),saturate(.52-(q.y+.4*q.x)*.023));
-    float3 rim=gap<.85||gap>2.75?low:bevel;
-    if(u.x<2.5 && q.y< -radius+5.) rim=float3(1.,.79,.42);
-    return float4(saturate(lerp(rim,art,smoothstep(3.,4.,gap))),1);
+    float3 obsidian=float3(.064,.048,.061);
+    float light=saturate(.54-(q.y+.48*q.x)*.023);
+    float3 metal=lerp(float3(.46,.20,.09),float3(1.,.89,.62),light);
+    float3 rim=gap<.88 || (gap>2.10 && gap<3.2)?obsidian:metal;
+    float stud=abs(u.x-radius*.67)+abs(u.y-radius*.67);
+    if(stud<1.9) rim=float3(1.,.96,.84);
+    float jewel=u.x+abs(q.y+radius-3.);
+    float3 result=lerp(rim,art,smoothstep(3.65,4.35,gap));
+    if(jewel<3.6) result=jewel>2.6?obsidian:(jewel>1.5?metal:float3(1.,.98,.87));
+    return float4(result,1.);
 }
 #endif

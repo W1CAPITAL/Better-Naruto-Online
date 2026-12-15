@@ -2,6 +2,8 @@
 from collections import Counter
 from hashlib import sha256
 import os
+from collections import OrderedDict
+from time import monotonic
 import sqlite3
 import threading
 from zipfile import BadZipFile
@@ -41,32 +43,39 @@ class Catalogue:
                 pack.panorama_groups.add(prefix)
 
     def __contains__(self,name):
-        if name in self.pack.layout:
+        if name in self.pack.layout or (name.endswith('/sceneMap.jpg') and name[:-12] in self.pack.panorama_groups):
             return True
         kind,key=fx.classify(name) or ('','')
-        return kind in fx.ACTORS+fx.EXTRA_ACTORS or kind in ('Veste','Ícone') or (kind=='Cena' and key in self.pack.scenes)
+        return kind in fx.ACTORS+fx.EXTRA_ACTORS or kind in ('Veste','Ícone','Retrato','Arena','Barreira','Música','Efeito',*fx.PANELS) or (kind=='Cena' and key in self.pack.scenes)
 
     def render(self,slot,raw):
         if slot.kind=='Mapa':
-            if slot.name not in self.pack.layout or raw[:2]!=b'\xff\xd8' or raw[2:4]==b'\xff\xfe':
+            if slot.name not in self or raw[:2]!=b'\xff\xd8':
                 return
             if picture(raw).format!='JPEG':
                 return
-        result=fx.change(slot,raw,self.pack,dict(theme=EXTENDED,map=WINTER,safe_visuals=True,adaptive=True,effects=True),None)
+        result=fx.change(slot,raw,self.pack,dict(theme=EXTENDED,map=WINTER,arena=fx.NATAL,safe_visuals=True,adaptive=True,effects=True,automatic="session84"),None)
         if not result or result[0]==raw or len(result[0])!=slot.size:
             return
         new=result[0]
         if slot.kind=='Mapa':
             if picture(new).size!=picture(raw).size:
                 return
-        elif slot.kind in ('Veste','Ícone'):
+        elif slot.kind in ('Veste','Ícone','Retrato','Arena','Barreira',*fx.PANELS):
             a,b=(picture(data).convert('RGBA') for data in (raw,new))
-            if a.size!=b.size or a.getchannel('A').tobytes()!=b.getchannel('A').tobytes():
+            if a.size!=b.size or not b.getbbox():
                 return
-        elif slot.kind!='Cena':
+            cutout=((slot.kind=='Veste' and slot.key in self.pack.garments)
+                    or (slot.kind in ('Diálogo','Perfil') and slot.key in self.pack.cast))
+            if cutout and b.getchannel('A').getextrema()[0]!=0:
+                return
+            if not cutout and slot.kind in ('Ícone','Veste',*fx.PANELS) and a.getchannel('A').tobytes()!=b.getchannel('A').tobytes():
+                return
+        elif slot.kind not in ('Cena','Música'):
             if not fx.unchanged_logic(raw,new):
                 return
-            fx.outfit.check_body_bounds(raw,new,battle=slot.kind=='Luta')
+            if slot.kind!='Efeito':
+                fx.outfit.check_body_bounds(raw,new,battle=slot.kind=='Luta')
         return new
 
 
@@ -86,19 +95,50 @@ class Session:
         self.errors=0
         self.worker=None
         self.failed=False
+        self.deferred={}
+        self.stamps={}
+        self.memo=OrderedDict()
+        self.bytes=0
+        self.replays=0
+        self.retry_at={}
+
+    def remember(self,key,data):
+        if key in self.memo or len(data)>16<<20:
+            return
+        while self.bytes+len(data)>16<<20:
+            self.bytes-=len(self.memo.popitem(last=False)[1])
+        self.memo[key]=data
+        self.bytes+=len(data)
 
     def start(self,installation,preferred,art):
         def run():
             try:
                 catalogue=Catalogue(fx.Pack(art))
-                while not self.stop.wait(1.6):
-                    try:
-                        for root in cache_locations(installation,preferred):
-                            if self.stop.is_set():
-                                return
+                self.backup.parent.mkdir(parents=True,exist_ok=True)
+                db=sqlite3.connect(self.backup)
+                try:
+                    with db:
+                        db.execute('create table if not exists originals(k blob,applied blob,old blob,checksum blob,primary key(k,applied))')
+                        db.execute('create table if not exists prepared(k blob,digest blob,version text,primary key(k,digest))')
+                finally:
+                    db.close()
+                refresh=0
+                roots=[]
+                while not self.stop.is_set():
+                    if monotonic()>=refresh:
+                        try:
+                            roots=list(cache_locations(installation,preferred))
+                        except (OSError,ValueError):
+                            self.errors+=1
+                        refresh=monotonic()+3
+                    for root in roots:
+                        if self.stop.is_set():
+                            return
+                        try:
                             self.tick(root,catalogue)
-                    except (OSError,ValueError,sqlite3.Error):
-                        self.errors+=1
+                        except (OSError,ValueError,sqlite3.Error,fx.struct.error):
+                            self.errors+=1
+                    self.stop.wait(.10 if any(self.pending.values()) else .28)
             except Exception:
                 self.failed=True
                 self.errors+=1
@@ -124,6 +164,23 @@ class Session:
             del seen[n]
         for n in pending.keys()-changed:
             del pending[n]
+        # A body often arrives before its URL and response metadata. Invalidate
+        # only unresolved observations when the CEF index or entry blocks change.
+        def stamp():
+            return tuple((p.name,st.st_size,st.st_mtime_ns,st.st_ino)
+                         for p in [root/'index',*sorted(root.glob('data_*'))]
+                         for st in (p.stat(follow_symlinks=False),))
+        index_stamp=stamp()
+        waiting=self.deferred.setdefault(root,set())
+        waiting.intersection_update(files)
+        now=monotonic()
+        if self.stamps.get(root)!=index_stamp or now>=self.retry_at.get(root,0):
+            self.retry_at[root]=now+4
+            self.stamps[root]=index_stamp
+            changed.update(waiting)
+            for name in waiting:
+                seen.pop(name,None)
+            waiting.clear()
         if not changed:
             return
         rows=[]
@@ -139,13 +196,13 @@ class Session:
                 break
         duplicates=Counter(slot.file for slot,_ in rows)
         # Unrelated or not-yet-indexed files may acquire a mapping on a later pass.
-        index_stamp=tuple((root/n).stat().st_mtime_ns for n in ('index','data_1'))
+        if stamp()!=index_stamp:
+            return
         for file in changed-{slot.file for slot,_ in rows}:
-            if pending.get(file)==index_stamp:
-                seen[file]=files[file]
-                pending.pop(file,None)
-            else:
-                pending[file]=index_stamp
+            # Keep only file names for unresolved slots, never response contents.
+            waiting.add(file)
+            seen[file]=files[file]
+            pending.pop(file,None)
         writes=0
         db=sqlite3.connect(self.backup,timeout=.2)
         try:
@@ -157,18 +214,41 @@ class Session:
                     seen[file]=files[file]
                     self.errors+=1
                     continue
+                waiting.discard(file)
                 key=fx.backup_id(root,slot)
-                if db.execute('select 1 from originals where k=? and applied=?',(key,slot.digest)).fetchone():
-                    seen[file]=files[file]
-                    pending.pop(file,None)
-                    continue
-                marker=(files[file],slot.name,slot.digest)
-                if pending.get(file)!=marker:
+                receipt=db.execute('select p.version from originals o left join prepared p '
+                                   'on p.k=o.k and p.digest=o.applied where o.k=? and o.applied=?',
+                                   (key,slot.digest)).fetchone()
+                base=raw
+                if receipt:
+                    version=receipt[0]
+                    # The owner may have made an independent manual change. An
+                    # obsolete automatic render must use the original clean source.
+                    if not version or version=='session84' or '-compat84' in version:
+                        seen[file]=files[file]
+                        pending.pop(file,None)
+                        continue
+                    base,checksum=db.execute('select old,checksum from originals where k=? and applied=?',
+                                             (key,slot.digest)).fetchone()
+                    if len(base)!=len(raw) or sha256(base).digest()!=checksum:
+                        self.errors+=1
+                        seen[file]=files[file]
+                        continue
+                # A downloader can rewrite the same bytes on every pass.
+                # Compare the actual body and URL, not its changing timestamp.
+                marker=(slot.name,slot.digest)
+                lookup=(key,slot.digest)
+                new=self.memo.get(lookup)
+                replay=new is not None
+                if not replay and pending.get(file)!=marker:
                     pending[file]=marker
                     continue
                 try:
-                    new=catalogue.render(slot,raw)
-                    if new is None:
+                    if replay:
+                        self.memo.move_to_end(lookup)
+                    else:
+                        new=catalogue.render(slot,base)
+                    if new is None or new==raw:
                         seen[file]=files[file]
                         pending.pop(file,None)
                         continue
@@ -176,21 +256,33 @@ class Session:
                         return
                     digest=sha256(new).digest()
                     with db:
-                        db.execute('insert or ignore into originals values(?,?,?,?)',(key,digest,raw,slot.digest))
+                        origin=sha256(base).digest()
+                        db.execute('insert or ignore into originals values(?,?,?,?)',(key,digest,base,origin))
                         saved=db.execute('select old,checksum from originals where k=? and applied=?',(key,digest)).fetchone()
-                        if saved!=(raw,slot.digest):
+                        if saved!=(base,origin):
                             raise ValueError('Outra origem para a mesma mídia')
-                        db.execute('insert or ignore into prepared values(?,?,?)',(key,digest,'session83'))
+                        db.execute('insert or replace into prepared values(?,?,?)',(key,digest,'session84'))
                     if self.stop.is_set():
                         return
                     # The media is a whole file, never a region in an active block.
                     # Acquire an exclusive handle, compare again, write and read back.
+                    if stamp()!=index_stamp:
+                        return
                     fx.checked_write(root,slot,raw,new,whole=True)
+                    self.remember(lookup,new)
+                    self.replays+=int(replay)
                     self.written+=1
                     writes+=1
                     pending.pop(file,None)
-                except (OSError,ValueError,KeyError,IndexError,fx.ParseError,fx.struct.error,BadZipFile,sqlite3.Error):
+                except (OSError,sqlite3.Error):
+                    # File still in use. Retry without ever touching shared blocks.
                     self.errors+=1
+                except (ValueError,KeyError,IndexError,fx.ParseError,fx.struct.error,BadZipFile,OverflowError):
+                    self.errors+=1
+                    # Isolate the invalid revision, retry on change or periodic rescan.
+                    seen[file]=files[file]
+                    waiting.add(file)
+                    pending.pop(file,None)
         finally:
             db.close()
 

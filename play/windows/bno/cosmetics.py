@@ -281,6 +281,8 @@ class Pack:
         self.scenes = files('Natal/Cenas',('.flv',))
         self.jutsus = files('Natal/Jutsus',('.zip',))
         self.effects = files('Natal/Efeitos',('.zip',))
+        self.sheets = files('Natal/Pranchas',('.zip',))
+        self.garments = files('Natal/Veste',('.png',))
         self.variants = {}
         for folder in ('Acabamento','Variantes','Elenco','Movimento','Costura'):
             self.variants.update(files('Natal/'+folder,('.zip',)))
@@ -423,13 +425,21 @@ def change(slot,raw,pack,settings,donor):
     custom = settings.get('edits',{}).get(slot.name)
     if theme==EXTENDED and not swap and not custom and kind in ACTORS+EXTRA_ACTORS:
         path = getattr(pack,'variants',{}).get(f'{kind}-{key}-{sha256(raw).hexdigest()}')
-        if settings.get('adaptive') and (not path or path.parent.name in ('Variantes','Acabamento')):
+        if settings.get('adaptive'):
+            sheets=getattr(pack,'sheets',{})
+            prefix=f'{kind}-{key}-'
+            if any(name.startswith(prefix) for name in sheets):
+                sheet=sheets.get(prefix+outfit.signature(raw))
+                if sheet:
+                    path=sheet
+                    settings.setdefault('sheets',set()).add(slot.name)
+        if settings.get('adaptive') and (not path or path.parent.name in ('Variantes','Acabamento','Costura')):
             # Keep exact cast replacements and reviewed walk cycles. For the old
             # flat sash and uncatalogued builds, work from the native action set.
             try:
-                dye=atelier.render(raw,key,kind)
+                dye=atelier.render(raw,key,kind,fabric=getattr(pack,'fabrics',{}).get(str(int(key)%6)))
             except ValueError:
-                if not path:
+                if not path or path.parent.name=='Costura':
                     raise
             else:
                 if dye:
@@ -442,13 +452,15 @@ def change(slot,raw,pack,settings,donor):
             frames,actions = sprites(raw)
             if source[1]!=actions or source[0].keys()!=frames.keys():
                 raise ValueError('Sequência incompatível')
-            actor = path.parent.name in ('Elenco','Movimento','Costura')
+            actor = path.parent.name in ('Elenco','Movimento','Costura','Pranchas')
             for k,data in source[0].items():
                 if data!=frames[k]:
                     a = picture(frames[k]).convert('RGBA')
                     b = picture(data).convert('RGBA')
                     if a.size!=b.size or (not actor and a.getchannel('A').tobytes()!=b.getchannel('A').tobytes()):
                         raise ValueError('Máscara incompatível com o figurino')
+            if source[0]==frames:
+                return raw,0,0
             if path.parent.name=='Movimento':
                 outfit.check_walk(frames,actions,source[0])
             result = paint(raw,0,source,exact_only=True)
@@ -594,12 +606,17 @@ def change(slot,raw,pack,settings,donor):
             return music(limited(pack.tracks[choice]),len(raw)),0,0
         info = getattr(pack,'sound_index',{}).get(key)
         if settings.get('automatic') and info and key in pack.audio:
-            if info.get('bytes')!=len(raw) or info.get('sha256')!=sha256(raw).hexdigest():
-                raise ValueError('Outra versão do áudio de cena')
             audio = limited(pack.audio[key])
             if info.get('audio')!=sha256(audio).hexdigest():
                 raise ValueError('Trilha local divergente')
-            return music(audio,len(raw)),0,0
+            rendered=music(audio,len(raw))
+            if raw==rendered:
+                if settings.get('matching') is not None:
+                    settings['matching'][kind]+=1
+                return None
+            if info.get('bytes')!=len(raw) or info.get('sha256')!=sha256(raw).hexdigest():
+                raise ValueError('Outra versão do áudio de cena')
+            return rendered,0,0
     elif theme in (WINTER,EXTENDED) and kind in ACTORS:
         if not swap and key in protagonists.ACTORS:
             source = hero_art(raw,kind,key,pack,allow_tailoring=True)
@@ -651,6 +668,9 @@ def change(slot,raw,pack,settings,donor):
             if kind=='Veste':
                 # Keep the exact garment. Never substitute a different cape.
                 if picture(raw).size==(71,84):
+                    garment=getattr(pack,'garments',{}).get(key)
+                    if settings.get('adaptive') and garment:
+                        return interface_icons.garment(raw,limited(garment)),0,0
                     return interface_icons.makeover(raw,'fashion/'),0,0
                 return None
             source = portrait_source(slot,pack)
@@ -728,6 +748,7 @@ def revision(stamp,slot,pack):
     if slot.kind in ACTORS+EXTRA_ACTORS:
         prefix = slot.kind+'-'+slot.key+'-'
         variants = [p for n,p in getattr(pack,'variants',{}).items() if n.startswith(prefix)]
+        variants.extend(p for n,p in getattr(pack,'sheets',{}).items() if n.startswith(prefix))
         if variants:
             digest = sha256()
             for path in variants:
@@ -741,7 +762,8 @@ def revision(stamp,slot,pack):
                 digest.update(sha256(limited(path)).digest())
         return stamp+'-retratos7-'+digest.hexdigest()
     if slot.kind=='Veste':
-        return stamp+'-roupa8-no-outline'
+        garment=getattr(pack,'garments',{}).get(slot.key)
+        return stamp+'-roupa9-'+(sha256(limited(garment)).hexdigest() if garment else interface_icons.REVISION)
     if slot.kind=='Ícone':
         return stamp+'-'+interface_icons.REVISION
     if slot.kind=='Arena':
@@ -1020,6 +1042,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         before = picture(base).convert('RGBA')
                         after = picture(result[0]).convert('RGBA')
                         actor_panel = s.kind in ('Perfil','Diálogo') and settings.get('swaps',{}).get(s.key,s.key) in pack.cast
+                        actor_panel |= s.kind=='Veste' and bool(settings.get('adaptive')) and s.key in getattr(pack,'garments',{})
                         if actor_panel and (not after.getbbox() or after.getchannel('A').getextrema()[0]!=0):
                             raise ValueError('Recorte de personagem inválido')
                         if not actor_panel and (s.kind in PANELS+('Ícone',) or (settings.get('safe_visuals') and s.kind=='Veste')) and before.getchannel('A').tobytes()!=after.getchannel('A').tobytes():
@@ -1046,7 +1069,9 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                             and s.kind in ACTORS+EXTRA_ACTORS):
                         outfit.check_body_bounds(base,result[0],battle=s.kind=='Luta')
                         path=pack.variants.get(f'{s.kind}-{s.key}-{sha256(base).hexdigest()}')
-                        if s.name in settings.get('dyed',()):
+                        if s.name in settings.get('sheets',()):
+                            details.append(f'{s.kind} {s.key} • Prancha por sequência • {result[1]} quadros')
+                        elif s.name in settings.get('dyed',()):
                             details.append(f'{s.kind} {s.key} • Tecido local • {result[1]} quadros')
                         elif path:
                             details.append(f'{s.kind} {s.key} • {path.parent.name} • {result[1]} quadros')

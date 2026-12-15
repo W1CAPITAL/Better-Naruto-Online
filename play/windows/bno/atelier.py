@@ -2,14 +2,7 @@
 from PIL import Image, ImageChops, ImageFilter
 from . import wardrobe as w, winter_media, motion, outfit
 
-# shadow, illuminated fold, lining
-DYES = (((14,26,62),(57,161,202),(205,246,255)),
-        ((31,14,58),(161,77,166),(255,216,164)),
-        ((7,34,47),(25,160,148),(233,226,157)),
-        ((48,12,36),(191,43,75),(255,222,174)))
-
-
-def dye(data, key, trim):
+def dye(data, key, trim, texture=None):
     im=w.picture(data)
     if min(im.size)<8 or im.mode!='P':
         return data
@@ -19,7 +12,7 @@ def dye(data, key, trim):
     if not box or box[3]-box[1]<23:
         return data
     creature=key.startswith('19')
-    dark,mid,light=DYES[3 if key.startswith('131044') else (int(key)//100)%4]
+
     pal=im.getpalette()
     used=im.histogram()
     trans=im.info.get('transparency')
@@ -41,11 +34,9 @@ def dye(data, key, trim):
         if not creature and (lum>140 or (r<b and b-r>18 and lum>95)):
             continue
         cloth.append(i)
-        t=min(2.,lum/(88 if creature else 123))
-        a,z=(dark,mid) if t<=1 else (mid,light)
-        t=t if t<=1 else t-1
-        hue=[round(x+(y-x)*t) for x,y in zip(a,z)]
-        edited[3*i:3*i+3]=[(v+3*h)//4 for v,h in zip((r,g,b),hue)]
+        # No ID-based hue rotation. Keep the artist's color ratios.
+        d=3 if lum>=78 else -3
+        edited[3*i:3*i+3]=[min(255,max(0,v+d)) for v in (r,g,b)]
     if not cloth:
         return data
     im.putpalette(edited)
@@ -63,7 +54,12 @@ def dye(data, key, trim):
             if seam.getbbox():
                 j=free[0]
                 edited.extend([0]*max(0,3*j+3-len(edited)))
-                edited[3*j:3*j+3]=light
+                if texture:
+                    # Follow the highlights from the supplied embroidery.
+                    pattern=texture.resize(im.size,Image.Resampling.BILINEAR)
+                    seam=ImageChops.multiply(seam,pattern.point(lambda p:255 if p>105 else 0))
+                base=max(cloth,key=lambda i:used[i])
+                edited[3*j:3*j+3]=[v+(250-v)//3 for v in pal[3*base:3*base+3]]
                 im.putpalette(edited)
                 im.paste(j,mask=seam)
                 if trans is not None:
@@ -96,7 +92,11 @@ def compact(data,step):
     return w.encode(result)
 
 
-def render(raw,key,kind,template=None):
+def render(raw,key,kind,template=None,*,fabric=None):
+    texture=None
+    if fabric:
+        with Image.open(fabric,formats=('PNG',)) as source:
+            texture=source.convert('L').resize((96,96))
     frames,actions=w.sprites(raw)
     src=frames
     if template:
@@ -113,7 +113,7 @@ def render(raw,key,kind,template=None):
         try:
             out=frames.copy()
             for i in ids:
-                new=dye(src[i],key,trim)
+                new=dye(src[i],key,trim,texture)
                 if new==src[i]:
                     continue
                 a=w.picture(src[i]).convert('RGBA').getchannel('A')

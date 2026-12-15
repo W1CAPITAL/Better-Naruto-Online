@@ -12,27 +12,45 @@ RESOURCE = re.compile(
     r'activityHub/background|rank/title|user/notice|'
     r'mapAttack/skill|npc/functionIcon|cardPackage/toolbar)/[A-Za-z0-9_-]{1,80}\.png'
 )
-REVISION = 'interface-4-crystal'
+REVISION = 'interface-5-engraving'
 
 
 def accent(rgb):
-    """Cool enamel shadows with a warm highlight for activity and item icons."""
-    r,g,b=rgb
-    y=(54*r+183*g+19*b)//256
-    a,z,t=((7,14,46),(22,161,199),y) if y<128 else ((22,161,199),(255,244,207),y-128)
-    return tuple((v*2+3*(x+(j-x)*t//127))//5 for v,x,j in zip(rgb,a,z))
+    # One tonal correction for all channels preserves the source hue.
+    y=(54*rgb[0]+183*rgb[1]+19*rgb[2])//256
+    d=3 if y>=100 and y<251 else -3
+    return tuple(max(0,min(255,x+d)) for x in rgb)
+
+
+def garment(raw,art):
+    from PIL import Image, ImageOps
+    size=picture(raw).size
+    source=picture(art).convert('RGBA')
+    if not source.getbbox() or source.getchannel('A').getextrema()[0]:
+        raise ValueError('Recorte de roupa inválido')
+    cloth=ImageOps.contain(source.crop(source.getbbox()),(size[0]-4,size[1]-5),Image.Resampling.LANCZOS)
+    canvas=Image.new('RGBA',size)
+    canvas.paste(cloth,((size[0]-cloth.width)//2,(size[1]-cloth.height)//2))
+    return portrait(raw,encode(canvas))
 
 
 def decorate(image):
-    """Apply only an interior color grade; never draw a contour or badge."""
-    output = image.convert('RGBA')
-    pixels = output.load()
-    for y in range(output.height):
-        for x in range(output.width):
-            r,g,b,alpha = pixels[x,y]
-            if alpha:
-                pixels[x,y] = (*accent((r,g,b)),alpha)
-    return output
+    from PIL import ImageFilter, ImageChops
+    src=image.convert('RGBA')
+    mask=src.getchannel('A')
+    opaque=mask.point(lambda a:255 if a>250 else 0).filter(ImageFilter.MinFilter(3))
+    rgb=src.convert('RGB')
+    detail=rgb.filter(ImageFilter.UnsharpMask(radius=1.1,percent=105,threshold=5))
+    rgb.paste(detail,mask=opaque)
+    # Light from upper left, engraved along the inside edge. Never recolor
+    # transparent pixels or add an external contour to an item.
+    shine=ImageChops.subtract(opaque,ImageChops.offset(opaque,1,1))
+    rgb.paste((255,248,235),mask=shine.point(lambda x:x//3))
+    if not ImageChops.difference(rgb,src.convert('RGB')).getbbox():
+        # Fully flat or translucent icons have no edges to sharpen.
+        rgb=rgb.point([min(255,max(0,round(128+(v-128)*.96))) for v in range(256)]*3)
+    rgb.putalpha(mask)
+    return rgb
 
 
 def portrait(source, donor, border=None):

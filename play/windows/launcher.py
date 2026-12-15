@@ -74,7 +74,7 @@ def resource_path(relative: str) -> Path:
 class BetterNarutoLauncher:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.3")
+        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.4")
         width = min(1260, max(900, self.root.winfo_screenwidth() - 40))
         height = min(820, max(600, self.root.winfo_screenheight() - 96))
         self.root.geometry(f"{width}x{height}")
@@ -596,6 +596,9 @@ class BetterNarutoLauncher:
 
     def _watch_game(self):
         if self.media_session:
+            if self.media_session.failed:
+                self._stop_media()
+                self._sync_media()
             self._visual_idle_text()
         self.poll_job = None
         closing = self.game_close_deadline is not None
@@ -684,7 +687,7 @@ class BetterNarutoLauncher:
         elif self.media_session and self.media_session.failed:
             state = "Falha na sincronização local · nova conferência ao fechar"
         elif self.media_session:
-            state = f"Sincronização local · {self.media_session.written} arquivos atualizados nesta sessão"
+            state = f"Sincronização local · {self.media_session.written} arquivos atualizados · {self.media_session.replays} reaplicações rápidas"
             if self.media_session.errors:
                 state += " · houve pendências, nova conferência ao fechar"
         elif self.game_process_id:

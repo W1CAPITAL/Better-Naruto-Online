@@ -1,5 +1,17 @@
 # Visual automático no BNO Play 0.6.7 para Windows
 
+## R8.4 para Windows · 15 de dezembro de 2026
+
+Feche o jogo e o launcher. Extraia a atualização privada R8.4 sobre a pasta R8.3 que contém BetterNarutoOnline.exe e Arte. Mantenha o cache e as cópias de restauração. O artefato público do GitHub contém apenas o programa. Os desenhos e o vídeo ficam no pacote privado.
+
+O tema automático confere o endereço, o conteúdo e o tamanho das mídias locais. A primeira aplicação usa duas leituras. Uma nova cópia idêntica pode ser recomposta já na primeira leitura, com um limite de 16 MiB para os resultados recentes. A gravação exige acesso exclusivo, comparação do conteúdo e releitura. O sincronizador acompanha também arquivos que chegam antes do índice e mídias que contêm comentários JPEG. O intervalo entre buscas é de 100 a 280 ms, além do tempo de leitura e preparo.
+
+Durante a partida o BNO só grava arquivos individuais liberados. O cliente pode já ter carregado a imagem na memória. Nesse caso a mudança aparece na próxima leitura. Os blocos compartilhados aguardam o preparo com o cliente fechado. A contagem de blocos disponíveis continua separada de mapas completos.
+
+As pranchas privadas associam modelo, categoria e assinatura da sequência. Os dois lobos de batalha mantêm os movimentos e recebem armadura em 105 imagens cada. Seis imagens de fumaça por arquivo mantêm o efeito da invocação. A Garra das Águas usa a arte de Viagem Fantástica em vila e combate. O acabamento de figurinos sem prancha conserva a paleta de origem. O relatório identifica o tipo de tratamento.
+
+Em tela cheia com o tema ativo, a apresentação verifica a posição dos botões mesmo sem filtro de vídeo. O detector tolera brilhos localizados e confere a imagem a cada quadro. Os pictogramas originais têm acabamento de relevo e uma moldura nova. A barra em janela e os controles que não foram reconhecidos ainda são os do cliente.
+
 ## R8.3 para Windows · 15 de dezembro de 2026
 
 A atualização é cumulativa sobre a pasta R8.1 ou R8.2. Extraia os ZIPs 01 e 02 na pasta do executável com o jogo e o BNO fechados. Para montar o pacote completo em uma pasta nova, extraia todos os ZIPs nessa mesma pasta. Preserve o cliente instalado, o cache e o banco de restauração. Use **Visual e música → Restaurar tudo** para reverter o cache com o cliente fechado.

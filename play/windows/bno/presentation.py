@@ -294,6 +294,8 @@ class Presentation:
             self.hint_until = time.monotonic() + 6.0
             if self.auto_battle or self.auto_arena:
                 self.launch_job = root.after(750,self._launch_battle)
+            elif a.auto_festival.get() and not a.playing_original:
+                self.launch_job = root.after(750,self._launch_visual)
         else:
             self.full = False
             self.stop()
@@ -315,6 +317,11 @@ class Presentation:
         root.after(180, a._resize_embedded_game)
         a._log(("Tela cheia" if enable else "Janela") +
                f" • painel {a.game_host.winfo_width()} × {a.game_host.winfo_height()}")
+
+    def _launch_visual(self):
+        self.launch_job=None
+        if self.full and not self.proc and self.app.auto_festival.get() and not self.app.playing_original:
+            self.start(mode=0)
 
     def _launch_battle(self):
         self.launch_job = None
@@ -446,7 +453,7 @@ class Presentation:
         self.hint_until = time.monotonic() + 3.5
         if mode is None:
             mode = flags(self.app.settings)
-        if not mode and not reading:
+        if not mode and not reading and not (self.app.auto_festival.get() and not self.app.playing_original):
             self.metrics.set("Selecione filtros em Vídeo ou pressione F6")
             return
         if os.name != "nt" or not self.binary.is_file():
