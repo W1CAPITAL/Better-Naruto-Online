@@ -32,6 +32,6 @@ class IllustratedAtlas(TestCase):
                 jutsu.illustrated(self.raw,src)
 
     def test_wrong_grid_rejected(self):
-        for key in ('10012','10015','30073','300169'):
+        for key in ('10012','10015','30073','300169','10057','30034','30035'):
             self.assertIn(key,panorama.REVIEWED)
             self.assertFalse(panorama.local_grid('',key,{'x':[0,0,1,1,1,1]},set()))
