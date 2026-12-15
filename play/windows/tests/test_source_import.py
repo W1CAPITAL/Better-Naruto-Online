@@ -35,6 +35,7 @@ class SourceImportTests(TestCase):
                 z.writestr('assets/battle/role/head_176_68/10000101.png', portrait)
                 z.writestr('assets/battle/role/head_45_45/10000102.png', portrait45)
                 z.writestr('assets/sound/scene/SE/stage01.mp3', mp3_fixture())
+                z.writestr('assets/sound/bgm/Combate 07.mp3', mp3_fixture())
                 z.writestr('../outside.mp3', mp3_fixture())
                 z.writestr('assets/battle/video/unknown.flv', b'not-a-validated-cutscene')
 
@@ -44,6 +45,7 @@ class SourceImportTests(TestCase):
             self.assertIn(('Luta', '10000101'), pack.models)
             self.assertIn(('Vila', '10000101'), pack.models)
             self.assertIn('stage01', pack.tracks)
+            self.assertIn('Combate 07', pack.tracks)
             self.assertIn('10000101', pack.ossia)
             self.assertIn('10000102', pack.ossia)
             portrait_slot = cosmetics.Slot(
@@ -52,7 +54,7 @@ class SourceImportTests(TestCase):
             )
             self.assertIsNotNone(cosmetics.portrait_source(portrait_slot, pack))
             self.assertEqual(result['models']['imported'], 2)
-            self.assertEqual(result['tracks']['imported'], 1)
+            self.assertEqual(result['tracks']['imported'], 2)
             self.assertEqual(result['portraits']['imported'], 2)
             self.assertFalse((root / 'outside.mp3').exists())
 
