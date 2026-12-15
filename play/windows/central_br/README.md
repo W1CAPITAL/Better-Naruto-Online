@@ -1,6 +1,6 @@
 # Central BR e comparador dos protagonistas
 
-O launcher encontra os HTML ao lado do EXE, inclusive quando empacotado. Em **Eventos**, use **Abrir Central BR** para consultar os seis painéis e **Ver jutsus** para comparar os movimentos. Esses recursos funcionam no navegador. As preferências ficam no armazenamento local e podem depender da pasta e do navegador.
+O launcher encontra os HTML ao lado do EXE, inclusive quando empacotado. Em **Central BR**, use **Abrir Central BR** para consultar os seis painéis e **Ver jutsus** para comparar os movimentos. Esses recursos funcionam no navegador. As preferências ficam no armazenamento local e podem depender da pasta e do navegador.
 
 ## Reproduzir os arquivos privados
 
@@ -8,7 +8,7 @@ A partir de `play/windows`, com as dependências do projeto instaladas, use uma 
 
 ```sh
 python central_br/build_br.py PT ../../docs/remake saida/Central-BR.html
-python -m central_br.build_comparison PT pacote062 pacote063 saida
+python -m central_br.build_comparison PT pacote063 pacote064 saida
 python central_br/verify_br.py saida/Central-BR.html
 ```
 
@@ -27,4 +27,10 @@ python central_br/build_audit.py PT pacote063/Elenco.csv BNO-Recursos-PC.zip sai
 python central_br/verify_audit.py saida/BNO-Conferir-Recursos-BR.html BNO-Recursos-PC.zip
 ```
 
-O leitor não envia dados, descompacta conteúdo ou altera o cache. Aceita ZIP comum em volume único e usa só a tabela central de até 24 MiB. Filtra os caminhos BR de batalha e distingue a ausência do arquivo, o vínculo ausente e uma versão diferente por caminho, tamanho e CRC. O CSV contém somente as linhas do filtro. Arquivos com o mesmo nome podem pertencer a builds diferentes. Confirmar a origem por SHA-256 antes de integrar. As duas vestes têm vínculos de protagonista verificados. Técnicas sem dono confirmado ficam em grupo separado. Uma posição vazia não significa que o personagem não tenha aquela habilidade.
+O leitor não envia dados, descompacta conteúdo ou altera o cache. Aceita ZIP comum em volume único e usa só a tabela central de até 24 MiB. Compara até 12 ZIPs, separa os candidatos de outras regiões dos arquivos BR de batalha e distingue a ausência do arquivo, o vínculo ausente e uma versão diferente por caminho, tamanho e CRC. O CSV contém somente as linhas do filtro. Arquivos com o mesmo nome podem pertencer a builds diferentes. Confirmar a origem por SHA-256 antes de integrar. As duas vestes têm vínculos de protagonista verificados. Técnicas sem dono confirmado ficam em grupo separado. Uma posição vazia não significa que o personagem não tenha aquela habilidade.
+
+## Preparar um traje local para o cliente BR
+
+Em `play/windows`, execute `python prepare_outfit.py alvo-br.swf doador.swf teste.zip` em uma pasta de trabalho. Use arquivos fornecidos pelo jogador. A origem visual pode ser de outra região. O conversor exige uma correspondência sem conflito para cada imagem usada pelo modelo BR. Valida os intervalos nas ações compartilhadas e mantém os eventos e a ordem dos elementos BR. Se o código de ação for diferente, todas as imagens usadas nele precisam ter sido identificadas nas demais ações. O arquivo de saída guarda as imagens, a lista de ações BR e a assinatura dos eventos e símbolos. O conversor não executa o doador nem escreve no cache.
+
+Antes de integrar a arte ao pacote em `Arte/Natal/Modelos/Luta-ID.zip`, compare a técnica, os pontos de apoio e as poses com a ação PT. A compatibilidade estrutural sozinha não prova que o golpe é o correto. Efeitos específicos só cabem em imagens exclusivas da técnica. Quando habilidades diferentes usam a mesma imagem, mantenha o corpo neutro e o efeito separado.

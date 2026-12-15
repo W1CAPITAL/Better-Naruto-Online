@@ -36,7 +36,17 @@ with sync_playwright()as p:
     with page.expect_download() as info:
         page.click('#csv')
     assert b'GUIJIAOdjd.swf' in Path(info.value.path()).read_bytes()
-    page.set_input_files('#file',fixture('EN_NarutoAlpha9.30Build301/assets/battle/effect/GUIJIAOdjd.swf'))
+    alt=fixture('EN_NarutoAlpha9.30Build301/assets/battle/effect/GUIJIAOdjd.swf')
+    pt=fixture('PT_NarutoAlpha9.30Build301/assets/battle/effect/GUIJIAOdjd.swf')
+    page.set_input_files('#file',alt)
+    page.wait_for_selector('#list .candidate')
+    assert page.inner_text('#stats').startswith('0 de ')
+    page.set_input_files('#file',[pt,alt,pt])
+    page.wait_for_selector('#list .new')
+    assert page.inner_text('#stats').startswith('1 de ')
+    assert page.locator('#list .candidate').count()==0
+    assert page.inner_text('#list .line:has(.new)').count('EN_NarutoAlpha')==1
+    page.set_input_files('#file',fixture('EN_NarutoAlpha9.30Build301/assets/battle/effect/../ab.swf'))
     page.wait_for_selector('#reset',state='hidden')
     assert 'não contém' in page.inner_text('#msg')
     page.set_input_files('#file',dict(name='bad.zip',mimeType='application/zip',buffer=b'wrong'))

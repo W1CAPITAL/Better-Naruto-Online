@@ -3,17 +3,17 @@
 <title>BNO BR • Recursos de combate</title>
 <style>
 *{box-sizing:border-box}body{background:#0a1320;color:#f4f7fd;max-width:1090px;margin:0 auto;font:15px/1.45 system-ui;padding:clamp(14px,3vw,36px)}small,p,label{color:#a5bdd2}h1{letter-spacing:-1px;font-size:clamp(25px,4vw,38px);margin:6px 0 14px}p{margin:4px 0 16px}b,small{display:block;overflow-wrap:anywhere}small{font-size:12.5px}h3{font-size:12px;letter-spacing:2px;color:#67e2d0;margin:0}label{display:block;font-size:13px}section,article{background:#122337;padding:16px;margin:10px auto;border:1px solid #284259;border-radius:12px}button,select,input{color:white;font:inherit;background:#0b192b;border:1px solid #35516a;padding:10px 12px;border-radius:7px;max-width:100%}button,select{cursor:pointer}input,select{display:block;width:100%;font-size:15px;margin-top:5px;min-width:0}button:hover{border-color:#66e1d2}#pick{background:#fac77c;color:#132234;font-weight:700}#reset{display:none}.flex{display:flex;flex-wrap:wrap;align-items:center;gap:9px}.flex label{flex:1;min-width:min(200px,100%)}.flex label:first-child{flex:1.5;min-width:min(250px,100%)}#stats{font-size:17px;font-weight:650;color:#e6f3ff;margin-bottom:4px}.found{color:#83dcd2}.new{color:#99e999}.absent{color:#ffcb85}.changed{color:#dac0ff}.line{display:grid;grid-template-columns:1fr auto;align-items:center;gap:14px;padding:10px 0;border-top:1px solid #2c465d;overflow-wrap:anywhere}.line:first-child{border-top:0}article{padding:6px 16px}code{font-size:14px}.line div{min-width:0}#next{display:none;margin:auto}#msg{margin:12px 0 0;font-size:13px}#kind{min-width:0}#csv{margin-left:auto}@media(max-width:570px){.line{grid-template-columns:1fr;gap:6px}#csv{margin-left:0}#stats{font-size:15px}article,section{padding:12px}}
-</style>
-<h3>BETTER NARUTO ONLINE　/　BR　 0.6.3</h3><h1>Recursos por técnica</h1>
+.candidate{color:#90caff}</style>
+<h3>BETTER NARUTO ONLINE　/　BR　 0.6.4</h3><h1>Recursos por técnica</h1>
 <p>Confira quais arquivos de luta, jutsus, impactos e cenas aparecem na exportação do PC. O modelo de vila e o retrato ficam fora dessa contagem.</p>
-<section><div class="flex"><button id="pick">Abrir ZIP de recursos</button><button id="reset">Voltar à base</button><button id="csv">Exportar lista CSV</button></div><input type="file" style="display:none" id="file" accept=".zip"><p role="status" id="msg"></p></section>
-<div class="flex"><label>Personagem e variante<select id="unit"></select></label><label>Técnica, ID ou arquivo<input id="q" placeholder="Ex. Tubarão"></label><label>Camada<select id="kind"><option value="">Todas as camadas</option></select></label><label>Presença<select id="state"><option value="">Todas</option><option value="new">Novo no ZIP</option><option value="changed">Versão diferente</option><option value="found">Na base</option><option value="absent">Ausente</option></select></label></div>
+<section><div class="flex"><button id="pick">Comparar ZIPs</button><button id="reset">Voltar à base</button><button id="csv">Exportar lista CSV</button></div><input type="file" style="display:none" id="file" accept=".zip" multiple><p role="status" id="msg"></p></section>
+<div class="flex"><label>Personagem e variante<select id="unit"></select></label><label>Técnica, ID ou arquivo<input id="q" placeholder="Ex. Tubarão"></label><label>Camada<select id="kind"><option value="">Todas as camadas</option></select></label><label>Presença<select id="state"><option value="">Todas</option><option value="new">Novo no ZIP</option><option value="changed">Versão diferente</option><option value="found">Na base</option><option value="candidate">Outra região</option><option value="absent">Ausente</option></select></label></div>
 <p id="stats"></p><small id="note"></small><article id="list"></article><button id="next">Mostrar mais</button>
-<p>O leitor consulta apenas os nomes, versões, tamanhos e CRC dos arquivos PT no índice de um ZIP comum. Nada é enviado ou executado. Presença e CRC servem para triagem. A compatibilidade exige conferir a versão, o conteúdo e a ação original.</p>
+<p>Selecione até 12 ZIPs juntos. O leitor verifica nomes, versões, tamanhos e CRC. Candidatos de outras regiões precisam de conferência e ficam fora do total BR. Nada é enviado ou executado. Presença e CRC servem para triagem. A compatibilidade exige conferir a versão, o conteúdo e a ação original.</p>
 <script>
 const D=/*INDEX*/, $=id=>document.getElementById(id),esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),clean=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 let selected=D.base,rows=[],limit=30
-const labels={new:'Novo no ZIP',found:'Na base',changed:'Versão diferente',absent:'Ausente'}
+const labels={candidate:'Outra região',new:'Novo no ZIP',found:'Na base',changed:'Versão diferente',absent:'Ausente'}
 const units=Object.entries(D.units).sort((a,b)=>a[1][0].localeCompare(b[1][0],'pt-BR'))
 for(let id of ['10000101','10000201','10000301','10000401','10000501','13104401','13104402','11000101','11000201','11000301','11011721','11000281','11012141','0',...units.map(a=>a[0])])if(D.units[id]&&!Array.from($('unit').options).some(x=>x.value===id))$('unit').add(new Option(D.units[id][0]+' · '+id,id))
 for(let x of ['Modelo','Efeito','Preparo','Impacto','Tela','Cena'])$('kind').add(new Option(x,x))
@@ -22,14 +22,14 @@ function filter(){
  const [name,m,skills]=D.units[$('unit').value],q=clean($('q').value.trim()),kind=$('kind').value,state=$('state').value
  rows=[];limit=30
  function add(k,n,act,type,path,fx){
-  let p=path.toLowerCase(),now=selected[p]||[],base=D.base[p]||[],status=!now.length?'absent':!base.length?'new':now.some(x=>!base.some(y=>x.every((v,i)=>v===y[i])))?'changed':'found'
+  let p=path.toLowerCase(),all=selected[p]||[],now=all.filter(x=>/^PT_/i.test(x[0])),base=D.base[p]||[],status=!now.length?(all.length?'candidate':'absent'):!base.length?'new':now.some(x=>!base.some(y=>x.every((v,i)=>v===y[i])))?'changed':'found'
   if(kind&&type!==kind||state&&status!==state||q&&!clean([k,n,act,path,fx].join(' ')).includes(q))return
-  rows.push([k,n,act,type,path,fx,status,now.map(x=>x[0]).join(' / ')])
+  rows.push([k,n,act,type,path,fx,status,[...new Set(all.map(x=>x[0]))].join(' / ')])
  }
  if(m)add('',name,'','Modelo','assets/battle/role/left/'+m+'.swf','')
  for(let k of skills){let [n,act,refs]=D.actions[k];for(let [type,path,fx]of refs)add(k,n,act,type,path,fx)}
  const count=items=>new Set(items.map(r=>r[4].toLowerCase())).size
- $('stats').textContent=count(rows.filter(r=>r[6]!=='absent'))+' de '+count(rows)+' arquivos distintos na seleção'
+ $('stats').textContent=count(rows.filter(r=>!['absent','candidate'].includes(r[6])))+' de '+count(rows)+' arquivos BR distintos na seleção'+(rows.some(r=>r[6]==='candidate')?' · '+count(rows.filter(r=>r[6]==='candidate'))+' de outra região':'')
  $('note').textContent=(m?'Modelo '+m:'Sem modelo de luta confirmado')+'　·　'+skills.length+' ações catalogadas no grupo　·　Somente arquivos com caminho identificado.'
  $('csv').disabled=!rows.length;draw()
 }
@@ -50,18 +50,38 @@ async function readIndex(file){
   let len=dir.getUint16(p+28,true),end=p+46+len+dir.getUint16(p+30,true)+dir.getUint16(p+32,true)
   if(end>size)throw Error('Entrada incompleta.')
   const path=decode.decode(new Uint8Array(dir.buffer,p+46,len)),bytes=dir.getUint32(p+24,true),crc=dir.getUint32(p+16,true).toString(16).padStart(8,'0')
-  let m=path.match(/^(?:resources\/)?(PT_NarutoAlpha[0-9.]+Build[0-9]+)\/(assets\/battle\/(?:role\/left|effect|video)\/[a-z0-9_./-]+\.(?:swf|flv))$/i)
+  let m=path.match(/^(?:resources\/)?([a-z]{2,5}_NarutoAlpha[0-9.]+Build[0-9]+)\/(assets\/battle\/(?:role\/left|effect|video)\/[a-z0-9_./-]+\.(?:swf|flv))$/i)
   if(m&&bytes&&bytes!==0xffffffff&&!(dir.getUint16(p+8,true)&1)&&!path.includes('..'))(out[m[2].toLowerCase()]??=[]).push([m[1],bytes,crc])
   p=end
  }
- if(!Object.keys(out).length)throw Error('O ZIP não contém caminhos de batalha PT reconhecidos. Use a exportação de recursos do PC.')
+ if(!Object.keys(out).length)throw Error('O ZIP não contém caminhos de batalha reconhecidos. Use a exportação de recursos do PC.')
  return out
 }
 $('pick').onclick=()=>$('file').click()
-$('file').onchange=async e=>{let file=e.target.files[0];if(!file)return;$('pick').disabled=true
- try{let data=await readIndex(file);selected=data;$('reset').style.display='inline-block';$('msg').textContent=file.name+' • '+Object.keys(data).length+' caminhos de batalha BR.';$('state').value='';filter()}
- catch(err){reset();$('msg').textContent=err.message+' Exibindo a base do projeto.'}
- finally{$('pick').disabled=false;e.target.value=''}}
+$('file').onchange=async e=>{
+ const files=Array.from(e.target.files)
+ if(!files.length)return
+ $('pick').disabled=true
+ try{
+  if(files.length>12)throw Error('Selecione até 12 arquivos por vez.')
+  const index=Object.create(null)
+  let skipped=0, error=''
+  for(const file of files){
+   let data
+   try{data=await readIndex(file)}catch(err){skipped++;error=err.message;continue}
+   for(const [path,versions] of Object.entries(data)){
+    const entries=index[path]??=new Map()
+    for(const v of versions) entries.set(JSON.stringify(v),v)
+   }
+  }
+  if(skipped===files.length)throw Error(error)
+  selected=Object.fromEntries(Object.entries(index).map(([k,values])=>[k,Array.from(values.values())]))
+  $('reset').style.display='inline-block'
+  $('msg').textContent=(files.length-skipped)+' ZIP(s) · '+Object.keys(selected).length+' caminhos de batalha'+(skipped?' · '+skipped+' ignorado(s)':'')
+  $('state').value='';filter()
+ }catch(err){reset();$('msg').textContent=err.message+' Exibindo a base do projeto.'}
+ finally{$('pick').disabled=false;e.target.value=''}
+}
 $('next').onclick=()=>{limit+=40;draw()};$('reset').onclick=reset
 for(let id of ['unit','state','kind','q'])$(id).oninput=filter
 $('csv').onclick=()=>{let id=$('unit').value

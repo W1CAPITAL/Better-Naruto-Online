@@ -2,7 +2,7 @@
   "schema_version": 1,
   "project": "Better Naruto Online",
   "snapshot_date": "2026-12-14",
-  "scope": "BR/PT; outras regiões somente histórico",
+  "scope": "BR/PT. Fontes visuais de outras regiões admitidas após conferência com as ações e os tempos BR.",
   "report_page": "https://chatgpt.com/space/page_48901541090c819188ba1c4e57efda7a",
   "baseline": {
     "main": "3d9d3abb7683d0991ce264bf4a28e4775c21d8f5",
@@ -172,8 +172,10 @@
       "action": "Manter catálogo gzip atual; usar estratégia LIDX de leitura parcial quando justificada por perfil. Acrescentar índice local pesquisável SQLite se o gargalo justificar, com ID/caminho/versão/hash/ação/origem/estado. SHA-256 de conteúdo e mtime apenas como pista; invalidar alterações, evitar leitura integral e varredura por frame. Usar transações e recuperação de falha; não confundir referências com arquivos baixados.",
       "deliverable": "Índice incremental com migração, relatórios de acerto/erro, fila de exportação e cache com orçamento.",
       "acceptance": "Reabertura sem mudanças não regrava mídia; alteração pontual invalida só dependentes; teste de ZIP truncado, versão incompatível, cancelamento, falta de disco e restauração.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "Filtros de 88 prioridades BR e seleção dos arquivos coletados em cache, pasta ou ZIP. O teste de exportação ignora referências que só aparecem em logs."
+      ],
       "existing_evidence": [
         "6e61b7f: leitor BR audit.html/build_audit.py/verify_audit.py; 179 caminhos observados, 627 opções, não integração. Reutilizar antes de desenvolver."
       ]
@@ -196,8 +198,10 @@
       "action": "Preservar aplicação local fora do gameplay, cache ocioso, hash original esperado e banco arte.sqlite3. Tema Natal ativo por padrão onde compatível e opt-out disponível. Downloads novos prevalecem; processar no próximo ponto seguro. Não alterar arquivos de lógica/servidor nem acessar dados privados.",
       "deliverable": "Manifesto por recurso, backup íntegro, rollback/diagnóstico e tratamento de incompatibilidade.",
       "acceptance": "Teste idempotente, migração 0.6.2→0.6.3, restauração por hash, falha no meio da escrita, versão nova, instalação sem artes, opt-out persistente.",
-      "status": "pending",
-      "evidence": []
+      "status": "in_progress",
+      "evidence": [
+        "Migração da 0.6.3 com os módulos originais em cópia de cache. 14 atualizações, 453 mantidos e 0 incompatíveis. Segunda abertura sem gravação. Restauração de 667 arquivos com hashes idênticos."
+      ]
     },
     {
       "id": "BNO-009",
@@ -218,7 +222,8 @@
       "acceptance": "Não contar nova ilustração repetida como nova cobertura; cada recurso integrado tem vínculo real e evidência.",
       "status": "in_progress",
       "evidence": [
-        "PT 9.44 Build 300. 105 caminhos de batalha únicos vinculados aos cinco protagonistas e a seis ninjas, 17 presentes e 88 ausentes. As 87 entradas dos cinco PKG não trazem os modelos faltantes. OSSIA e Kaguya sem novos vínculos de luta BR confirmados para esses IDs."
+        "PT 9.44 Build 300. 105 caminhos de batalha únicos vinculados aos cinco protagonistas e a seis ninjas, 17 presentes e 88 ausentes. As 87 entradas dos cinco PKG não trazem os modelos faltantes. OSSIA e Kaguya sem novos vínculos de luta BR confirmados para esses IDs.",
+        "O conferidor aceita até 12 ZIPs. Separa os candidatos estrangeiros da cobertura BR por caminho, versão, tamanho e CRC. Teste Chromium de 390 e 1366 pixels com arquivos locais, inválidos e duplicados."
       ],
       "existing_evidence": [
         "6e61b7f: leitor BR audit.html/build_audit.py/verify_audit.py; 179 caminhos observados, 627 opções, não integração. Reutilizar antes de desenvolver."
@@ -242,8 +247,10 @@
       "action": "Começar por modelos PT 10000101 e 13104401, sem refazer 115 imagens por modelo já registradas. Rever 44 poses/19 recortes Kazemaru, XML/MME original, âncoras, direções, sombra, duração, áudio, VFX por ação e impacto. Mapear somente IDs confirmados. Resolver projétil externo ausente da Bomba Gigante do Tubarão e demais lacunas comprovadas. Manter Água/cura/veneno, não trocar para Vento.",
       "deliverable": "Atlas e pacotes compatíveis por variante; comparador de jutsus e tabela de ações completas/parciais.",
       "acceptance": "Testes de âncora, alpha, bordas, ID/hash, ordem de frames, dano/efeitos originais preservados, animação e movimento fluidos; observação em batalha real quando disponível.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "Garra das Águas e Olho das Chamas, 810 imagens em quatro arquivos. Trajes 13104401 e 13104402 com sequência completa. Bisturi usa o recorte 0062 da prancha Kazemaru. O traje Kazemaru inteiro permanece em estudo."
+      ],
       "existing_evidence": [
         "6e61b7f: leitor BR audit.html/build_audit.py/verify_audit.py; 179 caminhos observados, 627 opções, não integração. Reutilizar antes de desenvolver."
       ]
@@ -265,8 +272,10 @@
       "action": "Reutilizar efeitos já feitos do Olho das Chamas 10000201/13104402 (56 imagens por modelo) e demais pranchas. Priorizar completar os cinco principais, depois Boruto/Mitsuki/Sarada nas substituições planejadas, Madara Edo, Sasuke Rinnegan, Naruto Seis Caminhos; depois demais ninjas e variantes, sem modificar mecânicas. Manter estado real de vestes e identidade.",
       "deliverable": "Lista por ator e ações: idle, andar/correr, preparar/atacar, impacto, recuperação, receber dano, esquiva quando existente, derrota/vitória, perseguição, esotérica, passivas visuais e direção.",
       "acceptance": "Nenhum ator marcado completo sem as ações reais da variante; sem quadros congelados, pivô deslocado, troca de identidade não intencional ou VFX cortado.",
-      "status": "pending",
-      "evidence": [],
+      "status": "in_progress",
+      "evidence": [
+        "Nove modelos voltaram a sequências visuais contínuas. O launcher usa a folha resumida na vila e exige imagens de combate compatíveis em luta. Conversor visual local de outras regiões testado com um par compatível de 204 imagens e uma rejeição por duração."
+      ],
       "existing_evidence": [
         "6e61b7f: leitor BR audit.html/build_audit.py/verify_audit.py; 179 caminhos observados, 627 opções, não integração. Reutilizar antes de desenvolver."
       ]
@@ -308,8 +317,10 @@
       "action": "Preservar os 342 quadros de água/fogo e os 53 de quatro arquivos externos já documentados; distinguir ação compartilhada de técnica única. Catalogar projéteis, impacto, área, barreiras, buffs/debuffs, cura, controle e passivas por evento. Devastação Planetária 1080p mantém 199 quadros e 256 pacotes de áudio no registro; validar cena antes de ampliar. Reutilizar áudio original quando autorizado, manter timing e eventos. Remasterização 4K nativa onde formato/hardware permitirem, alternativa adaptativa.",
       "deliverable": "Tabela ação→corpo/VFX/cena/áudio, lacunas e cenas substituídas com hashes e teste.",
       "acceptance": "Sem troca de fundo incorreta, halos invasivos, cores que mascaram estados, dessincronização, queda excessiva de FPS ou alteração da lógica.",
-      "status": "pending",
-      "evidence": []
+      "status": "in_progress",
+      "evidence": [
+        "70 sequências conferidas no comparador, 108 registros de habilidade e modelo. 24 imagens de ativação exclusivas. A Trombeta perdeu o tubarão indevido. Faltam projéteis, cenas, técnicas e confirmação em jogo real."
+      ]
     },
     {
       "id": "BNO-014",
@@ -327,8 +338,10 @@
       "action": "Adaptar tokens/validação de contraste do Infinitum para Festival da Folha; Segoe UI, cores existentes, navegação recolhível, texto legível e arte local reaproveitada. Implementar por etapas dentro de Tkinter, sem migrar para Electron/Next. Preservar SettingsStore e handlers. Preparar telas: Início, Online, Central Ninja, Estúdio, Desempenho, Offline, Biblioteca, Instalação, Atualizações, Configurações.",
       "deliverable": "Componentes reutilizáveis, tema consistente, rotas e estados vinculados a ações reais; novas seções só quando disponíveis.",
       "acceptance": "1024×768, 1366×768, 1920×1080, 4K e DPI 100/125/150%; navegação teclado, contraste, nenhum botão inerte ou status inventado; medir custo.",
-      "status": "pending",
-      "evidence": []
+      "status": "in_progress",
+      "evidence": [
+        "Início, Jogo online, Visual e música, Central BR e menu Mais. Em Xvfb a área integrada passou de 964 × 495 para 1054 × 611 com janela de 1260 × 672. F11 restaurou as dimensões."
+      ]
     },
     {
       "id": "BNO-015",
@@ -584,8 +597,10 @@
       "action": "Gate por plataforma e por escopo real da candidata: executar suíte e smoke, abrir EXE, verificar instalação e primeira missão/combate real quando autorizado, comparar desempenho e arte, testar rollback e hashes. Separar Windows de Android: um bloqueio Android não impede candidata privada Windows identificada, mas impede alegar release conjunta validada. Só promover main/release após autorização/gates; não incluir binários de terceiros sem direitos.",
       "deliverable": "Relatório de QA, manifesto de release, hashes, changelog, versão e evidência por plataforma.",
       "acceptance": "Zero regressões críticas conhecidas, testes registrados, não esconder bloqueios, nenhuma afirmação de 100% ou FPS não comprovada.",
-      "status": "pending",
-      "evidence": []
+      "status": "in_progress",
+      "evidence": [
+        "Candidata privada Windows x64 compilada e aberta no Windows. 84 testes locais, oito telas, shaders e validação do empacotamento. Os 96 arquivos do cliente fornecido foram mantidos. Faltam partida BR e Android real. Sem publicação geral."
+      ]
     },
     {
       "id": "BNO-028",
@@ -602,7 +617,8 @@
       "acceptance": "Não marcar concluído sem artefato e evidência; não duplicar tarefas; reavaliar HEAD antes de escrita.",
       "status": "in_progress",
       "evidence": [
-        "Origem e reconciliação anotadas na integração."
+        "Origem e reconciliação anotadas na integração.",
+        "Código, compilação, testes e hashes da candidata privada 0.6.4 registrados. Mantidos os checkpoints 0.6.3 e anteriores."
       ]
     }
   ],
@@ -616,6 +632,12 @@
       "found": 17,
       "missing": 88,
       "bytes_declared": 20646528
-    }
+    },
+    "private_candidate": "0.6.4",
+    "code": "0dd4c8cb48c43d918c73004f0d82e5d5da20a25c",
+    "win_build": "cf5b3786b1464d700856aaaf6bca045020ec9632",
+    "windows_run": "https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49450848125",
+    "hashes": "docs/remake/verification-br-064.json",
+    "online_verified": false
   }
 }

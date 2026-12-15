@@ -1,0 +1,98 @@
+{
+  "payload": {
+    "Arte/Natal/Jutsus/HEITUsdslb.zip": {
+      "bytes": 56923,
+      "sha256": "805bed3385448d12a9b275d51f6ccfe2dca87a6637093f2a2ec1b137daf5d6b8"
+    },
+    "Arte/Natal/Modelos/Luta-10000101.zip": {
+      "bytes": 572374,
+      "sha256": "0ba3312df438fe4297624524851a2fe19dd9528bcefc4bf6b3581e44cf0ae3b0"
+    },
+    "Arte/Natal/Modelos/Luta-10000201.zip": {
+      "bytes": 521466,
+      "sha256": "6d05436c4871a3115614f4cbb988c39625c743ef5eeb6044ee5ba8c90ab86230"
+    },
+    "Arte/Natal/Modelos/Luta-11003351.zip": {
+      "bytes": 2768087,
+      "sha256": "135591d6bba49612ec58b82a58498cc2d9cbe2c0e96da00364444a2fdc96c705"
+    },
+    "Arte/Natal/Modelos/Luta-11005901.zip": {
+      "bytes": 512675,
+      "sha256": "eadc1cefac23632c84edb70ccb3520115c442833b12077538a5ace2793958402"
+    },
+    "Arte/Natal/Modelos/Luta-11006011.zip": {
+      "bytes": 329269,
+      "sha256": "f413806aceb47bec80cc764585a40d6fec5fdf62d6bc42a550a0b7f995a28989"
+    },
+    "Arte/Natal/Modelos/Luta-11006111.zip": {
+      "bytes": 626035,
+      "sha256": "ff77d1c70b6fc93ba1b749a4c56a3a296f701d5f1a0bd4bebefb8388d3a5e3da"
+    },
+    "Arte/Natal/Modelos/Luta-11006201.zip": {
+      "bytes": 258468,
+      "sha256": "c92ffba395dcfc63fc7e4032b8363db7f86bde6f61f6e216b9919f855deab01d"
+    },
+    "Arte/Natal/Modelos/Luta-11006301.zip": {
+      "bytes": 497024,
+      "sha256": "77ace0f35d1e1ac6c6d63d44a37ebb10a1cdb05b498f8f28a39b07485fb34898"
+    },
+    "Arte/Natal/Modelos/Luta-11006401.zip": {
+      "bytes": 476793,
+      "sha256": "23c40c6d277938b1844f600df35abd39616239704f6b49615c46125ad01caa52"
+    },
+    "Arte/Natal/Modelos/Luta-11006501.zip": {
+      "bytes": 481649,
+      "sha256": "0e46a1e905132e3b48372d5797af54454cae1dc89bbe0a81469789d14330ba93"
+    },
+    "Arte/Natal/Modelos/Luta-13104401.zip": {
+      "bytes": 562114,
+      "sha256": "89345f93a52805d866cf5d2f2c84500a3cad9251a2680a9ea5b099cea8c3a4f9"
+    },
+    "Arte/Natal/Modelos/Luta-13104402.zip": {
+      "bytes": 578596,
+      "sha256": "801a703858b5b3bc9c749edfbc84c48087e4fd7170123e86129b9086c90f8788"
+    },
+    "Arte/Natal/Modelos/Luta-19006002.zip": {
+      "bytes": 53652,
+      "sha256": "9328bc9cc06c54d38d55e4739d835cb2dee67748165fb1f27929a193d3be6615"
+    },
+    "BNO-Conferir-Recursos-BR.html": {
+      "bytes": 698340,
+      "sha256": "e0c768ef526d08db28abd4da05c9eb813c51a440d8da983b140be04aa847441d"
+    },
+    "BNO-Jutsus-0.6.4.html": {
+      "bytes": 3012720,
+      "sha256": "7c83e8daa559fdb545ae1b07972eadad47b6b4bf50bd4c35836d7cfd6530163c"
+    },
+    "BetterNarutoOnline.exe": {
+      "bytes": 24421921,
+      "sha256": "33cd01873eb643b2653ecf198b6d71b3ed154081ac3a537c6152e5453c07f397"
+    },
+    "Jutsus.csv": {
+      "bytes": 10546,
+      "sha256": "93b3674b524263a6016f82403aac11655d36f1f1f921efade27b8ef0434aedd6"
+    },
+    "LEIA-ME.txt": {
+      "bytes": 3164,
+      "sha256": "f136f9b993d30abaecdaeae1c4a8e47f6bc85c0d5cde2bca489bfe801079061e"
+    }
+  },
+  "files": {
+    "BNO-0.6.4-Atualizar-063.zip": {
+      "bytes": 34615760,
+      "sha256": "e537937be0f69e9f5a329ae7f041968a4f3a594a374e057265a0acbea703a941"
+    },
+    "BNO-Play-0.6.4-Natal-PC.zip": {
+      "bytes": 429459313,
+      "sha256": "dab681649a84a4d2871793cb982262c09e1b024e2dda46f4e85ab1b4450a9015"
+    },
+    "BNO-Jutsus-0.6.4.html": {
+      "bytes": 3012720,
+      "sha256": "7c83e8daa559fdb545ae1b07972eadad47b6b4bf50bd4c35836d7cfd6530163c"
+    },
+    "BNO-Conferir-Recursos-BR-064.html": {
+      "bytes": 698340,
+      "sha256": "e0c768ef526d08db28abd4da05c9eb813c51a440d8da983b140be04aa847441d"
+    }
+  }
+}
