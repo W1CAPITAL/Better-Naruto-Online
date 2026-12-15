@@ -69,6 +69,6 @@ URL esperada após implantação e ativação do workers.dev: `https://bno-web-l
 - Worker tests: `8f3ce090e211beb9478876021f0164529996841c`
 - CI syntax checks: `d312b89bd84ae6dee08819853276409b36409159`
 
-## Próximo passo
+Último commit da branch nesta rodada: `6a7be010f7f6665cef83d7af2b82786183dc07fb` (plano atualizado com tarefas concluídas e pendências reais).\n\n## Próximo passo
 
 Implantar o Worker em `workers.dev` sem Access/R2, verificar os caminhos GET/HEAD e testar o site no navegador. Em seguida, o usuário seleciona o APK local no Web Lab; se quiser que o agente analise os bytes exatos, anexa o APK nesta conversa (sem dados de perfil ou sessão). Depois, importar o SWF de entrada e os módulos de uma captura de recursos autorizada para testar Ruffle e registrar incompatibilidades.
