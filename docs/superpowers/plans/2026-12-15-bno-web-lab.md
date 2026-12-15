@@ -4,7 +4,7 @@
 
 **Goal:** Deploy a private Cloudflare-hosted SWF lab that uses Ruffle and imports local SWF/ZIP assets without uploading game files.
 
-**Architecture:** A Worker serves a single-page lab. The browser reads selected files locally, uses a ZIP parser to index SWFs, and loads selected SWF bytes into Ruffle. Cloudflare Access restricts the hostname to the connected account email.
+**Architecture:** A Worker serves a single-page lab. The browser reads selected files locally, uses a ZIP parser to index SWFs, and loads selected SWF bytes into Ruffle. The workers.dev shell is public; the UI contains no game assets and has no upload endpoint.
 
 **Tech Stack:** Cloudflare Workers, vanilla HTML/CSS/JS, Ruffle WebAssembly, JSZip.
 
@@ -21,7 +21,7 @@
 - Sensitive profile files and cache databases must not be selectable.
 - Large archives must not freeze the UI; cap entry count and per-entry size.
 - Ruffle load errors must be visible and not leave a stale player.
-- Access must be exact-email allow only.
+- The public Worker accepts only GET/HEAD for fixed asset paths.
 
 ---
 
@@ -44,7 +44,7 @@
 - [ ] Run tests and browser smoke checks.
 - [ ] Commit the source.
 
-### Task 2: Worker and private Access
+### Task 2: Public Worker
 
 **Files:**
 - Create: `play/web-lab/worker.js`
@@ -62,9 +62,9 @@
 - [ ] Verify unauthenticated access is denied and authorized session reaches the lab.
 - [ ] Record URL, deployment ID, commit and tests; never upload game binaries.
 
-### Task 3: Ruffle compatibility spike
+### Task 3: Android APK reference and Ruffle compatibility spike
 
-- [ ] Test one known SWF from a local user selection.
+- [ ] Import a local APK, read AIR application descriptor and list embedded SWFs without uploading the archive.\n- [ ] Mark NarutoAir.swf as AIR bootstrap; do not execute it as Flash Player content.\n- [ ] Test one known Flash SWF from a local user selection.
 - [ ] Record AVM version, runtime logs and unsupported APIs.
 - [ ] Test linked asset behavior; document dependency-resolution gap.
 - [ ] Decide whether Ruffle can proceed or whether the original Windows runtime must be streamed.
