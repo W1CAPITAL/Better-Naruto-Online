@@ -24,3 +24,29 @@ test("rejects local databases and journals", () => {
     assert.equal(classifyArchiveEntry(path).safe, false, path);
   }
 });
+
+import { isArchiveContainer, isAirBootstrapSwf, parseAirApplicationDescriptor } from "../security.js";
+
+test("treats Android APKs as local ZIP containers", () => {
+  assert.equal(isArchiveContainer("BNO-Android-1.3.23.apk"), true);
+  assert.equal(isArchiveContainer("resources.ZIP"), true);
+  assert.equal(isArchiveContainer("entry.swf"), false);
+});
+
+test("identifies the AIR bootstrap separately from game SWFs", () => {
+  assert.equal(isAirBootstrapSwf("assets/NarutoAir.swf"), true);
+  assert.equal(isAirBootstrapSwf("PT_NarutoAlpha9.44Build300/entry.swf"), false);
+});
+
+test("reads only app identity metadata from an AIR descriptor", () => {
+  const xml = '<application><id>br.davi.narutoair.c71r2</id><versionNumber>1.3.18</versionNumber><name>Naruto Online Mobile</name></application>';
+  assert.deepEqual(parseAirApplicationDescriptor(xml), {
+    id: "br.davi.narutoair.c71r2",
+    version: "1.3.18",
+    name: "Naruto Online Mobile"
+  });
+});
+
+test("returns empty metadata for an APK without an AIR descriptor", () => {
+  assert.deepEqual(parseAirApplicationDescriptor(""), { id: "", version: "", name: "" });
+});
