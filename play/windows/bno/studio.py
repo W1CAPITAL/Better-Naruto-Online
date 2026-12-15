@@ -72,7 +72,7 @@ class Studio:
         self.song.configure(values=[fx.SAME,*self.pack.tracks])
         self.song.set(fx.SAME)
         self.effects = tk.BooleanVar(value=bool(self.pack.effects))
-        self.effects_button = tk.Checkbutton(left,text='Efeitos de combate • Natal',variable=self.effects,
+        self.effects_button = tk.Checkbutton(left,text='Efeitos e cenas • Natal',variable=self.effects,
             bg=left['bg'],fg=self.c['cyan'],selectcolor=self.c['background'],activebackground=left['bg'],
             activeforeground=self.c['text'],font=('Segoe UI',10),anchor='w',highlightthickness=0)
         if self.pack.effects:
@@ -202,7 +202,7 @@ class Studio:
         self.folder,self.rows = self.profiles[i] if 0<=i<len(self.profiles) else (None,[])
         counts = Counter(s.kind for s in self.rows)
         self.info.set(f"{counts['Arena']} fundos  /  {counts['Barreira']} barreiras  /  {counts['Mapa']} blocos  /  {counts['Luta']} luta  /  "
-                      f"{counts['Vila']} vila  /  {sum(s.kind=='Efeito' and s.key in self.pack.effects for s in self.rows)} efeitos  /  {counts['Música']} faixas")
+                      f"{counts['Vila']} vila  /  {sum(s.kind=='Efeito' and (s.key in self.pack.effects or s.key in self.pack.jutsus) for s in self.rows)} efeitos  /  {counts['Música']} faixas")
         for w,kind in ((self.scene_from,'Arena'),(self.song_from,'Música')):
             w.configure(values=[ALL,*sorted({s.key for s in self.rows if s.kind==kind})])
             w.current(0)
@@ -412,7 +412,7 @@ class Studio:
         job.update(edits=self.edits.copy(),theme=self.theme.current(),map=self.maps.current(),effects=self.effects.get())
         title = 'Restaurar os originais' if restore else 'Aplicar as mudanças'
         msg = ('Recupera os recursos do perfil que ainda correspondem à cópia alterada.'
-               if restore else 'Altera os arquivos de imagem e áudio selecionados no cache deste perfil. '
+               if restore else 'Altera imagem, vídeo e áudio selecionados no cache deste perfil. '
                'O BNO guarda uma cópia antes de gravar. O cliente pode baixar o original outra vez. '
                'A música pode ser cortada para caber. Confira as regras do jogo antes de usar.')
         if not messagebox.askokcancel(title,msg+'\n\nMantenha o jogo fechado até o fim.',parent=self.host):

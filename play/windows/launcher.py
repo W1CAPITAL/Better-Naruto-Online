@@ -584,7 +584,22 @@ class BetterNarutoLauncher:
             except Exception:
                 pass
 
+    def _open_br(self):
+        import webbrowser
+        path=studio.asset_root().parent/'Central-BR.html'
+        if not path.is_file():
+            path=resource_path("assets/central-br.html")
+        if not path.is_file() or not webbrowser.open(path.resolve().as_uri(),new=2):
+            messagebox.showinfo("Central BR","Abra Central-BR.html na pasta do pacote.",parent=self.root)
+
     def _render_events(self):
+        hub=self._card(self.content,15,10)
+        hub.pack(fill="x",pady=(0,12))
+        self._button(hub, "ABRIR CENTRAL BR", self._open_br, "primary").pack(side="right")
+        tk.Label(hub,text="Brasil   /   Cupons, formação e calendário",bg=COLORS["panel"],
+                 fg=COLORS["text"],font=("Segoe UI",12,"bold")).pack(anchor="w")
+        tk.Label(hub,text="Planejamento no navegador. Sem acesso à conta.",bg=COLORS["panel"],
+                 fg=COLORS["muted"],font=("Segoe UI",9)).pack(anchor="w")
         header = tk.Frame(self.content, bg=COLORS["background"])
         header.pack(fill="x", pady=(0, 13))
         left = tk.Frame(header, bg=COLORS["background"])

@@ -1,4 +1,4 @@
-# BNO Play 0.6.2 para Windows
+# BNO Play 0.6.3 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
 
@@ -9,6 +9,12 @@ Use Windows 10 ou 11 x64 com o cliente oficial. A versão pública contém o lau
 Para abrir diretamente o cliente configurado, execute `BetterNarutoOnline.exe --online`. Para iniciar a sessão integrada com os efeitos de batalha e o contador, use `BetterNarutoOnline.exe --online --batalha`. Esse segundo atalho habilita a captura da janela integrada desde a abertura, incluindo a tela de login. Se preferir ativar o vídeo depois de entrar, use a abertura normal.
 
 Selecione **Jogar dentro do launcher** e clique em **Jogar online**. Esse modo começa em tela cheia em perfis novos. O launcher conserva a preferência de janela separada de versões anteriores. Faça login e escolha seu servidor pelo cliente. O BNO também procura a janela quando o cliente já está em execução. Se estiver minimizada, o BNO tenta restaurá-la. Se só aparecerem os registros da sessão, use **Buscar janela**. Depois de alguns segundos sem uma janela visível, **Tentar nova abertura** pede outra abertura ao executável da mesma instalação. O BNO não encerra o processo anterior. O próprio cliente pode recusar uma segunda instância.
+
+## Jutsus no cache
+
+A edição 0.6.3 aceita texturas de efeitos indexadas em `Arte/Natal/Jutsus`. Cada pacote privado contém PNGs com o tamanho original e um índice `acoes.json` que associa o SHA-256 do SWF de origem aos IDs das imagens. O launcher exige a versão exata, preserva os demais blocos e confere o tamanho final. A troca é local. Outros personagens que usam o mesmo efeito também podem exibi-lo.
+
+Com o Natal automático ativo, o aplicativo confere a arte de cada modelo de luta e efeito a cada abertura. O conteúdo visual é distribuído à parte. O executável sozinho não inclui os jutsus. **Restaurar tudo** no editor reverte os arquivos do perfil selecionado e desliga a aplicação automática.
 
 ## Animações no editor visual
 
@@ -171,3 +177,9 @@ python tests/smoke.py
 ```
 
 O teste gráfico percorre sete telas, alterna a tela cheia em uma janela Win32 de teste e confere a abertura offline, uma batalha, a pausa, a loja e a troca de perfis. O teste de vídeo confere a pausa, a retomada em 3× e o retorno automático ao vivo por meio do canal de comandos do auxiliar. O build valida o FSR e a interpolação no Direct3D WARP com imagens sintéticas. Ele não abre o cliente do jogo. A validação da primeira missão do modo online em conta real permanece pendente. O teste separado da campanha solo bloqueia a criação de conexões e reabre o banco de dados a cada turno até a primeira vitória na torre.
+
+## Central BR
+
+Abra **Eventos → Abrir Central BR** no pacote privado, que inclui `Central-BR.html` ao lado do executável. O painel funciona no navegador, com dados do Brasil. Servidor, nível, versão e recursos são locais e manuais. A agenda do launcher continua independente. As referências históricas de farm e progressão podem divergir da conta.
+
+**Efeitos e cenas** inclui uma restauração de vídeo para a cópia conferida de Devastação Planetária, em 1080p. As assinaturas de entrada e de saída precisam coincidir. O cliente continua responsável pela reprodução, pelos sons e pelos efeitos externos. Arte e vídeos do pacote privado permanecem fora do repositório.

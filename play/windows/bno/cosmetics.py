@@ -16,7 +16,7 @@ import zipfile
 import psutil
 
 from .cache_export import cache_items, cache_groups, inputs
-from . import motion, festival, panorama
+from . import motion, festival, panorama, jutsu
 from xml.etree.ElementTree import ParseError
 from .wardrobe import (LIMIT, WINTER, EXTENDED, picture, jpeg, landscape, fit_background, icon,
                        paint, sprites, inflate, tags)
@@ -24,6 +24,7 @@ from .wardrobe import (LIMIT, WINTER, EXTENDED, picture, jpeg, landscape, fit_ba
 PATTERNS = {
     'Arena': r'battle/scene/([0-9]+)\.jpg',
     'Barreira': r'battle/enchantment/([0-9]{8})\.jpg',
+    'Cena': r'battle/video/(PeienTD_dibaotianxing)\.flv',
     'Efeito': r'battle/effect/([a-zA-Z0-9_-]{1,90})\.swf',
     'Mapa': r'scene/map/([0-9]+)/(?:ImgItem/[a-fA-F0-9]{32}|sceneMap)\.jpg',
     'Luta': r'battle/role/(?:left|right)/([0-9]{8})\.swf',
@@ -235,6 +236,8 @@ class Pack:
         self.effect_clips = files('Efeitos-Sequencias',('.zip',))
         self.fabrics = files('Natal/Tecidos',('.png',))
         self.borders = files('Natal/Molduras',('.png',))
+        self.scenes = files('Natal/Cenas',('.flv',))
+        self.jutsus = files('Natal/Jutsus',('.zip',))
         self.effects = files('Natal/Efeitos',('.zip',))
         self.costumes = files('Natal/Modelos',('.zip',))
         self.arenas = files('Arenas',('.jpg','.png','.jpeg'))
@@ -310,7 +313,18 @@ def change(slot,raw,pack,settings,donor):
             if tile:
                 base = motion.embroidery(raw,limited(tile))
         return motion.compose(raw,base,updates)
+    if kind=='Cena':
+        if not settings.get('effects') or key not in pack.scenes:
+            return None
+        if sha256(raw).hexdigest()!='7fe20dcbbf83a8f8002e8ff1f53ed2986204343e9547637dd8e8d81bcdb5db35':
+            raise ValueError('Vídeo de outra versão')
+        clip=limited(pack.scenes[key])
+        if sha256(clip).hexdigest()!='35d6799eff4524e747fe299df8b92afc8ddd6d70085417e38ecd23ee26c15feb':
+            raise ValueError('Vídeo não conferido')
+        return clip,0,0
     if kind=='Efeito':
+        if settings.get('effects') and key in pack.jutsus:
+            return jutsu.rebuild(raw,model(pack.jutsus[key]))
         if settings.get('effects') and key in pack.effects:
             src = model(pack.effects[key])
             # Only matching timelines. Never borrow frames between different effects.
@@ -420,8 +434,22 @@ def change(slot,raw,pack,settings,donor):
 
 def unchanged_logic(before,after):
     def other(data):
-        return [(t,d) for t,_,_,d in tags(inflate(data)) if t!=35]
+        # Keep definition order, IDs and indexed bitmap dimensions, plus all non-image bytes.
+        return [(t,d[:2] if t==35 else d[:7] if t==36 and d[2:3]==b'\x03' else d)
+                for t,_,_,d in tags(inflate(data))]
     return other(before)==other(after)
+
+
+def revision(stamp,slot,pack):
+    if slot.kind=='Efeito':
+        art=pack.jutsus.get(slot.key) or pack.effects.get(slot.key)
+    elif slot.kind=='Luta':
+        art=pack.cast.get(slot.key) or pack.costumes.get('Luta-'+slot.key)
+    else:
+        return stamp
+    if not art:
+        return stamp
+    return stamp+'-'+sha256(limited(art)).hexdigest()
 
 
 def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:None):
@@ -447,6 +475,8 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
             stats = Counter()
             details = []
             staged = []
+            revisions = {}
+            checked = []
             sources = {(s.kind,s.key):s for s in shown if s.kind in ACTORS}
             def donor(kind,code):
                 if (kind,code) in sources:
@@ -456,16 +486,26 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
             size = 0
             for i,s in enumerate(shown):
                 progress(i+1,len(shown),s.kind)
-                if stamp and db.execute('select 1 from prepared where k=? and digest=? and version=?',
-                                        (backup_id(folder,s),s.digest,stamp)).fetchone():
-                    stats['Em dia'] += 1
-                    continue
+                if stamp:
+                    try:
+                        version=revision(stamp,s,pack)
+                    except (OSError,ValueError):
+                        stats['Ignorados'] += 1
+                        continue
+                    revisions[s.name]=version
+                    if db.execute('select 1 from prepared where k=? and digest=? and version=?',
+                                  (backup_id(folder,s),s.digest,version)).fetchone():
+                        stats['Em dia'] += 1
+                        continue
                 current,base = original(db,folder,s)
                 try:
                     if restore:
                         result = (base,0,0)
                     else:
                         result = change(s,base,pack,settings,donor)
+                    if stamp and result and current==result[0] and base!=current:
+                        checked.append((backup_id(folder,s),s.digest,version))
+                        stats['Em dia'] += 1
                     if not result or current==result[0]:
                         continue
                     new,count,swapped = result
@@ -513,7 +553,8 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
             if stamp:
                 with db:
                     db.executemany('insert or replace into prepared values (?,?,?)',
-                        ((backup_id(folder,s),sha256(new).digest(),stamp) for s,_,_,new in staged))
+                        checked+[(backup_id(folder,s),sha256(new).digest(),revisions[s.name])
+                                 for s,_,_,new in staged])
             stats['Total'] = len(staged)
             return stats,details
     finally:
