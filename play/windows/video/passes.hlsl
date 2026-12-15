@@ -87,7 +87,7 @@ float3 battle(float2 uv,float3 rgb) {
     float2 pix=floor(uv*dest);
     float weave=frac((pix.x+pix.y)*.25)<.49 ? -.018 : .018;
     weave+=frac((pix.x-pix.y)*.3333333)<.32 ? -.010 : .006;
-    col+=cloth*(weave.xxx+float3(.007,.019,.045));
+    float3 threadTint=cloth*(weave.xxx+float3(.007,.019,.045));
     // Approximate the spread of bright special effects in a short cross.
     float2 r=4.*dx, t=4.*dy;
     float3 halo=0;
@@ -98,7 +98,8 @@ float3 battle(float2 uv,float3 rgb) {
     }
     col+=halo*.035*(1.-saturate(col))*(1.-edgeGain);
     float weight=smoothstep(.09,.19,uv.y)*(1.-smoothstep(.78,.91,uv.y));
-    return lerp(rgb,clamp(col,low,high),weight);
+    // Bound edge enhancement first so local limits preserve the fabric texture.
+    return lerp(rgb,saturate(clamp(col,low,high)+threadTint),weight);
 }
 
 float3 film(float3 col,float strength) {
