@@ -77,3 +77,29 @@ class WinterMediaTest(TestCase):
                 automatic.restore_for_play(root,root/'Arte')
                 folder,rows=fx.scan(root)[0]
                 self.assertEqual(fx.read_slot(folder,rows[0]),raw)
+
+    @mock.patch('bno.cosmetics.ensure_idle')
+    def test_automatic_restores_standalone_portrait_and_costume_thumbnail(self, idle):
+        pairs = (
+            ('battle/role/head_96_96/11000101.png','Retrato','11000101'),
+            ('fashion/13104202.png','Veste','13104202'),
+        )
+        for name, kind, code in pairs:
+            with self.subTest(kind=kind), TemporaryDirectory() as t:
+                root = Path(t)
+                art = root/'Arte/Natal'/kind
+                art.mkdir(parents=True)
+                (art/(code+'.png')).write_bytes(w.encode(Image.new('RGBA',(96,96),'purple')))
+                raw = w.encode(Image.new('RGBA',(96,96),'navy'),size=7000)
+                example(root,body=raw,url=HOST+PREFIX+name)
+                folder,rows = fx.scan(root)[0]
+                backup = root/'arte.sqlite3'
+                pack = fx.Pack(root/'Arte')
+                fx.apply(folder,rows,backup,pack,dict(automatic='old',theme=w.EXTENDED))
+                folder,rows = fx.scan(root)[0]
+                self.assertNotEqual(fx.read_slot(folder,rows[0]),raw)
+                stats,_ = fx.apply(
+                    folder,rows,backup,pack,dict(automatic='new',theme=w.EXTENDED,safe_visuals=True))
+                self.assertEqual(stats['Restaurados pela preparação'],1)
+                folder,rows = fx.scan(root)[0]
+                self.assertEqual(fx.read_slot(folder,rows[0]),raw)

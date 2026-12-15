@@ -64,3 +64,23 @@ Na quarta exportação, foram alterados 23 modelos de luta, 81 de vila, 12 perso
 - Conferir em partida no servidor BR o contorno vermelho, a escala dos personagens e a continuidade da roupa durante jutsus que usam modelos diferentes.
 - Completar os blocos dos mapas `10054`, `30007`, `10055`, `10026` e `30023` para preparar cada mapa como um conjunto.
 - Mapear os botões e ícones internos da interface Flash. Ampliar a cobertura de sprites, figurinos, animações, cenas e efeitos de jutsu.
+
+## Revisão R6 • Windows BR
+
+As capturas em jogo mostraram o retrato de Boruto com o corpo de Naruto e capas diferentes das roupas do provador. A preparação automática agora mantém a identidade original dos retratos associados a Boruto, Mitsuki e Sarada enquanto a troca integral estiver pendente. As miniaturas das vestes também retornam à arte original quando só a capa mudaria. Alterações automáticas anteriores são restauradas a partir das cópias verificadas. As artes continuam disponíveis na pasta do tema.
+
+O relatório indica por mapa a quantidade de blocos, a presença de um panorama e o motivo de a aplicação não ocorrer. Mapas pré-recortados também usam o hash da arte ao reaproveitar uma aplicação anterior. A revisão dos ZIPs do Scraper e de Recursos PC encontrou as seguintes lacunas, mesmo reunindo as capturas BR existentes.
+
+| Mapa | Blocos originais encontrados | Blocos esperados |
+| --- | ---: | ---: |
+| 10026 | 62 | 143 |
+| 10054 | 124 | 144 |
+| 10055 | 79 | 143 |
+| 30007 | 46 | 144 |
+| 30023 | 39 | 72 |
+
+A pasta Arte contém os recortes natalinos completos para 10054 e 10055. A preparação atual só substitui blocos existentes no cache e precisa conferir o conjunto inteiro. Os arquivos do OSSIA e do Kaguya foram inspecionados por inventário. Não foi encontrado um conjunto de blocos identificado para essas versões BR nesses pacotes.
+
+Os atalhos Leve e Arena respeitam uma meta selecionada de 90 ou 120 FPS. Ao entrar nesses perfis a partir de Sem limite, a meta efetiva é 60 FPS. A taxa é de apresentação no launcher. O FPS sustentado e os quadros nativos do cliente dependem de medição em partida e do equipamento.
+
+Continuam pendentes a troca integral de sprites e retratos, os ícones e logos internos do HUD, as variantes de inimigos, as habilidades e esotéricas sem arte vinculada e a verificação das cenas que ainda aparecem no original. A captura confirma a exibição da sala da Academia e mostra a ilustração de história ainda no original naquela sessão.

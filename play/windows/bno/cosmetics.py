@@ -23,6 +23,13 @@ from .wardrobe import (LIMIT, WINTER, EXTENDED, picture, jpeg, landscape, fit_ba
 
 PANELS = ('Diálogo','Perfil','Fase','Recrutamento','Ilustração')
 PALETTE_BATTLE = frozenset(('11002161','11014001','11009631','11011741'))
+# The standalone art for these retail IDs depicts the next generation.
+# The corresponding cache models still depict the original characters.
+CROSS_GENERATION = {
+    '11000101': 'Boruto', '11000111': 'Boruto',
+    '11000201': 'Mitsuki', '11000211': 'Mitsuki',
+    '11000301': 'Sarada', '11000311': 'Sarada',
+}
 EXTRA_ACTORS = ('Provador','Missão')
 PATTERNS = {
     'Provador': r'role/role_idle/(13[0-9]{6})\.swf',
@@ -493,6 +500,13 @@ def change(slot,raw,pack,settings,donor):
             return outfit.full_swap(raw,src) if kind=='Luta' else paint(raw,0,src)
         return None
     elif theme in (WINTER,EXTENDED) and kind in ('Retrato','Veste'):
+        if safe and not swap:
+            if kind=='Retrato' and key in CROSS_GENERATION:
+                return None
+            if kind=='Veste':
+                # The wardrobe thumbnail ID is not proof of a matching
+                # equipped model across classes and locations.
+                return None
         if kind=='Retrato' and not swap and key in pack.portraits:
             frame = pack.borders.get('%dx%d'%picture(raw).size)
             return festival.portrait(raw,limited(pack.portraits[key]),limited(frame) if frame else None),0,0
@@ -508,8 +522,6 @@ def change(slot,raw,pack,settings,donor):
         path = pack.winter/kind/f'{swap or key}.png'
         if path.is_file():
             return icon(raw,0,limited(path)),0,0
-        if safe and kind=='Veste' and not swap:
-            return interface_icons.makeover(raw),0,0
         dest = pack.faces if kind=='Retrato' else pack.outfits
         return (icon(raw,0,limited(dest[swap])),0,0) if swap in dest else None
     elif kind in ACTORS and (theme or swap):
@@ -591,15 +603,27 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
         names = {slot.name for slot in slots}
         tiles = expected.get(prefix,set())
         complete = bool(tiles and tiles | {prefix+'sceneMap.jpg'} == names and len(names)==len(slots))
+        reason = 'cache incompleto' if tiles else 'coordenadas ausentes ou inválidas'
         if complete and mode==WINTER:
             direct = all((pack.winter/'Mapas'/key/Path(name).name).is_file() for name in names)
             if not direct and key in pack.panoramas:
                 pack.panorama_groups.add(prefix)
             elif not direct:
                 complete = False
+                reason = 'sem arte completa para este mapa'
         version = recipe
-        if complete and key in pack.panorama_groups:
+        if complete and prefix in pack.panorama_groups:
             version += '-'+sha256(limited(pack.panoramas[key])).hexdigest()
+        elif complete and mode==WINTER:
+            checksums = sha256()
+            try:
+                for name in sorted(names):
+                    path = pack.winter/'Mapas'/key/Path(name).name
+                    checksums.update(sha256(limited(path)).digest())
+                version += '-'+checksums.hexdigest()
+            except (OSError, ValueError):
+                complete = False
+                reason = 'arte local indisponível'
         if complete and stamp and all(db.execute(
                 'select 1 from prepared where k=? and digest=? and version=?',
                 (backup_id(folder,slot),slot.digest,version)).fetchone() for slot in slots):
@@ -618,11 +642,13 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
                     replacements.append((slot,current,base,result[0]))
             except (ValueError,KeyError,IndexError,struct.error,OSError,OverflowError,Image.DecompressionBombError):
                 complete = False
+                reason = 'arte incompatível com os blocos ou tamanhos do cache'
         if complete:
             stats['Mapas completos'] += 1
             details.append(f'Mapa {key} • conjunto completo de {len(slots)} arquivos')
         else:
-            details.append(f'Mapa {key} • original • {len(tiles & names)}/{len(tiles)} blocos identificados')
+            art = 'panorama local' if key in pack.panoramas else 'sem panorama local'
+            details.append(f'Mapa {key} • {reason} • {len(tiles & names)}/{len(tiles)} blocos • {art}')
             # Older builds could prepare only some tiles. Restore only media
             # with an exact receipt in the existing backup database.
             replacements = [(slot,current,base,base) for slot,current,base in originals]
@@ -699,7 +725,9 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                     continue
                 # Only retire a previous automatic edit of this exact cache entry.
                 # An independent manual edit or a fresh download has no such receipt.
-                retire = stamp and s.kind in (*ANIMATED,*EXTRA_ACTORS,*PANELS,'Veste','Cena') and current!=base and db.execute(
+                retire_kind = s.kind in (*ANIMATED,*EXTRA_ACTORS,*PANELS,'Veste','Cena') or (
+                    s.kind=='Retrato' and s.key in CROSS_GENERATION)
+                retire = stamp and retire_kind and current!=base and db.execute(
                     'select 1 from prepared where k=? and digest=?',
                     (backup_id(folder,s),s.digest)).fetchone()
                 try:

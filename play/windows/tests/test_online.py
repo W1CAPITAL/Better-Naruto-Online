@@ -175,7 +175,7 @@ class OnlineVideoTests(unittest.TestCase):
         view.fps.get.return_value=120
         view.proc=None
         view.light()
-        view.fps.set.assert_called_with(60)
+        view.fps.set.assert_not_called()
         view.start.assert_called_with(mode=32)
         view.remaster()
         view.start.assert_called_with(mode=95)

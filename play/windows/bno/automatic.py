@@ -107,7 +107,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     stats = Counter()
     options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True,
                    tracks={'stage01':'Combate 07'} if 'Combate 07' in pack.tracks else {},
-                   automatic=__version__+'-compat5',mains_only=mains_only)
+                   automatic=__version__+'-compat6',mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
     reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
     for i,(folder,rows) in enumerate(profiles,1):
@@ -129,6 +129,11 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         reports.append(f'Perfil {i} • Gravados no cache / encontrados')
         reports.extend(f"{kind}   {current['Verificado · '+kind]}/{n}" for kind,n in sorted(inventory.items()))
         reports.extend(item for item in details if item.startswith('Mapa ') or 'ignorado (' in item or 'restaurado (' in item)
+    for key, character in fx.CROSS_GENERATION.items():
+        if key in pack.portraits:
+            reports.append(f'{character} ({key}) • retrato avulso preservado no pacote. '
+                           'Troca integral do personagem pendente.')
+    reports.append('As capas de vestes mantêm a identidade das roupas equipáveis.')
     reports.append('Ícone inclui PNGs de itens, habilidades e atalhos. Os controles internos do HUD Flash ficam originais.')
     reports.append('Provador, vila, luta e capas de vestes usam arquivos separados. Os números não confirmam a renderização no jogo.')
     try:

@@ -167,9 +167,8 @@ class Presentation:
         self.activate(BATTLE_FPS | style)
 
     def arena(self):
-        # Keep this profile inexpensive even when the previous target was
-        # uncapped. The user can enable motion afterwards with Batalha + FPS.
-        if self.fps.get() not in (30,45,60):
+        # Use a finite target when switching from uncapped output.
+        if self.fps.get()==0:
             self.fps.set(60)
         self.activate(ARENA)
 
@@ -195,10 +194,8 @@ class Presentation:
         self.stop()
         # One native-size pass. No optical flow, no FSR or additional delay
         # from interpolation. Respect a saved low frame budget.
-        if self.fps.get() not in (30,45,60):
+        if self.fps.get()==0:
             self.fps.set(60)
-            self.app.settings["video_fps"]=60
-            self.app._save_settings()
         self.start(mode=32)
 
     def change_fps(self):
