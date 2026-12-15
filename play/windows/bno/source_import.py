@@ -66,6 +66,9 @@ def _model_package(raw):
     motion.timeline(raw)
     if not frames or not actions:
         raise ValueError("Modelo sem imagens ou ações")
+    uncompressed = len(raw) + sum(len(data) for data in frames.values())
+    if uncompressed > LIMIT:
+        raise ValueError("Modelo e origem acima de 32 MiB")
     out = BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         archive.writestr("acoes.json", json.dumps(actions, ensure_ascii=False, separators=(",", ":")))
