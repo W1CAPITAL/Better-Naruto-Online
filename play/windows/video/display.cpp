@@ -350,21 +350,22 @@ int offline() {
         if (limit.exceeded(.03,2) || limit.exceeded(.01,0) || limit.exceeded(.91,32) ||
             limit.exceeded(.7,14) || !limit.exceeded(.77,11) || limit.exceeded(.3,15)) return 42;
         Screen layers(nullptr,96,60,64|512,true);
-        const float background[]={.12f,.20f,.76f,1.f};
-        layers.context->ClearRenderTargetView(layers.source.write.get(),background);
-        layers.process();
-        const int base=layers.sample(layers.output,10,10);
         std::vector<unsigned> frame(96*60,0xffc2331f);
+        auto drawFrame=[&]() {
+            layers.context->UpdateSubresource(layers.source.data.get(),0,nullptr,frame.data(),96*4,0);
+            layers.process();
+        };
+        drawFrame();
+        const int base=layers.sample(layers.output,10,10);
         for(int y=14;y<46;++y)
             for(int x=22;x<66;++x) frame[y*96+x]=0xff3075ba;
-        layers.context->UpdateSubresource(layers.source.data.get(),0,nullptr,frame.data(),96*4,0);
-        layers.process();
+        drawFrame();
         const int panel=layers.sample(layers.output,30,25);
         const int outside=layers.sample(layers.output,10,10);
         printf("WARP current background %d, outside panel %d, inside panel %d\n",base,outside,panel);
         if (std::abs(outside-base)>1 || std::abs(panel-base)<50) return 43;
-        layers.context->ClearRenderTargetView(layers.source.write.get(),background);
-        layers.process();
+        std::fill(frame.begin(),frame.end(),0xffc2331f);
+        drawFrame();
         if (std::abs(layers.sample(layers.output,30,25)-base)>1) return 44;
         printf("PASS only current client pixels during panel open and close\n");
     }
