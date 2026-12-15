@@ -1,8 +1,8 @@
 # Better Naruto Online
 
-## Windows BR · 0.6.6 para teste
+## Windows BR · 0.6.7 para teste
 
-A main reúne o launcher, os ajustes de Lâmina das Trevas, Dançarina dos Ventos e Punho de Pedra e o Hermes Ninja. Abra o Hermes pela Central BR para consultar avisos, analisar formação e cupons ou medir o desempenho. [Checkpoint](docs/remake/checkpoint-066.md) · [Guia do Hermes](docs/remake/hermes-ninja-066.md)
+O pacote completo é portátil, inclui o cliente e a arte e reúne as prévias em uma pasta separada. No launcher, **Mais → Recursos → Exportar tudo em ZIP** salva toda a captura reconhecida da origem ativa. [Guia e pendências da edição](docs/remake/entrega-windows-067.md) · [Guia do Hermes](docs/remake/hermes-ninja-066.md)
 
 ## Baixar a edição Play
 

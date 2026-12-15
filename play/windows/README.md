@@ -1,4 +1,4 @@
-# BNO Play 0.6.6 para Windows
+# BNO Play 0.6.7 para Windows
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
 

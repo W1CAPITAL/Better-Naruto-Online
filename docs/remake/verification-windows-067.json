@@ -1,0 +1,19 @@
+{
+  "name": "BNO-Play-0.6.7-Completo-Windows-BR.zip",
+  "bytes": 489345883,
+  "sha256": "842a11096de92b6a1b96dd0448f43e569f0e6e913def4f4e3242dbc07a848d10",
+  "files": 1997,
+  "client_files": 96,
+  "client_required": 16,
+  "executable_sha256": "681f17d86430d10467044b19f44de89082568bf433490af2f9faab83afe07159",
+  "workflow": "https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49512178903",
+  "scraper_capture": {
+    "files": 1354,
+    "missing": 0,
+    "records": 1354,
+    "bytes": 196489094
+  },
+  "unit_tests": 109,
+  "exe_build_commit": "c1743e21eaa92fcfa00c98aecddd73ce07e91357",
+  "gameplay_verified": false
+}
