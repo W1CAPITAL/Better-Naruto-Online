@@ -177,7 +177,9 @@ python -m central_br.install_map_review "BNO-Mapas-Revisao-07.zip" "BNO-Mapas-Re
 
 Extraia a pasta `Natal` do ZIP resultante dentro da pasta `Arte` existente. Os blocos são recortados da captura de revisão verificada e re-encodados em JPEG nas dimensões originais. Isso recupera a arte visual disponível no lote; não cria os outros 305 blocos ausentes, não altera MapInfo/CFG, colisões, rotas ou dados do servidor. O relatório `mapas-importados.json` registra cada bloco e seu hash.
 
-Os blocos de mapa importados só podem ser aplicados a entradas já existentes no cache. Se uma entrada ainda não estiver no cache, entre no jogo, visite o mapa para o cliente baixá-la, feche o jogo e atualize o perfil no BNO. O importador não cria entradas CEF nem inventa os blocos que não existem nas fontes.\n\nO cache só é atualizado com o cliente fechado. Depois de importar, abra o BNO, atualize o perfil em **Visual e música** e execute a preparação. Confira o relatório e use **Restaurar tudo** se algum recurso não aparecer corretamente.
+Os blocos de mapa importados só podem ser aplicados a entradas já existentes no cache. Se uma entrada ainda não estiver no cache, entre no jogo, visite o mapa para o cliente baixá-la, feche o jogo e atualize o perfil no BNO. O importador não cria entradas CEF nem inventa os blocos que não existem nas fontes.
+
+O cache só é atualizado com o cliente fechado. Depois de importar, abra o BNO, atualize o perfil em **Visual e música** e execute a preparação. Confira o relatório e use **Restaurar tudo** se algum recurso não aparecer corretamente.
 
 ## Compilar
 
