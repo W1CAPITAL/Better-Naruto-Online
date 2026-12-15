@@ -33,6 +33,8 @@ BATTLE_FPS = BATTLE | SMOOTH
 UHD_FPS = BATTLE_FPS | 27
 
 def profile_name(mode):
+    if not mode:
+        return "Direto"
     if mode & SPLIT:
         return "Esquerda original • Direita FX"
     if mode & CINEMA:
@@ -142,7 +144,7 @@ class Presentation:
         tk.Label(row,text="FPS de saída",fg=c["cyan"],bg=c["panel"],
                  font=("Segoe UI",-14,"bold")).pack(side="left",padx=(2,10))
         if live:
-            for text,action in (("Direto",self.stop),("Leve",self.light)):
+            for text,action in (("Direto",self.direct),("Leve",self.light)):
                 btn=self.app._button(row,text,action,"quiet")
                 btn.configure(font=("Segoe UI",-14,"bold"),padx=12,pady=6)
                 btn.pack(side="left",padx=2)
@@ -159,6 +161,15 @@ class Presentation:
     def activate(self, mode):
         self.stop()
         self.start(mode=mode)
+
+    def direct(self):
+        self.stop()
+        self._launch_visual()
+
+    def resized(self, mode):
+        self.launch_job=None
+        if self.full and not self.proc:
+            self.start(mode=mode)
 
     def battle(self):
         style = getattr(self.proc,"mode",0) & (CINEMA|CONTRAST)
@@ -247,6 +258,8 @@ class Presentation:
             if start:
                 self.set_full(True)
                 self.root.after(300, self.start)
+            elif self.full:
+                self._launch_visual()
         self.app._button(row, "SALVAR", save, "quiet").pack(side="left")
         if self.app.game_window_hwnd and self.app.current_page == "game":
             self.app._button(row, "APLICAR EM TELA CHEIA", lambda: save(True), "primary").pack(side="right")
@@ -400,8 +413,20 @@ class Presentation:
             if self.proc:
                 result = self.proc.poll()
                 if result is not None:
+                    previous=self.proc.mode
                     self.stop()
-                    if result:
+                    now=time.monotonic()
+                    if result==3:
+                        # A capture surface has a fixed size. Bind a fresh surface
+                        # to the settled window without losing the current profile.
+                        attempts=[t for t in getattr(self,'resizes',[]) if now-t<6.]
+                        self.resizes=attempts+[now]
+                        if len(attempts)<4:
+                            self.metrics.set("Ajustando à nova resolução…")
+                            self.launch_job=self.root.after(280,self.resized,previous)
+                        else:
+                            self.fail(result)
+                    elif result:
                         self.fail(result)
                 else:
                     mode,rate,lag = self.proc.view_state
@@ -410,7 +435,7 @@ class Presentation:
                         state="Imagem pausada" if mode==1 else f"Retomando {rate}×"
                         self.metrics.set(f"{state}   •   {lag:.1f} s de vídeo   •   Jogo e som continuam ao vivo")
                     elif self.proc.only_reading and self.proc.was_delayed:
-                        self.stop()
+                        self.direct()
                     elif self.proc.metrics:
                         now=time.monotonic()
                         if now >= self.proc.next_log:
@@ -506,7 +531,7 @@ class Presentation:
 
     def live(self):
         if self.proc and self.proc.only_reading:
-            self.stop()
+            self.direct()
         else:
             self.command(b"l")
 
@@ -522,8 +547,10 @@ class Presentation:
     def remaster(self):
         style = getattr(self.proc,"mode",0) & (CINEMA|CONTRAST)
         active = self.proc and bool(self.proc.mode & 8)
-        self.stop()
-        if not active:
+        if active:
+            self.direct()
+        else:
+            self.stop()
             self.start(mode=UHD_FPS | style)
 
     def stop(self):
@@ -551,7 +578,8 @@ class Presentation:
         self.hint_until = time.monotonic() + 2
 
     def toggle_effects(self):
-        if self.proc:
-            self.stop()
+        if self.proc and self.proc.mode:
+            self.last_effects=self.proc.mode
+            self.direct()
         else:
-            self.start()
+            self.activate(getattr(self,'last_effects',None) or flags(self.app.settings) or LITE)

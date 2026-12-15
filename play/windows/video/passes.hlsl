@@ -87,7 +87,7 @@ float3 battle(float2 uv,float3 rgb) {
     float2 pix=floor(uv*dest);
     float weave=frac((pix.x+pix.y)*.25)<.49 ? -.018 : .018;
     weave+=frac((pix.x-pix.y)*.3333333)<.32 ? -.010 : .006;
-    float3 threadTint=cloth*(weave.xxx+float3(.007,.019,.045));
+    float3 threadTint=cloth*weave.xxx;
     // Approximate the spread of bright special effects in a short cross.
     float2 r=4.*dx, t=4.*dy;
     float3 halo=0;
@@ -104,12 +104,8 @@ float3 battle(float2 uv,float3 rgb) {
 
 float3 film(float3 col,float strength) {
     float y=luma(col);
-    float3 curve=lerp(col,smoothstep(0.,1.,col),.17+.22*strength);
-    float grey=luma(curve);
-    curve=lerp(grey.xxx,curve,1.10+strength*.14);
-    float3 cool=float3(.016,.032,.069)*(1.-y);
-    float3 amber=float3(.075,.034,.004)*y;
-    return saturate(curve+(cool+amber)*(.36+strength*.64));
+    float target=lerp(y,smoothstep(0.,1.,y),.17+.22*strength);
+    return saturate(col+(target-y));
 }
 
 float4 picture(Screen s) : SV_Target {

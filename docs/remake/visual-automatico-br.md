@@ -1,5 +1,17 @@
 # Visual automático no BNO Play 0.6.7 para Windows
 
+## R8.5 para Windows · 15 de dezembro de 2026
+
+Feche o cliente e o launcher antes de extrair a atualização cumulativa na pasta que contém BetterNarutoOnline.exe e Arte. A base é o pacote privado da R8.3 ou R8.4. O artefato público do Actions contém só o programa. O conjunto de arte atualizado continua fora do GitHub. A pasta Edicao85 contém a relação dos arquivos revisados e seus hashes. Uma extração parcial dessa pasta interrompe o preparo e identifica o arquivo que faltou ou divergiu.
+
+Cada URL usa a versão solicitada pelo cliente. A referência Mobile compara tamanhos e não determina a versão do PC. Para os modelos, a ordem é prancha da revisão exata, prancha da mesma sequência de ações e, por fim, o catálogo compatível. Uma prancha pode conter o desenho original com acabamento. A assinatura não comprova que todas as roupas tenham ilustrações novas.
+
+O preparo confere os blocos de mapa por coordenadas e por panorama. A edição inclui imagens já ajustadas ao espaço disponível. Para uma nova capacidade o renderizador usa as dimensões reais do bloco. O relatório distingue panoramas completos, trechos disponíveis e iluminação da arte local.
+
+Durante o jogo o monitor usa notificações do Windows. Uma gravação em outro arquivo provoca nova conferência do endereço e do conteúdo, sem descartar automaticamente o trabalho. O banco local mantém até 192 MiB de cópias prontas para reaplicar na primeira leitura de uma origem conhecida. Para origens novas, o monitor confirma duas leituras. A abertura exclusiva e a verificação após gravação continuam obrigatórias. Use o modo sem mods para restaurar as cópias originais.
+
+Só arquivos inteiros e liberados podem ser atualizados durante a sessão. Blocos compartilhados exigem o cliente fechado. Uma imagem carregada na memória pode permanecer até a próxima leitura. A apresentação em F11 desenha a moldura dos controles reconhecidos no quadro de saída. O modo Direto mantém essa apresentação com o tema automático. F10 alterna o perfil, F6 alterna UHD. Uma troca de resolução tenta reabrir a captura no perfil selecionado. O launcher não altera os módulos internos de interface nem os cliques do cliente.
+
 ## R8.4 para Windows · 15 de dezembro de 2026
 
 Feche o jogo e o launcher. Extraia a atualização privada R8.4 sobre a pasta R8.3 que contém BetterNarutoOnline.exe e Arte. Mantenha o cache e as cópias de restauração. O artefato público do GitHub contém apenas o programa. Os desenhos e o vídeo ficam no pacote privado.

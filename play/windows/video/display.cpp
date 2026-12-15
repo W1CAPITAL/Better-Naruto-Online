@@ -248,7 +248,7 @@ struct Screen {
         ID3D11ShaderResourceView* none[2]{};
         const auto now=Clock::now();
         if (now>=nextSearch) {
-            nextSearch=now+std::chrono::milliseconds(185);
+            nextSearch=now+std::chrono::milliseconds(80);
             const UINT empty[4]={~0u,~0u,~0u,~0u};
             auto hits=matches.get();
             context->ClearUnorderedAccessViewUint(hits,empty);
@@ -290,7 +290,7 @@ struct Screen {
             context->CopyResource(dest.data.get(),source.data.get());
         else
             draw(dest,fsr?crisp:source,picture,color || lite || fx,split?&source:nullptr);
-        if (locate) buttons(dest);
+        if (locate && !smooth) buttons(dest);
     }
 
     void present(float phase) {
@@ -301,6 +301,9 @@ struct Screen {
         } else if (smooth) {
             context->CopyResource(output.data.get(),next.data.get());
         }
+        // Keep controls out of flow estimation and sample the native frame
+        // once at the final resolution, even for synthesized output frames.
+        if (locate && smooth) buttons(output);
         if (swap) check_hresult(swap->Present(0,0));
     }
 
@@ -374,6 +377,20 @@ int offline() {
         bar.context->UpdateSubresource(bar.source.data.get(),0,nullptr,rgb.data(),194*4,0);
         bar.process();
         if(bar.sample(bar.output,45,45)==0x56 || bar.sample(bar.output,45,69)!=64) return 52;
+        // Native and interpolated presentations must agree on the same control.
+        for(int preset : {4,68,576,32,1631}) {
+            Screen filtered(nullptr,194,96,2048|preset,true);
+            filtered.context->UpdateSubresource(filtered.source.data.get(),0,nullptr,rgb.data(),194*4,0);
+            filtered.process();
+            filtered.present(1.f);
+            if(filtered.sample(filtered.output,45,24)!=bar.sample(bar.output,45,24)) return 55;
+            if(filtered.smooth) {
+                filtered.process();
+                filtered.present(.5f);
+                if(filtered.sample(filtered.output,45,24)!=bar.sample(bar.output,45,24)) return 56;
+            }
+        }
+        printf("PASS toolbar across FPS, battle, cinema, lite and UHD including intermediate frames\n");
         // A transient highlight covers the search anchor and two more samples.
         for(int j=0;j<3;++j)
             for(int x=0;x<2;++x) for(int y=0;y<2;++y)

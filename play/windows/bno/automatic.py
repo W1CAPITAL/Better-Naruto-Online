@@ -1,5 +1,8 @@
 """Apply the packaged festival once per changed resource, outside gameplay."""
 from collections import Counter
+from hashlib import sha256
+import json
+import re
 from datetime import datetime
 import sqlite3
 from . import __version__, cosmetics as fx
@@ -10,6 +13,25 @@ from .wardrobe import WINTER, EXTENDED
 
 class PreparationBlocked(RuntimeError):
     """An unfinished or failed preparation must stop the selected launch."""
+
+
+def verify_edition(root):
+    """Detect a partially extracted private update before modifying the cache."""
+    directory=root/'Natal'/'Edicao85'
+    if not directory.exists():
+        return
+    try:
+        files=json.loads(fx.limited(directory/'pacote.json'))
+        if not isinstance(files,dict) or not files or len(files)>12000:
+            raise ValueError
+        for name,digest in files.items():
+            if not re.fullmatch(r'[A-Za-z0-9_()./-]+',name) or any(s in ('','.','..') for s in name.split('/')):
+                raise ValueError
+            path=root/'Natal'/name
+            if not path.resolve().is_relative_to(root.resolve()) or sha256(fx.limited(path)).hexdigest()!=digest:
+                raise ValueError
+    except (OSError,ValueError,RuntimeError) as exc:
+        raise PreparationBlocked('Pacote R8.5 misturado ou incompleto. Extraia todas as partes na mesma pasta. Confira '+locals().get('name','Edicao85/pacote.json')) from exc
 
 
 def cache_stamp(installation,preferred=None):
@@ -103,11 +125,13 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         if strict:
             raise PreparationBlocked(message)
         return message
+    progress(0,0,"Conferindo os arquivos da edição")
+    verify_edition(art_root)
     pack = fx.Pack(art_root)
     stats = Counter()
     options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, consistent_maps=True, progressive_maps=True, continuous_maps=True,
                    tracks={},
-                   adaptive=not mains_only,automatic=__version__+'-compat84',mains_only=mains_only)
+                   adaptive=not mains_only,automatic=__version__+'-compat85',mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
     reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
     for i,(folder,rows) in enumerate(profiles,1):
@@ -139,6 +163,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         for kind in ('Provador','Cena','Luta','Missão','Efeito'):
             if not inventory[kind]:
                 reports.append(kind+' • sem arquivo próprio detectado neste perfil')
+    reports.append('Cada URL usa a versão pedida pelo cliente. O catálogo Mobile serve para comparação de tamanho. A assinatura de cada animação determina a prancha compatível.')
     reports.append('Prancha por sequência vincula a arte aos eventos da animação. Tecido local indica a personalização das poses existentes. Costura usa poses validadas do mesmo personagem.')
     reports.append('Movimento identifica os ciclos disponíveis de repouso e corrida conferidos no arquivo. A alteração pode ser de desenho, tecido ou cor.')
     reports.append('Elenco substitui desenhos compatíveis. Variantes têm bordados. Acabamento preserva a roupa e trata a paleta.')

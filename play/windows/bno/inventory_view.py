@@ -72,7 +72,7 @@ def render(app, colors, index_path):
     style.map('Bno.Treeview', background=[('selected',colors['border'])], foreground=[('selected',primary)])
     table = ttk.Treeview(host, columns=('name','state','expected','bytes'),show='headings',style='Bno.Treeview')
     for col, label, width in [('name','Arquivo e versão',310), ('state','Estado',134),
-                              ('expected','Declarado (B)',115), ('bytes','Observado (B)',122)]:
+                              ('expected','Catálogo (B)',115), ('bytes','Observado (B)',122)]:
         table.heading(col, text=label, anchor='w')
         table.column(col, width=width, minwidth=100, stretch=col=='name')
     table.tag_configure('Falha', foreground=colors['red'])
@@ -86,7 +86,7 @@ def render(app, colors, index_path):
     def details(_):
         if table.selection():
             key, expected, state, seen = rows[int(table.selection()[0])]
-            messagebox.showinfo('Recurso', f'{key}\n\n{state}\nDeclarado {expected} B  •  Observado {seen} B',parent=host)
+            messagebox.showinfo('Recurso', f'{key}\n\n{state}\nCatálogo {expected} B  •  Cache {seen} B\nA diferença de tamanho, por si só, não indica erro nem atualização disponível.',parent=host)
     table.bind('<Double-1>',details)
 
     def move(step):

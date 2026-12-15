@@ -112,6 +112,8 @@ def makeover(source,key=''):
                 return encode(reduced,size=len(source))
             except ValueError:
                 continue
+        if image.mode=='RGBA':
+            return fit_indexed(styled,len(source))
         raise ValueError('Ícone sem espaço no cache')
     return output
 

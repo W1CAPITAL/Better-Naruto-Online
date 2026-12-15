@@ -296,6 +296,9 @@ class Pack:
         self.repairs = manifest('Recuperados/indice.json')
         self.fx_index = manifest('efeitos-br.json')
         self.grids = manifest('Grades/indice.json')
+        self.tiles = manifest('Edicao85/mapas.json')
+        self.canvas_signatures = {}
+        self.images = manifest('Edicao85/imagens.json')
         self.seams = {}
         self.recovered_grids = set()
         self.audio = files('Natal/AudioBR',('.mp3',))
@@ -331,6 +334,10 @@ class Pack:
 
 def backup_id(folder,slot):
     return sha256((str(folder.resolve())+'\n'+slot.name).encode('utf-8')).digest()
+
+
+def replay_table(db):
+    db.execute('create table if not exists replay85(k blob primary key, origin blob, digest blob, media blob)')
 
 
 def original(db,folder,slot):
@@ -417,6 +424,13 @@ def change(slot,raw,pack,settings,donor):
             return result
     if safe and settings.get('automatic') and kind=='Efeito' and key not in pack.jutsus and key not in elemental.SOURCES:
         return None
+    if settings.get('adaptive') and settings.get('theme')==EXTENDED and not settings.get('edits',{}).get(slot.name) and key not in settings.get('swaps',{}):
+        target=getattr(pack,'images',{}).get(slot.name,{}).get(sha256(raw).hexdigest())
+        if kind in ('Ícone','Veste','Retrato','Perfil','Diálogo') and isinstance(target,str) and re.fullmatch('[a-f0-9]{64}',target):
+            image=limited(pack.winter/'Edicao85'/(target+'.png'))
+            if len(image)!=len(raw) or sha256(image).hexdigest()!=target or picture(image).format!='PNG':
+                raise ValueError('Imagem da edição incompleta')
+            return image,0,0
     if kind=='Ícone':
         if settings.get('theme') in (WINTER,EXTENDED):
             return interface_icons.makeover(raw,key),0,0
@@ -444,7 +458,7 @@ def change(slot,raw,pack,settings,donor):
                 if len(matches)==1:
                     path=matches[0]
             if any(name.startswith(prefix) for name in sheets):
-                sheet=sheets.get(prefix+outfit.signature(raw))
+                sheet=sheets.get(prefix+sha256(raw).hexdigest()) or sheets.get(prefix+outfit.signature(raw))
                 if sheet:
                     path=sheet
                     settings.setdefault('sheets',set()).add(slot.name)
@@ -608,6 +622,21 @@ def change(slot,raw,pack,settings,donor):
                 size=panorama.REVIEWED.get(key)
                 if box and size!=box[-2:]:
                     size=None
+                # Reuse a tile only for its own grid, panorama and byte budget.
+                tile=getattr(pack,'tiles',{}).get(slot.name,{})
+                if tile and tile.get('size')==len(raw) and tuple(tile.get('box') or ())==tuple(box or ()) and not any(pack.seams.get(slot.name) or ()):
+                    if key not in pack.canvas_signatures:
+                        pack.canvas_signatures[key]=sha256(limited(pack.panoramas[key])).hexdigest()
+                    h=tile.get('sha','')
+                    if tile.get('source')==pack.canvas_signatures[key] and isinstance(h,str) and re.fullmatch('[a-f0-9]{64}',h):
+                        if sha256(raw).hexdigest()==h:
+                            return raw,0,0
+                        ready=pack.winter/'Edicao85'/(h+'.jpg')
+                        if ready.is_file():
+                            data=limited(ready)
+                            if (len(data)==len(raw) and sha256(data).hexdigest()==h and
+                                    picture(data).format=='JPEG' and picture(data).size==picture(raw).size):
+                                return data,0,0
                 identity=(key,size)
                 if pack.last_map[0]!=identity:
                     art=picture(limited(pack.panoramas[key])).convert('RGB')
@@ -634,7 +663,7 @@ def change(slot,raw,pack,settings,donor):
                 if settings.get('matching') is not None:
                     settings['matching'][kind]+=1
                 return None
-            if info.get('bytes')!=len(raw) or info.get('sha256')!=sha256(raw).hexdigest():
+            if info.get('bytes')!=len(raw) or sha256(raw).hexdigest() not in (info.get('sha256'),*info.get('alternate',[])):
                 raise ValueError('Outra versão do áudio de cena')
             return rendered,0,0
     elif theme in (WINTER,EXTENDED) and kind in ACTORS:
@@ -1176,6 +1205,17 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         ((backup_id(folder,s),sha256(new).digest()) for s,_,_,new in staged))
             if stamp:
                 with db:
+                    if '-compat85' in stamp:
+                        replay_table(db)
+                        # One verified result per URL. Keep this disposable cache
+                        # separate from the originals used by Restore.
+                        db.executemany('insert or replace into replay85 values(?,?,?,?)',
+                            ((backup_id(folder,s),sha256(base).digest(),sha256(new).digest(),new)
+                             for s,_,base,new in staged if new!=base and s.file.startswith('f_') and not s.offset))
+                        if staged:
+                            db.execute('delete from replay85 where rowid in (select rowid from '
+                                       '(select rowid,sum(length(media)) over(order by rowid desc) total '
+                                       'from replay85) where total>?)',(192<<20,))
                     db.executemany('insert or replace into prepared values (?,?,?)',
                         checked+[(backup_id(folder,s),sha256(new).digest(),revisions[s.name])
                                  for s,_,base,new in staged if new!=base])

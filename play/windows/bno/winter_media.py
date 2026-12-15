@@ -178,7 +178,7 @@ def fit_indexed(styled, size):
     alpha = rgba.getchannel('A')
     levels = [v for v,n in enumerate(alpha.histogram()) if v!=255 and n]
     rgb = rgba.convert('RGB')
-    if len(levels)>95:
+    if len(levels)>220:
         raise ValueError('Transparência complexa')
     # Reserve one entry per non-opaque level. Preserve the average edge colour.
     edge = []
@@ -188,6 +188,7 @@ def fit_indexed(styled, size):
             mask = alpha.point([255 if i==v else 0 for i in range(256)])
             edge.extend(round(n) for n in ImageStat.Stat(rgb,mask).mean)
     for n in (144,80,48,32,24,16,12):
+        if n+len(levels)>256:continue
         out = rgb.quantize(n,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE)
         if levels:
             table = [0]*256

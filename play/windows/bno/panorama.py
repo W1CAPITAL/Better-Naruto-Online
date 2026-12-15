@@ -195,7 +195,7 @@ def render(raw,art,box,edges=None):
     # Image.composite inherits the old JPEG comment from its second operand.
     # The new cache entry supplies its own size padding.
     rendered.info.pop('comment',None)
-    return jpeg(rendered,len(raw),minimum=12)
+    return jpeg(rendered,len(raw),minimum=1)
 
 
 
