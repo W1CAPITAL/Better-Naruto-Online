@@ -55,5 +55,24 @@
     "restored": 470,
     "matching_files": 667
   },
-  "tests": 107
+  "tests": 107,
+  "windows": {
+    "commit": "33adf364162d7f5102c44e51b9b1ab60490224a2",
+    "workflow": "https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49501502143",
+    "verified_exe_sha256": "8c2b05662a2be5d7fcd1d687ba15ec05fc30db8970e25a7216f89fac13bd403b"
+  },
+  "package": {
+    "filename": "BNO-0.6.6-Atualizacao-Windows-BR.zip",
+    "bytes": 29630065,
+    "sha256": "e02142c69431e16f3e4087add343ab44d5c6dff37f8f543f97635fef324bdf32"
+  },
+  "comparison": {
+    "actors": 9,
+    "new_options": 5,
+    "browser_widths": [
+      390,
+      1280
+    ],
+    "tested": true
+  }
 }

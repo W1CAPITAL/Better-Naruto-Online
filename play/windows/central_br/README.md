@@ -45,3 +45,13 @@ python central_br/verify_stage.py saida/BNO-Dragoes-BR-064.html
 ```
 
 A prévia usa as imagens de `zbz_shuilongdan.swf` e `ZHUJUE_huinanhuolongyandan.swf` e os eventos PT. É uma ferramenta separada para comparar poses e disparos. Os arquivos do OSSIA têm tamanhos diferentes dos listados no catálogo PT. A posição é ilustrativa e ficam de fora vetores, filtros, som e o efeito separado de impacto. Nenhum script dos arquivos é executado. O HTML não altera o cliente. Não contar como golpes validados em batalha.
+
+## Complementar a comparação com os protagonistas do BR
+
+O comparador do pacote 0.6.6 acrescenta as três vilas, a ficha do Punho e a veste de luta 13105204 do Lâmina. Para reproduzir a saída, reúna os SWFs BR fornecidos com nomes `Vila-ID.swf`, `Luta-ID.swf` e `Ficha-ID.swf`. Execute a partir de `play/windows` com a comparação 0.6.4 e a Central BR.
+
+```sh
+python central_br/add_protagonists.py BNO-Jutsus-0.6.4.html Central-BR.html SkillAction.xml modelos BNO-Jutsus-0.6.5.html
+```
+
+O nome de saída é o que o launcher abre para manter compatibilidade. O programa reutiliza as poses e marcas de impacto e confere a sequência antes de desenhar. A prévia HTML permanece no pacote distribuído.
