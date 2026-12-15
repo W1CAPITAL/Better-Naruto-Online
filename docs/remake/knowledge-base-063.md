@@ -30,3 +30,8 @@ O JSON registra 39 níveis distintos de desbloqueio conforme o guia enviado (ver
 ## Limites
 
 Documentação e transcrição preliminares, não motor implementado. O ambiente de processamento local devolveu ClientError, mas a leitura visual das imagens e o arquivamento no projeto foram possíveis. Não foram testados gameplay, preços ao vivo, níveis efetivos, formação ou modo automático. Consultar checkpoint existente antes de continuar.
+
+
+## Adendo de farm, regiões e fontes audiovisuais (14/12/2026)
+
+Ler [farm-regions-063.md](farm-regions-063.md) e [farm-regions-reference-063.json](farm-regions-reference-063.json) para qualquer tarefa de farm, metas, progressão, eventos, regionalização, dicas e rotina. Preserva toda a lista do usuário e corrige contas sem inventar garantias; inclui estimativas comunitárias, fontes oficiais, diferenças BR/EN/DE/ES e índice de vídeos Smy/DoctoR. Legendas ainda não acessadas; FR/PL/CN pendentes de verificação. Acrescenta calendário por idade/versão do servidor, fontes de renda únicas/recorrentes/variáveis, controle de custos e duplicação, recomendações e testes. Não sobrescrever requisitos visuais ou refazer trabalho; executar em lotes e consultar apenas o necessário.

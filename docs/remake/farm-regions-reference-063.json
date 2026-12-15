@@ -1,0 +1,434 @@
+{
+  "schema_version": 1,
+  "as_of": "2026-12-14",
+  "status": "reference_only_not_runtime_rules",
+  "sources": {
+    "farm_forum": "https://forum-narutopt.narutowebgame.com/page/show-post-54164-1.html",
+    "illusion": "https://forum-narutopt.narutowebgame.com/page/show-post-54270-1.html",
+    "community_month": "https://narutowiki.com.br/m%C3%AAs",
+    "wpg": "https://wpgproject.com/naruto/eventos",
+    "br_current": "https://naruto.narutowebgame.com/pt/articlelist/notice/anuncio_de_manutencao_de_rotina_20261210",
+    "br_forum_current": "https://forum-narutopt.narutowebgame.com/page/show-post-57984-1.html?read_only=45621666662035442",
+    "br_oct_cancel": "https://forum-narutopt.narutowebgame.com/page/show-post-57941-1.html?read_only=89231724868926377",
+    "br_prev": "https://naruto.narutowebgame.com/pt/articlelist/all/anuncio_de_manutencao_de_rotina_20261203",
+    "br_nov": "https://naruto.narutowebgame.com/pt/articlelist/all/anuncio_de_manutencao_de_rotina_20261126",
+    "en_current": "https://forum-narutoen.narutowebgame.com/page/show-post-58734-1.html?sort=desc",
+    "en_merge": "https://naruto.narutowebgame.com/articlelist/all/server_merge_updates_december_8th781084932636645897253927107467102836",
+    "de_current": "https://forum-narutode.narutowebgame.com/page/search-thread?data=Aktionen",
+    "es_merge": "https://naruto.narutowebgame.com/es/articlelist/all/anuncio_de_la_fusion_12151077926910610447229833510163102",
+    "regions_secondary": "https://www.pcgamingwiki.com/wiki/Naruto_Online",
+    "nexus": "https://www.narutoonlinenexus.com/patch-notes",
+    "smy": "https://www.youtube.com/channel/UCot3FXnFsH25ycQHyI3ljvw",
+    "doctor": "https://www.youtube.com/channel/UCOhsSZ_NGJ-8PYoK3upycfQ",
+    "smy_index": "https://socialdiscovery.app/pt/youtube/channel/smy",
+    "doctor_illusion": "https://www.youtube.com/watch?v=gktsThW1QlA",
+    "doctor_tree": "https://www.youtube.com/watch?v=aqLbBPOiws8"
+  },
+  "user_farm": {
+    "columns": [
+      "source",
+      "formula_as_supplied",
+      "reported_coupons",
+      "arithmetic_only_coupons",
+      "conditions"
+    ],
+    "rows": [
+      [
+        "Mensal pequeno",
+        "300 + 50×30",
+        1800,
+        1800,
+        "benefício pago; distinguir preço de prêmio inicial"
+      ],
+      [
+        "Mensal grande",
+        "600 + 100×30",
+        3600,
+        3600,
+        "benefício pago; elegibilidade e acumulação a verificar"
+      ],
+      [
+        "Invocação da guilda",
+        "80×2×4",
+        640,
+        640,
+        "guilda, agenda, participação e recompensa"
+      ],
+      [
+        "Martelinho",
+        "20×30",
+        1050,
+        600,
+        "evento rotativo; +50 por gasto de 10 informado, mas não confirmado nem somado"
+      ],
+      [
+        "Medalha",
+        "20×30 + 4×20",
+        680,
+        680,
+        "benefício pago; condição a verificar"
+      ],
+      [
+        "Saque",
+        "50×30",
+        1500,
+        1500,
+        "resultado competitivo condicionado; sem execução autônoma"
+      ],
+      [
+        "Jardim nível 6",
+        "13×30",
+        390,
+        390,
+        "nível/rendimento a verificar"
+      ],
+      [
+        "Ilusão Infinita",
+        "600×4",
+        2500,
+        2400,
+        "ranking variável, três abas na referência histórica"
+      ],
+      [
+        "Festival dos Ninjas",
+        "100",
+        100,
+        100,
+        "evento rotativo; verificar sobreposição com Martelinho"
+      ],
+      [
+        "Check-in",
+        "250",
+        250,
+        250,
+        "condicionado aos dias de presença"
+      ],
+      [
+        "Launcher",
+        "100×4",
+        400,
+        400,
+        "elegibilidade semanal"
+      ],
+      [
+        "Lanterna",
+        "40×7",
+        280,
+        280,
+        "evento rotativo"
+      ],
+      [
+        "Sagração da Primavera",
+        "100",
+        100,
+        100,
+        "nome/edição e regras a verificar"
+      ],
+      [
+        "Prêmio online",
+        "10×30",
+        300,
+        300,
+        "tempo online elegível"
+      ],
+      [
+        "Treino de Jutsu",
+        "20×7",
+        140,
+        140,
+        "evento rotativo; anúncio de 10/12 lista 30 cupons entre prêmios, frequência a confirmar"
+      ]
+    ],
+    "claimed_total": 14830,
+    "claimed_free": 8750,
+    "sum_reported": 13730,
+    "sum_arithmetic": 13180,
+    "exclusion_only_reported": 7650,
+    "exclusion_only_arithmetic": 7100,
+    "note": "Os totais de exclusão são cenários aritméticos, não renda free confirmada. A soma pode contar eventos sobrepostos e premiações condicionadas. Extras citados: prêmio de recarga, Tesouro da Sorte, ovos dourados; variáveis: roleta da guilda, colheita de temporada, Cúpula, Câmara do Tesouro Sennin, Miau Miau."
+  },
+  "community_28d": {
+    "source": "https://narutowiki.com.br/m%C3%AAs",
+    "status": "estimate_unverified",
+    "rows": [
+      [
+        "Saque / transporte",
+        3640
+      ],
+      [
+        "Ilusão Infinita",
+        3600
+      ],
+      [
+        "Martelinho",
+        1880
+      ],
+      [
+        "Invocação",
+        640
+      ],
+      [
+        "Jardim nível 21",
+        588
+      ],
+      [
+        "Launcher",
+        400
+      ],
+      [
+        "Saco de Atividades",
+        350
+      ],
+      [
+        "Login 1h",
+        280
+      ],
+      [
+        "Lanterna",
+        280
+      ],
+      [
+        "Check-in",
+        240
+      ],
+      [
+        "Câmara do Tesouro",
+        200
+      ],
+      [
+        "Treino Jutsu",
+        140
+      ],
+      [
+        "Evento Ajuda Ninja",
+        70
+      ],
+      [
+        "Colheita",
+        60
+      ]
+    ],
+    "base": 12368,
+    "variable": 3100,
+    "scenarios": [
+      {
+        "kind": "free",
+        "base": 12368,
+        "including_variable": 15468
+      },
+      {
+        "kind": "mensal_e_medalha",
+        "base": 17468,
+        "including_variable": 20568
+      },
+      {
+        "kind": "casher",
+        "base": 57168,
+        "including_variable": 60268
+      }
+    ],
+    "extras": [
+      [
+        "Cúpula",
+        3000
+      ],
+      [
+        "Arena do Duelo",
+        1000
+      ],
+      [
+        "Bilhete de Temporada",
+        1000
+      ]
+    ],
+    "caveats": [
+      "Lanterna: frequência 50/dia não explica subtotal 280.",
+      "Treino Jutsu: 20/semana não explica 140 em 28 dias.",
+      "Ilusão e eventos não garantidos; verificar elegibilidade, calendário e ranking.",
+      "Medalhas com custo e duração informados, mas não inferir equivalência mensal. Não combinar linhas incompatíveis ou sem confirmar renovação."
+    ]
+  },
+  "forum_farm": {
+    "source": "https://forum-narutopt.narutowebgame.com/page/show-post-54164-1.html",
+    "status": "historical_2025_post_with_older_replies",
+    "examples": {
+      "checkin": 250,
+      "online_60min": 10,
+      "launcher_week": 100,
+      "successful_ss_transport_twice": 80,
+      "successful_ss_plunder": 50,
+      "friendship_milestones": [
+        5,
+        10,
+        15,
+        20
+      ],
+      "friendship_reward_once_per_ninja": 50,
+      "guild_invocation_week": 160
+    },
+    "note": "Valores históricos do guia; não presumir periodicidade atual. Jardim/amigos e Árvore dos Desejos são conceitos distintos. O guia de 2025 descreve nível máximo 12 para árvore; referência comunitária mais recente menciona 21, validar cliente."
+  },
+  "illusion": {
+    "source": "https://forum-narutopt.narutowebgame.com/page/show-post-54270-1.html",
+    "status": "historical_2022",
+    "unlock_all_at": 52,
+    "turns": 10,
+    "tabs": [
+      [
+        "Força",
+        "perseguições"
+      ],
+      [
+        "Mente",
+        "esotéricas"
+      ],
+      [
+        "Vontade",
+        "ataques comuns"
+      ]
+    ],
+    "historical_bonus_percent": 1000,
+    "attempts_each_daily": 2,
+    "energy_per_attempt": 10,
+    "reset_local": "05:00",
+    "weekly_reset_local": "Monday 05:00",
+    "ranking_per_tab": [
+      [
+        1,
+        1,
+        800
+      ],
+      [
+        2,
+        2,
+        700
+      ],
+      [
+        3,
+        3,
+        600
+      ],
+      [
+        4,
+        10,
+        400
+      ],
+      [
+        11,
+        20,
+        350
+      ],
+      [
+        21,
+        50,
+        300
+      ],
+      [
+        51,
+        100,
+        250
+      ],
+      [
+        101,
+        500,
+        200
+      ],
+      [
+        501,
+        1000,
+        150
+      ],
+      [
+        1001,
+        1500,
+        130
+      ],
+      [
+        1501,
+        2000,
+        100
+      ]
+    ],
+    "note": "Verificar regras atuais, modos, condições, fuso, limites, composição e premiação. Simular localmente; não prometer ranking."
+  },
+  "regions": [
+    {
+      "id": "BR_PT",
+      "status": "confirmed_announcements",
+      "source": "https://naruto.narutowebgame.com/pt/articlelist/notice/anuncio_de_manutencao_de_rotina_20261210",
+      "notes": "Calendário brasileiro e textos PT. Fórum de 10/12 indica condição de idade do servidor para Carteira: 7º dia após abertura; conferir jogo. Servidor recém-aberto e fusão podem alterar elegibilidade."
+    },
+    {
+      "id": "GLOBAL_EN",
+      "status": "confirmed_announcements",
+      "source": "https://forum-narutoen.narutowebgame.com/page/show-post-58734-1.html?sort=desc",
+      "clusters": [
+        "UK",
+        "HK",
+        "NY",
+        "LA"
+      ],
+      "notes": "Manutenções em relógios locais distintos. Fusão de 8/12 em UK e NY confirmada. Não importar horários/recompensas BR."
+    },
+    {
+      "id": "DE",
+      "status": "confirmed_announcements",
+      "source": "https://forum-narutode.narutowebgame.com/page/search-thread?data=Aktionen",
+      "notes": "Nota de 10/12 inclui Han Ano Novo, descoberta/teste de Might Dai e correção de efeito Névoa; distinta da nota BR. Carteiras na nota DE de 24/9 tiveram faixas 550/2200/5500/11000, diferentes da BR; não presumir disponibilidade hoje."
+    },
+    {
+      "id": "ES",
+      "status": "confirmed_merge_notice",
+      "source": "https://naruto.narutowebgame.com/es/articlelist/all/anuncio_de_la_fusion_12151077926910610447229833510163102",
+      "notes": "Anúncio de 11/12 agenda fusão para 15/12/2026; em 14/12 ainda futura. Catálogo de eventos local precisa ser confirmado. Espanha e LATAM aparecem em cliente comunitário, não certificação oficial."
+    },
+    {
+      "id": "FR",
+      "status": "secondary_reference_needs_validation",
+      "source": "https://www.pcgamingwiki.com/wiki/Naruto_Online"
+    },
+    {
+      "id": "PL",
+      "status": "secondary_reference_needs_validation",
+      "source": "https://www.pcgamingwiki.com/wiki/Naruto_Online"
+    },
+    {
+      "id": "CN",
+      "status": "secondary_reference_needs_validation",
+      "source": "https://www.pcgamingwiki.com/wiki/Naruto_Online",
+      "notes": "Tencent CN, separar do cliente internacional e do Naruto Online Mobile. Simulador antigo QQ somente referência."
+    }
+  ],
+  "video_index": [
+    {
+      "channel": "Smy",
+      "handle": "@smynarutoonline",
+      "url": "https://www.youtube.com/channel/UCot3FXnFsH25ycQHyI3ljvw",
+      "topic": "série Free 2024, saga do zero, evolução e eventos",
+      "former_name_user_report": "Van Crazy",
+      "former_name_verified": false,
+      "transcript_status": "not_accessed"
+    },
+    {
+      "channel": "DoctoR 424 2.0",
+      "handle": "@docnaruto",
+      "url": "https://www.youtube.com/channel/UCOhsSZ_NGJ-8PYoK3upycfQ",
+      "topic": "progressão, eventos e estratégias",
+      "transcript_status": "not_accessed"
+    },
+    {
+      "channel": "DoctoR 424",
+      "video": "https://www.youtube.com/watch?v=gktsThW1QlA",
+      "date": "2025-05-13",
+      "topic": "quando buscar ninjas de Ilusão Infinita",
+      "transcript_status": "not_accessed"
+    },
+    {
+      "channel": "DoctoR 424",
+      "video": "https://www.youtube.com/watch?v=aqLbBPOiws8",
+      "date": "2024-04-27",
+      "topic": "uso de cupons na Árvore da Folha",
+      "transcript_status": "not_accessed"
+    }
+  ]
+}

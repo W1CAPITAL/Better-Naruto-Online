@@ -89,3 +89,8 @@ ID estável, nome PT, categoria, versão/servidor, aba/caminho, descrição, NPC
 ## Adendo de conhecimento (14/12/2026)
 
 Para progressão, eventos, dicas, formação e central de rotina, consulte **[Base de conhecimento](knowledge-base-063.md)** e **[dados referenciais JSON](knowledge-reference-063.json)**. Inclui todos os níveis de desbloqueio enviados, tabelas históricas legíveis, referência da Câmara do Tesouro (85 itens), Oito Portões, Ferramentas Ninja e Cinco Elementos, fontes comunitárias e correção da Carteira oficial de 10/12/2026. Não tratar dados históricos como regras ativas. As dez imagens originais, a planilha histórica e a transcrição estão no projeto privado. Não gastar tokens repetindo a pesquisa; atualizar somente informações divergentes ou novas, consultando a versão real do jogo. Manter todas as prioridades técnicas e de remake já descritas.
+
+
+## Adendo de farm, regiões e fontes audiovisuais (14/12/2026)
+
+Ler [farm-regions-063.md](farm-regions-063.md) e [farm-regions-reference-063.json](farm-regions-reference-063.json) para qualquer tarefa de farm, metas, progressão, eventos, regionalização, dicas e rotina. Preserva toda a lista do usuário e corrige contas sem inventar garantias; inclui estimativas comunitárias, fontes oficiais, diferenças BR/EN/DE/ES e índice de vídeos Smy/DoctoR. Legendas ainda não acessadas; FR/PL/CN pendentes de verificação. Acrescenta calendário por idade/versão do servidor, fontes de renda únicas/recorrentes/variáveis, controle de custos e duplicação, recomendações e testes. Não sobrescrever requisitos visuais ou refazer trabalho; executar em lotes e consultar apenas o necessário.
