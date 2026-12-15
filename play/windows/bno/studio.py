@@ -139,6 +139,7 @@ class Studio:
                 f"{result['models'].get('imported',0)} modelos • "
                 f"{result['portraits'].get('imported',0)} retratos • "
                 f"{result['effects'].get('imported',0)} efeitos • "
+                f"{result['maps'].get('imported',0)} blocos de mapa • "
                 f"{result['tracks'].get('imported',0)} trilhas • "
                 'conflitos preservados, veja Arte/importacao-fontes.json'
             )
