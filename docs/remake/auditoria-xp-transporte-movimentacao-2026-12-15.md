@@ -175,7 +175,7 @@ Não há evidência de que alterar velocidade por memória, relógio local ou co
 
 ## O que já existe no BNO, mas é apenas local
 
-- `play/windows/bno/training.py`: treino offline com velocidade 1×/2×/3×, teleporte por clique direito no mapa de treino, XP/moedas próprios e dados em `%APPDATA%\\BetterNarutoOnline\\treino.sqlite3`.
+- `play/windows/bno/training.py`: treino offline com velocidade 1×/2×/3×, teleporte por clique direito no mapa de treino, XP/moedas próprios e dados em dados locais próprios em SQLite dentro do diretório de dados do usuário.
 - `local-admin/world.py`: mundo de desenvolvimento independente, banco SQLite próprio, velocidade local de 0,5× a 4× e teleporte entre três mapas de teste com validação de limites.
 - `local-admin/README.md` declara servidor HTTP somente em loopback, banco local e ausência de integração com o protocolo/conta do Naruto Online.
 
@@ -208,7 +208,7 @@ O relatório de captura PC é da tela de login; não há captura de protocolo p�
 - [Daily Missions System](https://naruto.narutowebgame.com/en/strategy/advance/daily_missions_system) — guia de 2016; XP e moedas de missões diárias.
 - [Economia e progressão](../ECONOMIA_E_PROGRESSAO.md).
 - [Arquitetura autoritativa](../ARQUITETURA_AUTORITATIVA.md).
-- [Relatório Play 11/12/2026](../../BNO-Relatorio-Play-11-12-2026.txt), no acervo privado.
+- Relatório Play 11/12/2026, mantido no acervo privado da Biblioteca (não commitado no repositório).
 
 ## Estado
 
