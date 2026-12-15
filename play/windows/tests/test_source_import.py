@@ -134,11 +134,21 @@ class InstallableMapReviewTests(TestCase):
             root = Path(tmp)
             review = root / 'review.zip'
             output = root / 'installable.zip'
+            metadata = {
+                'MapInfo.map': struct.pack('>4I', 64, 64, 64, 64),
+                '_scene_bg.cfg': b'grid',
+                'alphaMap.png': b'alpha',
+                'sceneMap.jpg': b'overview',
+                'captura.png': b'changed',
+            }
+            hashes = {name: hashlib.sha256(data).hexdigest() for name, data in metadata.items()}
+            hashes['captura.png'] = '0' * 64
             with zipfile.ZipFile(review, 'w') as z:
                 z.writestr('10055/manifest.json', json.dumps({
-                    'id': '10055', 'tiles': [], 'files': {'captura.png': '0' * 64}
+                    'id': '10055', 'tiles': [], 'files': hashes
                 }))
-                z.writestr('10055/captura.png', b'changed')
+                for name, data in metadata.items():
+                    z.writestr('10055/' + name, data)
 
             with self.assertRaisesRegex(ValueError, 'hash|integridade|alterado'):
                 recover_maps.export_installable_tiles(review, output)
