@@ -1,0 +1,33 @@
+{
+  "captured_icon_entries": 230,
+  "visibly_changed": 230,
+  "by_path_family": [
+    {
+      "family": "bag/item",
+      "result": "mudaram",
+      "count": 162
+    },
+    {
+      "family": "skill/40",
+      "result": "mudaram",
+      "count": 50
+    },
+    {
+      "family": "user/ninja/ninjaPropertyIcon",
+      "result": "mudaram",
+      "count": 5
+    },
+    {
+      "family": "user/ninja/propertyIcon",
+      "result": "mudaram",
+      "count": 13
+    }
+  ],
+  "skipped": [],
+  "cached_copy_apply_restore": {
+    "icons_applied": 162,
+    "icons_restored": 162,
+    "profiles": 1
+  },
+  "unit_tests_passed": 112
+}

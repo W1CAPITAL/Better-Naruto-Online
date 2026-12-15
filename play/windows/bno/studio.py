@@ -202,7 +202,7 @@ class Studio:
         self.folder,self.rows = self.profiles[i] if 0<=i<len(self.profiles) else (None,[])
         counts = Counter(s.kind for s in self.rows)
         self.info.set(f"{counts['Arena']} fundos  /  {counts['Barreira']} barreiras  /  {counts['Mapa']} blocos  /  {counts['Luta']} luta  /  "
-                      f"{counts['Vila']} vila  /  {sum(s.kind=='Efeito' and (s.key in self.pack.effects or s.key in self.pack.jutsus) for s in self.rows)} efeitos  /  {counts['Música']} faixas")
+                      f"{counts['Vila']} vila  /  {counts['Ícone']} ícones  /  {sum(s.kind=='Efeito' and (s.key in self.pack.effects or s.key in self.pack.jutsus) for s in self.rows)} efeitos  /  {counts['Música']} faixas")
         for w,kind in ((self.scene_from,'Arena'),(self.song_from,'Música')):
             w.configure(values=[ALL,*sorted({s.key for s in self.rows if s.kind==kind})])
             w.current(0)

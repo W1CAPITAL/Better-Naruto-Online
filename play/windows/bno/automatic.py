@@ -24,9 +24,10 @@ def prepare(installation,art_root):
     for folder,rows in profiles:
         current,_ = fx.apply(folder,rows,backup,pack,options)
         stats.update(current)
-    mode='Protagonistas BR' if mains_only else 'Natal'
+    mode='Visual BR' if mains_only else 'Natal'
     return (f"{mode} • {stats['Total']} aplicados • {stats['Em dia']} já ativos • "
-            f"{stats['Ignorados']} incompatíveis • {stats['Poses trocadas']} poses gravadas")
+            f"{stats['Ícone']} ícones • {stats['Ignorados']} incompatíveis • "
+            f"{stats['Poses trocadas']} poses gravadas")
 
 
 def before_play(installation,art_root):

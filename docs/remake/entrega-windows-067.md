@@ -24,3 +24,5 @@ Passaram 109 testes locais e o teste da interface no Windows. O cenário de inte
 [Manifesto do ZIP completo e hashes](verification-windows-067.json)
 
 A revisão histórica acrescenta a comparação de builds PT e uma prévia de dois SWFs confirmados. Aplique o ZIP complementar sobre a pasta `BNO` e abra **Mais → Conferir arquivos BR**. [Revisão de builds PT e evidências](versoes-pt-067.md)
+
+A revisão da interface aplica o tema a ícones PNG da bolsa, habilidades e atributos encontrados no cache BR. [Cobertura de ícones, botões SWF pendentes e teste de restauração](interface-br.md)

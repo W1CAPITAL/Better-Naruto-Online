@@ -45,3 +45,38 @@ jobs:
 
       - name: Test Play Windows
         run: python -m unittest discover -s tests -v
+
+      - name: Build portable launcher
+        if: github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          python scripts/build_video.py
+          if ($LASTEXITCODE) { exit 1 }
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name BetterNarutoOnline --icon assets/app.ico --add-data "assets;assets" --add-data "central_br/br.json;central_br" --collect-all psutil launcher.py
+          if ($LASTEXITCODE) { exit 1 }
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP 'bno-portable'
+          $app = Join-Path $env:APPDATA 'BetterNarutoOnline'
+          New-Item -ItemType Directory -Path $app -Force | Out-Null
+          '{"last_page":"dashboard"}' | Set-Content (Join-Path $app 'settings.json') -Encoding ascii
+          $launcher = Start-Process -FilePath (Resolve-Path './dist/BetterNarutoOnline.exe') -PassThru
+          try {
+            $window = $null
+            foreach ($attempt in 1..45) {
+              Start-Sleep -Seconds 1
+              $window = Get-Process -Name BetterNarutoOnline -ErrorAction SilentlyContinue |
+                Where-Object { $_.MainWindowTitle -like 'Better Naruto Online*' } | Select-Object -First 1
+              if ($null -ne $window -or $launcher.HasExited) { break }
+            }
+            if ($null -eq $window -or -not $window.CloseMainWindow() -or
+                -not $launcher.WaitForExit(20000) -or $launcher.ExitCode -ne 0) { throw 'Launcher failed to open or close' }
+          } finally {
+            if (-not $launcher.HasExited) { $launcher.Kill() }
+          }
+
+      - name: Upload portable launcher
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BNO-Play-Windows
+          path: play/windows/dist/BetterNarutoOnline.exe
+          if-no-files-found: error

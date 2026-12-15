@@ -16,7 +16,7 @@ import zipfile
 import psutil
 
 from .cache_export import cache_items, cache_groups, inputs
-from . import motion, festival, panorama, jutsu, outfit, protagonists, elemental
+from . import motion, festival, panorama, jutsu, outfit, protagonists, elemental, interface_icons
 from xml.etree.ElementTree import ParseError
 from .wardrobe import (LIMIT, WINTER, EXTENDED, picture, jpeg, landscape, fit_background, icon,
                        paint, sprites, inflate, tags)
@@ -46,6 +46,8 @@ PRESETS = {'10022':'Bosque do rio','30013':'Festival noturno',
 def classify(name):
     parts = re.fullmatch(r'PT_NarutoAlpha[0-9.]+Build[0-9]+/assets/(.+)',name)
     if parts:
+        if interface_icons.RESOURCE.fullmatch(parts[1]):
+            return 'Ícone',parts[1]
         for kind,pattern in PATTERNS.items():
             m = re.fullmatch(pattern,parts[1])
             if m:
@@ -294,7 +296,7 @@ def preview_base(folder,slot,backup):
 
 def main_resource(slot):
     return ((slot.kind in ACTORS and slot.key in protagonists.ACTORS)
-            or (slot.kind=='Efeito' and slot.key in elemental.SOURCES))
+            or (slot.kind=='Efeito' and slot.key in elemental.SOURCES) or slot.kind=='Ícone')
 
 
 def hero_art(raw,kind,key,pack):
@@ -315,6 +317,10 @@ def hero_art(raw,kind,key,pack):
 
 def change(slot,raw,pack,settings,donor):
     kind,key = slot.kind,slot.key
+    if kind=='Ícone':
+        if settings.get('theme') in (WINTER,EXTENDED):
+            return interface_icons.makeover(raw),0,0
+        return None
     theme = settings.get('tones',{}).get(key,settings.get('theme',0))
     swap = settings.get('swaps',{}).get(key)
     custom = settings.get('edits',{}).get(slot.name)
@@ -476,6 +482,8 @@ def unchanged_logic(before,after):
 
 
 def revision(stamp,slot,pack):
+    if slot.kind=='Ícone':
+        return stamp+'-'+interface_icons.REVISION
     if slot.kind=='Efeito':
         art=pack.jutsus.get(slot.key) or pack.effects.get(slot.key)
     elif slot.kind in ACTORS and slot.key in protagonists.ACTORS:
@@ -564,7 +572,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         raise ValueError('Tamanho inválido')
                     if (s.kind in ACTORS or s.kind=='Efeito') and not unchanged_logic(current,new):
                         raise ValueError('O modelo não preservou os dados da animação')
-                    if s.kind in ('Arena','Barreira','Mapa','Veste','Retrato') and picture(new).size!=picture(base).size:
+                    if s.kind in ('Arena','Barreira','Mapa','Veste','Retrato','Ícone') and picture(new).size!=picture(base).size:
                         raise ValueError('Dimensões diferentes')
                 except (ValueError,KeyError,IndexError,struct.error,OSError,ParseError,zipfile.BadZipFile) as e:
                     stats['Ignorados'] += 1
