@@ -1,0 +1,2036 @@
+{
+  "schema": 1,
+  "date": "2026-12-15",
+  "region": "BR/PT",
+  "source": {
+    "file": "BNO-Conferir-Recursos-BR-064.html",
+    "sha256_previously_recorded": "e0c768ef526d08db28abd4da05c9eb813c51a440d8da983b140be04aa847441d",
+    "source_line": 14,
+    "code_base": "86195cb2db2ca7cb4c2de2d091844af2a1ea99bb",
+    "integration_ahead": 4
+  },
+  "counts": {
+    "catalog_actions": 4364,
+    "catalog_unit_options": 627,
+    "video_skill_references": 55,
+    "unique_video_paths": 42,
+    "unique_flv": 41,
+    "unique_f4v": 1,
+    "skills_with_confirmed_unit_link": 35,
+    "skills_without_confirmed_unit_link": 20,
+    "linked_unit_options": 35,
+    "previously_observed_video_paths": 1,
+    "new_media_processed": 0
+  },
+  "limitations": [
+    "Catalog references, not complete game inventory; narrative videos outside battle are not indexed here.",
+    "Prior audit baseline regex accepts SWF and FLV but excludes F4V; absence of F4V is not evidence of missing capture.",
+    "CRC32 is not SHA-256; recorded hashes from prior manifests are not recalculated.",
+    "Unit names and links are from catalog; no inferred owners or classification of all skills as esotericas.",
+    "Container ClientError after materialization; no media probing, rendering, installation or FPS tests."
+  ],
+  "assets": [
+    {
+      "path": "assets/battle/video/qilin.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "20800239",
+          "name": "Corrente de Chidori",
+          "action": "SP_skill2",
+          "owners": []
+        },
+        {
+          "skill_id": "20800249",
+          "name": "Corrente de Chidori",
+          "action": "SP_skill2",
+          "owners": [
+            {
+              "unit_id": "11000241",
+              "name": "Sasuke",
+              "model_id": "11000241"
+            }
+          ]
+        },
+        {
+          "skill_id": "21000268",
+          "name": "Kirin",
+          "action": "SP_skill4_2",
+          "owners": []
+        },
+        {
+          "skill_id": "21000278",
+          "name": "Kirin",
+          "action": "SP_skill4_2",
+          "owners": [
+            {
+              "unit_id": "11000261",
+              "name": "Sasuke",
+              "model_id": "11000261"
+            }
+          ]
+        },
+        {
+          "skill_id": "21200237",
+          "name": "Kirin",
+          "action": "SP_skill4_2",
+          "owners": []
+        },
+        {
+          "skill_id": "21200247",
+          "name": "Kirin",
+          "action": "SP_skill4_2",
+          "owners": []
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/JIFENGWOAILUO_shaqiang.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "20801329",
+          "name": "Ataque de Lança",
+          "action": "SP_skill5",
+          "owners": []
+        },
+        {
+          "skill_id": "21201327",
+          "name": "Ataque de Lança",
+          "action": "SP_skill3",
+          "owners": []
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/MINGRENjlm.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21000187",
+          "name": "Rasen Shuriken Planetário de Bijuu",
+          "action": "SP_skill3",
+          "owners": [
+            {
+              "unit_id": "11000181",
+              "name": "Naruto",
+              "model_id": "11000181"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/ZUOZHU_xznh.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21000257",
+          "name": "Susano'o",
+          "action": "SP_skill4",
+          "owners": [
+            {
+              "unit_id": "11000251",
+              "name": "Sasuke",
+              "model_id": "11000251"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/5sskCP.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21000287",
+          "name": "Takamikazuchi-no-Kami",
+          "action": "SP_skill2",
+          "owners": [
+            {
+              "unit_id": "11000281",
+              "name": "Sasuke",
+              "model_id": "11000281"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/tengkongpao.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21000467",
+          "name": "Chute Furioso",
+          "action": "SP_skill4",
+          "owners": [
+            {
+              "unit_id": "11000461",
+              "name": "Lee",
+              "model_id": "11000461"
+            },
+            {
+              "unit_id": "11000462",
+              "name": "Lee",
+              "model_id": null
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/LUWANyjzs.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21000827",
+          "name": "Justu de Ajuntamento de Sombra",
+          "action": "SP_skill2_2",
+          "owners": []
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/21001304.f4v",
+      "format": "f4v",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21001304",
+          "name": "Enterro de Areia Gigante",
+          "action": "SP_skill2",
+          "owners": [
+            {
+              "unit_id": "11001301",
+              "name": "Gaara",
+              "model_id": "11001301"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_indexed_by_baseline_filter",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/3kksswlq.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21001667",
+          "name": "Susano'o: Lâmina Relâmpago Kamui",
+          "action": "SP_skill2",
+          "owners": [
+            {
+              "unit_id": "11001661",
+              "name": "Kakashi",
+              "model_id": "11001661"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/2GUYzhouhuzhuiya.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21001918",
+          "name": "Tigre da Tarde: Besta Corredora Relâmpago",
+          "action": "SP_skill4",
+          "owners": []
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/wujizhuansheng.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21002037",
+          "name": "Arte Eremita: Reanimação Inorgânica",
+          "action": "SP_skill3",
+          "owners": [
+            {
+              "unit_id": "11002031",
+              "name": "Kabuto",
+              "model_id": "11002031"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/Yongzhuanggangshou.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21002367",
+          "name": "Punho de Ouro Sólido: Vôlei de Praia",
+          "action": "SP_skill3",
+          "owners": [
+            {
+              "unit_id": "11002361",
+              "name": "Tsunade",
+              "model_id": "11002361"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/YUANFEIsgfj.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21002409",
+          "name": "Jutsu de Selamento: Sinal Ceifeiro da Morte",
+          "action": "SP_skill_2",
+          "owners": []
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/YOUyd_start.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21003104",
+          "name": "Tsukuyomi",
+          "action": "SP_skill_2",
+          "owners": [
+            {
+              "unit_id": "11003101",
+              "name": "Itachi Uchiha",
+              "model_id": "11003101"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/shujiejianglin.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21003304",
+          "name": "Estilo Madeira: Nascimento da Floresta Extensa",
+          "action": "SP_skill_2",
+          "owners": [
+            {
+              "unit_id": "11003301",
+              "name": "Hashirama Senju",
+              "model_id": "11003301"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/erdaidazhao.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21003404",
+          "name": "Estilo Água: Mordida Explosiva do Dragão de Água",
+          "action": "SP_skill3",
+          "owners": [
+            {
+              "unit_id": "11003401",
+              "name": "Tobirama Senju",
+              "model_id": "11003401"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/Hongdouaoyi.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21004017",
+          "name": "Cobra Devastadora",
+          "action": "SP_skill3",
+          "owners": [
+            {
+              "unit_id": "11004011",
+              "name": "Anko",
+              "model_id": "11004011"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/XIEdzh.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21004807",
+          "name": "Movimento Vermelho Secreto: Apresentação de Cem Marionetes",
+          "action": "SP_skill2",
+          "owners": [
+            {
+              "unit_id": "11004801",
+              "name": "Sasori",
+              "model_id": "11004801"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/DDLc318f.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21004927",
+          "name": "C3: Peça de Kabuki",
+          "action": "SP_skill3",
+          "owners": [
+            {
+              "unit_id": "11004921",
+              "name": "Deidara",
+              "model_id": "11004921"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/DAHE_shujiejianglin.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21005707",
+          "name": "Estilo Madeira: Nascimento da Floresta Extensa",
+          "action": "SP_skill2",
+          "owners": [
+            {
+              "unit_id": "11005701",
+              "name": "Yamato",
+              "model_id": "11005701"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/DAITUbanwdmx.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21006027",
+          "name": "Jutsu de Invocação: Estátua Demoníaca",
+          "action": "SP_skill3",
+          "owners": [
+            {
+              "unit_id": "11006021",
+              "name": "Madara Uchiha",
+              "model_id": "11006021"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/BanHYZR_yongye2.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21006098",
+          "name": "Noite Eterna",
+          "action": "SP_skill2",
+          "owners": []
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/xiaonan_shizhizhiwu.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21006107",
+          "name": "Dança Shikigami: Punição",
+          "action": "SP_skill2",
+          "owners": [
+            {
+              "unit_id": "11006101",
+              "name": "Konan",
+              "model_id": "11006101"
+            }
+          ]
+        },
+        {
+          "skill_id": "21016107",
+          "name": "Dança Shikigami: Punição",
+          "action": "SP_skill2",
+          "owners": []
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/PEATDdbtx.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21006507",
+          "name": "Devastação Planetária Catastrófica",
+          "action": "SP_skill5",
+          "owners": [
+            {
+              "unit_id": "11006501",
+              "name": "Pain: Deva",
+              "model_id": "11006501"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/PeienTD_dibaotianxing.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21006577",
+          "name": "Devastação Planetária",
+          "action": "SP_skill2_2",
+          "owners": []
+        }
+      ],
+      "baseline_observations": [
+        {
+          "build": "PT_NarutoAlpha8.96Build300",
+          "bytes": 7344526,
+          "crc32": "1541cac9"
+        }
+      ],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "previously_observed_not_reverified",
+      "remaster": {
+        "state": "previously_documented_1080p_not_reverified",
+        "sha256": "35d6799eff4524e747fe299df8b92afc8ddd6d70085417e38ecd23ee26c15feb",
+        "frames": 199,
+        "audio_packets": 256
+      }
+    },
+    {
+      "path": "assets/battle/video/hanzo.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21006807",
+          "name": "Jutsu de Invocação: Salamandra",
+          "action": "SP_skill3",
+          "owners": [
+            {
+              "unit_id": "11006801",
+              "name": "Hanzo da Salamandra",
+              "model_id": "11006801"
+            }
+          ]
+        },
+        {
+          "skill_id": "21046807",
+          "name": "Jutsu de Invocação: Salamandra",
+          "action": "SP_skill3",
+          "owners": []
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/TUYING.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21007108",
+          "name": "Plano de Terra: Círculo de Exclusão",
+          "action": "SP_skill2",
+          "owners": [
+            {
+              "unit_id": "11007101",
+              "name": "Ohnoki",
+              "model_id": "11007101"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/maohuo.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21009007",
+          "name": "Tigela de Fogo do Gato",
+          "action": "SP_skill2",
+          "owners": [
+            {
+              "unit_id": "11009001",
+              "name": "Yugito",
+              "model_id": "11009001"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/SHICANGhuanggaifeimo.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21009119",
+          "name": "Espuma do Mar Bravo",
+          "action": "SP_skill5",
+          "owners": [
+            {
+              "unit_id": "11009111",
+              "name": "Yagura",
+              "model_id": "11009111"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/LAOZI.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21009207",
+          "name": "Grande Erupção Flamejante",
+          "action": "SP_skill2",
+          "owners": [
+            {
+              "unit_id": "11009201",
+              "name": "Roshi",
+              "model_id": "11009201"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/HAN.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21009308",
+          "name": "Pulo das Cinco Montanhas",
+          "action": "SP_skill4",
+          "owners": []
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/3utkhypm.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21009417",
+          "name": "Bolhas de Lótus",
+          "action": "SP_skill1",
+          "owners": [
+            {
+              "unit_id": "11009411",
+              "name": "Utakata",
+              "model_id": "11009411"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/fuCP.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21009508",
+          "name": "Hipnose de Escamas",
+          "action": "SP_skill2",
+          "owners": []
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/luosha.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21010507",
+          "name": "Estilo Magneto: Grande Enterro de Pó de Ouro",
+          "action": "SP_skill3",
+          "owners": [
+            {
+              "unit_id": "11010501",
+              "name": "Rasa",
+              "model_id": "11010501"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/TYLX.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21011718",
+          "name": "Meteoro do Horizonte",
+          "action": "SP_skill3",
+          "owners": [
+            {
+              "unit_id": "11011711",
+              "name": "Madara Uchiha",
+              "model_id": "11011711"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/yuzhiboban_aoyi.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21011727",
+          "name": "Corpo Completo: Susano'o",
+          "action": "SP_skill3",
+          "owners": [
+            {
+              "unit_id": "11011721",
+              "name": "Madara Uchiha",
+              "model_id": "11011721"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/zhishui2.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21011807",
+          "name": "Kotoamatsukami: Kobo",
+          "action": "SP_skill2",
+          "owners": [
+            {
+              "unit_id": "11011801",
+              "name": "Shisui Uchiha",
+              "model_id": "11011801"
+            }
+          ]
+        },
+        {
+          "skill_id": "21111807",
+          "name": "Kotoamatsukami: Kobo",
+          "action": "SP_skill2",
+          "owners": []
+        },
+        {
+          "skill_id": "21211807",
+          "name": "Kotoamatsukami: Kobo",
+          "action": "SP_skill2",
+          "owners": []
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/5nrtCP.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21012147",
+          "name": "Seis Caminhos: Rasen Shuriken Gigante",
+          "action": "SP_skill2",
+          "owners": [
+            {
+              "unit_id": "11012141",
+              "name": "Naruto",
+              "model_id": "11012141"
+            }
+          ]
+        },
+        {
+          "skill_id": "21012148",
+          "name": "Força dos Seis Caminhos",
+          "action": "SP_skill2",
+          "owners": [
+            {
+              "unit_id": "11012141",
+              "name": "Naruto",
+              "model_id": "11012141"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/Smmjn_Dlxly.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21016518",
+          "name": "Grande Rasenringu",
+          "action": "SP_skill1",
+          "owners": [
+            {
+              "unit_id": "11016511",
+              "name": "Homem Mascarado Misterioso",
+              "model_id": "11016511"
+            }
+          ]
+        },
+        {
+          "skill_id": "21216518",
+          "name": "Grande Rasenringu",
+          "action": "SP_skill1",
+          "owners": []
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/MianmaRzzl_HeijiuweiWeishouyu.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21016529",
+          "name": "Nove Caudas Escuras: Bomba de Bijuu",
+          "action": "SP_skill1",
+          "owners": []
+        },
+        {
+          "skill_id": "21016539",
+          "name": "Nove Caudas Escuras: Bomba de Bijuu",
+          "action": "SP_skill1",
+          "owners": []
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/fengyingCP.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21201338",
+          "name": "Enterro de Areia em Camadas Gigantes",
+          "action": "SP_skill3",
+          "owners": [
+            {
+              "unit_id": "11001331",
+              "name": "Gaara",
+              "model_id": "11001331"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    },
+    {
+      "path": "assets/battle/video/shuiyingCP.flv",
+      "format": "flv",
+      "type": "catalog_video_reference",
+      "skills": [
+        {
+          "skill_id": "21206907",
+          "name": "Estilo Vapor: Explosão de Ácido",
+          "action": "SP_skill2",
+          "owners": [
+            {
+              "unit_id": "11006901",
+              "name": "Mei Terumi",
+              "model_id": "11006901"
+            }
+          ]
+        }
+      ],
+      "baseline_observations": [],
+      "source_sha256": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "fps": null,
+      "audio": null,
+      "state": "not_observed_in_catalog_baseline",
+      "remaster": null
+    }
+  ],
+  "water_dynamic_action_inventory": [
+    {
+      "unit_id": "10000101",
+      "name": "Main · Água",
+      "model_id": "10000101",
+      "actions": [
+        {
+          "skill_id": "20000101",
+          "name": "Ataque Taijutsu",
+          "action": "A_1hit1",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/zbz_daog1.swf",
+              "effect_id": "2082",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINV123hit.swf",
+              "effect_id": "4026",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000102",
+          "name": "Ataque Taijutsu",
+          "action": "A_2hit1",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/zbz_daog1.swf",
+              "effect_id": "2082",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/zbz_daog1.swf",
+              "effect_id": "2081",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINV123hit.swf",
+              "effect_id": "4027",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000103",
+          "name": "Ataque Taijutsu",
+          "action": "A_3hit1",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/zbz_daog1.swf",
+              "effect_id": "2082",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/zbz_daog1.swf",
+              "effect_id": "2081",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/zbz_daog1.swf",
+              "effect_id": "2083",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINV123hit.swf",
+              "effect_id": "4028",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000104",
+          "name": "Jutsu de Cura",
+          "action": "SP_skill_6",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/zhihuozaishen.swf",
+              "effect_id": "2030",
+              "baseline_observed": true
+            },
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/hphuifu.swf",
+              "effect_id": "2016",
+              "baseline_observed": true
+            }
+          ]
+        },
+        {
+          "skill_id": "20000107",
+          "name": "Estilo Água: Chicotada Flutuante",
+          "action": "A_1hit2",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/DaJiTeXiao.swf",
+              "effect_id": "2005",
+              "baseline_observed": true
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVslb.swf",
+              "effect_id": "4033",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000108",
+          "name": "Estilo Água: Chicotada Flutuante",
+          "action": "A_2hit2",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/DaJiTeXiao.swf",
+              "effect_id": "2005",
+              "baseline_observed": true
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVslb.swf",
+              "effect_id": "4033",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVslb.swf",
+              "effect_id": "4034",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000109",
+          "name": "Estilo Água: Chicotada Flutuante",
+          "action": "A_3hit2",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/DaJiTeXiao.swf",
+              "effect_id": "2005",
+              "baseline_observed": true
+            },
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/DaJiTeXiao3.swf",
+              "effect_id": "2024",
+              "baseline_observed": true
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVslb.swf",
+              "effect_id": "4033",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVslb.swf",
+              "effect_id": "4034",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVslb.swf",
+              "effect_id": "4035",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000110",
+          "name": "Jutsu Regeneração da Ressuscitação Curadora",
+          "action": "SP_skill_6",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/hphuifu.swf",
+              "effect_id": "2016",
+              "baseline_observed": true
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/zhihuozaishen.swf",
+              "effect_id": "2030",
+              "baseline_observed": true
+            }
+          ]
+        },
+        {
+          "skill_id": "20000111",
+          "name": "Estilo Água: Onda da Névoa Venenosa",
+          "action": "SP_skill_4",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVdw.swf",
+              "effect_id": "4032",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000112",
+          "name": "Estilo Água: Bomba Gigante do Tubarão",
+          "action": "SP_skill_5",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/GUIJIAOdjd.swf",
+              "effect_id": "4029",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000114",
+          "name": "Super-força",
+          "action": "SP_skill_9",
+          "references": []
+        },
+        {
+          "skill_id": "20000116",
+          "name": "Estilo Água: Jutsu do Dragão da Água",
+          "action": "SP_skill_1",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/zbz_shuilongmingzhong.swf",
+              "effect_id": "2089",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/zbz_shuilongdan.swf",
+              "effect_id": "2088",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000117",
+          "name": "Estilo Água: Jutsu Tubarão Bomba Aquática",
+          "action": "SP_skill_2",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/GUIJIAOsjd.swf",
+              "effect_id": "4030",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000118",
+          "name": "Bisturi de Chakra",
+          "action": "SP_skill_3",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/chakelashoushudao.swf",
+              "effect_id": "4001",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000119",
+          "name": "Estilo Água: Jutsu Clone de Água",
+          "action": "SP_skill_7",
+          "references": []
+        },
+        {
+          "skill_id": "20000123",
+          "name": "Jutsu Regeneração da Ressuscitação Curadora",
+          "action": "SP_skill_6",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/hphuifu.swf",
+              "effect_id": "2016",
+              "baseline_observed": true
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/zhihuozaishen.swf",
+              "effect_id": "2030",
+              "baseline_observed": true
+            }
+          ]
+        },
+        {
+          "skill_id": "20000125",
+          "name": "Super-força",
+          "action": "SP_skill_10",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SKRyhc.swf",
+              "effect_id": "4116",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SKRyhc.swf",
+              "effect_id": "41162",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000126",
+          "name": "Super-força",
+          "action": "SP_skill_10",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SKRyhc.swf",
+              "effect_id": "4116",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SKRyhc.swf",
+              "effect_id": "41162",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000127",
+          "name": "Super-força",
+          "action": "SP_skill_10",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SKRyhc.swf",
+              "effect_id": "4116",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SKRyhc.swf",
+              "effect_id": "41162",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000128",
+          "name": "Arte Eremita: Jutsu Grande Braço de Água",
+          "action": "SP_skill_12",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVhsw.swf",
+              "effect_id": "4760",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000129",
+          "name": "Estilo Água: Trombeta de Água",
+          "action": "SP_skill_11",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/HEITUsdslb.swf",
+              "effect_id": "4648",
+              "baseline_observed": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "unit_id": "13104401",
+      "name": "Main · Água · veste",
+      "model_id": "13104401",
+      "actions": [
+        {
+          "skill_id": "20000101",
+          "name": "Ataque Taijutsu",
+          "action": "A_1hit1",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/zbz_daog1.swf",
+              "effect_id": "2082",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINV123hit.swf",
+              "effect_id": "4026",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000102",
+          "name": "Ataque Taijutsu",
+          "action": "A_2hit1",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/zbz_daog1.swf",
+              "effect_id": "2082",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/zbz_daog1.swf",
+              "effect_id": "2081",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINV123hit.swf",
+              "effect_id": "4027",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000103",
+          "name": "Ataque Taijutsu",
+          "action": "A_3hit1",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/zbz_daog1.swf",
+              "effect_id": "2082",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/zbz_daog1.swf",
+              "effect_id": "2081",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/zbz_daog1.swf",
+              "effect_id": "2083",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINV123hit.swf",
+              "effect_id": "4028",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000104",
+          "name": "Jutsu de Cura",
+          "action": "SP_skill_6",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/zhihuozaishen.swf",
+              "effect_id": "2030",
+              "baseline_observed": true
+            },
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/hphuifu.swf",
+              "effect_id": "2016",
+              "baseline_observed": true
+            }
+          ]
+        },
+        {
+          "skill_id": "20000107",
+          "name": "Estilo Água: Chicotada Flutuante",
+          "action": "A_1hit2",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/DaJiTeXiao.swf",
+              "effect_id": "2005",
+              "baseline_observed": true
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVslb.swf",
+              "effect_id": "4033",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000108",
+          "name": "Estilo Água: Chicotada Flutuante",
+          "action": "A_2hit2",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/DaJiTeXiao.swf",
+              "effect_id": "2005",
+              "baseline_observed": true
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVslb.swf",
+              "effect_id": "4033",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVslb.swf",
+              "effect_id": "4034",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000109",
+          "name": "Estilo Água: Chicotada Flutuante",
+          "action": "A_3hit2",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/DaJiTeXiao.swf",
+              "effect_id": "2005",
+              "baseline_observed": true
+            },
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/DaJiTeXiao3.swf",
+              "effect_id": "2024",
+              "baseline_observed": true
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVslb.swf",
+              "effect_id": "4033",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVslb.swf",
+              "effect_id": "4034",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVslb.swf",
+              "effect_id": "4035",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000110",
+          "name": "Jutsu Regeneração da Ressuscitação Curadora",
+          "action": "SP_skill_6",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/hphuifu.swf",
+              "effect_id": "2016",
+              "baseline_observed": true
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/zhihuozaishen.swf",
+              "effect_id": "2030",
+              "baseline_observed": true
+            }
+          ]
+        },
+        {
+          "skill_id": "20000111",
+          "name": "Estilo Água: Onda da Névoa Venenosa",
+          "action": "SP_skill_4",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVdw.swf",
+              "effect_id": "4032",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000112",
+          "name": "Estilo Água: Bomba Gigante do Tubarão",
+          "action": "SP_skill_5",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/GUIJIAOdjd.swf",
+              "effect_id": "4029",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000114",
+          "name": "Super-força",
+          "action": "SP_skill_9",
+          "references": []
+        },
+        {
+          "skill_id": "20000116",
+          "name": "Estilo Água: Jutsu do Dragão da Água",
+          "action": "SP_skill_1",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/zbz_shuilongmingzhong.swf",
+              "effect_id": "2089",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/zbz_shuilongdan.swf",
+              "effect_id": "2088",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000117",
+          "name": "Estilo Água: Jutsu Tubarão Bomba Aquática",
+          "action": "SP_skill_2",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/GUIJIAOsjd.swf",
+              "effect_id": "4030",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000118",
+          "name": "Bisturi de Chakra",
+          "action": "SP_skill_3",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/chakelashoushudao.swf",
+              "effect_id": "4001",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000119",
+          "name": "Estilo Água: Jutsu Clone de Água",
+          "action": "SP_skill_7",
+          "references": []
+        },
+        {
+          "skill_id": "20000123",
+          "name": "Jutsu Regeneração da Ressuscitação Curadora",
+          "action": "SP_skill_6",
+          "references": [
+            {
+              "kind": "Impacto",
+              "path": "assets/battle/effect/hphuifu.swf",
+              "effect_id": "2016",
+              "baseline_observed": true
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/zhihuozaishen.swf",
+              "effect_id": "2030",
+              "baseline_observed": true
+            }
+          ]
+        },
+        {
+          "skill_id": "20000125",
+          "name": "Super-força",
+          "action": "SP_skill_10",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SKRyhc.swf",
+              "effect_id": "4116",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SKRyhc.swf",
+              "effect_id": "41162",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000126",
+          "name": "Super-força",
+          "action": "SP_skill_10",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SKRyhc.swf",
+              "effect_id": "4116",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SKRyhc.swf",
+              "effect_id": "41162",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000127",
+          "name": "Super-força",
+          "action": "SP_skill_10",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SKRyhc.swf",
+              "effect_id": "4116",
+              "baseline_observed": false
+            },
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SKRyhc.swf",
+              "effect_id": "41162",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000128",
+          "name": "Arte Eremita: Jutsu Grande Braço de Água",
+          "action": "SP_skill_12",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/SHUINVhsw.swf",
+              "effect_id": "4760",
+              "baseline_observed": false
+            }
+          ]
+        },
+        {
+          "skill_id": "20000129",
+          "name": "Estilo Água: Trombeta de Água",
+          "action": "SP_skill_11",
+          "references": [
+            {
+              "kind": "Efeito",
+              "path": "assets/battle/effect/HEITUsdslb.swf",
+              "effect_id": "4648",
+              "baseline_observed": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
