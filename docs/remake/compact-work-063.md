@@ -94,3 +94,8 @@ Para progressão, eventos, dicas, formação e central de rotina, consulte **[Ba
 ## Adendo de farm, regiões e fontes audiovisuais (14/12/2026)
 
 Ler [farm-regions-063.md](farm-regions-063.md) e [farm-regions-reference-063.json](farm-regions-reference-063.json) para qualquer tarefa de farm, metas, progressão, eventos, regionalização, dicas e rotina. Preserva toda a lista do usuário e corrige contas sem inventar garantias; inclui estimativas comunitárias, fontes oficiais, diferenças BR/EN/DE/ES e índice de vídeos Smy/DoctoR. Legendas ainda não acessadas; FR/PL/CN pendentes de verificação. Acrescenta calendário por idade/versão do servidor, fontes de renda únicas/recorrentes/variáveis, controle de custos e duplicação, recomendações e testes. Não sobrescrever requisitos visuais ou refazer trabalho; executar em lotes e consultar apenas o necessário.
+
+
+## Redesign do launcher e overlay
+
+Consultar [launcher-ux-063.md](launcher-ux-063.md) para remodelar o launcher, oito abas existentes, central ninja, desempenho, barra F6–F11, perfis e metas de FPS, layout, mapeamento de handlers e testes. Base 0.6.3 mais recente; preservar as funções existentes, diferenciar propostas, evitar controles decorativos e manter o jogo leve. Não tratar o protótipo como implementação.
