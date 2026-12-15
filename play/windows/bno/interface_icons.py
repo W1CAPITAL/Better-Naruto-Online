@@ -7,7 +7,7 @@ from .winter_media import fit_indexed
 from .wardrobe import PNG, encode, picture
 
 RESOURCE = re.compile(
-    r'(?:bag/item|skill/40|user/ninja/(?:propertyIcon|ninjaPropertyIcon)|'
+    r'(?:bag/item|skill/40|guild/guild_tech/30|user/ninja/(?:propertyIcon|ninjaPropertyIcon)|'
     r'ninjaManual/icons|dungeon/previewDungeonIcon|baoju/icon|arena3v3/taskIcon|'
     r'activityHub/background|rank/title|user/notice|'
     r'mapAttack/skill|npc/functionIcon|cardPackage/toolbar)/[A-Za-z0-9_-]{1,80}\.png'
