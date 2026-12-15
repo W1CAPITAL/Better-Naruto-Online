@@ -40,8 +40,8 @@ def full_swap(raw, source, tone=0):
     return rendered, count, swapped
 
 
-def check_body_bounds(before,after):
-    """Reject body replacements that noticeably shrink or lower the actor."""
+def check_body_bounds(before,after,*,battle=False):
+    """Reject a smaller or incomplete body replacement, including the charge poses."""
     original,_ = sprites(before)
     edited,_ = sprites(after)
     for key,old in original.items():
@@ -57,6 +57,17 @@ def check_body_bounds(before,after):
         height = a[3]-a[1]
         if height>=24 and ((b[3]-b[1])*5<height*4 or abs(a[3]-b[3])*5>height):
             raise ValueError('A veste alteraria a escala ou a altura do personagem')
+
+    if not battle:
+        return
+    idle,charge = motion.charge_body_tags(before,original)
+    def altered(key):
+        a = picture(original[key]).convert('RGBA').convert('RGBa')
+        b = picture(edited[key]).convert('RGBA').convert('RGBa')
+        return a.size!=b.size or a.tobytes()!=b.tobytes()
+
+    if charge and any(altered(key) for key in idle) and any(not altered(key) for key in charge):
+        raise ValueError('Traje sem todos os quadros de preparo do jutsu')
 
 
 def matching_poses(target, donor, reviewed=None):

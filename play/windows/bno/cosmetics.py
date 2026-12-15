@@ -445,7 +445,7 @@ def change(slot,raw,pack,settings,donor):
         if (not settings.get('safe_visuals') or kind=='Luta') and not swap and theme==EXTENDED and kind in ('Vila','Luta') and key.startswith(('10','11','13','19')):
             swatch = pack.fabrics.get(str(int(key)%6))
             if swatch:
-                src = motion.embroidery(raw,limited(swatch))
+                src = motion.embroidery(raw,limited(swatch),battle=settings.get('safe_visuals') and kind=='Luta')
                 if src:
                     return paint(raw,0,src)
         if swap:
@@ -651,7 +651,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         result = (base,0,0)
                     if (settings.get('safe_visuals') and not restore and result and result[0]!=base
                             and s.kind in ACTORS):
-                        outfit.check_body_bounds(base,result[0])
+                        outfit.check_body_bounds(base,result[0],battle=s.kind=='Luta')
                     if stamp and result and current==result[0] and base!=current:
                         checked.append((backup_id(folder,s),s.digest,version))
                         stats['Em dia'] += 1
@@ -667,6 +667,8 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         raise ValueError('Dimensões diferentes')
                 except (ValueError,KeyError,IndexError,struct.error,OSError,ParseError,zipfile.BadZipFile) as e:
                     stats['Ignorados'] += 1
+                    if isinstance(e,ValueError) and str(e).startswith('Traje sem todos os quadros'):
+                        stats['Trajes sem preparo'] += 1
                     reason = str(e) if isinstance(e,ValueError) and len(str(e))<=60 else type(e).__name__
                     if not retire:
                         details.append(f'{s.kind} {s.key} • ignorado ({reason})')

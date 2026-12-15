@@ -106,7 +106,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     stats = Counter()
     options = dict(theme=EXTENDED, effects=False, arena=fx.NATAL, map=WINTER, safe_visuals=True,
                    tracks={'stage01':'Combate 07'} if 'Combate 07' in pack.tracks else {},
-                   automatic=__version__+'-compat3',mains_only=mains_only)
+                   automatic=__version__+'-compat4',mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
     for i,(folder,rows) in enumerate(profiles,1):
         def update(done,total,stage):
@@ -143,6 +143,8 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         summary += f" · {stats['Restaurados pela preparação']} restaurados"
     if stats['Ignorados']:
         summary += f" · {stats['Ignorados']} incompatíveis"
+    if stats['Trajes sem preparo']:
+        summary += f" · {stats['Trajes sem preparo']} sem poses de jutsu"
     if failures:
         summary += ' · '+failure_summary(failures)
     return summary

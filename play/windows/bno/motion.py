@@ -193,16 +193,51 @@ def compose(raw, source, changes):
     return data,count,n
 
 
-def embroidery(raw, swatch):
+def charge_body_tags(raw, frames):
+    """Find visible body-sized tags used when standing and preparing a jutsu."""
+    _, ids, clips = timeline(raw)
+    def visible(rows):
+        return {ids[row[2]] for row in rows if row[-1]>0 and row[7]!=0 and row[8]!=0}
+
+    idle = visible(clips.get('C_idle',(0,()))[1])
+    charge = set()
+    for name, (_, rows) in clips.items():
+        if name=='C_skillIdle' or name.startswith('C_skillIdle_'):
+            charge.update(visible(rows))
+    sizes = {}
+    for key in idle | charge:
+        alpha = picture(frames[key]).convert('RGBA').getchannel('A')
+        box = alpha.getbbox()
+        if box:
+            width,height = box[2]-box[0],box[3]-box[1]
+            # A long curved stroke can have the height of a body while
+            # covering only a fraction of its own bounding box.
+            if sum(alpha.histogram()[96:])*8>=width*height:
+                sizes[key]=(width,height)
+    standing = [sizes[key] for key in idle & sizes.keys()]
+    reference = max(standing,key=lambda size:size[1],default=(0,0))
+    width,height = reference
+    if height<32:
+        return set(),set()
+
+    def body(keys):
+        return {key for key in keys & sizes.keys()
+                if 10<=sizes[key][0]<=2.5*width and .6*height<=sizes[key][1]<=1.4*height}
+    return body(idle),body(charge)
+
+
+
+def embroidery(raw, swatch, *, battle=False):
     """Apply a woven motif within opaque clothing areas on additional local models."""
     frames, actions = sprites(raw)
     out = frames.copy()
     tile = picture(swatch).convert('RGB')
     touched = False
+    charge = charge_body_tags(raw,frames)[1] if battle else set()
     for k, data in frames.items():
         im = picture(data).convert('RGBA')
         w,h = im.size
-        if h<48 or w<22 or max(w,h)>600:
+        if (k not in charge and (h<48 or w<22)) or max(w,h)>600:
             continue
         r,g,b,a = im.split()
         # Exclude face, warm skin, blown highlights, outlines and transparent pixels.
@@ -215,7 +250,21 @@ def embroidery(raw, swatch):
         mask.paste(0,(0,h*86//100,w,h))
         mask = mask.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))
         if mask.histogram()[255]<40:
-            continue
+            if k not in charge:
+                continue
+            # A raised arm can place the cloth outside the standing mask.
+            # Paint only the opaque interior of this confirmed body bitmap.
+            box = a.getbbox()
+            if not box:
+                continue
+            x0,y0,x1,y1 = box
+            panel = Image.new('L',im.size)
+            panel.paste(255,(x0+(x1-x0)//5,y0+(y1-y0)*2//5,
+                             x1-(x1-x0)//5,y1-(y1-y0)//6))
+            inset = a.point(lambda v:255 if v>235 else 0).filter(ImageFilter.MinFilter(5))
+            mask = ImageChops.multiply(panel,ImageChops.subtract(inset,skin))
+            if mask.histogram()[255]<24:
+                continue
         ribbon = ImageChops.subtract(mask,mask.filter(ImageFilter.MinFilter(3)))
         rgb = im.convert('RGB')
         silk = ImageOps.fit(tile, im.size, Image.Resampling.BILINEAR)

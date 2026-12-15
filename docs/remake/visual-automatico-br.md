@@ -25,3 +25,9 @@ Em **Visual e música → Limpar cache**, o BNO remove os arquivos de blocos CEF
 O automático deixa efeitos de batalha e miniaturas de vestes no original. A troca de modelo precisa corresponder às poses e manter as proporções e a posição dos quadros. Uma troca automática anterior que falhar nessas verificações é retirada a partir da cópia original. Escolhas manuais continuam separadas. Mapas ainda exigem os arquivos de coordenadas e um jogo completo de blocos da mesma versão. Os ícones PNG que o cliente carrega isoladamente e os controles próprios dos módulos SWF têm coberturas distintas.
 
 O painel de mídia identifica a arte mostrada como prévia. A confirmação de gravação vem do cache. A aparência, os marcadores e a escala dos personagens ainda precisam ser conferidos em jogo.
+
+## Revisão R4
+
+A R4 distingue as imagens da pose de repouso e as de `C_skillIdle`, usadas durante a preparação do jutsu. Ela procura os quadros visíveis do corpo na animação BR e aplica a mesma textura de tecido às poses preparatórias compatíveis. Quando a roupa muda no repouso e algum desses quadros ficaria com a aparência anterior, o BNO conserva o modelo inteiro no original. O cache desfaz a alteração automática anterior daquele modelo.
+
+O mod continua usando a animação, as posições e a visibilidade do jogo. Sombras externas, traços estreitos sobrepostos e efeitos do jutsu ficam como no original. A verificação da roupa cobre o próprio modelo na fase de preparo. Ainda é necessário conferir, em partida, os casos em que a técnica usa outro modelo ou oculta o personagem.

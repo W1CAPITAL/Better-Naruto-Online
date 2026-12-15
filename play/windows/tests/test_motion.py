@@ -3,19 +3,32 @@ import io
 import struct
 import unittest
 import zipfile
-from PIL import Image
-from bno import cosmetics as fx, motion
+from PIL import Image, ImageDraw
+from bno import cosmetics as fx, motion, outfit
 from bno.wardrobe import encode, fixed_stream, sprites
 
 
-def sample(extra=b""):
+def sample(extra=b"", *, charge=False):
     def tag(t, payload):
         return struct.pack('<HI',t*64+63,len(payload))+payload
     buf = bytes(5)
-    for tag_id,color in [(8,'red'),(2,'blue')]:
+    poses = [(8,'red'),(2,'blue')]+([(3,'white')] if charge else [])
+    for tag_id,color in poses:
         png = encode(Image.new('RGBA',(45,65),color))
         buf += tag(35,struct.pack('<HI',tag_id,len(png))+png)
-    buf += tag(76,b'\x02\x00\x08\x00Asset_52\x00\x02\x00Asset_53\x00')
+    symbols = b'\x08\x00Asset_52\x00\x02\x00Asset_53\x00'
+    if charge:
+        trail = Image.new('RGBA',(45,65))
+        ImageDraw.Draw(trail).line((0,0,44,64),fill='black')
+        png = encode(trail)
+        buf += tag(35,struct.pack('<HI',4,len(png))+png)
+        symbols += b'\x03\x00Asset_54\x00\x04\x00Asset_55\x00'
+        extra += (b'</action><action name="C_skillIdle_1"><layer>'
+                  b'<frame index="0"><element assetId="54"/></frame>'
+                  b'<frame index="1"><element assetId="52" extname="shadow.png"/>'
+                  b'<element assetId="55"/></frame>'
+                  b'</layer>')
+    buf += tag(76,struct.pack('<H',len(poses)+int(charge))+symbols)
     buf += tag(87,bytes(6)+b'<actions frameRate="24"><action name="C_idle"><layer>'
                b'<frame index="0" length="2"><element assetId="52" x="9"/></frame>'
                b'<frame index="2" length="5"><element assetId="53"/></frame>'
@@ -115,6 +128,24 @@ class MotionTest(unittest.TestCase):
         raw = sample()
         seq = [encode(Image.new('RGBA',(32,40),color)) for color in ('white','green','purple')]
         self.assertEqual(set(motion.effect_transplant(raw,'C_idle',seq)),{8,2})
+
+    def test_cast_applies_same_fabric_without_replacing_external_layers(self):
+        raw = sample(charge=True)
+        frames,actions = sprites(raw)
+        self.assertEqual(motion.charge_body_tags(raw,frames),({8,2},{3}))
+        swatch = encode(Image.new('RGB',(40,40),'navy'))
+        legacy = motion.embroidery(raw,swatch)
+        self.assertEqual(legacy[0][3],frames[3])
+        new, _, _ = motion.paint(raw,0,legacy)
+        with self.assertRaisesRegex(ValueError,'preparo do jutsu'):
+            outfit.check_body_bounds(raw,new,battle=True)
+        themed = motion.embroidery(raw,swatch,battle=True)
+        self.assertNotEqual(themed[0][3],frames[3])
+        self.assertEqual(themed[0][4],frames[4])
+        updated, _, _ = motion.paint(raw,0,themed)
+        outfit.check_body_bounds(raw,updated,battle=True)
+        self.assertTrue(fx.unchanged_logic(raw,updated))
+        self.assertEqual(motion.timeline(raw),motion.timeline(updated))
 
     def test_future_model_with_fabric(self):
         raw = sample()
