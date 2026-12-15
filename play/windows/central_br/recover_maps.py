@@ -4,7 +4,8 @@ from contextlib import ExitStack
 from hashlib import sha256
 from io import BytesIO
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import tempfile
 import re
 import struct
 from zipfile import ZipFile
@@ -263,6 +264,46 @@ def export_installable_tiles(review_path, output):
                      "Abra o launcher e execute novamente a preparação visual. "
                      "Os arquivos são blocos visuais re-encodados; colisões e dados do servidor permanecem originais.\n")
     return {"maps": len(manifest), "tiles": total_tiles, "output": str(output)}
+
+
+def install_review_tiles(review_path, arte_root):
+    """Install verified review crops into Arte without replacing existing files."""
+    arte_root = Path(arte_root).resolve()
+    with tempfile.TemporaryDirectory(prefix="bno-map-review-") as tmp:
+        package = Path(tmp) / "mapas-instalaveis.zip"
+        result = export_installable_tiles(review_path, package)
+        imported = unchanged = conflicts = 0
+        with ZipFile(package) as archive:
+            manifest = json.loads(archive.read("mapas-importados.json"))
+            for group in manifest.get("maps", []):
+                for item in group.get("items", []):
+                    relative = PurePosixPath(item.get("path", ""))
+                    if (not relative.parts or relative.parts[0] != "Natal" or
+                            any(part in ("", ".", "..") for part in relative.parts)):
+                        raise ValueError("Caminho de instalação inválido")
+                    data = archive.read(relative.as_posix())
+                    if sha256(data).hexdigest() != item.get("sha256"):
+                        raise ValueError("Hash do bloco exportado diverge")
+                    destination = arte_root.joinpath(*relative.parts)
+                    if not destination.resolve().is_relative_to(arte_root):
+                        raise ValueError("Destino fora da pasta Arte")
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    if destination.exists():
+                        old = destination.read_bytes()
+                        if sha256(old).digest() == sha256(data).digest():
+                            unchanged += 1
+                        else:
+                            conflicts += 1
+                        continue
+                    destination.write_bytes(data)
+                    imported += 1
+        return {
+            "maps": result["maps"],
+            "tiles": result["tiles"],
+            "imported": imported,
+            "unchanged": unchanged,
+            "conflicts": conflicts
+        }
 
 
 if __name__ == "__main__":
