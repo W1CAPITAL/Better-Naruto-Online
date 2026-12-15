@@ -17,3 +17,14 @@ python central_br/verify_br.py saida/Central-BR.html
 - A última etapa usa Playwright para Python e Chromium. A variável opcional `CHROMIUM` aponta para o executável já instalado. A verificação cobre telas de 390 e 1.366 pixels, seis páginas, persistência, simulação de perseguição, custo e reserva.
 
 As referências de servidor são preenchidas pelo jogador. As projeções, gatilhos de perseguição e valores históricos precisam de conferência na versão em uso. O navegador não interage com a conta do jogo. Manter entradas privadas, o catálogo e os HTML gerados fora do Git.
+
+## Conferir uma exportação de mídia BR
+
+O leitor separado compara o índice de um ZIP exportado pelo launcher com os caminhos PT observados na captura de referência. Usa `SkillAction.xml` e `Effect.xml` da mesma compilação e `Elenco.csv` do pacote, além dos três JSON já utilizados na Central. Para gerar e testar o HTML, execute em `play/windows`.
+
+```sh
+python central_br/build_audit.py PT pacote063/Elenco.csv BNO-Recursos-PC.zip saida/BNO-Conferir-Recursos-BR.html
+python central_br/verify_audit.py saida/BNO-Conferir-Recursos-BR.html BNO-Recursos-PC.zip
+```
+
+O leitor não envia dados, descompacta conteúdo ou altera o cache. Aceita ZIP comum em volume único e usa só a tabela central de até 24 MiB. Filtra os caminhos BR de batalha e distingue a ausência do arquivo, o vínculo ausente e uma versão diferente por caminho, tamanho e CRC. O CSV contém somente as linhas do filtro. Arquivos com o mesmo nome podem pertencer a builds diferentes. Confirmar a origem por SHA-256 antes de integrar. As duas vestes têm vínculos de protagonista verificados. Técnicas sem dono confirmado ficam em grupo separado. Uma posição vazia não significa que o personagem não tenha aquela habilidade.

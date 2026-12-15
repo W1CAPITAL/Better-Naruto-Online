@@ -9,6 +9,26 @@
 - Na cópia de teste, 467 recursos ativos incluem a arte anterior. A migração de 0.6.2 para 0.6.3 preservou 458 e atualizou 9. Na nova abertura ocorreram zero gravações de mídia. Após restaurar, os hashes dos 667 arquivos coincidiram com a origem. O pacote atualizado e o completo resultaram em 1.945 arquivos de conteúdo idêntico.
 - [Verificação BR](verification-br-063.json) e [teste no Windows](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49445673572). Os 77 testes automatizados e a abertura do EXE não medem o desempenho em batalha online.
 
+### Conferência incremental BR
+
+O leitor local de ZIP cruza 179 caminhos de batalha observados em BNO-Recursos-PC.zip com os modelos de luta e os vínculos PT de lançamento, preparo, tela, impacto e cena. Há 627 opções de unidade ou veste e um grupo separado para técnicas sem dono identificado. As contagens abaixo incluem referências compartilhadas. Um caminho presente ainda precisa de verificação de formato, versão e hash. O leitor acompanha o projeto como HTML separado.
+
+| Identificador | Referências localizadas | Modelo de luta presente |
+|---|---:|---|
+| Garra das Águas 10000101 | 6 de 17 | Sim |
+| Olho das Chamas 10000201 | 8 de 21 | Sim |
+| Vento 10000301 | 3 de 19 | Não |
+| Relâmpago 10000401 | 2 de 18 | Não |
+| Terra 10000501 | 5 de 19 | Não |
+| Naruto inicial 11000101 | 2 de 4 | Não |
+| Sasuke inicial 11000201 | 2 de 5 | Não |
+| Sakura inicial 11000301 | 5 de 8 | Não |
+| Madara Edo 11011721 | 0 de 5 | Não |
+| Sasuke Rinne 11000281 | 0 de 5 | Não |
+| Naruto dos Seis Caminhos 11012141 | 0 de 6 | Não |
+
+Teste com a exportação real, um caminho PT sintético, um caminho EN descartado, um ZIP inválido e a exportação CSV. [Como reproduzir](../../play/windows/central_br/README.md).
+
 ## Histórico de produção
 
 Este inventário registra a arte preparada separadamente do código. As pranchas são preliminares e não representam integração funcional, animações completas ou uma nova versão executável. Os arquivos de arte permanecem no acervo privado do projeto.
