@@ -1292,6 +1292,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
             stats = Counter()
             details = []
             checked = []
+            package_matches = set()
             if restore:
                 staged,revisions = [],{}
             else:
@@ -1394,6 +1395,10 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                             stats['Em dia'] += 1
                             stats['Verificado · '+s.kind] += 1
                             continue
+                        # A prior automatic coat may cover an exact ZIP match.
+                        # Only record that match once the write is verified.
+                        package_matches.add(s)
+                        revisions[s] = version+'#Pacote'
                     if stamp and result and result[0]==base and s.kind in ('Retrato','Fase'):
                         settings.get('matching',Counter())[s.kind]+=1
                     if not result and s.kind in ACTORS+EXTRA_ACTORS and (settings.get('adaptive') or (stamp and enemy(s))):
@@ -1491,6 +1496,10 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                     if new!=base:
                         stats['Gravações do tema'] += 1
                         stats['Verificado · '+s.kind] += 1
+                    elif s in package_matches:
+                        checked.append((backup_id(folder,s),sha256(new).digest(),revisions[s]))
+                        stats['Verificado · '+s.kind] += 1
+                        stats['Em dia'] += 1
                     else:
                         stats['Restaurados pela preparação'] += 1
             except BaseException as err:

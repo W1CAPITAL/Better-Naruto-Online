@@ -76,6 +76,24 @@ class UniqueModels(TestCase):
         self.archive(self.winter/'Acabamento'/self.filename,self.base)
         self.assertEqual(self.select(),(self.coat,'Modelos'))
 
+    def test_removing_a_second_coat_counts_as_a_verified_zip_on_first_open(self):
+        example(self.root,self.raw,url=HOST+self.name)
+        folder,slots = fx.scan(self.root)[0]
+        path = folder/slots[0].file
+        archive = self.winter/'Variantes'/self.filename
+        self.archive(archive,self.coat)
+        with mock.patch.object(automatic,'user_data_dir',return_value=self.root), mock.patch.object(fx,'ensure_idle'):
+            automatic.prepare(self.root,self.art,strict=True)
+            self.assertNotEqual(path.read_bytes(),self.raw)
+            self.archive(archive,self.base)
+            report = automatic.prepare(self.root,self.art,strict=True)
+            self.assertNotIn('restaurados',report)
+            self.assertIn('1 já ativos',report)
+            self.assertIn('Luta   1/1',(self.root/'visual-br.txt').read_text(encoding='utf-8'))
+            self.assertEqual(wardrobe.sprites(path.read_bytes()),(self.base,self.actions))
+            with mock.patch.object(fx,'change',side_effect=AssertionError('redundant processing')):
+                self.assertEqual(report,automatic.prepare(self.root,self.art,strict=True))
+
     def test_reopen_preserves_one_result_and_restore_recovers_exact_bytes(self):
         example(self.root,self.raw,url=HOST+self.name)
         folder,slots = fx.scan(self.root)[0]
