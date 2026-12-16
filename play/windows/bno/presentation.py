@@ -239,7 +239,7 @@ class Presentation:
             tk.Label(d, text=s, font=("Segoe UI",size,"bold" if size > 10 else "normal"),
                      fg=c[color], bg=c["panel"], wraplength=490, justify="left").pack(anchor="w", pady=(0,pad))
         label("FPS e imagem do jogo online", 15, "text")
-        label("Com o tema ativo, a tela cheia abre em Cinema + com inverno. Direto mantém só os emblemas e as artes instaladas.", 9, pad=8)
+        label("A tela cheia abre em Batalha + FPS. Direto mantém os emblemas. A arte no cache também funciona em janela.", 9, pad=8)
         opts = {"video_fps":tk.IntVar(value=self.fps.get())}
         self._fps_row(d,opts["video_fps"])
         label("Para baixar a carga, escolha Cinema ou Leve. Mudar a meta mantém o perfil de vídeo selecionado. Se houver sobrecarga, o vídeo pode desligar.", 9, pad=10)
@@ -248,7 +248,7 @@ class Presentation:
             tk.Checkbutton(d, text=name, variable=opts[key], anchor="w", fg=c["text"], bg=c["panel"],
                            activebackground=c["panel"], activeforeground=c["gold"], selectcolor=c["background"],
                            font=("Segoe UI",10,"bold"), highlightthickness=0, bd=0).pack(fill="x", pady=(0,6))
-        label("F6 combina Batalha com ampliação até 4K. O vídeo usa a imagem atual. O inverno em vídeo também cobre mapas em download. F10 alterna o perfil salvo.", 9, pad=10)
+        label("F6 combina Batalha com ampliação até 4K. O vídeo usa a imagem atual. A neve vem das imagens do mapa. F10 alterna o perfil salvo.", 9, pad=10)
         label("Leitura de diálogos", 12, "gold")
         label("F7 pausa ou retoma a imagem com até 10 s de histórico. F8 escolhe de 2× a 10× para rever o vídeo. F9 volta ao vivo. O jogo e o som continuam.", 9, pad=12)
         row = tk.Frame(d, bg=c["panel"])
@@ -535,7 +535,7 @@ class Presentation:
         self.root.update_idletasks()
         launch_flags = mode | (0 if self.show_hud or reading else 256)
         if self.app.auto_festival.get() and not self.app.playing_original:
-            launch_flags |= EMBLEMS | WINTER_GRADE
+            launch_flags |= EMBLEMS
         args=[str(self.binary),str(self.keys.owner(self.root)),str(os.getpid()),str(launch_flags),
               str(self.keys.owner(self.bar)),str(self.rate),str(int(reading)),str(self.fps.get())]
         try:

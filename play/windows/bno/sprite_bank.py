@@ -13,6 +13,7 @@ ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
 ROOT = ROOT / ("assets" if getattr(sys, "frozen", False) else "art") / "sprites"
 MAPS = {"10015": ROOT / "canion.webp", "10057": ROOT / "vila.webp"}
 GRIDS = json.loads((ROOT / "grades.json").read_text(encoding="utf8"))
+BR_GRIDS = json.loads((ROOT / "mapas-br.json").read_text(encoding="utf8"))
 BOXES = json.loads((ROOT / "atlas.json").read_text(encoding="utf8"))
 PLANS = json.loads((ROOT / "br.json").read_text(encoding="utf8"))
 EDITION = "-atlas87-" + sha256((ROOT / "br.json").read_bytes() + (ROOT / "atlas.json").read_bytes()).hexdigest()[:16]
@@ -34,6 +35,16 @@ REVIEWED = {
     "Luta10000101": "9bcf32dcfcfafcac5dfca6b608bf22220ea51ea0814987d93500d29c7ac0f9c6",
     "Vila10000101": "cbf861326ccc96cf9a45ed558d649c5add0f447915790e3c0f40bfe0c1081182",
     "Luta13104401": "fd75df9b0c158c40c5eb6308ba66640922ede1cde1a2c3df457966e50bbfe081",
+}
+# Match the action XML, public symbols and EVERY bitmap id and dimension.
+# Recompression or a previous palette edit can change the file hash alone.
+GEOMETRY = {
+    "Vila10000101": "dd06a8d3bbd399fade9c28a3a25d42a6a4e80d4d94d3d64f167b77771f5c46aa",
+    "Luta10000101": "672a69820bb8e174dcf38d12d1b7d0f1de729d20451410186110cb6e96bfcd2d",
+    "Luta13104401": "4332245869b1998045844d88b92751b68df73b74729d6d40cc7db9260bfb68d3",
+    "Ficha10000101": "59740ed6fefa30b61b926ff273f9a9ab519f122619cf196217b2831ad4ff9e15",
+    "Vila19000301": "722ec4c68daaf6e5a6e10adbacb37fe03ff82b2fc1e8552e4b31a8af0bf79717",
+    "Vila19000701": "886f9831ec3537b6008f82afec61054ab5554d5c9d7aad5cc5655e8fde1fa039",
 }
 EXTRA = {
     "Ficha10000101": {
@@ -58,8 +69,8 @@ def revision(label):
     digest = sha256()
     for name in sorted({row[0] for row in (PLANS.get(label) or EXTRA[label])["poses"].values()}):
         digest.update((ROOT / (name + ".webp")).read_bytes())
-    if label in REVIEWED or label in EXTRA:
-        digest.update(b"883")
+    if label in GEOMETRY:
+        digest.update(GEOMETRY[label].encode())
     return EDITION + "-" + digest.hexdigest()[:16]
 
 
@@ -88,9 +99,23 @@ def place(src, original):
 
 def render(slot, raw):
     spec = plan(slot)
-    if not spec or sha256(raw).hexdigest() not in (spec["digest"], REVIEWED.get(slot.kind + slot.key)):
+    if not spec:
         return None
-    frames, actions = wardrobe.sprites(raw)
+    label = slot.kind + slot.key
+    exact = sha256(raw).hexdigest() in (spec["digest"], REVIEWED.get(label))
+    if not exact and label not in GEOMETRY:
+        return None
+    try:
+        frames, actions = wardrobe.sprites(raw)
+        if not exact:
+            sizes = [(i,*wardrobe.picture(data).size) for i,data in sorted(frames.items())]
+            fingerprint = sha256((outfit.signature(raw)+repr(sizes)).encode()).hexdigest()
+            if fingerprint != GEOMETRY[label]:
+                return None
+    except (ValueError, IndexError, OSError):
+        if exact:
+            raise
+        return None
     mapped = {int(k): row for k, row in spec["poses"].items()}
     if set(mapped) - frames.keys() or len(frames) - len(mapped) != (2 if slot.kind == "Luta" else 0):
         raise ValueError("Atlas incompleto")
