@@ -1,0 +1,99 @@
+name: Publicar pacote completo do launcher BR
+on:
+  push:
+    branches: [main]
+    paths: ['release/windows-r88.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: windows-pack-r88
+  cancel-in-progress: false
+
+jobs:
+  assemble:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Confirmar origem do launcher e baixar o artefato
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(jq -r .run release/windows-r88.json)
+          sha=$(jq -r .commit release/windows-r88.json)
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" |
+            jq -e --arg sha "$sha" '.head_sha == $sha and .head_branch == "main" and .event == "push" and .conclusion == "success" and .name == "Build Play Windows"'
+          gh run download "$run" -n BNO-Windows-R8.8 -D input
+      - name: Validar pacote e integrar as mídias BR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -m unittest tools.test_package_windows
+          mkdir -p dist
+          python3 tools/package_windows.py release/windows-r88.json input/BNO-Windows-R8.8.zip dist/BNO-Windows-R8.8-Completo.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BNO-completo-validado
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+  publish:
+    needs: assemble
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BNO-completo-validado
+      - name: Publicar prévia independente do par estável Windows e Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha256sum -c BNO-Windows-R8.8-Completo.sha256
+          tag=windows-r8.8
+          cat > notas.md <<END
+          **Windows 10/11 x64 · teste público**. [Leia o termo de uso](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/play/windows/TERMO-DE-USO.txt) antes de baixar.
+
+          [Baixar o launcher completo](https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/BNO-Windows-R8.8-Completo.zip). Extraia todo o ZIP para uma pasta nova e abra **BetterNarutoOnline.exe**. Requer o cliente oficial BR instalado à parte. Preserve seu banco de restauração.
+
+          Inclui os 6.414 arquivos da pasta Arte, a Central BR, o comparador de jutsus e a conferência de recursos. O launcher abre o jogo principal. F8 ajusta apenas a retomada do vídeo. Não há edição de itens da conta.
+
+          O EXE não possui assinatura Authenticode. Login, primeira missão e estabilidade em sessão real aguardam validação. O Android mantém sua versão anterior.
+          END
+          if draft=$(gh release view "$tag" --json isDraft --jq .isDraft); then
+            test "$draft" = true || { echo "Versão publicada. Conferindo bytes existentes."; exit 0; }
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title 'BNO Windows R8.8 • Launcher BR completo' --notes-file notas.md --draft --prerelease
+          fi
+          gh release upload "$tag" BNO-Windows-R8.8-Completo.zip BNO-Windows-R8.8-Completo.sha256 --clobber
+          gh release download "$tag" --dir verify -p '*.zip'
+          (cd verify && sha256sum -c ../BNO-Windows-R8.8-Completo.sha256)
+          gh release edit "$tag" --draft=false --prerelease --latest=false
+      - name: Testar o link sem login
+        run: |
+          set -euo pipefail
+          mkdir public
+          cd public
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 5 --silent --show-error \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/windows-r8.8/BNO-Windows-R8.8-Completo.zip" \
+            -o BNO-Windows-R8.8-Completo.zip
+          sha256sum -c ../BNO-Windows-R8.8-Completo.sha256
+          echo "anonymous download verified"
+          sha256sum BNO-Windows-R8.8-Completo.zip
+          stat -c %s BNO-Windows-R8.8-Completo.zip
