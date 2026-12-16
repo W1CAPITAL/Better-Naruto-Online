@@ -129,6 +129,7 @@ class Presentation:
         self.auto_arena = False
         self.launch_job = None
         self.recoveries = []
+        self.retry_at = None
         self.show_hud = app.settings.get("video_hud", True)
         self.hud_label = tk.StringVar(value="Ocultar FPS" if self.show_hud else "Mostrar FPS")
         rate = app.settings.get("replay_rate",0)
@@ -338,10 +339,18 @@ class Presentation:
     def _launch_theme(self):
         self.launch_job = None
         if self.full and not self.proc and self.app.auto_festival.get() and not self.app.playing_original:
-            mode = ARENA | CONTRAST
+            mode = BATTLE
             if self.app.settings.get("video_smooth", True):
                 mode |= SMOOTH
             self.start(mode=mode)
+
+    def _retry_when_visible(self, active, now):
+        if (not active or self.proc or self.launch_job is not None or
+                self.retry_at is None or now < self.retry_at):
+            return
+        self.retry_at = None
+        if self.full and self.app.auto_festival.get() and not self.app.playing_original:
+            self.start(mode=0)
 
     def _recover_theme(self, result, previous, now):
         # Restore the visual layer, never restart the client. Avoid busy loops
@@ -349,7 +358,10 @@ class Presentation:
         if not self.full or not self.app.auto_festival.get() or self.app.playing_original:
             return False
         self.recoveries = [t for t in self.recoveries if now-t < 30.]
-        if len(self.recoveries) >= 2 or result in (1,2,4):
+        if result in (1,2,4):
+            return False
+        if len(self.recoveries) >= 2:
+            self.retry_at = now + 30.
             return False
         self.recoveries.append(now)
         mode = previous
@@ -438,6 +450,7 @@ class Presentation:
                     if vk in keys:
                         command()
                         break
+            self._retry_when_visible(active, time.monotonic())
             delayed = False
             if self.proc:
                 result = self.proc.poll()
@@ -455,6 +468,7 @@ class Presentation:
                             self.metrics.set("Ajustando à nova resolução…")
                             self.launch_job=self.root.after(280,self.resized,previous)
                         else:
+                            self.retry_at = now + 6.
                             self.fail(result)
                     elif not reading and self._recover_theme(result, previous, now):
                         pass
@@ -521,9 +535,7 @@ class Presentation:
         self.root.update_idletasks()
         launch_flags = mode | (0 if self.show_hud or reading else 256)
         if self.app.auto_festival.get() and not self.app.playing_original:
-            launch_flags |= EMBLEMS
-            if mode and not reading:
-                launch_flags |= WINTER_GRADE
+            launch_flags |= EMBLEMS | WINTER_GRADE
         args=[str(self.binary),str(self.keys.owner(self.root)),str(os.getpid()),str(launch_flags),
               str(self.keys.owner(self.bar)),str(self.rate),str(int(reading)),str(self.fps.get())]
         try:
@@ -592,6 +604,7 @@ class Presentation:
             self.start(mode=UHD_FPS | style)
 
     def stop(self):
+        self.retry_at = None
         if self.launch_job is not None:
             self.root.after_cancel(self.launch_job)
             self.launch_job = None

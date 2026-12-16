@@ -72,15 +72,15 @@ def resource_path(relative: str) -> Path:
 
 def enable_visual_defaults(settings):
     """Migrate existing profiles once. Keep subsequent explicit changes."""
-    if not settings.get("visual_auto_v2"):
-        settings.update(visual_auto_v1=True, visual_auto_v2=True, auto_festival=True,
+    if not settings.get("visual_auto_v3"):
+        settings.update(visual_auto_v1=True, visual_auto_v2=True, visual_auto_v3=True, auto_festival=True,
                         embed_game=True, auto_fullscreen=True, video_smooth=True)
 
 
 class BetterNarutoLauncher:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.8.2")
+        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.8.3")
         width = min(1260, max(900, self.root.winfo_screenwidth() - 40))
         height = min(820, max(600, self.root.winfo_screenheight() - 96))
         self.root.geometry(f"{width}x{height}")
@@ -98,7 +98,7 @@ class BetterNarutoLauncher:
         self.scanner = InstallationScanner()
         self.game_launcher = GameLauncher()
         self.session = Session()
-        self.session.note("Windows R8.8.2 • Cinema + e inverno automático")
+        self.session.note("Windows R8.8.3 • Batalha + FPS e inverno automático")
         self.inventory = None
         self.visual_studio = None
         self.game_path = ""
@@ -348,6 +348,8 @@ class BetterNarutoLauncher:
         if page not in PAGE_TITLES:
             page = "dashboard"
         if page != "game":
+            if self.current_page == "game":
+                self.resume_full = self.view.full
             self.view.set_full(False)
         if page=="game" and not self.view.full:
             self._game_layout()
@@ -385,6 +387,10 @@ class BetterNarutoLauncher:
             render()
         self.content = self.page_frames[page]
         self.content.pack(fill="both", expand=True)
+        if page == "game" and getattr(self, "resume_full", False):
+            self.resume_full = False
+            if self.game_window_hwnd:
+                self.view.set_full(True)
 
     def _game_layout(self):
         self.topbar.pack_forget()
@@ -413,7 +419,7 @@ class BetterNarutoLauncher:
         hero.pack(fill="both", expand=True)
         hero.create_image(0,0,image=self.hero_image,anchor="nw",tags="art")
         caption="Festival de Inverno" if self.auto_festival.get() else "Naruto Online"
-        hero.create_text(34,44,text="BETTER NARUTO ONLINE     •     BRASIL    /    R8.8.2",anchor="w",
+        hero.create_text(34,44,text="BETTER NARUTO ONLINE     •     BRASIL    /    R8.8.3",anchor="w",
                          fill=COLORS["gold"],font=("Segoe UI",-13,"bold"))
         hero.create_text(32,91,text=caption,anchor="w",fill="white",font=("Segoe UI",-36,"bold"))
         self._button(hero, "Visual e música   ›", lambda: self.show_page("studio"), "primary").place(x=34,y=136)
@@ -680,7 +686,7 @@ class BetterNarutoLauncher:
             state = ("Jogo aberto sem mods" if self.playing_original else
                      "Tema ativo • novos recursos do cache serão preparados ao fechar")
         else:
-            state = "Tema automático • Cinema + e inverno em tela cheia"
+            state = "Tema automático • Batalha + FPS e inverno em tela cheia"
         self.visual_status.set(state)
 
     def _visual_auto_changed(self):
@@ -963,7 +969,7 @@ class BetterNarutoLauncher:
                        command=self._visual_auto_changed, bg=COLORS["panel"], fg=COLORS["text"],
                        selectcolor=COLORS["panel_alt"], activebackground=COLORS["panel"],
                        activeforeground=COLORS["text"], font=("Segoe UI",10)).pack(anchor="w")
-        tk.Label(card, text="Cinema + e inverno entram na tela cheia. O tema usa o cache com o jogo fechado.",
+        tk.Label(card, text="Batalha + FPS e inverno entram na tela cheia. O tema usa o cache com o jogo fechado.",
                  bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI",9)).pack(anchor="w",pady=(2,11))
         tk.Label(card, text="Pasta do jogo", bg=COLORS["panel"], fg=COLORS["muted_2"], font=("Segoe UI", 8, "bold")).pack(anchor="w")
         row = tk.Frame(card, bg=COLORS["panel"])

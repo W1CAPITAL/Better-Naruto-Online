@@ -1,8 +1,10 @@
-Better Naruto Online • R8.8.2 • Windows 10/11 x64
+Better Naruto Online • R8.8.3 • Windows 10/11 x64
 
 Se você já usa o pacote completo R8.8, feche o jogo e o launcher. Faça uma cópia da pasta completa e substitua apenas BetterNarutoOnline.exe na cópia. Mantenha a pasta Arte e os painéis HTML ao lado do executável.
 
-Na primeira abertura da R8.8.2, o launcher ativa o tema, o modo integrado e a tela cheia. Clique em Jogar online. Cinema +, emblemas e inverno entram automaticamente. A geração de quadros se adapta à carga do computador. Direto remove a cor de inverno em vídeo e preserva os emblemas. F11 alterna a tela cheia.
+Na primeira abertura da R8.8.3, o launcher ativa o tema, o modo integrado e a tela cheia. Clique em Jogar online. Batalha + FPS, emblemas e inverno entram automaticamente. A geração de quadros se adapta à carga do computador. Direto mantém a neve e os emblemas do tema automático. O indicador Neve identifica a camada de vídeo. Ao voltar de outra janela, aguarde o primeiro quadro novo. F11 alterna a tela cheia.
+
+Na luta, Kakashi e Naruto usam as poses de cada lado do cliente com acabamento de cor, preservando tamanho e movimento. Garras usa a veste Rubi nos modelos verificados de vila, luta e ficha.
 
 Mapas em download recebem o tratamento de inverno na imagem. A transformação de cores preserva as posições dos caminhos. O tratamento pode atingir outras áreas verdes e amarelas. O relatório separa os panoramas completos das alterações de vídeo.
 

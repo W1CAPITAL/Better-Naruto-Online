@@ -50,6 +50,15 @@ def dye(data, key, trim, texture=None):
             continue
         r,g,b=pal[3*i:3*i+3]
         lum=(54*r+183*g+19*b)//256
+        # Colour native battle poses consistently, without replacing silhouettes.
+        if key.startswith('110001') and r>g+28 and g>b+15 and b<80 and lum>45:
+            cloth.append(i)
+            edited[3*i:3*i+3]=[min(255,round(1.54*lum)),min(244,round(1.24*lum)),round(.34*lum)]
+            continue
+        if key.startswith('110016') and g>=r and g>b+3 and 30<lum<173:
+            cloth.append(i)
+            edited[3*i:3*i+3]=[round(.68*lum),round(.78*lum),round(.77*lum)]
+            continue
         # Avoid warm skin, highlights, and line art. Saturated reds are cloth.
         skin=r>94 and r>=g>=b-12 and g*2>r and r-b>9 and b>47
         if lum<13 or lum>225 or (skin and not creature):

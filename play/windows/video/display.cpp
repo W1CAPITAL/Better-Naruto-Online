@@ -317,7 +317,7 @@ struct Screen {
     }
 
     // Single-pixel test probe, never used with a real window.
-    int sample(Surface& s,int x,int y) {
+    int sample(Surface& s,int x,int y,int channel=2) {
         if (swap) throw std::logic_error("offline only");
         D3D11_TEXTURE2D_DESC d{};
         s.data->GetDesc(&d);
@@ -327,7 +327,7 @@ struct Screen {
         context->CopyResource(staging.get(),s.data.get());
         D3D11_MAPPED_SUBRESOURCE m{};
         check_hresult(context->Map(staging.get(),0,D3D11_MAP_READ,0,&m));
-        int result=static_cast<unsigned char*>(m.pData)[y*m.RowPitch+4*x+2];
+        int result=static_cast<unsigned char*>(m.pData)[y*m.RowPitch+4*x+channel];
         context->Unmap(staging.get(),0);
         return result;
     }
@@ -443,8 +443,23 @@ int offline() {
             return snow.sample(snow.output,320,210);
         };
         if (probe(.36f,.68f,.12f)<146 || abs(snow.sample(snow.output,320,10)-92)>2) return 58;
+        if (abs(snow.sample(snow.output,320,210,0)-snow.sample(snow.output,320,210))>5) return 61;
         if (abs(probe(.90f,.08f,.03f)-230)>2) return 59;
         if (abs(probe(.47f,.47f,.47f)-120)>2) return 60;
+        // Exercise the actual startup profile, then the low-load recovery path.
+        for (int mode : {68,0}) {
+            Screen themed(nullptr,640,420,4096|2048|mode,true);
+            float grass[]={.36f,.68f,.12f,1.f};
+            themed.context->ClearRenderTargetView(themed.source.write.get(),grass);
+            themed.process();
+            themed.present(1.f);
+            if (themed.sample(themed.output,320,210)<146) return 62;
+            if (themed.smooth) {
+                themed.process();
+                themed.present(.5f);
+                if (themed.sample(themed.output,320,210)<146) return 63;
+            }
+        }
         printf("PASS winter terrain, neutral text and red marker preservation\n");
     }
     Cadence limits;
@@ -715,7 +730,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
     double busy=0.;
     RenderBudget budget;
     unsigned captured=0,shown=0,extra=0,duplicates=0,uncertain=0;
-    bool visible=false, have=false;
+    bool visible=false, have=false, suspended=false;
     int result=0;
     Playback replay;
     replay.rate=rate>=2 && rate<=10 ? rate : 2;
@@ -762,6 +777,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             lastMode=-1;
             budget={};
             if (!flags) break;
+            suspended=true;
             pauseOnStart=false;
             if (visible) ShowWindow(layer,SW_HIDE);
             visible=have=false;
@@ -774,6 +790,14 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         }
         RECT rect{};
         if (!GetWindowRect(host,&rect) || !EqualRect(&r,&rect)) { result=3; break; }
+        if (suspended) {
+            // Discard all pending images of the previous foreground session.
+            // Keep the same profile and wait for a fresh frame before showing it.
+            pool.Recreate(device,winrt::Windows::Graphics::DirectX::DirectXPixelFormat::B8G8R8A8UIntNormalized,3,size);
+            guard={};
+            signalFrame=previous=stats=now;
+            suspended=false;
+        }
         if (!have && replay.mode!=Playback::Live) {
             pauseOnStart=true;
             replay.command('l',seconds);

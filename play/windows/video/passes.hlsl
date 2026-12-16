@@ -135,8 +135,8 @@ float3 snowField(float2 uv,float3 base,float3 graded) {
                  (1.-smoothstep(350.,410.,min(p.x,dest.x-p.x)));
     weight*=1.-max(left,max(right,bottom));
     float light=luma(graded);
-    float3 ice=lerp(float3(.065,.13,.225),float3(.68,.81,.94),smoothstep(.02,.65,light));
-    ice=lerp(ice,float3(.99,.995,1.),smoothstep(.59,1.,light));
+    float3 ice=lerp(float3(.126,.13,.134),float3(.818,.824,.83),smoothstep(.02,.65,light));
+    ice=lerp(ice,float3(1.,1.,1.),smoothstep(.59,1.,light));
     ice+=(light-.5)*.045;
     return lerp(graded,ice,.97*weight);
 }
