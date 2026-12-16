@@ -1,6 +1,10 @@
 # Visual automático no BNO Play 0.6.7 para Windows
 
-## R8.7 • 16 de dezembro de 2026
+## R8.8 • Pacote público do Windows
+
+O [launcher BR completo](windows-r88.md) inclui o atlas e as duas partes do conjunto de mídia anterior. Extraia o ZIP inteiro em uma pasta nova. O jogo principal usa a instalação oficial. A campanha solo foi retirada. A edição preserva o banco de restauração anterior e a escolha do tema.
+
+## Histórico da R8.7 • 16 de dezembro de 2026
 
 A arte nova está em [art/sprites](../../play/windows/art/sprites/) e vai dentro do executável. O BNO prepara o tema depois do aceite do [termo](../../play/windows/TERMO-DE-USO.txt). Preserva opções salvas e alterações manuais reconhecidas. Se o cache estiver vazio, o cliente pode abrir para fazer o primeiro download. As grades incluídas permitem conferir os blocos recebidos durante a sessão. Consulte o [guia da R8.7](atlas-r87.md) para conferir a cobertura e restaurar o original.
 

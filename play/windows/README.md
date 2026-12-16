@@ -1,14 +1,8 @@
-# BNO Play 0.6.7 para Windows · R8.7
+# BNO Play para Windows · R8.8
 
-[Termo de uso antes de baixar](TERMO-DE-USO.txt) · [Compilações de teste](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/workflows/build-play-windows.yml) · [Guia da R8.7](../../docs/remake/atlas-r87.md)
+[Termo de uso](TERMO-DE-USO.txt) · [ZIP completo](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/windows-r8.8/BNO-Windows-R8.8-Completo.zip) · [Instalação, testes e roteiro da 1.0](../../docs/remake/windows-r88.md)
 
-Para testar esta revisão, escolha o ZIP **BNO-Play-0.6.7-R8.7-Hotfix** da compilação da main. Feche os dois programas, mantenha a pasta Arte e o banco de restauração e substitua o EXE. O link de Releases abaixo acompanha o último lançamento público.
-
-Na primeira execução, leia o aviso antes de continuar. A preparação automática começa após a confirmação. O tema inclui os dois panoramas, os ícones e as poses em [art/sprites](art/sprites/). Os pacotes anteriores de arte complementar continuam opcionais.
-
-Em **Campanha solo → Opções**, veja a coleção completa, ajuste o ritmo de 1× a 10× ou use uma pílula de 100 XP no perfil local. Em **Jogo online**, a velocidade de retomada vale só para o histórico de vídeo. XP, moedas e tempo da conta continuam sob controle do servidor.
-
-[Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
+Feche o jogo e o BNO e extraia o pacote para uma pasta nova. Mantenha **Arte** e os três painéis HTML ao lado do EXE. A primeira execução pede confirmação antes do preparo. Instale o cliente oficial BR separadamente. O launcher abre apenas o cliente principal. O controle F8 atua na retomada do histórico de vídeo.
 
 ## Central BR
 
@@ -65,7 +59,7 @@ Abra o editor com `BetterNarutoOnline.exe --visual`. Visite uma vila e uma luta 
 
 O editor guarda o tamanho de cada entrada e as dimensões de cada imagem. Confere a identidade dos blocos não gráficos de cada animação antes de gravar e pula arquivos incompatíveis. O cliente pode rejeitar ou atualizar alterações. Podem ocorrer recortes e poses desencontradas. Em caso de falha, restaure os originais. Os efeitos de vídeo em 4K continuam opcionais e independentes. O editor não converte os personagens em arte 4K nativa.
 
-O pacote de arte é privado. A versão de código aceita imagens JPG ou PNG em `Arte/Arenas`, MP3 em `Arte/Trilhas`, PNGs por ID em `Arte/Retratos` e `Arte/Vestes`, e pacotes de quadros em `Arte/Modelos` ao lado do EXE. Um pacote de quadros usa o nome `Luta-12345678.zip`, `Vila-12345678.zip` ou `Ficha-12345678.zip`, com arquivos PNG numerados e um objeto `acoes.json` que associa nomes de poses a listas de números. Nenhum executável externo é necessário para o editor.
+O ZIP completo inclui as mídias. A compilação do código contém apenas a arte incorporada. A versão de código aceita imagens JPG ou PNG em `Arte/Arenas`, MP3 em `Arte/Trilhas`, PNGs por ID em `Arte/Retratos` e `Arte/Vestes`, e pacotes de quadros em `Arte/Modelos` ao lado do EXE. Um pacote de quadros usa o nome `Luta-12345678.zip`, `Vila-12345678.zip` ou `Ficha-12345678.zip`, com arquivos PNG numerados e um objeto `acoes.json` que associa nomes de poses a listas de números. Nenhum executável externo é necessário para o editor.
 
 ## Cinema
 
@@ -117,29 +111,6 @@ Durante a pausa, a imagem permanece na resolução da janela. O vídeo para a re
 
 Se aparecer uma tela preta, atraso ou um menu desalinhado, use F10 para voltar à imagem original. F11 também encerra o filtro. O assistente usa [Windows Graphics Capture](https://learn.microsoft.com/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow) e os [shaders FP32 da AMD](THIRD_PARTY_NOTICES.md). O processamento visual não muda o relógio da partida, os arquivos do jogo ou as texturas online. Não há integração com DLSS ou Lossless Scaling.
 
-## Jogar offline
-
-No Windows 10 ou 11 x64, abra **BetterNarutoOnline.exe → Jogar offline → Iniciar missão 01**. Para ir direto à campanha, execute `BetterNarutoOnline.exe --offline`. Nesse modo a abertura dispensa login, internet, cliente oficial e instalação de Python.
-
-![A última lanterna, tela de início da campanha solo](art/campanha.webp)
-
-**A última lanterna** é uma história original do BNO. Aya, Lio e Taro precisam reacender a chama da vila. Há 12 missões, três regiões e uma torre de dificuldade crescente após o desfecho. A história, as ilustrações e as regras locais são independentes do serviço oficial de Naruto Online. O progresso permanece no computador.
-
-| Ação | Controle |
-|---|---|
-| Viajar | Clique no cenário ou em uma missão liberada. Use as setas ou WASD para andar. |
-| Teleportar | Clique com o botão direito no mapa. Procure nove lanternas que rendem moedas e XP. |
-| Lutar | Clique em Entrar em batalha ou pressione Enter. Clique no inimigo ou use Tab para escolher o alvo. |
-| Usar técnica | Clique na carta ou pressione 1, 2, 3 ou 4. A equipe compartilha vida e energia. |
-| Melhorar a equipe | Abra a loja no mapa ou após a luta. Vitórias repetidas rendem moedas e XP com recompensa reduzida. |
-| Acelerar | O botão de ritmo percorre de 1× a 10×. Em Opções, escolha a velocidade diretamente. A duração das viagens, dos efeitos, das reações e dos sons muda com o ritmo. |
-| Jogar em tela cheia | Pressione F11. Use Esc para sair da tela cheia. |
-| Mudar de perfil | Abra Opções. Há três perfis independentes. Fora da batalha, clique no nível para personalizá-lo. Use 0 para voltar ao nível por XP. |
-
-**Primeira batalha.** Use Faísca para obter energia. Sol nascente custa quatro pontos e atinge todos os inimigos. Muralha reduz em 75% o dano recebido no turno, com arredondamento. Renovar recupera vida. Confira os movimentos previstos junto às barras dos adversários antes de escolher.
-
-**Como continuar.** O jogo grava cada turno, compra e recompensa em `%APPDATA%\BetterNarutoOnline\lanternas.sqlite3`. Use **Pausar e sair** ou feche a janela. Ao abrir a campanha de novo, a luta continua do último turno salvo. **Recuar ao mapa** encerra a luta atual. O banco do antigo treino permanece intacto. Os dados de teste não são importados para a história.
-
 ## Diagnóstico
 
 - **Instalação** separa as versões do BNO, do arquivo `Naruto Online.exe` e do CEF. A versão do arquivo pode diferir da versão dos recursos carregados. O BNO confere o arquivo ao iniciar, 30 segundos depois e ao detectar a reinicialização do cliente.
@@ -179,7 +150,7 @@ python -m unittest discover -s tests -v
 python tests/smoke.py
 ```
 
-O teste gráfico percorre sete telas, alterna a tela cheia em uma janela Win32 de teste e confere a abertura offline, uma batalha, a pausa, a loja e a troca de perfis. O teste de vídeo confere a pausa, a retomada em 3× e o retorno automático ao vivo por meio do canal de comandos do auxiliar. O build valida o FSR e a interpolação no Direct3D WARP com imagens sintéticas. Ele não abre o cliente do jogo. A validação da primeira missão do modo online em conta real permanece pendente. O teste separado da campanha solo bloqueia a criação de conexões e reabre o banco de dados a cada turno até a primeira vitória na torre.
+O teste gráfico percorre sete telas, alterna a tela cheia em uma janela Win32 de teste e confere a recuperação da janela do cliente e a exportação de recursos. O teste de vídeo confere a pausa, a retomada em 3× e o retorno automático ao vivo por meio do canal de comandos do auxiliar. O build valida o FSR e a interpolação no Direct3D WARP com imagens sintéticas. Ele não abre o cliente do jogo. A validação da primeira missão do modo online em conta real permanece pendente. O teste separado da campanha solo bloqueia a criação de conexões e reabre o banco de dados a cada turno até a primeira vitória na torre.
 
 ## Central BR
 

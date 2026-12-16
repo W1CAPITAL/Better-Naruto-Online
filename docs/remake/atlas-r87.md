@@ -2,6 +2,8 @@
 
 [Termo de uso](../../play/windows/TERMO-DE-USO.txt) · [Sprites e grades](../../play/windows/art/sprites/) · [Avisos e licença](../../play/windows/THIRD_PARTY_NOTICES.md)
 
+> A R8.7 é histórica. A [R8.8](windows-r88.md) conserva o atlas e retira a campanha solo da distribuição.
+
 ## Instalação e verificação
 
 1. Leia o termo. Baixe [BNO-Play-0.6.7-R8.7-Hotfix](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49755162754/artifacts/16977454014) na [compilação do Windows](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49755162754). O GitHub pode pedir login para acessar os artefatos.

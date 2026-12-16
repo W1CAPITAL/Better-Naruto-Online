@@ -1,8 +1,10 @@
 # Better Naruto Online
 
-## Festival de Inverno · Windows R8.7
+## Windows R8.8 • Launcher BR
 
-[Leia o termo de uso](play/windows/TERMO-DE-USO.txt) · [Baixe o ZIP de teste no GitHub Actions](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49755162754/artifacts/16977454014) · [Guia de instalação e cobertura](docs/remake/atlas-r87.md) · [Licença e créditos](NOTICE.md)
+[Leia o termo](play/windows/TERMO-DE-USO.txt) · **[Baixar pacote completo para Windows](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/windows-r8.8/BNO-Windows-R8.8-Completo.zip)** · [Instalação e critérios de MVP e 1.0](docs/remake/windows-r88.md) · [Licença e créditos](NOTICE.md)
+
+Requer Windows 10/11 x64 e o cliente oficial brasileiro instalado à parte. Extraia todo o ZIP para uma pasta nova. Abra **BetterNarutoOnline.exe** e clique em **Jogar online**. Esta prévia pública abre o jogo principal. A campanha solo foi retirada do launcher.
 
 <p>
 <img src="play/windows/art/sprites/rubi-luta.webp" width="31%" alt="Rubi em combate">
@@ -10,19 +12,15 @@
 <img src="play/windows/art/sprites/eventos.webp" width="31%" alt="Novos emblemas de eventos">
 </p>
 
-A R8.7 inclui 354 recortes em 20 folhas, dois panoramas e novos ícones para os 32 atalhos identificados. Rubi e Rosa têm poses próprias de movimento, luta e ações aéreas. Confira a [pasta dos sprites](play/windows/art/sprites/) ou abra **Campanha solo → Opções → Coleção de arte**.
+O pacote inclui 6.414 arquivos na pasta **Arte**, a Central BR e dois painéis para comparar jutsus e conferir recursos. O [atlas incorporado](play/windows/art/sprites/) contém 354 recortes e dois panoramas. Cada um dos trajes Rubi e Rosa tem 32 poses de combate e ações aéreas. A aplicação depende da revisão e dos arquivos disponíveis no cache.
 
-- **Atualização** — Feche o jogo, baixe o artefato **BNO-Play-0.6.7-R8.7-Hotfix** e extraia o ZIP interno na pasta do launcher. Mantenha a pasta Arte e o banco de restauração.
-- **Online** — Com o tema automático ativo, use F11 no modo integrado. Os emblemas de força, saúde, cupons e lingotes mudam na imagem. A retomada de vídeo de 2× a 10× pelo F8 preserva o relógio da partida.
-- **Solo** — Escolha o traje, ajuste o ritmo até 10× e teste a pílula de 100 XP no perfil da campanha.
+O tema vem ativo em perfis novos. Use **F11** no modo integrado para ver os emblemas de força, vida, cupons e lingotes em controles reconhecidos. **F7** pausa a imagem, **F8** ajusta a retomada de vídeo de 2× a 10× e **F9** volta ao vivo. O relógio da partida continua em tempo real.
 
-A compilação de teste do Windows está separada da última versão pública em Releases. Esta revisão mantém a versão Android existente.
+[Guia do Hermes](docs/remake/hermes-ninja-066.md) · [Cobertura do atlas](docs/remake/atlas-r87.md) · [Histórico da edição anterior](docs/remake/entrega-windows-067.md)
 
-## Pacote completo anterior · Windows BR 0.6.7
+## Edição Play anterior e Android
 
-O pacote completo é portátil, inclui o cliente e a arte e reúne as prévias em uma pasta separada. No launcher, **Mais → Recursos → Exportar tudo em ZIP** salva toda a captura reconhecida da origem ativa. [Guia e pendências da edição](docs/remake/entrega-windows-067.md) · [Guia do Hermes](docs/remake/hermes-ninja-066.md)
-
-## Baixar a edição Play
+Os atalhos abaixo são do último par publicado em conjunto. Para o launcher Windows R8.8, use o ZIP completo acima.
 
 | Plataforma | Download | Requisitos |
 |---|---|---|

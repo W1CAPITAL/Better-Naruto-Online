@@ -1,6 +1,12 @@
 # Estado do projeto — 16/12/2026
 
-## Windows 0.6.7 • R8.7
+## Windows R8.8 • Teste público
+
+[Pacote e critérios de aceitação](remake/windows-r88.md) · [Build Windows](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49763124632)
+
+A R8.8 retira a campanha solo da distribuição e reúne o launcher, as mídias e três painéis de apoio. De 201 testes no Windows, 200 passaram e um dependente de uma captura local foi pulado. A captura foi testada à parte com a pasta de arte completa. A verificação gráfica passou pelas sete telas, testou tela cheia, exportação, recuperação de janela e saída do executável. Ainda falta a sequência online real de login, primeira missão, transição de mapa e reabertura.
+
+## Histórico da R8.7
 
 A [revisão R8.7](remake/atlas-r87.md) inclui dois trajes com poses de combate, dois lobos, dois cenários com grades locais, artes para o HUD e reaplicação de mídias após reinício. O botão de XP atua na campanha solo. A retomada de vídeo funciona de 2× a 10×. [Compilação no Windows](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49755162754) · [Termo de uso](../play/windows/TERMO-DE-USO.txt)
 
