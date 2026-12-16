@@ -408,6 +408,14 @@ int offline() {
             }
         }
         printf("PASS toolbar across FPS, battle, cinema, lite and UHD including intermediate frames\n");
+        // A dialogue dims the toolbar but leaves the same controls in place.
+        const int rim=bar.sample(bar.output,45,24);
+        auto dimmed=rgb;
+        for(auto& pixel:dimmed) pixel=0xff000000u|((pixel&0xfcfcfcu)>>2);
+        bar.context->UpdateSubresource(bar.source.data.get(),0,nullptr,dimmed.data(),194*4,0);
+        bar.nextSearch={};
+        bar.process();
+        if(abs(4*bar.sample(bar.output,45,24)-rim)>5) return 57;
         // A transient highlight covers the search anchor and two more samples.
         for(int j=0;j<3;++j)
             for(int x=0;x<2;++x) for(int y=0;y<2;++y)

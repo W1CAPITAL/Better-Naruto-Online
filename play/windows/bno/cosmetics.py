@@ -898,6 +898,7 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
     mode = settings.get('map',0)
     if not mode or not groups:
         return [],{}
+    complete_only = settings.get('complete_maps_only')
     pack.layout = panorama.layouts(folder,{slots[0].key for slots in groups.values()},index_stream)
     pack.panorama_groups.clear()
     pack.seams.clear()
@@ -923,21 +924,32 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
             background = tiles | {prefix+'sceneMap.jpg'}
             extra = [slot for slot in slots if slot.name not in background]
             if extra:
-                details.append(f'Mapa {key} • {len(extra)} arquivos fora da grade preservados')
+                if complete_only and stamp:
+                    # A former build could relight tiles before the grid arrived.
+                    # Undo only automatic edits for the same URL and exact digest.
+                    for slot in extra:
+                        if db.execute('select 1 from prepared where k=? and digest=?',
+                                      (backup_id(folder,slot),slot.digest)).fetchone():
+                            current,base = original(db,folder,slot)
+                            if current!=base:
+                                staged.append((slot,current,base,base))
+                                stats['Mapa'] += 1
+                details.append(f'Mapa {key} • {len(extra)} arquivos fora da grade excluídos do tema')
                 slots = [slot for slot in slots if slot.name in background]
         names = {slot.name for slot in slots}
-        complete = bool(tiles and tiles | {prefix+'sceneMap.jpg'} == names and (len(names)==len(slots) or settings.get('continuous_maps')))
+        continuous = settings.get('continuous_maps') and not complete_only
+        complete = bool(tiles and tiles | {prefix+'sceneMap.jpg'} == names and (len(names)==len(slots) or continuous))
         reason = 'cache incompleto' if tiles else 'coordenadas ausentes ou inválidas'
         # Some clients retain only the visited portion of a map. Enable
         # progressive coverage only for reviewed grids and their matching art.
-        partial = (not complete and mode==WINTER and settings.get('progressive_maps')
-                   and (prefix+'sceneMap.jpg' in names or settings.get('continuous_maps'))
+        partial = (not complete_only and not complete and mode==WINTER and settings.get('progressive_maps')
+                   and (prefix+'sceneMap.jpg' in names or continuous)
                    and bool(tiles & names) and key in pack.panoramas
                    and panorama.reviewed(key,pack.layout[next(iter(tiles))],pack.panoramas[key]))
         consistent = settings.get('consistent_maps') and mode==WINTER
-        if partial and consistent and not settings.get('continuous_maps'):
+        if partial and consistent and not continuous:
             pack.seams.update(panorama.transitions(tiles,names,pack.layout))
-        lighting = bool(consistent and not complete and not partial and (len(names)==len(slots) or settings.get('continuous_maps')))
+        lighting = bool(not complete_only and consistent and not complete and not partial and (len(names)==len(slots) or continuous))
         eligible = complete or partial or lighting
         if eligible and mode==WINTER and not lighting:
             direct = all((pack.winter/'Mapas'/key/Path(name).name).is_file()
@@ -945,7 +957,7 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
             if (not direct or partial or (consistent and key in pack.panoramas)) and key in pack.panoramas:
                 pack.panorama_groups.add(prefix)
             elif not direct:
-                lighting = bool(consistent)
+                lighting = bool(consistent and not complete_only)
                 eligible = lighting
                 reason = 'sem arte completa para este mapa'
         category = 'Mapas por trechos' if partial else 'Mapas completos'
@@ -962,10 +974,14 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
         version = recipe+'-'+signature+('-luz2' if lighting else '')
         if prefix in pack.recovered_grids:
             version += '-grade-local'
-        if consistent and not (settings.get('continuous_maps') and prefix in pack.panorama_groups):
+        if consistent and not (continuous and prefix in pack.panorama_groups):
             version += '-'+sha256(repr(sorted(names)).encode()).hexdigest()
         if eligible and prefix in pack.panorama_groups:
-            version += '-'+sha256(limited(pack.panoramas[key])).hexdigest()
+            try:
+                version += '-'+sha256(limited(pack.panoramas[key])).hexdigest()
+            except (OSError,ValueError):
+                eligible = False
+                reason = 'panorama indisponível'
         elif eligible and mode==WINTER and not lighting:
             checksums = sha256()
             try:
@@ -984,7 +1000,7 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
             stats['Em dia'] += len(slots)
             stats['Verificado · Mapa'] += len(slots)
             continue
-        if stamp and eligible and settings.get('continuous_maps') and prefix in pack.panorama_groups:
+        if stamp and eligible and continuous and prefix in pack.panorama_groups:
             pending=[]
             for slot in slots:
                 if db.execute('select 1 from prepared where k=? and digest=? and version=?',
@@ -999,7 +1015,10 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
                 'select 1 from prepared where k=? and digest=?',
                 (backup_id(folder,slot),slot.digest)).fetchone()]
         if manual:
-            if not settings.get('continuous_maps'):
+            if complete_only:
+                eligible = False
+                reason = 'edição manual preservada'
+            elif not continuous:
                 stats['Manuais']+=len(slots)
                 details.append(f'Mapa {key} • conjunto manual preservado')
                 continue
@@ -1020,7 +1039,7 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
                         raise ValueError('Bloco incompatível')
                     replacements.append((slot,current,base,result[0]))
                 except (ValueError,KeyError,IndexError,struct.error,OSError,OverflowError,Image.DecompressionBombError):
-                    if settings.get('continuous_maps') and prefix in pack.panorama_groups:
+                    if continuous and prefix in pack.panorama_groups:
                         # A tile that is still downloading or too small for the
                         # new JPEG must not undo verified neighbouring tiles.
                         deferred += 1
@@ -1037,7 +1056,8 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
             details.append(f'Mapa {key} • {coverage}')
         else:
             art = 'panorama local' if key in pack.panoramas else 'sem panorama local'
-            details.append(f'Mapa {key} • {reason} • {len(tiles & names)}/{len(tiles)} blocos • {art}')
+            overview = 'visão geral presente' if prefix+'sceneMap.jpg' in names else 'sem visão geral'
+            details.append(f'Mapa {key} • {reason} • {len(tiles & names)}/{len(tiles)} blocos • {overview} • {art}')
             # Older builds could prepare only some tiles. Restore only media
             # with an exact receipt in the existing backup database.
             replacements = [(slot,current,base,base) for slot,current,base in originals]
@@ -1079,7 +1099,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
             if restore:
                 staged,revisions = [],{}
             else:
-                if stamp and settings.get('continuous_maps'):
+                if stamp and (settings.get('continuous_maps') or settings.get('complete_maps_only')):
                     pack.enable_atlas()
                 staged,revisions = plan_maps(folder,shown,db,pack,settings,stamp,stats,details,progress,index_stream)
             checked = []

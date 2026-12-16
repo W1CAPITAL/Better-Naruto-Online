@@ -129,9 +129,10 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     verify_edition(art_root)
     pack = fx.Pack(art_root)
     stats = Counter()
-    options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, consistent_maps=True, progressive_maps=True, continuous_maps=True,
+    options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, consistent_maps=True,
+                   complete_maps_only=True,
                    tracks={},
-                   adaptive=not mains_only,automatic=__version__+'-compat85',mains_only=mains_only)
+                   adaptive=not mains_only,automatic=__version__+'-stable88',mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
     reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
     for i,(folder,rows) in enumerate(profiles,1):
@@ -169,7 +170,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     reports.append('Prancha por sequência vincula a arte aos eventos da animação. Tecido local indica a personalização das poses existentes. Costura usa poses validadas do mesmo personagem.')
     reports.append('Movimento identifica os ciclos disponíveis de repouso e corrida conferidos no arquivo. A alteração pode ser de desenho, tecido ou cor.')
     reports.append('Elenco substitui desenhos compatíveis. Variantes têm bordados. Acabamento preserva a roupa e trata a paleta.')
-    reports.append('Os panoramas entram pelo ID e pelas coordenadas do mapa. Os mapas revisados usam uma imagem contínua até a borda. A cobertura mede blocos presentes no cache.')
+    reports.append('O panorama exige a grade completa e a visão geral. Se faltar um bloco, o BNO restaura os blocos automáticos identificados e preserva as edições manuais.')
     reports.append('Os retratos de Boruto, Mitsuki e Sarada são visuais locais. Consulte as linhas Elenco para confirmar as poses aplicadas.')
     reports.append('Veste inclui ilustrações vinculadas pelo código exato e acabamento nas demais miniaturas. O modelo equipado é independente.')
     reports.append('Ícone inclui PNGs de eventos, avisos, títulos, itens, habilidades e atalhos. O estilo dos botões reconhecidos é desenhado na tela cheia com vídeo ativo.')
@@ -194,7 +195,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
                f"{stats['Verificado · Provador']} no provador · {stats['Verificado · Veste']} miniaturas · "
                f"{stats['Verificado · Retrato']} retratos · "
                f"{stats['Verificado · Ícone']} PNGs avulsos · {stats['Mapas completos']} mapas completos · "
-               f"{stats['Mapas por trechos']} por trechos · {stats['Mapas com luz local']} com luz local · {stats['Verificado · Música']} músicas")
+               f"{stats['Verificado · Música']} músicas")
     summary += f" · {stats['Verificado · Efeito']} efeitos · {stats['Verificado · Cena']} cenas gravadas"
     if stats['Cenas presentes']:
         summary += f" · {stats['Cenas presentes']} cenas já iguais"
