@@ -26,8 +26,8 @@ struct Playback {
             cursor = now;
         } else if (key == 'p') {
             mode = mode == Reading ? CatchingUp : Reading;
-        } else if (key == '2' || key == '3') {
-            rate = key-'0';
+        } else if ((key >= '2' && key <= '9') || key == '0') {
+            rate = key == '0' ? 10 : key-'0';
         }
     }
 };

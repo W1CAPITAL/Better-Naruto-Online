@@ -57,7 +57,7 @@ jobs:
           $env:APPDATA = Join-Path $env:RUNNER_TEMP 'bno-portable'
           $app = Join-Path $env:APPDATA 'BetterNarutoOnline'
           New-Item -ItemType Directory -Path $app -Force | Out-Null
-          '{"last_page":"dashboard"}' | Set-Content (Join-Path $app 'settings.json') -Encoding ascii
+          '{"last_page":"dashboard","terms_revision":"R8.7"}' | Set-Content (Join-Path $app 'settings.json') -Encoding ascii
           $launcher = Start-Process -FilePath (Resolve-Path './dist/BetterNarutoOnline.exe') -PassThru
           try {
             $window = $null
@@ -80,6 +80,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $bundle = Join-Path $PWD 'dist/BNO-Play-0.6.7-R8.7-Hotfix'
           New-Item -ItemType Directory -Path $bundle -Force | Out-Null
+          Copy-Item 'TERMO-DE-USO.txt' (Join-Path $bundle 'TERMO-DE-USO.txt')
+          Copy-Item 'LICENSE' (Join-Path $bundle 'LICENSE')
+          Copy-Item 'THIRD_PARTY_NOTICES.md' (Join-Path $bundle 'THIRD_PARTY_NOTICES.md')
           Copy-Item 'dist/BetterNarutoOnline.exe' (Join-Path $bundle 'BetterNarutoOnline.exe') -Force
           @(
             'BNO Play 0.6.7 - R8.7 VISUAL HOTFIX',

@@ -1,6 +1,10 @@
 """Public fixtures plus optional tests with an existing, local BR media export."""
 from hashlib import sha256
 import os
+from collections import Counter
+from contextlib import closing
+from dataclasses import replace
+import sqlite3
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -82,6 +86,14 @@ class Atlas(TestCase):
             game.draw()
             game.change_outfit()
             self.assertEqual(game.app.settings["campaign_outfit"], "rosa")
+            game.options()
+            game.open_collection()
+            for _ in bank.BOXES:
+                game.turn_page(1)
+            self.assertEqual(game.album,0)
+            game.options()
+            game.pill()
+            self.assertEqual(game.game.level,2)
             game.go_map(0)
             game.show("shop")
             game.begin()
@@ -114,6 +126,23 @@ class LateFiles(TestCase):
             self.tick()
         self.assertEqual(self.session.replays, 1)
         self.assertEqual(self.file.read_bytes(), expected)
+
+    def test_one_unreadable_tile_does_not_prevent_its_neighbour(self):
+        slot = fx.scan(self.folder)[0][1][0]
+        neighbour = replace(slot, name=slot.name.replace("a"*32,"b"*32))
+        raw = self.file.read_bytes()
+        layout = {slot.name:(0,0,80,80,3000,3000), neighbour.name:(80,0,160,80,3000,3000)}
+        stats, details = Counter(), []
+        options = dict(map=fx.WINTER, consistent_maps=True, progressive_maps=True, continuous_maps=True)
+        good = self.cat.render(slot,raw)
+        with closing(sqlite3.connect(self.db)) as db, mock.patch.object(panorama,"layouts",return_value=layout), \
+                mock.patch.object(panorama,"reviewed",return_value=True), \
+                mock.patch.object(fx,"original",return_value=(raw,raw)), \
+                mock.patch.object(fx,"change",side_effect=[ValueError("indisponível"),(good,0,0)]):
+            changes,_=fx.plan_maps(self.folder,[slot,neighbour],db,self.pack,options,"87",stats,details)
+        self.assertEqual([row[0] for row in changes],[neighbour])
+        self.assertEqual(stats["Ignorados"],1)
+        self.assertEqual(stats["Mapas completos"],0)
 
     def test_new_edition_never_replays_old_memo(self):
         before = self.file.read_bytes()

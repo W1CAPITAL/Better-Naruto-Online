@@ -138,6 +138,16 @@ class Journey:
         self.coins -= self.cost(part)
         self.gear[part] += 1
 
+    def xp_pill(self):
+        if self.battle or self.custom_level or self.level >= 999:
+            raise ValueError("Use a pílula fora de batalha, com nível por experiência abaixo de 999.")
+        self.xp += 100
+
+    def set_speed(self, value):
+        if type(value) is not int or not 1 <= value <= 10:
+            raise ValueError("Velocidade de 1× a 10×.")
+        self.speed = value
+
     def set_level(self, value):
         if self.battle or not isinstance(value,int) or not 0 <= value <= 999:
             raise ValueError("Escolha um nível entre 1 e 999 ou 0 para usar a experiência.")
@@ -247,7 +257,7 @@ class Journey:
         def natural(n):
             return type(n) is int and n>=0
         if (not all(natural(n) for n in [j.coins,j.xp,j.challenge,j.custom_level,j.lanterns,j.coupons,j.chests])
-                or j.lanterns>=512 or j.custom_level>999 or len(j.stars)!=COUNT or len(j.gear)!=3 or j.speed not in (1,2,3)
+                or j.lanterns>=512 or j.custom_level>999 or len(j.stars)!=COUNT or len(j.gear)!=3 or type(j.speed) is not int or not 1 <= j.speed <= 10
                 or any(not natural(x) or x>3 for x in j.stars) or any(j.stars[j.cleared:])
                 or j.chests>>j.cleared or any(not natural(x) or x>5 for x in j.gear)):
             raise ValueError("Perfil inválido")

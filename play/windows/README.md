@@ -1,4 +1,12 @@
-# BNO Play 0.6.7 para Windows
+# BNO Play 0.6.7 para Windows · R8.7
+
+[Termo de uso antes de baixar](TERMO-DE-USO.txt) · [Compilações de teste](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/workflows/build-play-windows.yml) · [Guia da R8.7](../../docs/remake/atlas-r87.md)
+
+Para testar esta revisão, escolha o ZIP **BNO-Play-0.6.7-R8.7-Hotfix** da compilação da main. Feche os dois programas, mantenha a pasta Arte e o banco de restauração e substitua o EXE. O link de Releases abaixo acompanha o último lançamento público.
+
+Na primeira execução, leia o aviso antes de continuar. A preparação automática começa após a confirmação. O tema inclui os dois panoramas, os ícones e as poses em [art/sprites](art/sprites/). Os pacotes anteriores de arte complementar continuam opcionais.
+
+Em **Campanha solo → Opções**, veja a coleção completa, ajuste o ritmo de 1× a 10× ou use uma pílula de 100 XP no perfil local. Em **Jogo online**, a velocidade de retomada vale só para o histórico de vídeo. XP, moedas e tempo da conta continuam sob controle do servidor.
 
 [Baixar a edição Play](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/latest/download/BetterNarutoOnline.exe) · [Versões e hashes](../../release/versions.json)
 
@@ -85,7 +93,7 @@ O contador fica no alto da tela quando a barra se recolhe. Ele mostra a meta, a 
 | Mostrar FPS ou Ocultar FPS | Alterna o contador de saída. A preferência fica salva. |
 | F6 em tela cheia | Liga os efeitos de batalha e a interpolação com escala interna até 4K. Pressione novamente para desligar o vídeo. |
 | F7 em tela cheia | Pausa a imagem para ler ou inicia a retomada. O jogo e o áudio continuam. |
-| F8 em tela cheia | Alterna a velocidade da retomada entre 2× e 3× e salva a preferência. |
+| F8 em tela cheia | Alterna a retomada do vídeo entre 2× e 10× e salva a preferência. |
 | F9 em tela cheia | Descarta o trecho pendente e volta imediatamente ao vivo. |
 | F10 em tela cheia | Liga ou desliga o processamento de vídeo. Ative após o login. |
 | Painel → FPS e imagem | Escolhe a taxa de saída, os filtros e a abertura automática em tela cheia. |
@@ -124,7 +132,7 @@ No Windows 10 ou 11 x64, abra **BetterNarutoOnline.exe → Jogar offline → Ini
 | Lutar | Clique em Entrar em batalha ou pressione Enter. Clique no inimigo ou use Tab para escolher o alvo. |
 | Usar técnica | Clique na carta ou pressione 1, 2, 3 ou 4. A equipe compartilha vida e energia. |
 | Melhorar a equipe | Abra a loja no mapa ou após a luta. Vitórias repetidas rendem moedas e XP com recompensa reduzida. |
-| Acelerar | O botão 1× alterna para 2× e 3× e altera a duração das animações e dos deslocamentos. |
+| Acelerar | O botão de ritmo percorre de 1× a 10×. Em Opções, escolha a velocidade diretamente. A duração das viagens, dos efeitos, das reações e dos sons muda com o ritmo. |
 | Jogar em tela cheia | Pressione F11. Use Esc para sair da tela cheia. |
 | Mudar de perfil | Abra Opções. Há três perfis independentes. Fora da batalha, clique no nível para personalizá-lo. Use 0 para voltar ao nível por XP. |
 

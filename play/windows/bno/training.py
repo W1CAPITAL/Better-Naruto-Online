@@ -7,6 +7,7 @@ import time
 import tkinter as tk
 from tkinter import simpledialog, messagebox
 
+from . import sprite_bank
 from .campaign import Journey, Slots, COUNT, REGIONS, HEROES, FOES, SKILLS, GEAR, ENDING
 from .core import user_data_dir
 from .scene import Stage, play, INK, NAVY, BLUE, LINE, CREAM, MUTED, GOLD, MINT, PINK, VIOLET, DARK
@@ -69,7 +70,7 @@ class OfflineGame(Stage):
 
     def sound(self,*notes):
         if self.game.sound:
-            play(*notes)
+            play(*notes,speed=self.game.speed)
 
     def enter(self):
         self.canvas.focus_set()
@@ -143,6 +144,8 @@ class OfflineGame(Stage):
         if key=="escape":
             if self.zoom:
                 self.fullscreen()
+            elif self.page=="collection":
+                self.show("options")
             elif self.page in ("shop","options"):
                 self.back()
             else:
@@ -154,7 +157,7 @@ class OfflineGame(Stage):
             self.safe(lambda:self.aim(b.alive[(b.alive.index(b.target)+1)%len(b.alive)]))
         elif self.page=="map" and key in ("a","d","w","s","left","right","up","down"):
             x,y=self.pos
-            delta=self.game.speed*13
+            delta=13
             self.pos=(max(45,min(810,x+delta*((key in ("d","right"))-(key in ("a","left"))))),
                       max(220,min(595,y+delta*((key in ("s","down"))-(key in ("w","up"))))))
             if self.idle_job:
@@ -191,8 +194,8 @@ class OfflineGame(Stage):
         self.button(1041,14,107,40,"Opções" if self.page!="options" else "Voltar",self.options)
         self.button(1158,14,103,40,"Janela" if self.zoom else "Tela  F11",self.fullscreen,size=15)
 
-    def change_speed(self):
-        self.slots.commit(lambda g:setattr(g,"speed",g.speed%3+1))
+    def change_speed(self, speed=None):
+        self.slots.commit(Journey.set_speed, self.game.speed % 10 + 1 if speed is None else speed)
         self.draw()
 
     def toggle_sound(self):
@@ -605,7 +608,9 @@ class OfflineGame(Stage):
         self.draw()
 
     def options(self):
-        if self.page=="options":
+        if self.page=="collection":
+            self.show("options")
+        elif self.page=="options":
             self.back()
         else:
             self.return_page=self.page
@@ -654,5 +659,46 @@ class OfflineGame(Stage):
             self.button(850,414,58,62,"−",lambda:self.level_step(-1),size=22)
             self.button(916,414,159,62,f"Nível {g.level}",self.set_level)
             self.button(1083,414,58,62,"+",lambda:self.level_step(1),size=22)
-        self.text(128,534,"A velocidade altera o tempo das viagens e animações. O combate espera sua jogada.",17,MUTED)
-        self.button(127,576,320,56,"VOLTAR AO JOGO",self.back,True)
+        self.text(128,523,"Ritmo solo",17,GOLD,bold=True)
+        for speed in range(1,11):
+            self.button(259+(speed-1)*89,501,78,44,f"{speed}×",
+                        lambda speed=speed:self.change_speed(speed),speed==g.speed)
+        self.text(128,566,"Viagens, ataques, reações e efeitos seguem o ritmo escolhido. Cada turno espera sua jogada.",16,MUTED)
+        self.button(128,596,260,49,"Voltar ao jogo",self.back,True)
+        self.button(403,596,241,49,"Coleção de arte",self.open_collection)
+        caption = ("Em batalha" if g.battle else "Volte ao nível por XP" if g.custom_level
+                   else "Nível máximo" if g.level >= 999 else "Pílula de XP   +100 XP")
+        enabled = not (g.battle or g.custom_level or g.level >= 999)
+        self.button(660,596,286,49,caption,self.pill if enabled else None,enabled)
+        self.text(966,621,f"{g.xp} XP locais",16,MINT,bold=True)
+
+    def pill(self):
+        self.slots.commit(Journey.xp_pill)
+        self.sound(523,659,784)
+        self.draw()
+
+    def open_collection(self):
+        self.album = 0
+        self.show("collection")
+
+    def turn_page(self,delta):
+        self.album = (self.album+delta) % len(sprite_bank.BOXES)
+        self.draw()
+
+    def draw_collection(self):
+        names = tuple(sprite_bank.BOXES)
+        name = names[self.album]
+        count = len(sprite_bank.BOXES[name])
+        self.box(75,94,1130,592,INK,LINE,10)
+        self.text(117,142,name.replace("-", " ").title(),27,GOLD,bold=True)
+        self.text(1162,142,f"{count} imagens    •    {self.album+1} / {len(names)}",17,MUTED,"e")
+        cols = 3 if count==3 else 6 if count==24 else 5 if count in (15,20,25) else 4
+        rows = math.ceil(count/cols)
+        width,height = 1050/cols,414/rows
+        for i in range(count):
+            x,y = 115+(i%cols)*width,178+(i//cols)*height
+            self.box(x+3,y+3,width-6,height-6,NAVY,LINE,6)
+            self.image((name,i),x+width/2,y+height/2,width-16,height-14,"center")
+        self.button(115,611,235,48,"‹   Anterior",lambda:self.turn_page(-1))
+        self.button(521,611,237,48,"Voltar às opções",lambda:self.show("options"),True)
+        self.button(930,611,235,48,"Próxima   ›",lambda:self.turn_page(1))

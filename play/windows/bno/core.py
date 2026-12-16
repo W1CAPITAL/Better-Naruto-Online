@@ -72,6 +72,8 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "video_fps": 60,
     "video_hud": True,
     "catchup_3x": False,
+    "replay_rate": 0,
+    "terms_revision": "",
 }
 
 ALLOWED_SETTINGS = frozenset(DEFAULT_SETTINGS)

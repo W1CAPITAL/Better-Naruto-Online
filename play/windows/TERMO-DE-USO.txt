@@ -1,0 +1,9 @@
+Better Naruto Online • Termo de uso da edição Windows R8.7
+
+Este launcher é independente e experimental. Use apenas recursos e instalações que você tenha autorização para usar. Respeite as regras do jogo e do servidor.
+
+O tema automático altera mídias locais compatíveis e guarda cópias para restauração. Preserve a pasta Arte e o arquivo arte.sqlite3. Podem ocorrer incompatibilidades após atualizações do cliente.
+
+A pílula de XP e a velocidade da campanha afetam somente o perfil solo deste computador. Durante uma sessão online, a retomada acelera apenas o vídeo em memória. O servidor controla a conexão e o progresso da conta.
+
+Ao continuar, você confirma que leu este aviso e que usará o launcher de forma responsável. A confirmação fica neste computador. Cancelar fecha o aplicativo antes da preparação do tema.

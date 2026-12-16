@@ -26,25 +26,26 @@ BOXES = ((0,0,503,506),(517,0,1014,506),(1024,0,1536,506),
 
 
 @lru_cache(maxsize=12)
-def chime(notes):
+def chime(notes, speed=1):
     data = io.BytesIO()
     with wave.open(data,"wb") as f:
         f.setparams((1,2,22050,0,"NONE","not compressed"))
         out = bytearray()
+        duration = max(210, round(2100/speed))
         for hz in notes:
-            for t in range(2100):
+            for t in range(duration):
                 x = t*math.tau*hz/22050
-                env = min(1,t/80)*(1-t/2100)**2
+                env = min(1,t/80)*(1-t/duration)**2
                 out.extend(struct.pack("<h",round((math.sin(x)+.23*math.sin(x*2))*6400*env)))
         f.writeframes(out)
     return data.getvalue()
 
 
-def play(*notes):
+def play(*notes, speed=1):
     if os.name == "nt":
         import threading
         import winsound
-        data = chime(notes)
+        data = chime(notes, speed)
         def ring():
             try:
                 winsound.PlaySound(data,winsound.SND_MEMORY)

@@ -87,7 +87,7 @@ def measure(stream, proc):
                 if line.startswith(b"VIEW "):
                     _, mode, rate, delay = line.split()
                     state = int(mode), int(rate), float(delay)
-                    if state[0] in (0,1,2) and state[1] in (2,3) and 0 <= state[2] <= 10:
+                    if state[0] in (0,1,2) and 2 <= state[1] <= 10 and 0 <= state[2] <= 10:
                         proc.view_state = state
                         if state[0]:
                             proc.was_delayed = True
@@ -128,7 +128,8 @@ class Presentation:
         self.launch_job = None
         self.show_hud = app.settings.get("video_hud", True)
         self.hud_label = tk.StringVar(value="Ocultar FPS" if self.show_hud else "Mostrar FPS")
-        self.rate = 3 if app.settings.get("catchup_3x",False) else 2
+        rate = app.settings.get("replay_rate",0)
+        self.rate = rate if type(rate) is int and 2 <= rate <= 10 else (3 if app.settings.get("catchup_3x",False) else 2)
         self.fps = tk.IntVar(value=fps_value(app.settings.get("video_fps")))
         self.metrics = tk.StringVar(value="Ao vivo   •   Imagem original")
         self.pause_label = tk.StringVar(value="F7  Pausar imagem")
@@ -245,7 +246,7 @@ class Presentation:
                            font=("Segoe UI",10,"bold"), highlightthickness=0, bd=0).pack(fill="x", pady=(0,6))
         label("F6 combina Batalha com ampliação até 4K. O vídeo usa a imagem atual. As artes dos cenários são aplicadas pelo tema local. F10 alterna o perfil salvo.", 9, pad=10)
         label("Leitura de diálogos", 12, "gold")
-        label("F7 pausa ou retoma a imagem com até 10 s de histórico. F8 troca a retomada entre 2× e 3×. F9 volta ao vivo. O jogo e o som continuam.", 9, pad=12)
+        label("F7 pausa ou retoma a imagem com até 10 s de histórico. F8 escolhe de 2× a 10× para rever o vídeo. F9 volta ao vivo. O jogo e o som continuam.", 9, pad=12)
         row = tk.Frame(d, bg=c["panel"])
         row.pack(fill="x")
 
@@ -536,11 +537,13 @@ class Presentation:
             self.command(b"l")
 
     def change_rate(self):
-        self.rate=3 if self.rate==2 else 2
+        self.rate = self.rate + 1 if self.rate < 10 else 2
+        self.app.settings["replay_rate"] = self.rate
         self.app.settings["catchup_3x"] = self.rate==3
         self.app._save_settings()
         self.speed_label.set(f"F8  Retomar {self.rate}×")
-        self.command(str(self.rate).encode("ascii"))
+        # One byte per video command. 0 encodes 10×.
+        self.command(str(self.rate%10).encode("ascii"))
         if not self.proc:
             self.metrics.set(f"F7 pausa a imagem  •  Retomada em {self.rate}× até alcançar o jogo")
 

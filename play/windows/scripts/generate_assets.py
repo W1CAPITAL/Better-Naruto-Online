@@ -188,6 +188,7 @@ def main() -> None:
     import shutil
     for name in ("actors", "valley", "arenas"):
         shutil.copyfile(ROOT / "art" / (name+".webp"), ASSETS / (name+".webp"))
+    shutil.copyfile(ROOT / "TERMO-DE-USO.txt", ASSETS / "TERMO-DE-USO.txt")
     shutil.copytree(ROOT / "art" / "sprites", ASSETS / "sprites", dirs_exist_ok=True)
     from terrain import generate
     generate(ASSETS)

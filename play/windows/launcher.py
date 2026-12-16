@@ -234,6 +234,8 @@ class BetterNarutoLauncher:
         menu.add_command(label="Comparar jutsus", command=self._compare_actions)
         menu.add_command(label="Conferir arquivos BR", command=lambda: self._open_companion(
             "BNO-Conferir-Recursos-BR.html", "Arquivos BR"))
+        menu.add_command(label="Termo de uso", command=lambda: messagebox.showinfo(
+            "Termo de uso", resource_path("assets/TERMO-DE-USO.txt").read_text(encoding="utf-8"), parent=self.root))
         menu.add_command(label="Lista de servidores", command=self.on_open_server_list)
         menu.add_command(label="Fechar só o jogo", command=self.on_close_game)
         menu.add_separator()
@@ -1332,13 +1334,34 @@ class BetterNarutoLauncher:
         self.root.destroy()
 
 
+def confirm_terms(root, store):
+    settings = store.load()
+    if settings["terms_revision"] == "R8.7":
+        return True
+    text = resource_path("assets/TERMO-DE-USO.txt").read_text(encoding="utf-8")
+    if not messagebox.askokcancel("Termo de uso • Better Naruto Online",text,parent=root):
+        return False
+    settings["terms_revision"] = "R8.7"
+    try:
+        store.save(settings)
+    except OSError:
+        messagebox.showwarning("Preferências", "O aviso será exibido novamente na próxima abertura.",parent=root)
+    return True
+
+
 def main():
-    if not getattr(sys, "frozen", False) and not resource_path("assets/actors.webp").is_file():
+    if not getattr(sys, "frozen", False) and not all(resource_path("assets/"+f).is_file()
+            for f in ("actors.webp","TERMO-DE-USO.txt","sprites/eventos.webp")):
         subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "scripts" / "generate_assets.py")], check=True)
     if not getattr(sys, "frozen", False) and not resource_path("assets/catalog.tsv.gz").is_file():
         subprocess.run([sys.executable, str(resource_path("scripts/build_index.py"))], check=True)
     native_dpi()
     root = tk.Tk()
+    root.withdraw()
+    if not confirm_terms(root, SettingsStore()):
+        root.destroy()
+        return
+    root.deiconify()
     BetterNarutoLauncher(root)
     root.mainloop()
 

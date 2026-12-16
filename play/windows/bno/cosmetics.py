@@ -1010,17 +1010,28 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
             coverage=coverage.replace('conjunto completo','conjunto com edição manual')
         replacements = []
         if eligible:
-            try:
-                for slot,current,base in originals:
+            deferred = 0
+            for slot,current,base in originals:
+                try:
                     source = recovered(slot,base,pack) if consistent else base
                     result = ((panorama.relight(source),0,0) if lighting else
                               change(slot,source,pack,settings,None))
                     if not result or len(result[0])!=slot.size or picture(result[0]).size!=picture(base).size:
                         raise ValueError('Bloco incompatível')
                     replacements.append((slot,current,base,result[0]))
-            except (ValueError,KeyError,IndexError,struct.error,OSError,OverflowError,Image.DecompressionBombError):
-                eligible = False
-                reason = 'arte incompatível com os blocos ou tamanhos do cache'
+                except (ValueError,KeyError,IndexError,struct.error,OSError,OverflowError,Image.DecompressionBombError):
+                    if settings.get('continuous_maps') and prefix in pack.panorama_groups:
+                        # A tile that is still downloading or too small for the
+                        # new JPEG must not undo verified neighbouring tiles.
+                        deferred += 1
+                        continue
+                    eligible = False
+                    reason = 'arte incompatível com os blocos ou tamanhos do cache'
+                    break
+            if deferred:
+                stats['Ignorados'] += deferred
+                category = 'Mapas por trechos'
+                coverage += f' • {deferred} pendentes para nova verificação'
         if eligible:
             stats[category] += 1
             details.append(f'Mapa {key} • {coverage}')

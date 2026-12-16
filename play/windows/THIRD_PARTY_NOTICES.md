@@ -2,7 +2,11 @@
 
 Naruto Online, imagens, personagens, marcas e serviços pertencem aos respectivos titulares. A edição para Windows usa a instalação existente e não redistribui o cliente do jogo. O launcher utiliza Python, Tk, Pillow, psutil e PyInstaller. As licenças desses componentes se aplicam às suas respectivas cópias.
 
-O código próprio é distribuído sob MIT. Consulte LICENSE.
+O código próprio é distribuído sob MIT. Consulte LICENSE. O [termo do launcher](TERMO-DE-USO.txt) descreve o uso do aplicativo e preserva a licença do código.
+
+## Arte da edição R8.7
+
+A pasta art/sprites reúne imagens fornecidas para o projeto, ilustrações complementares geradas para as poses e a interface e tabelas de posicionamento. A licença MIT do código não concede direitos sobre imagens, nomes ou marcas de terceiros. Confira a origem e a autorização de uso dos recursos antes de redistribuí-los. Os arquivos de cache, as capturas de tela e a conta usados nas verificações ficam fora do pacote.
 
 ## AMD FidelityFX Super Resolution 1
 

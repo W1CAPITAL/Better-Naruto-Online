@@ -364,7 +364,17 @@ bool testReplay(Screen& gpu) {
     clock.command('p',23.);
     clock.command('l',24.);
     history.clear();
-    printf("PASS replay: 150 frames, pause, 2x/3x, catch-up and live reset\n");
+    for (int rate=2; rate<=10; ++rate) {
+        Playback sample;
+        sample.command('p',0.);
+        sample.command(char('0'+rate%10),1.);
+        sample.command('p',5.);
+        sample.advance(5.25);
+        if (sample.rate!=rate || std::abs(sample.cursor-rate*.25)>.001) return false;
+        sample.advance(11.);
+        if (sample.mode!=Playback::Live || sample.cursor!=11.) return false;
+    }
+    printf("PASS replay: 150 frames, pause, 2x-10x, catch-up and live reset\n");
     return history.frames.empty() && clock.mode==Playback::Live;
 }
 
@@ -683,7 +693,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
     bool visible=false, have=false;
     int result=0;
     Playback replay;
-    replay.rate=rate==3 ? 3 : 2;
+    replay.rate=rate>=2 && rate<=10 ? rate : 2;
     VideoHistory history;
     auto origin=tick, signal=tick;
     int lastMode=-1, lastRate=0;
