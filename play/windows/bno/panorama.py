@@ -144,7 +144,7 @@ def reviewed(key,box,path):
     if REVIEWED.get(key)!=box[-2:]:
         return False
     try:
-        with Image.open(path,formats=('PNG','JPEG')) as image:
+        with Image.open(path,formats=('PNG','JPEG','WEBP')) as image:
             w,h = box[-2:]
             return min(image.size)>=720 and abs(image.width*h/(image.height*w)-1)<.02
     except (OSError,ValueError,Image.DecompressionBombError):

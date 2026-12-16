@@ -55,7 +55,7 @@ struct Screen {
     com_ptr<ID3D11SamplerState> sampler;
     com_ptr<ID3D11VertexShader> vertex;
     com_ptr<ID3D11PixelShader> picture, enlarge, sharpen, vectors, midpoint;
-    Surface source, big, crisp, last, next, motion, output;
+    Surface emblems, source, big, crisp, last, next, motion, output;
     bool fsr, color, smooth, remaster, lite;
     com_ptr<ID3D11ComputeShader> locate;
     com_ptr<ID3D11VertexShader> buttonVS;
@@ -72,10 +72,10 @@ struct Screen {
     com_ptr<ID3D11PixelShader> changed;
     com_ptr<ID3D11Query> difference;
 
-    static std::vector<char> shader(const char* name) {
+    static std::vector<char> shader(const char* name,const char* suffix=".cso") {
         wchar_t path[32768]{};
         if (!GetModuleFileNameW(nullptr,path,32768)) throw winrt::hresult_error(E_FAIL);
-        std::ifstream f(fs::path(path).parent_path() / (std::string(name)+".cso"),std::ios::binary);
+        std::ifstream f(fs::path(path).parent_path() / (std::string(name)+suffix),std::ios::binary);
         if (!f) throw std::runtime_error(name);
         return {std::istreambuf_iterator<char>(f),std::istreambuf_iterator<char>()};
     }
@@ -152,25 +152,29 @@ struct Screen {
             check_hresult(device->CreateVertexShader(vsUI.data(),vsUI.size(),nullptr,buttonVS.put()));
             pixel("buttonPS",buttonPS);
             D3D11_BUFFER_DESC bd{};
-            bd.ByteWidth=32*sizeof(UINT);
+            auto atlas=shader("emblems",".rgba");
+            if (atlas.size()!=768u*1536u*4u) throw std::runtime_error("emblems");
+            allocate(emblems,768,1536,DXGI_FORMAT_R8G8B8A8_UNORM);
+            context->UpdateSubresource(emblems.data.get(),0,nullptr,atlas.data(),768*4,0);
+            bd.ByteWidth=36*sizeof(UINT);
             bd.BindFlags=D3D11_BIND_SHADER_RESOURCE|D3D11_BIND_UNORDERED_ACCESS;
             com_ptr<ID3D11Buffer> hits;
             check_hresult(device->CreateBuffer(&bd,nullptr,hits.put()));
             currentCenters=hits;
-            std::vector<UINT> initial(32,~0u);
+            std::vector<UINT> initial(36,~0u);
             D3D11_SUBRESOURCE_DATA init{};
             init.pSysMem=initial.data();
             check_hresult(device->CreateBuffer(&bd,&init,priorCenters.put()));
             D3D11_SHADER_RESOURCE_VIEW_DESC rd{};
             rd.Format=DXGI_FORMAT_R32_UINT;
             rd.ViewDimension=D3D11_SRV_DIMENSION_BUFFER;
-            rd.Buffer.NumElements=32;
+            rd.Buffer.NumElements=36;
             check_hresult(device->CreateShaderResourceView(priorCenters.get(),&rd,priorPositions.put()));
             check_hresult(device->CreateShaderResourceView(hits.get(),&rd,positions.put()));
             D3D11_UNORDERED_ACCESS_VIEW_DESC ud{};
             ud.Format=DXGI_FORMAT_R32_UINT;
             ud.ViewDimension=D3D11_UAV_DIMENSION_BUFFER;
-            ud.Buffer.NumElements=32;
+            ud.Buffer.NumElements=36;
             check_hresult(device->CreateUnorderedAccessView(hits.get(),&ud,matches.put()));
             context->VSSetConstantBuffers(0,1,&buffer);
             context->CSSetConstantBuffers(0,1,&buffer);
@@ -271,7 +275,10 @@ struct Screen {
         context->VSSetShaderResources(0,2,inputs);
         context->PSSetShader(buttonPS.get(),nullptr,0);
         context->PSSetShaderResources(0,1,inputs);
-        context->DrawInstanced(6,32,0,0);
+        auto atlas=emblems.read.get();
+        context->PSSetShaderResources(2,1,&atlas);
+        context->DrawInstanced(6,36,0,0);
+        context->PSSetShaderResources(2,1,none);
         context->VSSetShader(vertex.get(),nullptr,0);
         context->VSSetShaderResources(0,2,none);
         context->PSSetShaderResources(0,1,none);

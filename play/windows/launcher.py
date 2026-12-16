@@ -34,19 +34,19 @@ from bno.core import (
 from bno.windows import NativeWindowEmbedder, native_dpi
 from bno.presentation import Presentation
 from bno.session import Session
-from bno import inventory_view, studio, automatic, cache_maintenance, live_art
+from bno import sprite_bank, inventory_view, studio, automatic, cache_maintenance, live_art
 from bno.hermes_view import HermesWindow
 COLORS = {
-    "background": "#091321",
-    "sidebar": "#0D1A2B",
+    "background": "#0c1220",
+    "sidebar": "#101929",
     "panel": "#13243A",
     "panel_alt": "#172B43",
     "panel_soft": "#1B334D",
     "border": "#263E57",
     "text": "#F0F4F8",
-    "muted": "#9AAEC1",
+    "muted": "#b5c5da",
     "muted_2": "#70879E",
-    "gold": "#F2AE53",
+    "gold": "#ffc574",
     "gold_hover": "#FFC16E",
     "cyan": "#70CFDA",
     "green": "#77D6A0",
@@ -74,7 +74,7 @@ def resource_path(relative: str) -> Path:
 class BetterNarutoLauncher:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.6")
+        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.7")
         width = min(1260, max(900, self.root.winfo_screenwidth() - 40))
         height = min(820, max(600, self.root.winfo_screenheight() - 96))
         self.root.geometry(f"{width}x{height}")
@@ -184,6 +184,12 @@ class BetterNarutoLauncher:
                 image = Image.open(path).convert("RGBA")
                 image.thumbnail((25, 25), Image.Resampling.LANCZOS)
                 self.icon_images[name] = ImageTk.PhotoImage(image)
+        for name, index in {"dashboard":4,"play":7,"quest":5,"calendar":9,
+                            "combo":8,"tools":6,"settings":15,"folder":10,
+                            "map":12,"farm":14,"server":11,"trophy":13}.items():
+            image = sprite_bank.frame("hud", index)
+            image.thumbnail((26,26), Image.Resampling.LANCZOS)
+            self.icon_images[name] = ImageTk.PhotoImage(image)
         hero = Image.open(resource_path("assets/hero_background.png")).convert("RGB")
         self.hero_image = ImageTk.PhotoImage(hero.resize((980, 335), Image.Resampling.LANCZOS))
 
@@ -211,6 +217,7 @@ class BetterNarutoLauncher:
             ("dashboard", "Início", "dashboard"),
             ("game", "Jogo online", "play"),
             ("studio", "Visual e música", "combo"),
+            ("offline", "Campanha solo", "quest"),
             ("events", "Central BR", "calendar"),
         ]
         for page, label, icon in nav_items:
@@ -221,7 +228,7 @@ class BetterNarutoLauncher:
         more = self._nav_button(self.sidebar, "more", "Mais   ▾", "tools")
         menu = tk.Menu(more, tearoff=False, bg=COLORS["panel"], fg=COLORS["text"],
                        activebackground=COLORS["panel_alt"], activeforeground=COLORS["gold"])
-        for key in ("offline", "resources", "installation", "settings"):
+        for key in ("resources", "installation", "settings"):
             menu.add_command(label=PAGE_TITLES[key], command=lambda k=key: self.show_page(k))
         menu.add_separator()
         menu.add_command(label="Comparar jutsus", command=self._compare_actions)
@@ -302,7 +309,7 @@ class BetterNarutoLauncher:
             bg, fg, active = COLORS["panel_alt"], COLORS["text"], COLORS["panel_soft"]
         else:
             bg, fg, active = COLORS["panel_soft"], COLORS["text"], COLORS["border"]
-        return tk.Button(
+        button = tk.Button(
             parent,
             text=text,
             command=command,
@@ -317,8 +324,13 @@ class BetterNarutoLauncher:
             cursor="hand2",
             font=("Segoe UI", 9, "bold"),
             width=width,
-            highlightthickness=0,
+            highlightthickness=1,
+            highlightbackground=bg,
+            highlightcolor=COLORS["gold"],
         )
+        button.bind("<Enter>", lambda e: button.configure(bg=active))
+        button.bind("<Leave>", lambda e: button.configure(bg=bg))
+        return button
 
     def _card(self, parent, padx: int = 18, pady: int = 17) -> tk.Frame:
         return tk.Frame(parent, bg=COLORS["panel"], highlightbackground=COLORS["border"], highlightthickness=1, padx=padx, pady=pady)
@@ -420,13 +432,14 @@ class BetterNarutoLauncher:
         hero = tk.Canvas(self.content, bg=COLORS["panel"], highlightthickness=0)
         hero.pack(fill="both", expand=True)
         hero.create_image(0,0,image=self.hero_image,anchor="nw",tags="art")
-        caption="Festival da Folha" if self.auto_festival.get() else "Naruto Online"
-        hero.create_text(34,44,text="NARUTO ONLINE    /    BRASIL",anchor="w",
+        caption="Festival de Inverno" if self.auto_festival.get() else "Naruto Online"
+        hero.create_text(34,44,text="BETTER NARUTO ONLINE     •     BRASIL    /    R8.7",anchor="w",
                          fill=COLORS["gold"],font=("Segoe UI",-13,"bold"))
         hero.create_text(32,91,text=caption,anchor="w",fill="white",font=("Segoe UI",-36,"bold"))
-        self._button(hero, "Comparar jutsus", self._compare_actions, "quiet").place(x=35,y=140)
-        path = studio.asset_root()/"Arenas"/"Natal 10022 Mercado de inverno.png"
-        if not (self.auto_festival.get() and path.is_file()):
+        self._button(hero, "Campanha solo   ›", lambda: self.show_page("offline"), "primary").place(x=34,y=136)
+        self._button(hero, "Comparar jutsus", self._compare_actions, "quiet").place(x=212,y=136)
+        path = sprite_bank.ROOT / "vila.webp"
+        if not self.auto_festival.get():
             return
         # Decode only on the home page, never while playing.
         pending = None
@@ -440,11 +453,16 @@ class BetterNarutoLauncher:
                     if max(art.size)>4096:
                         return
                     size=(min(2560,hero.winfo_width()),min(1440,hero.winfo_height()))
+                    if min(size) < 12:
+                        return
                     image=ImageOps.fit(art.convert("RGB"),size,Image.Resampling.BILINEAR,
                                        centering=(.5,.15))
                 fade=Image.new("L",(256,1))
                 fade.putdata([round(232*max(0,1-x/190)**1.35) for x in range(256)])
                 image.paste(COLORS["background"], (0,0,*size), fade.resize(size))
+                portrait = sprite_bank.frame("retratos", 2)
+                portrait.thumbnail((int(size[0]*.54), size[1]-4), Image.Resampling.LANCZOS)
+                image.paste(portrait, (size[0]-portrait.width-8, size[1]-portrait.height), portrait)
                 hero.art=ImageTk.PhotoImage(image)
                 hero.itemconfigure("art",image=hero.art)
             except (ValueError,OSError,Image.DecompressionBombError):
@@ -586,6 +604,7 @@ class BetterNarutoLauncher:
         if self.media_session:
             self.media_session.close()
             self._log(f"Mídias locais atualizadas na sessão • {self.media_session.written}")
+            self._log(f"Reaplicações • {self.media_session.replays}    Tentativas com erro • {self.media_session.errors}")
             self.media_session=None
 
     def _sync_media(self):
@@ -894,22 +913,27 @@ class BetterNarutoLauncher:
         header.pack(fill="x", pady=(0, 13))
         left = tk.Frame(header, bg=COLORS["background"])
         left.pack(side="left", fill="x", expand=True)
-        tk.Label(left, text="Lembretes configurados por voce", bg=COLORS["background"], fg=COLORS["text"], font=("Segoe UI", 14, "bold")).pack(anchor="w")
-        tk.Label(left, text="Os horarios nao sao obtidos do servidor. Cadastre os horarios que os administradores confirmarem.", bg=COLORS["background"], fg=COLORS["muted"], font=("Segoe UI", 9)).pack(anchor="w", pady=(4, 0))
+        tk.Label(left, text="Seus lembretes", bg=COLORS["background"], fg=COLORS["text"], font=("Segoe UI", 14, "bold")).pack(anchor="w")
+        tk.Label(left, text="Use o horário confirmado pelos administradores do servidor.", bg=COLORS["background"], fg=COLORS["muted"], font=("Segoe UI", 9)).pack(anchor="w", pady=(4, 0))
         self._button(header, "+ ADICIONAR LEMBRETE", self.on_add_event, "primary").pack(side="right")
 
         events = self.events_store.load()
         if not events:
             empty = self._card(self.content, 24, 26)
             empty.pack(fill="x", pady=(6, 0))
-            tk.Label(empty, text="Sua agenda esta vazia", bg=COLORS["panel"], fg=COLORS["text"], font=("Segoe UI", 13, "bold")).pack(anchor="w")
-            tk.Label(empty, text="Adicione Raposa, eventos semanais ou qualquer atividade com o horario que voce deseja acompanhar.", bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 9)).pack(anchor="w", pady=(6, 14))
+            tk.Label(empty, text="Sua agenda está vazia", bg=COLORS["panel"], fg=COLORS["text"], font=("Segoe UI", 13, "bold")).pack(anchor="w")
+            tk.Label(empty, text="Adicione Raposa, eventos semanais ou qualquer atividade com o horário que voce deseja acompanhar.", bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 9)).pack(anchor="w", pady=(6, 14))
             self._button(empty, "CRIAR PRIMEIRO LEMBRETE", self.on_add_event, "quiet").pack(anchor="w")
             return
 
         for index, event in enumerate(events):
             card = self._card(self.content, 17, 13)
             card.pack(fill="x", pady=(0, 9))
+            label = event["name"].casefold()
+            symbol = next((icon for word,icon in (("arena","play"),("torneio","trophy"),
+                           ("guild","server"),("festival","map"),("jardim","farm"),
+                           ("raposa","combo"),("missão","quest")) if word in label),"calendar")
+            tk.Label(card,image=self.icon_images[symbol],bg=COLORS["panel"]).pack(side="left",padx=(0,10))
             tk.Label(card, text=event["time"], bg=COLORS["panel"], fg=COLORS["gold"], font=("Segoe UI", 17, "bold"), width=8, anchor="w").pack(side="left")
             details = tk.Frame(card, bg=COLORS["panel"])
             details.pack(side="left", fill="x", expand=True)

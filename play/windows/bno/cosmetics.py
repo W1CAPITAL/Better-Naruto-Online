@@ -16,7 +16,7 @@ import zipfile
 import psutil
 
 from .cache_export import cache_items, cache_groups, inputs
-from . import effect_inks, atelier, winter_media, motion, festival, panorama, jutsu, outfit, protagonists, elemental, interface_icons
+from . import sprite_bank, effect_inks, atelier, winter_media, motion, festival, panorama, jutsu, outfit, protagonists, elemental, interface_icons
 from xml.etree.ElementTree import ParseError
 from .wardrobe import (LIMIT, WINTER, EXTENDED, picture, jpeg, landscape, fit_background, icon,
                        paint, sprites, inflate, tags)
@@ -319,6 +319,11 @@ class Pack:
             if kind in ACTORS and re.fullmatch('[0-9]{8}|OSSIA',code):
                 self.models[kind,code]=path
 
+    def enable_atlas(self):
+        for prefix, grid in sprite_bank.GRIDS.items():
+            self.grids.setdefault(prefix, grid)
+        self.panoramas.update(sprite_bank.MAPS)
+
     def options(self):
         return [SAME,AUTO]+([NATAL] if self.winter.is_dir() else [])+list(self.arenas)
 
@@ -335,6 +340,13 @@ class Pack:
 
 def backup_id(folder,slot):
     return sha256((str(folder.resolve())+'\n'+slot.name).encode('utf-8')).digest()
+
+
+def trim_replays(db):
+    # Never evict the original media needed for restoration.
+    db.execute('delete from replay85 where rowid in (select rowid from '
+               '(select rowid,sum(length(media)) over(order by rowid desc) total '
+               'from replay85) where total>?)',(192<<20,))
 
 
 def replay_table(db):
@@ -362,8 +374,12 @@ def preview_base(folder,slot,backup):
         db.close()
 
 
+def enemy(slot):
+    return slot.kind == "Luta" and "/battle/role/right/" in slot.name
+
+
 def main_resource(slot):
-    return ((slot.kind in ACTORS and slot.key in protagonists.ACTORS)
+    return (enemy(slot) or bool(sprite_bank.plan(slot)) or (slot.kind in ACTORS and slot.key in protagonists.ACTORS)
             or (slot.kind=='Efeito' and slot.key in elemental.SOURCES) or slot.kind=='Ícone')
 
 
@@ -445,6 +461,11 @@ def change(slot,raw,pack,settings,donor):
     swap = settings.get('swaps',{}).get(key)
     custom = settings.get('edits',{}).get(slot.name)
     if theme==EXTENDED and not swap and not custom and kind in ACTORS+EXTRA_ACTORS:
+        if settings.get('automatic') and sprite_bank.plan(slot):
+            rendered = sprite_bank.render(slot, raw)
+            if rendered:
+                settings.setdefault('atlas87', set()).add(slot.name)
+                return rendered
         path = getattr(pack,'variants',{}).get(f'{kind}-{key}-{sha256(raw).hexdigest()}')
         if settings.get('adaptive'):
             sheets=getattr(pack,'sheets',{})
@@ -645,7 +666,10 @@ def change(slot,raw,pack,settings,donor):
                                 return data,0,0
                 identity=(key,size)
                 if pack.last_map[0]!=identity:
-                    art=picture(limited(pack.panoramas[key])).convert('RGB')
+                    if pack.panoramas[key] == sprite_bank.MAPS.get(key):
+                        art=sprite_bank.sheet(pack.panoramas[key].stem).convert('RGB')
+                    else:
+                        art=picture(limited(pack.panoramas[key])).convert('RGB')
                     pack.last_map=identity,panorama.canvas(art,size) if size else art
                 return panorama.render(raw,pack.last_map[1],box,pack.seams.get(slot.name)),0,0
             data = limited(path)
@@ -792,6 +816,8 @@ def portrait_source(slot,pack):
 
 
 def revision(stamp,slot,pack):
+    if sprite_bank.plan(slot):
+        stamp += sprite_bank.revision(slot.kind + slot.key)
     if slot.kind in ('Perfil','Diálogo','Efeito'):
         meta = (getattr(pack,'fx_index',{}).get(slot.key) if slot.kind=='Efeito'
                 else getattr(pack,'repairs',{}).get(slot.name))
@@ -854,7 +880,7 @@ def revision(stamp,slot,pack):
         if slot.kind in ACTORS and slot.key in protagonists.ACTORS:
             return stamp+'-protagonist-tailor-v1'
         if slot.kind in ACTORS+EXTRA_ACTORS:
-            return stamp if variants else stamp+'-sem-modelo-completo'
+            return stamp if variants or sprite_bank.plan(slot) else stamp+'-sem-modelo-completo'
         return stamp
     return stamp+'-'+sha256(limited(art)).hexdigest()
 
@@ -1042,6 +1068,8 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
             if restore:
                 staged,revisions = [],{}
             else:
+                if stamp and settings.get('continuous_maps'):
+                    pack.enable_atlas()
                 staged,revisions = plan_maps(folder,shown,db,pack,settings,stamp,stats,details,progress,index_stream)
             checked = []
             sources = {(s.kind,s.key):s for s in shown if s.kind in ACTORS+EXTRA_ACTORS}
@@ -1065,7 +1093,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                     except (OSError,ValueError):
                         stats['Ignorados'] += 1
                         continue
-                    if settings.get('adaptive') and version.endswith('-sem-modelo-completo'):
+                    if (settings.get('adaptive') or enemy(s)) and version.endswith('-sem-modelo-completo'):
                         version=version.removesuffix('-sem-modelo-completo')+'-tecido-local'
                     revisions[s.name]=version
                     no_full_source = version.endswith('-sem-modelo-completo')
@@ -1103,7 +1131,10 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                     if restore:
                         result = (base,0,0)
                     else:
-                        result = change(s,base,pack,settings,donor)
+                        options = settings
+                        if stamp and enemy(s) and settings.get("mains_only"):
+                            options = dict(settings, adaptive=True)
+                        result = change(s,base,pack,options,donor)
                     if result and s.kind in PANELS+('Ícone','Veste','Retrato') and result[0]!=base:
                         before = picture(base).convert('RGBA')
                         after = picture(result[0]).convert('RGBA')
@@ -1121,7 +1152,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                             result = None
                     if stamp and result and result[0]==base and s.kind in ('Retrato','Fase'):
                         settings.get('matching',Counter())[s.kind]+=1
-                    if not result and s.kind in ACTORS+EXTRA_ACTORS and settings.get('adaptive'):
+                    if not result and s.kind in ACTORS+EXTRA_ACTORS and (settings.get('adaptive') or (stamp and enemy(s))):
                         if s.key=='91000500' and sha256(base).hexdigest()=='4129d9616fe16cb3a970197f04f3a4837945fc862d9916a7b41654da3de65a41':
                             details.append('Vila 91000500 • camada transparente verificada')
                         else:
@@ -1137,7 +1168,9 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                             and s.kind in ACTORS+EXTRA_ACTORS):
                         outfit.check_body_bounds(base,result[0],battle=s.kind=='Luta')
                         path=pack.variants.get(f'{s.kind}-{s.key}-{sha256(base).hexdigest()}')
-                        if s.name in settings.get('sheets',()):
+                        if s.name in settings.get('atlas87',()):
+                            details.append(f'{s.kind} {s.key} • Atlas R8.7 • {result[1]} imagens vinculadas')
+                        elif s.name in settings.get('sheets',()):
                             details.append(f'{s.kind} {s.key} • Prancha por sequência • {result[1]} quadros')
                         elif s.name in settings.get('dyed',()):
                             details.append(f'{s.kind} {s.key} • Tecido local • {result[1]} quadros')
@@ -1226,9 +1259,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                             ((backup_id(folder,s),sha256(base).digest(),sha256(new).digest(),new)
                              for s,_,base,new in staged if new!=base and s.file.startswith('f_') and not s.offset))
                         if staged:
-                            db.execute('delete from replay85 where rowid in (select rowid from '
-                                       '(select rowid,sum(length(media)) over(order by rowid desc) total '
-                                       'from replay85) where total>?)',(192<<20,))
+                            trim_replays(db)
                     db.executemany('insert or replace into prepared values (?,?,?)',
                         checked+[(backup_id(folder,s),sha256(new).digest(),revisions[s.name])
                                  for s,_,base,new in staged if new!=base])

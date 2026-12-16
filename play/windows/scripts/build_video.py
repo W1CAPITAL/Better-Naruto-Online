@@ -19,6 +19,14 @@ def main():
     out = ROOT / "assets" / "video"
     for folder in (build, out):
         folder.mkdir(parents=True, exist_ok=True)
+    # Raw RGBA atlas for the optional D3D toolbar, 4 columns by 8 rows.
+    from PIL import Image
+    with (out / "emblems.rgba").open("wb") as stream:
+        for stem in ("hud", "sistemas"):
+            with Image.open(ROOT / "art" / "sprites" / (stem+".webp")) as sheet:
+                if sheet.size != (768, 768):
+                    raise ValueError(stem)
+                stream.write(sheet.convert("RGBA").tobytes())
     for name, digest in HEADERS.items():
         header = build / name
         if not header.exists():

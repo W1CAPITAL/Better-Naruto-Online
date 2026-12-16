@@ -73,34 +73,34 @@ jobs:
             if (-not $launcher.HasExited) { $launcher.Kill() }
           }
 
-      - name: Package R8.6 executable hotfix
+      - name: Package R8.7 executable hotfix
         if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $bundle = Join-Path $PWD 'dist/BNO-Play-0.6.7-R8.6-Hotfix'
+          $bundle = Join-Path $PWD 'dist/BNO-Play-0.6.7-R8.7-Hotfix'
           New-Item -ItemType Directory -Path $bundle -Force | Out-Null
           Copy-Item 'dist/BetterNarutoOnline.exe' (Join-Path $bundle 'BetterNarutoOnline.exe') -Force
           @(
-            'BNO Play 0.6.7 - R8.6 VISUAL HOTFIX',
+            'BNO Play 0.6.7 - R8.7 VISUAL HOTFIX',
             '',
             '1. Feche Naruto Online e o BNO Play.',
             '2. Extraia este ZIP na pasta onde esta o BetterNarutoOnline.exe atual.',
             '3. Substitua somente BetterNarutoOnline.exe.',
             '4. Mantenha a pasta Arte, o cache do jogo e arte.sqlite3. Nao limpe o cache.',
-            '5. Abra o launcher e confira Automático BR R8.6 no titulo.',
+            '5. Abra o launcher e confira Automático BR R8.7 no titulo.',
             '6. Abra Visual e musica > Relatorio. O primeiro preparo reavalia os recursos.',
             '',
-            'Esta e uma atualizacao do executavel. Ela nao contem nem substitui as artes privadas do pacote R8.6.',
-            'Use as artes da R8.6 para incluir as novos desenhos e efeitos por quadro.'
-          ) | Set-Content (Join-Path $bundle 'LEIA-ME-R8.6.txt') -Encoding utf8
-          Compress-Archive -Path (Join-Path $bundle '*') -DestinationPath 'dist/BNO-Play-0.6.7-R8.6-Hotfix.zip' -Force
-      - name: Upload R8.6 hotfix ZIP
+            'Inclui os novos sprites, mapas e icones da R8.7. Preserve a pasta Arte da R8.6.',
+            'Use o modo integrado em tela cheia para ver a interface em controles reconhecidos.'
+          ) | Set-Content (Join-Path $bundle 'LEIA-ME-R8.7.txt') -Encoding utf8
+          Compress-Archive -Path (Join-Path $bundle '*') -DestinationPath 'dist/BNO-Play-0.6.7-R8.7-Hotfix.zip' -Force
+      - name: Upload R8.7 hotfix ZIP
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: BNO-Play-0.6.7-R8.6-Hotfix
-          path: play/windows/dist/BNO-Play-0.6.7-R8.6-Hotfix.zip
+          name: BNO-Play-0.6.7-R8.7-Hotfix
+          path: play/windows/dist/BNO-Play-0.6.7-R8.7-Hotfix.zip
           if-no-files-found: error
       - name: Upload portable launcher
         if: github.event_name != 'pull_request'

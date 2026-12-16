@@ -8,7 +8,7 @@ import sqlite3
 import threading
 from zipfile import BadZipFile
 
-from . import cosmetics as fx, panorama
+from . import cosmetics as fx, panorama, sprite_bank
 from .cache_export import cache_items, cache_locations, live_cache, ordinary_directory
 from .core import user_data_dir
 from .media_watch import Changes
@@ -31,6 +31,8 @@ def media(root, wanted, changed):
 class Catalogue:
     def __init__(self,pack):
         self.pack=pack
+        pack.enable_atlas()
+        self.editions={}
         for prefix,grid in pack.grids.items():
             match=panorama.LAYOUT.fullmatch(prefix+'MapInfo.map')
             if not match or not isinstance(grid,dict):
@@ -42,6 +44,16 @@ class Catalogue:
             if local and panorama.reviewed(key,next(iter(local.values())),pack.panoramas[key]):
                 pack.layout.update(local)
                 pack.panorama_groups.add(prefix)
+
+    def edition(self,slot):
+        if sprite_bank.plan(slot):
+            return sprite_bank.revision(slot.kind + slot.key)
+        if slot.kind=='Mapa' and slot.key in sprite_bank.MAPS and fx.map_prefix(slot) in self.pack.panorama_groups:
+            key=slot.key
+            if key not in self.editions:
+                self.editions[key]=sha256(fx.limited(self.pack.panoramas[key])).hexdigest()
+            return self.editions[key]
+        return ''
 
     def __contains__(self,name):
         if name in self.pack.layout or (name.endswith('/sceneMap.jpg') and name[:-12] in self.pack.panorama_groups):
@@ -107,6 +119,8 @@ class Session:
         self.bytes=0
         self.replays=0
         self.retry_at={}
+        self.cooldown={}
+        self.saved_bytes=8<<20
 
     def remember(self,key,data):
         if key in self.memo or len(data)>16<<20:
@@ -174,6 +188,15 @@ class Session:
             del seen[n]
         for n in pending.keys()-changed:
             del pending[n]
+        # Postpone busy files before the 48 MiB budget. A locked large model
+        # should not prevent later tiles or enemies from getting a turn.
+        pauses=self.cooldown.setdefault(root,{})
+        for file in list(pauses):
+            until,previous=pauses[file]
+            if monotonic()>=until or files.get(file)!=previous:
+                del pauses[file]
+            else:
+                changed.discard(file)
         # A body often arrives before its URL and response metadata. Invalidate
         # only unresolved observations when the CEF index or entry blocks change.
         def stamp():
@@ -222,6 +245,8 @@ class Session:
                     break
                 file=slot.file
                 if duplicates[file]!=1:
+                    waiting.add(file)
+                    pending.pop(file,None)
                     seen[file]=files[file]
                     self.errors+=1
                     continue
@@ -231,11 +256,19 @@ class Session:
                                    'on p.k=o.k and p.digest=o.applied where o.k=? and o.applied=?',
                                    (key,slot.digest)).fetchone()
                 base=raw
+                try:
+                    edition=catalogue.edition(slot)
+                except (OSError,ValueError):
+                    self.errors+=1
+                    waiting.add(file)
+                    seen[file]=files[file]
+                    pending.pop(file,None)
+                    continue
                 if receipt:
                     version=receipt[0]
                     # The owner may have made an independent manual change. An
                     # obsolete automatic render must use the original clean source.
-                    if not version or version=='session85' or '-compat85' in version:
+                    if not version or (edition in version and (version.startswith('session85') or '-compat85' in version)):
                         seen[file]=files[file]
                         pending.pop(file,None)
                         continue
@@ -249,14 +282,16 @@ class Session:
                 # Compare the actual body and URL, not its changing timestamp.
                 marker=(slot.name,slot.digest)
                 lookup=(key,slot.digest)
-                new=self.memo.get(lookup)
+                memo_key=(*lookup,edition)
+                new=self.memo.get(memo_key)
                 if new is None and not receipt:
                     saved=db.execute('select r.media,r.digest from replay85 r '
                                      'join prepared p on p.k=r.k and p.digest=r.digest '
                                      'join originals o on o.k=r.k and o.applied=r.digest and o.checksum=r.origin '
                                      'where r.k=? and r.origin=? and length(r.media)=? '
-                                     "and (p.version like '%-compat85%' or p.version='session85')",
-                                     (*lookup,len(raw))).fetchone()
+                                     "and (p.version like '%-compat85%' or p.version like 'session85%') "
+                                     "and instr(p.version,?)>0",
+                                     (*lookup,len(raw),edition)).fetchone()
                     if saved and sha256(saved[0]).digest()==saved[1]:
                         candidate=saved[0]
                         try:
@@ -270,8 +305,8 @@ class Session:
                     continue
                 try:
                     if replay:
-                        if lookup in self.memo:
-                            self.memo.move_to_end(lookup)
+                        if memo_key in self.memo:
+                            self.memo.move_to_end(memo_key)
                     else:
                         new=catalogue.render(slot,base)
                     if new is None or new==raw:
@@ -292,7 +327,7 @@ class Session:
                         if saved!=(base,origin):
                             raise ValueError('Outra origem para a mesma mídia')
                         if not replay:
-                            db.execute('insert or replace into prepared values(?,?,?)',(key,digest,'session85'))
+                            db.execute('insert or replace into prepared values(?,?,?)',(key,digest,'session85'+edition))
                     if self.stop.is_set():
                         return
                     # The media is a whole file, never a region in an active block.
@@ -305,13 +340,26 @@ class Session:
                     if self.stop.is_set():
                         return
                     fx.checked_write(root,slot,raw,new,whole=True)
-                    self.remember(lookup,new)
+                    self.remember(memo_key,new)
+                    if not replay:
+                        # Persist only verified whole-file writes, including first
+                        # sightings made while the game was already running.
+                        with db:
+                            db.execute('insert or replace into replay85 values(?,?,?,?)',
+                                       (key,origin,digest,new))
+                            self.saved_bytes+=len(new)
+                            if self.saved_bytes>=8<<20:
+                                fx.trim_replays(db)
+                                self.saved_bytes=0
                     self.replays+=int(replay)
                     self.written+=1
                     writes+=1
                     pending.pop(file,None)
                 except (OSError,sqlite3.Error):
-                    # File still in use. Retry without ever touching shared blocks.
+                    # A large queue should keep draining even if a model stays locked.
+                    if volume>48<<20:
+                        pauses[file]=(monotonic()+.6,files[file])
+                        pending.pop(file,None)
                     self.errors+=1
                 except (ValueError,KeyError,IndexError,fx.ParseError,fx.struct.error,BadZipFile,OverflowError):
                     self.errors+=1

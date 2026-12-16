@@ -110,9 +110,8 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     roots = cache_locations(installation,preferred)
     if not roots:
         message = 'Cache ainda não encontrado'
-        if strict:
-            raise PreparationBlocked(message)
-        return message+' • o BNO tenta novamente ao fechar o cliente'
+        verify_edition(art_root)
+        return message+' • aguardando o primeiro download do cliente'
     progress(0,0,'Lendo o inventário dos perfis')
     failures = Counter()
     def failed(error):
@@ -122,8 +121,9 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     if not profiles:
         message = ('Falha na leitura · '+failure_summary(failures) if failures else
                    'Sem recursos compatíveis no cache • aguardando modelos e mídias')
-        if strict:
+        if strict and failures:
             raise PreparationBlocked(message)
+        verify_edition(art_root)
         return message
     progress(0,0,"Conferindo os arquivos da edição")
     verify_edition(art_root)
@@ -137,6 +137,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     for i,(folder,rows) in enumerate(profiles,1):
         options['matching'] = Counter()
         options['dyed'] = set()
+        options['atlas87'] = set()
         def update(done,total,stage):
             if stage=='Gravando':
                 label='Gravando e conferindo'
@@ -159,10 +160,11 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         for kind,total in sorted(options['matching'].items()):
             reports.append(f'{kind} • {total} com conteúdo já igual ao pacote antes do preparo')
         reports.extend(item for item in details if item.startswith('Mapa ') or 'ignorado (' in item or 'restaurado (' in item or 'sem modelo completo' in item or 'camada transparente' in item)
-        reports.extend(line for line in details if any(' • '+v+' • ' in line for v in ('Elenco','Variantes','Acabamento','Movimento','Costura','Tecido local','Prancha por sequência')))
+        reports.extend(line for line in details if any(' • '+v+' • ' in line for v in ('Atlas R8.7','Elenco','Variantes','Acabamento','Movimento','Costura','Tecido local','Prancha por sequência')))
         for kind in ('Provador','Cena','Luta','Missão','Efeito'):
             if not inventory[kind]:
                 reports.append(kind+' • sem arquivo próprio detectado neste perfil')
+    reports.append('Atlas R8.7 identifica quadros vinculados ao modelo BR. As poses podem se repetir entre ações.')
     reports.append('Cada URL usa a versão pedida pelo cliente. O catálogo Mobile serve para comparação de tamanho. A assinatura de cada animação determina a prancha compatível.')
     reports.append('Prancha por sequência vincula a arte aos eventos da animação. Tecido local indica a personalização das poses existentes. Costura usa poses validadas do mesmo personagem.')
     reports.append('Movimento identifica os ciclos disponíveis de repouso e corrida conferidos no arquivo. A alteração pode ser de desenho, tecido ou cor.')

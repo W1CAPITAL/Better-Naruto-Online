@@ -22,12 +22,17 @@ LIGHTS = (
     ((136,238),(402,534),(666,412)),
 )
 ALLY_X = (411,113,258)
-BATTLEFIELDS = ("valley.webp","area1","area2")
+BATTLEFIELDS = ("valley.webp","area1","sprites/canion.webp")
 
 
 class OfflineGame(Stage):
     def __init__(self, app, assets):
         self.app = app
+        self.outfit = "rosa" if app.settings.get("campaign_outfit") == "rosa" else "rubi"
+        self.facing = 0
+        self.right = False
+        self.key_step = 0
+        self.idle_job = None
         self.slots = Slots(user_data_dir())
         c = tk.Canvas(app.content,highlightthickness=0,bg=DARK,takefocus=1)
         super().__init__(c,assets)
@@ -71,7 +76,7 @@ class OfflineGame(Stage):
         self.resize()
 
     def pause(self):
-        for name in ("job","resize_job"):
+        for name in ("job","resize_job","idle_job"):
             if getattr(self,name,None):
                 self.canvas.after_cancel(getattr(self,name))
                 setattr(self,name,None)
@@ -152,7 +157,13 @@ class OfflineGame(Stage):
             delta=self.game.speed*13
             self.pos=(max(45,min(810,x+delta*((key in ("d","right"))-(key in ("a","left"))))),
                       max(220,min(595,y+delta*((key in ("s","down"))-(key in ("w","up"))))))
-            self.canvas.coords("avatar",*self.points(*self.pos))
+            if self.idle_job:
+                self.canvas.after_cancel(self.idle_job)
+            self.key_step += 1
+            self.canvas.delete("avatar")
+            sprite = self.travel_frame(self.pos[0]-x,self.pos[1]-y,self.key_step)
+            self.image(sprite,*self.pos,90,90,"s","avatar")
+            self.idle_job = self.canvas.after(140,self.draw)
             self.safe(self.collect)
         elif key=="return":
             if self.page in ("intro","map"):
@@ -171,11 +182,10 @@ class OfflineGame(Stage):
         self.text(402,35,f"Nv. {g.level}",19,CREAM,bold=True)
         self.bar(494,27,92,7,g.xp%100,100)
         self.text(540,46,f"{g.xp%100} / 100 XP",12,MUTED,"center")
-        self.oval(630,34,10,10,"#ce8426",GOLD,2)
-        self.box(627,31,6,6,INK)
-        self.text(649,35,str(g.coins),18,GOLD,bold=True)
-        self.star(748,35,12,True)
-        self.text(767,35,f"{sum(g.stars)}/36",16,CREAM,bold=True)
+        for x,icon,value,color in ((610,3,g.coins,GOLD),(693,2,g.coupons,PINK),
+                                   (770,13,f"{sum(g.stars)}/36",CREAM)):
+            self.image(("hud",icon),x,35,28,28,"center")
+            self.text(x+17,35,str(value),14 if len(str(value))<7 else 11,color,bold=True)
         self.button(852,14,70,40,f"{g.speed}×",self.change_speed)
         self.button(932,14,99,40,"Som ligado" if g.sound else "Sem som",self.toggle_sound,size=14)
         self.button(1041,14,107,40,"Opções" if self.page!="options" else "Voltar",self.options)
@@ -190,11 +200,33 @@ class OfflineGame(Stage):
         self.sound(660,880)
         self.draw()
 
+    def change_outfit(self):
+        self.outfit = "rosa" if self.outfit == "rubi" else "rubi"
+        self.app.settings["campaign_outfit"] = self.outfit
+        self.app._save_settings()
+        self.draw()
+
+    def character(self,index,x,y,size,tag=""):
+        if index == 0:
+            index = (self.outfit+"-luta",0)
+        super().character(index,x,y,size,tag)
+
+    def travel_frame(self, dx, dy, step):
+        if dx or dy:
+            self.right = dx > 0
+            self.facing = round(math.atan2(abs(dx), dy) * 4 / math.pi)
+        if step is None:
+            return (self.outfit+"-vila", self.facing, self.right)
+        if self.outfit == "rosa":
+            return ("rosa-corrida", 5*(step%4)+self.facing, self.right)
+        return ("rubi-vila", 5*(1,2,3,2)[step%4]+self.facing, self.right)
+
     def draw_intro(self):
-        self.image("valley.webp",0,0,1280,720)
+        self.image("sprites/vila.webp",0,0,1280,720)
         self.character(1,656,492,238)
         self.character(2,1115,509,261)
         self.character(0,860,650,369)
+        self.button(710,662,300,42,"Trocar traje  •  "+self.outfit.capitalize(),self.change_outfit)
         self.box(44,130,467,497,INK,"#deaf70",13)
         self.box(72,166,54,4,GOLD)
         self.text(74,204,"CAMPANHA SOLO    /    12 MISSÕES",15,MINT,bold=True)
@@ -238,13 +270,18 @@ class OfflineGame(Stage):
                 return
 
     def walk(self,x,y):
+        if self.idle_job:
+            self.canvas.after_cancel(self.idle_job)
+            self.idle_job=None
         ax,ay=self.pos
         started=time.monotonic()
         seconds=max(.1,math.hypot(x-ax,y-ay)/580)/self.game.speed
         self.pos=(x,y)
         def step():
             t=min(1,(time.monotonic()-started)/seconds)
-            self.canvas.coords("avatar",*self.points(ax+(x-ax)*t,ay+(y-ay)*t-abs(math.sin(t*18))*8))
+            self.canvas.delete("avatar")
+            sprite = self.travel_frame(x-ax,y-ay,int(t*seconds*self.game.speed*11))
+            self.image(sprite,ax+(x-ax)*t,ay+(y-ay)*t,90,90,"s","avatar")
             if t<1:
                 self.job=self.canvas.after(16,step)
             else:
@@ -257,7 +294,9 @@ class OfflineGame(Stage):
         g=self.game
         zone=self.region
         name,terrain=REGIONS[zone]
-        self.image(f"terrain-{terrain}.png",0,70,850,575)
+        self.image(("sprites/vila.webp",f"terrain-{terrain}.png","sprites/canion.webp")[zone],0,70,850,575)
+        for i,x in enumerate((115,410,732)):
+            self.image(("festival", (0,3,12,14,15,18,2,6,10)[zone*3+i]),x,222,70,77,"s")
         for i,(label,_) in enumerate(REGIONS):
             fn=(lambda i=i:self.go_map(min(i*4+3,g.cleared))) if i*4<=g.cleared else None
             self.button(20+i*273,89,262,47,f"{i+1}   {label}",fn,zone==i)
@@ -289,7 +328,7 @@ class OfflineGame(Stage):
             self.star(x,y,8,True)
             self.hit(x-28,y-28,56,56,lambda x=x,y=y:self.walk(x,y))
         px,py=self.pos
-        self.image(0,px,py,96,96,"s","avatar")
+        self.image(self.travel_frame(0,0,None),px,py,90,90,"s","avatar")
         self.box(0,645,850,75,NAVY)
         self.text(24,671,self.hint or f"Lanternas   {g.lanterns.bit_count()}/9      •      Clique para andar. Botão direito para teleportar.",16,GOLD,bold=True)
         self.text(24,698,"WASD ou setas para andar    •    Enter para lutar    •    Esc para voltar",15,MUTED)
@@ -312,7 +351,8 @@ class OfflineGame(Stage):
         reward="20 moedas   +   25 XP" if replay else f"{55+self.stage*6} moedas   +   100 XP"
         self.text(882,545,reward,16,MINT,bold=True)
         self.button(882,578,365,59,"REPETIR MISSÃO" if replay else "ENTRAR EM BATALHA   ›",self.begin,True,18)
-        self.button(882,649,365,47,"Loja de melhorias",lambda:self.show("shop"))
+        self.button(882,649,179,47,"Melhorias",lambda:self.show("shop"))
+        self.button(1070,649,177,47,"Traje  •  "+self.outfit.capitalize(),self.change_outfit)
 
     def claim_chest(self):
         self.slots.commit(Journey.chest,self.stage)
@@ -342,7 +382,9 @@ class OfflineGame(Stage):
         m=g.mission(b.stage)
         self.image(BATTLEFIELDS[self.region],0,0,1280,720)
         self.box(18,85,414,115,INK,LINE,9)
-        self.text(39,111,"EQUIPE",16,MINT,bold=True)
+        self.image(("hud",0),53,110,31,31,"center")
+        self.text(76,111,f"Força  {g.power}",16,GOLD,bold=True)
+        self.image(("hud",1),246,110,29,29,"center")
         self.text(410,111,f"{b.hp} / {g.hp} HP",17,CREAM,"e",True)
         self.bar(39,134,371,12,b.hp,g.hp,PINK if b.hp*3<g.hp else MINT)
         self.text(39,172,"ENERGIA",14,GOLD,bold=True)
@@ -391,6 +433,7 @@ class OfflineGame(Stage):
             self.box(x+13,558,31,31,accent if enabled else LINE,r=5)
             self.text(x+28,574,str(i+1),17,INK if enabled else MUTED,"center",True)
             self.text(x+57,574,SKILLS[i],20,col,bold=True)
+            self.image(("tecnicas",(0,7,15,12)[i]),x+246,550,44,44)
             self.text(x+14,611,detail[i],16,CREAM)
             cost=price[i]
             if i==1 and b.guard_lock:
@@ -427,6 +470,8 @@ class OfflineGame(Stage):
         target=ex[prev.target]
         col=(GOLD,VIOLET,MINT,PINK)[move]
         self.sound(*((440,660),(196,330),(587,784,988),(523,659,784,1046))[move])
+        sequence = ((0,4,5,6,7,5,0), (0,1,2,3,3,2,1),
+                    (0,8,9,10,11,8,0), (0,28,29,30,31,11,0))[move]
         started=time.monotonic()
         def animate():
             t=min(1,(time.monotonic()-started)*self.game.speed/.93)
@@ -439,7 +484,21 @@ class OfflineGame(Stage):
                 return
             dash=math.sin(math.pi*min(1,t*2))
             x=sx+dash*(155 if move in (0,1) else 32)
-            self.canvas.coords("hero"+str(hero),*self.points(x,(422 if hero==1 else 444)-dash*28))
+            if hero:
+                self.canvas.coords("hero"+str(hero),*self.points(x,(422 if hero==1 else 444)-dash*28))
+            pose=sequence[min(6,int(t*11))]
+            if t>.63 and r.taken:
+                hits=(12,13,14,15) if r.outcome=="loss" else ((3,3,2,1) if move==1 else (12,13,2,0))
+                pose=hits[min(3,int((t-.63)*11))]
+            self.canvas.delete("hero0")
+            self.image((self.outfit+("-aerea" if pose>=16 else "-luta"),pose%16),
+                       x if not hero else ALLY_X[0],444-(dash*10 if not hero else 0),
+                       210,204 if pose!=15 else 80,"s","hero0")
+            if move==3 and .08<t<.60:
+                q=(t-.08)/.52
+                wolf="neve" if self.outfit=="rubi" else "sombra"
+                self.image((wolf+"-luta",(1,4,5,6,10,7)[min(5,int(q*6))]),
+                           430+q*(target-430),430-65*math.sin(math.pi*q),200,105,"s","flash")
             if t<.38:
                 q=t/.38
                 for z in range(6):
@@ -452,7 +511,8 @@ class OfflineGame(Stage):
                     if not d:
                         continue
                     q=(t-.28)*2
-                    self.oval(ex[i],360,30+76*q,30+76*q,"",col,4*(1-q),tag="flash")
+                    self.image(("efeitos",(8,0,12,4)[move]+min(3,int(q*4))),
+                               ex[i],356,220,220,"center","flash")
                     self.canvas.coords("enemy"+str(i),*self.points(ex[i]+math.sin(q*math.pi)*23,447))
                     self.box(ex[i]-39,327-86*q,78,41,INK,col,7,tag="flash")
                     self.text(ex[i],347-86*q,f"−{d}",22,col,"center",True,tag="flash")
@@ -516,7 +576,7 @@ class OfflineGame(Stage):
         for i,info in enumerate(("+4 de poder por nível","+22 de vida por nível","+1 de energia inicial até 4 e +5 de cura")):
             y=251+i*127
             self.box(80,y,1116,111,NAVY,LINE,8)
-            self.image((0,2,1)[i],100,y+5,102,102)
+            self.image(("trajes",(3,10,17)[i]),100,y+5,102,102)
             self.text(221,y+32,GEAR[i],23,CREAM,bold=True)
             self.text(221,y+74,info,17,MUTED)
             for j in range(5):

@@ -8,6 +8,7 @@ import struct
 import wave
 
 from PIL import Image, ImageTk, ImageOps
+from . import sprite_bank
 
 INK = "#0c1526"
 NAVY = "#12223a"
@@ -73,7 +74,7 @@ class Stage:
             self.cache.clear()
         self.buttons.clear()
         self.canvas.delete("all")
-        self.keep = []
+        self.keep = {}
         self.canvas.configure(cursor="")
 
     def points(self,*coords):
@@ -119,6 +120,9 @@ class Stage:
         fill = (GOLD if primary else BLUE) if fn else INK
         edge = "#ffe1a4" if primary and fn else LINE
         idx = self.box(x,y,w,h,fill,edge,7)
+        if fn:
+            self.line(x+9,y+2,x+w-9,y+2,color="#fff0bd" if primary else "#537094",width=1)
+            self.line(x+9,y+h-2,x+w-9,y+h-2,color="#b06a2c" if primary else "#0c1728",width=1)
         self.text(x+w/2,y+h/2,label,size,(INK if primary else CREAM) if fn else "#8394a7","center",True)
         if fn:
             self.canvas.itemconfigure(idx,activefill="#ffda86" if primary else LINE)
@@ -128,7 +132,9 @@ class Stage:
         w,h = max(1,round(self.k*w)),max(1,round(self.k*h))
         key = (src,w,h)
         if key not in self.cache:
-            if type(src) is int:
+            if isinstance(src,tuple):
+                im = ImageOps.contain(sprite_bank.frame(*src), (w,h), Image.Resampling.LANCZOS)
+            elif type(src) is int:
                 im = self.sprites.crop(BOXES[src])
                 im.thumbnail((w,h),Image.Resampling.LANCZOS)
             else:
@@ -142,10 +148,10 @@ class Stage:
                         im = original.convert("RGB")
                 im = ImageOps.fit(im,(w,h),method=Image.Resampling.LANCZOS)
             self.cache[key] = ImageTk.PhotoImage(im,master=self.canvas)
-            if len(self.cache)>34:
+            if len(self.cache)>58:
                 self.cache.popitem(last=False)
         pic = self.cache[key]
-        self.keep.append(pic)
+        self.keep[key] = pic
         self.cache.move_to_end(key)
         return self.canvas.create_image(*self.points(x,y),image=pic,anchor=anchor,tags=tag)
 
