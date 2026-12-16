@@ -106,13 +106,7 @@ def layouts(folder,panoramas,index_stream=None):
             return bool(match and match[2] in panoramas)
 
     by_prefix = {}
-    with inputs(folder) as (names,read):
-        def get(name,limit):
-            if index_stream is not None and name==folder.name+'/index':
-                index_stream.seek(0)
-                return index_stream.read(limit+1)
-            return read(name,limit)
-
+    with inputs(folder,profile_only=index_stream is not None,index_stream=index_stream) as (names,get):
         for group in cache_groups(names):
             # A CEF cache may live below an account/profile directory (for
             # example profile/Cache/index). The caller already scopes this

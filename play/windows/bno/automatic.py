@@ -5,6 +5,8 @@ import json
 import re
 from datetime import datetime
 import sqlite3
+from contextlib import closing
+from time import sleep
 from . import __version__, cosmetics as fx
 from .cache_export import CACHE_FILES, cache_locations
 from .core import user_data_dir
@@ -103,10 +105,52 @@ def failure_summary(failures):
     return ' · '.join(f'{count}× {label}' for label,count in failures.items())
 
 
+def clear_visual_cache(backup):
+    """Retire the old replay payloads once. Never delete restore data or manual edits."""
+    if not backup.is_file():
+        return 0
+    with closing(sqlite3.connect(backup)) as db, db:
+        # Old replay caches are no longer used by the closed-game renderer.
+        if not db.execute("select 1 from sqlite_master where type='table' and name='replay85'").fetchone():
+            return 0
+        return db.execute("delete from replay85").rowcount
+
+
+def temporary_change(error):
+    return (isinstance(error,(fx.ProfileChanged,FileNotFoundError)) or
+            getattr(error,'winerror',None) in (32,33) or
+            (isinstance(error,ValueError) and str(error).startswith((
+                'O cache mudou','O cliente atualizou','O conteúdo do cache mudou'))))
+
+
+def prepare_profile(folder,rows,backup,pack,defaults,update):
+    # Only automatic preparation can discard an old preview. Manual edits
+    # must never migrate to a new list without user review.
+    delays=(0.4,1.2,2.4)
+    for attempt in range(len(delays)+1):
+        try:
+            if attempt:
+                update(0,0,f'Relendo o cache • tentativa {attempt+1}/4')
+                sleep(delays[attempt-1])
+                fx.ensure_idle()
+                fresh=fx.scan(folder,profile_only=True)
+                if len(fresh)!=1 or fresh[0][0]!=folder:
+                    raise fx.ProfileChanged('A lista mudou durante a atualização.')
+                rows=fresh[0][1]
+            options=dict(defaults,matching=Counter(),dyed=set(),atlas87=set(),costume_source={})
+            current,details=fx.apply(folder,rows,backup,pack,options,progress=update)
+            return rows,options,current,details,attempt
+        except (OSError,ValueError) as error:
+            if not rows or attempt==len(delays) or not temporary_change(error):
+                raise
+
+
 def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,strict=False):
     progress(0,0,'Buscando o cache do jogo')
     mains_only = not (art_root/'Natal').is_dir()
     fx.ensure_idle()
+    backup = user_data_dir()/'arte.sqlite3'
+    cleaned = clear_visual_cache(backup)
     roots = cache_locations(installation,preferred)
     if not roots:
         message = 'Cache ainda não encontrado'
@@ -117,7 +161,17 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     def failed(error):
         failures[cache_error(error)] += 1
 
-    profiles,_ = fx.scan_locations(roots,failed)
+    for attempt,delay in enumerate((0,0.4,1.2,2.4)):
+        if attempt:
+            progress(0,0,f'Aguardando o cache • tentativa {attempt+1}/4')
+            sleep(delay)
+            fx.ensure_idle()
+        errors=[]
+        profiles,_ = fx.scan_locations(roots,errors.append)
+        if not any(temporary_change(error) for error in errors):
+            break
+    for error in errors:
+        failed(error)
     if not profiles:
         message = ('Falha na leitura · '+failure_summary(failures) if failures else
                    'Sem recursos compatíveis no cache • aguardando modelos e mídias')
@@ -129,18 +183,14 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     verify_edition(art_root)
     pack = fx.Pack(art_root)
     stats = Counter()
-    options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, consistent_maps=True,
+    defaults = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, consistent_maps=True,
                    progressive_maps=True, continuous_maps=True, resident_art=True,
                    tracks={},
-                   adaptive=not mains_only,automatic=__version__+'-winter882',mains_only=mains_only)
-    backup = user_data_dir()/'arte.sqlite3'
+                   adaptive=not mains_only,automatic=__version__+'-winter885',mains_only=mains_only)
     inventory_total = Counter()
     reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
+    reports.append(f'Cache visual antigo • {cleaned} mídias temporárias removidas • originais preservados')
     for i,(folder,rows) in enumerate(profiles,1):
-        options['matching'] = Counter()
-        options['dyed'] = set()
-        options['atlas87'] = set()
-        options['costume_source'] = {}
         def update(done,total,stage):
             if stage=='Gravando':
                 label='Gravando e conferindo'
@@ -150,9 +200,12 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
                 label='Preparando '+stage.lower()
             progress(done,total,f'{label} · perfil {i}/{len(profiles)}')
         try:
-            current,details = fx.apply(folder,rows,backup,pack,options,progress=update)
+            rows,options,current,details,attempts = prepare_profile(folder,rows,backup,pack,defaults,update)
+            if attempts:
+                reports.append(f'Perfil {i} • estabilizado após {attempts} nova(s) leitura(s)')
         except (OSError,ValueError,sqlite3.Error) as error:
             failed(error)
+            reports.append(f'Perfil {i} • preparo interrompido • {cache_error(error)}')
             continue
         stats.update(current)
         stats["Cenas presentes"]+=options["matching"]["Cena"]
@@ -168,7 +221,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         for kind in ('Provador','Cena','Luta','Missão','Efeito'):
             if not inventory[kind]:
                 reports.append(kind+' • sem arquivo próprio detectado neste perfil')
-    reports.append('R8.8.4 • O relatório conta blocos de mapa gravados e verificados. O filtro de neve está desligado.')
+    reports.append('R8.8.5 • O relatório conta blocos de mapa gravados e verificados. O filtro de neve está desligado.')
     if mains_only:
         reports.append('Pasta Arte/Natal ausente. Use o pacote completo para incluir as mídias externas.')
     reports.append('Atlas R8.7 identifica quadros vinculados ao modelo BR. As poses podem se repetir entre ações.')
@@ -215,6 +268,8 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     if stats['Iguais']:
         summary += f" · {stats['Iguais']} arquivos já iguais ao pacote"
     incomplete = stats['Mapas sem conjunto completo']
+    if cleaned:
+        summary += f' · {cleaned} mídias antigas removidas do cache visual'
     if incomplete:
         summary += f' · {incomplete} mapas sem troca'
     if stats['Restaurados pela preparação']:

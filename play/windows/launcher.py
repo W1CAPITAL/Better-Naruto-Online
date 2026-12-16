@@ -75,12 +75,15 @@ def enable_visual_defaults(settings):
     if not settings.get("visual_auto_v3"):
         settings.update(visual_auto_v1=True, visual_auto_v2=True, visual_auto_v3=True, auto_festival=True,
                         embed_game=True, auto_fullscreen=True, video_smooth=True)
+    if not settings.get("visual_auto_v4"):
+        # Re-enable the automatic theme for the repair release just once.
+        settings.update(visual_auto_v4=True,auto_festival=True,visual_last_result="")
 
 
 class BetterNarutoLauncher:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.8.4")
+        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.8.5")
         width = min(1260, max(900, self.root.winfo_screenwidth() - 40))
         height = min(820, max(600, self.root.winfo_screenheight() - 96))
         self.root.geometry(f"{width}x{height}")
@@ -98,7 +101,7 @@ class BetterNarutoLauncher:
         self.scanner = InstallationScanner()
         self.game_launcher = GameLauncher()
         self.session = Session()
-        self.session.note("Windows R8.8.4 • Batalha + FPS e arte no cache")
+        self.session.note("Windows R8.8.5 • Batalha + FPS e arte no cache")
         self.inventory = None
         self.visual_studio = None
         self.game_path = ""
@@ -126,7 +129,7 @@ class BetterNarutoLauncher:
         self.playing_original = False
         self.detachment_pending = False
         self.visual_status = tk.StringVar()
-        self.visual_result = tk.StringVar(value=self.settings["visual_last_result"] if self.settings["visual_last_result"].startswith("R8.8.4") else "")
+        self.visual_result = tk.StringVar(value=self.settings["visual_last_result"] if self.settings["visual_last_result"].startswith("R8.8.5") else "")
         self.visual_updates = deque(maxlen=1)
         self.visual_tick_job = None
         self.editing_media = False
@@ -160,7 +163,9 @@ class BetterNarutoLauncher:
             self.embed_game.set(True)
         self.show_page("studio" if "--visual" in sys.argv else start_page)
         self._refresh_install_status()
-        if "--online" in sys.argv:
+        if "--limpar-cache" in sys.argv:
+            self.root.after(300, self.on_clear_cache)
+        elif "--online" in sys.argv:
             self.root.after(250, self.on_play)
         else:
             self.root.after(300, self._prepare_closed_cache)
@@ -419,7 +424,7 @@ class BetterNarutoLauncher:
         hero.pack(fill="both", expand=True)
         hero.create_image(0,0,image=self.hero_image,anchor="nw",tags="art")
         caption="Festival de Inverno" if self.auto_festival.get() else "Naruto Online"
-        hero.create_text(34,44,text="BETTER NARUTO ONLINE     •     BRASIL    /    R8.8.4",anchor="w",
+        hero.create_text(34,44,text="BETTER NARUTO ONLINE     •     BRASIL    /    R8.8.5",anchor="w",
                          fill=COLORS["gold"],font=("Segoe UI",-13,"bold"))
         hero.create_text(32,91,text=caption,anchor="w",fill="white",font=("Segoe UI",-36,"bold"))
         self._button(hero, "Visual e música   ›", lambda: self.show_page("studio"), "primary").place(x=34,y=136)
@@ -684,9 +689,9 @@ class BetterNarutoLauncher:
             state = "Tema visual automático desligado"
         elif self.game_process_id:
             state = ("Jogo aberto sem mods" if self.playing_original else
-                     "R8.8.4 • Novos recursos serão preparados ao fechar o cliente")
+                     "R8.8.5 • Novos recursos serão preparados ao fechar o cliente")
         else:
-            state = "R8.8.4 • Mapas e personagens no cache • Sem filtro de neve"
+            state = "R8.8.5 • Tema automático ligado • Sem filtro de neve"
         self.visual_status.set(state)
 
     def _visual_auto_changed(self):
@@ -734,7 +739,7 @@ class BetterNarutoLauncher:
             self.visual_tick_job = None
         self.visual_progress.stop()
         self.visual_progress.pack_forget()
-        self.visual_result.set("R8.8.4 · "+message)
+        self.visual_result.set("R8.8.5 · "+message)
         self.settings["visual_last_result"] = self.visual_result.get()
         self._visual_idle_text()
         self._log(message)
@@ -749,13 +754,17 @@ class BetterNarutoLauncher:
             self.status_text.set("Aguarde a operação do cache terminar…")
             return
         if not messagebox.askyesno("Limpar cache do jogo",
-                                   "Remover os blocos de cache do Naruto Online? "
-                                   "O jogo vai baixar os recursos novamente. Seus logins, configurações e artes são preservados.",
+                                   "Limpar os blocos de mídia dos perfis do Naruto Online e ligar o tema automático?\n\n"
+                                   "O cliente vai baixar os recursos novamente. Após visitar a área, feche o jogo pelo BNO "
+                                   "e aguarde o preparo antes de entrar de novo. Logins, ajustes e artes serão preservados.",
                                    parent=self.root):
             return
         path = self.install_path.get().strip()
         self.editing_media = True
         self.prepared_visual = None
+        preferred = self.settings.get("cache_path")
+        self.auto_festival.set(True)
+        self._save_settings()
         self._visual_start()(0,0,"Limpando o cache do jogo")
 
         def finished(message,error):
@@ -764,7 +773,7 @@ class BetterNarutoLauncher:
             if self.current_page=="studio" and self.visual_studio:
                 self.visual_studio.refresh()
 
-        self._background(lambda:cache_maintenance.clear(path),finished)
+        self._background(lambda:cache_maintenance.clear(path,preferred),finished)
 
     def _prepare_closed_cache(self,path=None):
         path = path or self.install_path.get().strip()
@@ -1129,7 +1138,7 @@ class BetterNarutoLauncher:
         self._save_settings()
         report = []
         prepared_visual = self.prepared_visual
-        last_result = self.settings["visual_last_result"].removeprefix("Último preparo · ")
+        last_result = self.settings["visual_last_result"].removeprefix("Último preparo · ").removeprefix("R8.8.5 · ")
         self.prepared_visual = None
         preferred = self.settings.get("cache_path")
 
