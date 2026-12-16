@@ -65,8 +65,9 @@ def profile_directories(container):
         seen += 1
         if folder.name.lower() in CACHE_NAMES and (folder/'index').is_file() and (folder/'data_1').is_file():
             yield folder
-            continue
-        if depth==4:
+        # A portable cache can have its own index and contain a newer
+        # per-account cache. Discover both, with the same directory budget.
+        if depth==8:
             continue
         try:
             with os.scandir(folder) as children:
@@ -119,12 +120,33 @@ def cache_groups(names):
     return [g for g in groups.values() if 'index' in g and 'data_1' in g]
 
 
+def profile_rows(path, index_stream=None):
+    """List one CEF index and its companion files, never a child profile."""
+    if not ordinary_directory(path):
+        raise ValueError('Pasta de cache inválida')
+    with os.scandir(path) as entries:
+        count=0
+        for entry in entries:
+            if not CACHE_FILES.fullmatch(entry.name):
+                continue
+            count+=1
+            if count>LIMIT:
+                raise ValueError('Índice grande demais')
+            info=(os.fstat(index_stream.fileno()) if index_stream is not None and entry.name=='index'
+                  else entry.stat(follow_symlinks=False))
+            if stat.S_ISREG(info.st_mode) and not getattr(info,'st_file_attributes',0)&stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                yield path.name+'/'+entry.name,info.st_size
+
+
 @contextmanager
-def inputs(path):
+def inputs(path, *, profile_only=False, index_stream=None):
     if path.is_dir():
-        names = dict(folder_rows(path))
+        names = dict(profile_rows(path,index_stream) if profile_only else folder_rows(path))
         root = path.resolve()
         def get(name,limit):
+            if index_stream is not None and name==path.name+'/index':
+                index_stream.seek(0)
+                return index_stream.read(limit+1)
             src = path.joinpath(*name.split('/')[1:])
             if not src.resolve().is_relative_to(root):
                 raise ValueError("Arquivo fora da pasta selecionada")

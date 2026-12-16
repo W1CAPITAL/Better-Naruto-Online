@@ -30,11 +30,12 @@ from bno.core import (
     find_running_game_process,
     open_official_server_list,
     open_path,
+    user_data_dir,
 )
 from bno.windows import NativeWindowEmbedder, native_dpi
 from bno.presentation import Presentation
 from bno.session import Session
-from bno import sprite_bank, inventory_view, studio, automatic, cache_maintenance, live_art
+from bno import sprite_bank, inventory_view, studio, automatic, cache_maintenance
 from bno.hermes_view import HermesWindow
 COLORS = {
     "background": "#0c1220",
@@ -56,7 +57,6 @@ COLORS = {
 PAGE_TITLES = {
     "dashboard": "Início",
     "game": "Naruto Online",
-    "studio": "Visual e música",
     "resources": "Recursos",
     "events": "Central BR",
     "installation": "Instalação do jogo",
@@ -70,10 +70,28 @@ def resource_path(relative: str) -> Path:
     return base / relative
 
 
+def enable_visual_defaults(settings):
+    """Migrate existing profiles once. Keep subsequent explicit changes."""
+    if not settings.get("visual_auto_v3"):
+        settings.update(visual_auto_v1=True, visual_auto_v2=True, visual_auto_v3=True, auto_festival=True,
+                        embed_game=True, auto_fullscreen=True, video_smooth=True)
+    if not settings.get("visual_auto_v4"):
+        # Re-enable the automatic theme for the repair release just once.
+        settings.update(visual_auto_v4=True,auto_festival=True,visual_last_result="")
+
+
+def configure_automatic(settings):
+    """Apply the integrated display profile on every normal startup."""
+    enable_visual_defaults(settings)
+    settings.update(auto_festival=True, embed_game=True, auto_fullscreen=True,
+                    video_hud=False, video_smooth=True, video_detail=True,
+                    video_color=False, video_remaster=False, video_4k=False)
+
+
 class BetterNarutoLauncher:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.8")
+        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.8.7")
         width = min(1260, max(900, self.root.winfo_screenwidth() - 40))
         height = min(820, max(600, self.root.winfo_screenheight() - 96))
         self.root.geometry(f"{width}x{height}")
@@ -91,8 +109,8 @@ class BetterNarutoLauncher:
         self.scanner = InstallationScanner()
         self.game_launcher = GameLauncher()
         self.session = Session()
+        self.session.note("Windows R8.8.7 • Batalha + FPS e arte no cache")
         self.inventory = None
-        self.visual_studio = None
         self.game_path = ""
         self.last_window = None
         self.missing_checks = 0
@@ -108,19 +126,17 @@ class BetterNarutoLauncher:
         self.game_window_hwnd: int | None = None
         self.game_embed_attempts = 0
         self.embedder = None
+        configure_automatic(self.settings)
         self.embed_game = tk.BooleanVar(value=self.settings["embed_game"])
         self.embedding = False
-        if not self.settings["visual_auto_v1"]:
-            self.settings["auto_festival"] = True
-            self.settings["visual_auto_v1"] = True
         self.auto_festival = tk.BooleanVar(value=self.settings["auto_festival"])
         self.visual_busy = False
         self.play_after_visual = None
         self.prepared_visual = None
         self.playing_original = False
-        self.media_session = None
+        self.detachment_pending = False
         self.visual_status = tk.StringVar()
-        self.visual_result = tk.StringVar(value=self.settings["visual_last_result"])
+        self.visual_result = tk.StringVar(value=self.settings["visual_last_result"] if self.settings["visual_last_result"].startswith("R8.8.7") else "")
         self.visual_updates = deque(maxlen=1)
         self.visual_tick_job = None
         self.editing_media = False
@@ -147,14 +163,11 @@ class BetterNarutoLauncher:
         self.full_requested = False
         self.hermes_window = None
         self.view = Presentation(self, COLORS, resource_path("assets/video/BnoDisplay.exe"))
-        self.view.auto_battle = "--online" in sys.argv and "--batalha" in sys.argv
-        self.view.auto_arena = "--online" in sys.argv and "--luar" in sys.argv
-        if self.view.auto_battle or self.view.auto_arena:
-            self.full_requested = True
-            self.embed_game.set(True)
-        self.show_page("studio" if "--visual" in sys.argv else start_page)
+        self.show_page("settings" if "--visual" in sys.argv else start_page)
         self._refresh_install_status()
-        if "--online" in sys.argv:
+        if "--limpar-cache" in sys.argv:
+            self.root.after(300, self.on_clear_cache)
+        elif "--online" in sys.argv:
             self.root.after(250, self.on_play)
         else:
             self.root.after(300, self._prepare_closed_cache)
@@ -211,7 +224,6 @@ class BetterNarutoLauncher:
         nav_items = [
             ("dashboard", "Início", "dashboard"),
             ("game", "Jogo online", "play"),
-            ("studio", "Visual e música", "combo"),
             ("events", "Central BR", "calendar"),
         ]
         for page, label, icon in nav_items:
@@ -258,15 +270,10 @@ class BetterNarutoLauncher:
         self.status_label.pack(side="left", padx=(7, 0))
 
         self.visual_panel = tk.Frame(self.main,bg=COLORS["panel"],padx=12,pady=5)
-        self.visual_panel.pack(fill="x",padx=6,pady=(0,5))
         visual_labels = tk.Frame(self.visual_panel,bg=COLORS["panel"])
         visual_labels.pack(side="left",fill="x",expand=True)
         tk.Label(visual_labels,textvariable=self.visual_status,bg=COLORS["panel"],fg=COLORS["cyan"],
                  anchor="w",font=("Segoe UI",10,"bold")).pack(fill="x")
-        visual_result_label = tk.Label(visual_labels,textvariable=self.visual_result,bg=COLORS["panel"],fg=COLORS["text"],
-                 anchor="w",justify="left",font=("Segoe UI",9),wraplength=710)
-        visual_result_label.pack(fill="x")
-        visual_labels.bind("<Configure>",lambda event:visual_result_label.configure(wraplength=max(440,event.width-6)))
         self.visual_progress = ttk.Progressbar(self.visual_panel,length=155)
 
         self.content_area = tk.Frame(self.main, bg=COLORS["background"], padx=30, pady=5)
@@ -332,8 +339,15 @@ class BetterNarutoLauncher:
         return tk.Frame(parent, bg=COLORS["panel"], highlightbackground=COLORS["border"], highlightthickness=1, padx=padx, pady=pady)
 
     def _clear_content(self):
-        for frame in self.page_frames.values():
+        for name, frame in self.page_frames.items():
+            if name == "game" and self.game_window_hwnd:
+                # Keep the embedded child mapped under the other launcher pages.
+                if self.current_page != "game" and frame.winfo_manager() != "place":
+                    frame.place(x=0, y=0, relwidth=1, relheight=1)
+                    frame.lower()
+                continue
             frame.pack_forget()
+            frame.place_forget()
 
     def show_page(self, page: str):
         if self.editing_media:
@@ -342,11 +356,13 @@ class BetterNarutoLauncher:
         if page not in PAGE_TITLES:
             page = "dashboard"
         if page != "game":
+            if self.current_page == "game":
+                self.resume_full = self.view.full
             self.view.set_full(False)
         if page=="game" and not self.view.full:
             self._game_layout()
         elif self.current_page=="game" and page != "game":
-            self.topbar.pack(fill="x",before=self.visual_panel)
+            self.topbar.pack(fill="x",before=self.visual_panel if self.visual_busy else self.content_area)
             self.footer.pack(fill="x")
             self.content_area.configure(padx=30,pady=5)
         self.current_page = page
@@ -370,7 +386,6 @@ class BetterNarutoLauncher:
             render = {
                 "dashboard": self._render_dashboard,
                 "game": self._render_game,
-                "studio": self._render_studio,
                 "resources": lambda: inventory_view.render(self, COLORS, resource_path("assets/catalog.tsv.gz")),
                 "events": self._render_events,
                 "installation": self._render_installation,
@@ -378,40 +393,38 @@ class BetterNarutoLauncher:
             }[page]
             render()
         self.content = self.page_frames[page]
+        if self.content.winfo_manager() == "place":
+            self.content.place_forget()
         self.content.pack(fill="both", expand=True)
+        self.content.lift()
+        if page == "game" and getattr(self, "resume_full", False):
+            self.resume_full = False
+            if self.game_window_hwnd:
+                self.view.set_full(True)
 
     def _game_layout(self):
         self.topbar.pack_forget()
         self.footer.pack_forget()
-        self.visual_panel.pack(fill="x",padx=6,pady=(0,5),before=self.content_area)
+        if self.visual_busy:
+            self.visual_panel.pack(fill="x",padx=6,pady=(0,5),before=self.content_area)
         self.content_area.configure(padx=6, pady=6)
 
     def _compare_actions(self):
         self._open_companion("BNO-Jutsus-0.6.5.html", "Jutsus dos protagonistas")
-
-    def _render_studio(self):
-        self.visual_studio = studio.Studio(self,COLORS)
 
     def _render_dashboard(self):
         from PIL import ImageOps
         actions = tk.Frame(self.content, bg=COLORS["background"])
         actions.pack(side="bottom", fill="x", pady=(16,4))
         self._button(actions, "JOGAR ONLINE   ›", self.on_play, "primary", 18).pack(side="left")
-        self._button(actions, "JOGAR SEM MODS", self.on_play_original, "quiet").pack(side="left", padx=(8,0))
-        self._button(actions, "FPS E VÍDEO", self.view.settings, "quiet").pack(side="left", padx=9)
-        tk.Checkbutton(actions, text="Jogar no launcher", variable=self.embed_game,
-            command=self._save_settings, bg=COLORS["background"], fg=COLORS["text"],
-            activebackground=COLORS["background"], activeforeground=COLORS["text"],
-            selectcolor=COLORS["panel_alt"], bd=0, highlightthickness=0).pack(side="right")
         hero = tk.Canvas(self.content, bg=COLORS["panel"], highlightthickness=0)
         hero.pack(fill="both", expand=True)
         hero.create_image(0,0,image=self.hero_image,anchor="nw",tags="art")
         caption="Festival de Inverno" if self.auto_festival.get() else "Naruto Online"
-        hero.create_text(34,44,text="BETTER NARUTO ONLINE     •     BRASIL    /    R8.8",anchor="w",
+        hero.create_text(34,44,text="BETTER NARUTO ONLINE     •     BRASIL    /    R8.8.7",anchor="w",
                          fill=COLORS["gold"],font=("Segoe UI",-13,"bold"))
         hero.create_text(32,91,text=caption,anchor="w",fill="white",font=("Segoe UI",-36,"bold"))
-        self._button(hero, "Visual e música   ›", lambda: self.show_page("studio"), "primary").place(x=34,y=136)
-        self._button(hero, "Comparar jutsus", self._compare_actions, "quiet").place(x=212,y=136)
+        self._button(hero, "Comparar jutsus", self._compare_actions, "quiet").place(x=34,y=136)
         path = sprite_bank.ROOT / "vila.webp"
         if not self.auto_festival.get():
             return
@@ -455,9 +468,7 @@ class BetterNarutoLauncher:
         header.pack(fill="x", pady=(0, 10))
         self.game_button = self._button(header, "INICIAR JOGO", self.on_play, "primary")
         self.game_button.pack(side="left")
-        self._button(header, "SEM MODS", self.on_play_original, "quiet").pack(side="left",padx=(7,0))
         self._button(header, "TELA CHEIA  F11", self.view.toggle, "quiet").pack(side="left", padx=7)
-        self._button(header, "FPS E VÍDEO", self.view.settings, "quiet").pack(side="left")
         self.close_game_button = self._button(header, "FECHAR JOGO", self.on_close_game, "quiet")
         self.close_game_button.pack(side="left",padx=(7,0))
         self.close_game_button.configure(state="normal" if self.game_process_id else "disabled")
@@ -511,7 +522,6 @@ class BetterNarutoLauncher:
             if job is not None:
                 self.root.after_cancel(job)
         self.embed_job = self.poll_job = None
-        self._stop_media()
         self.game_process_id = None
         self.recovery.pack_forget()
         self._log("Nova abertura solicitada pelo usuário")
@@ -563,25 +573,7 @@ class BetterNarutoLauncher:
         self.close_game_button.configure(text="FECHANDO…" if sent else "FORÇAR FECHAMENTO")
         self._log("Solicitado fechamento do jogo" if sent else "Janela indisponível para fechamento normal")
 
-    def _stop_media(self):
-        if self.media_session:
-            self.media_session.close()
-            self._log(f"Mídias locais atualizadas na sessão • {self.media_session.written}")
-            self._log(f"Reaplicações • {self.media_session.replays}    Tentativas com erro • {self.media_session.errors}")
-            self.media_session=None
-
-    def _sync_media(self):
-        if not self.auto_festival.get() or self.playing_original or not self.game_process_id:
-            self._stop_media()
-        elif not self.media_session:
-            self.media_session=live_art.begin(self.game_path,self.settings.get("cache_path"),studio.asset_root())
-
     def _watch_game(self):
-        if self.media_session:
-            if self.media_session.failed:
-                self._stop_media()
-                self._sync_media()
-            self._visual_idle_text()
         self.poll_job = None
         closing = self.game_close_deadline is not None
         if closing and self.game_launcher.running():
@@ -592,6 +584,12 @@ class BetterNarutoLauncher:
             return
         attached = self.game_window_hwnd and self.embedder and self.embedder.is_attached()
         if self.game_window_hwnd and not attached:
+            # Confirm a transient reparent before dropping fullscreen and video.
+            if not self.detachment_pending and self.game_launcher.running():
+                self.detachment_pending = True
+                self.poll_job = self.root.after(300, self._watch_game)
+                return
+            self.full_requested = self.full_requested or self.view.full
             self.view.set_full(False)
             self.embedder.detach()
             self.game_window_hwnd = None
@@ -599,6 +597,7 @@ class BetterNarutoLauncher:
             if self.embedding and self.game_launcher.running():
                 self.game_embed_attempts = 0
                 self.embed_job = self.root.after(300, self._try_embed_game_window)
+        self.detachment_pending = False
         if attached or self.game_launcher.running():
             if not self.embedding and self.embedder:
                 try:
@@ -631,12 +630,21 @@ class BetterNarutoLauncher:
         code = self.game_launcher.result_code()
         self.session.exit(code)
         self._display_session()
-        self.game_status.set("Verificando se o cliente reiniciou…")
-        # A self-update can replace the original launcher. Follow only this same installation.
+        # Keep the session reserved while the updater replaces the process.
+        # Never relaunch it or prepare the cache during this interval.
+        previous, path = self.game_process_id, self.game_path
+        attempts = 0
         def check():
-            self._background(lambda: find_running_game_process(self.game_path), finish)
+            nonlocal attempts
+            self.poll_job = None
+            if previous != self.game_process_id or path != self.game_path:
+                return
+            attempts += 1
+            self._background(lambda: find_running_game_process(path), finish)
         def finish(pid, error):
-            if not closing and pid and self.game_launcher.follow(pid):
+            if previous != self.game_process_id or path != self.game_path:
+                return
+            if not closing and not error and pid and self.game_launcher.follow(pid):
                 self.game_process_id = pid
                 self._check_client_version()
                 self.game_status.set("Cliente reiniciado.")
@@ -646,8 +654,11 @@ class BetterNarutoLauncher:
                     self.embed_job = self.root.after(300, self._try_embed_game_window)
                 self.poll_job = self.root.after(1600, self._watch_game)
                 return
-            self._stop_media()
+            if not closing and attempts < 6:
+                self.poll_job = self.root.after(1000, check)
+                return
             self.game_process_id = self.game_window_hwnd = self.last_window = None
+            self.full_requested = False
             self.game_close_deadline = None
             self.close_game_button.configure(text="FECHAR JOGO",state="disabled")
             self.embedding = False
@@ -659,35 +670,27 @@ class BetterNarutoLauncher:
             self._visual_idle_text()
             if not self.playing_original:
                 self._prepare_closed_cache(self.game_path)
-        self.poll_job = self.root.after(1500, check)
+        if closing:
+            finish(None, None)
+        else:
+            self.game_status.set("Verificando se o cliente reiniciou…")
+            self.poll_job = self.root.after(1000, check)
 
     def _visual_idle_text(self):
         if self.visual_busy:
             return
-        if not self.auto_festival.get():
-            state = "Tema visual automático desligado"
-        elif self.media_session and self.media_session.failed:
-            state = "Falha na sincronização local · nova conferência ao fechar"
-        elif self.media_session:
-            state = f"Sincronização local · {self.media_session.written} arquivos atualizados · {self.media_session.replays} reaplicações rápidas"
-            if self.media_session.errors:
-                state += " · houve pendências, nova conferência ao fechar"
-        elif self.game_process_id:
-            state = ("Jogo aberto sem mods" if self.playing_original else
-                     "Jogo aberto · novos recursos serão preparados ao fechar")
-        else:
-            state = "Tema visual automático ativo"
-        self.visual_status.set(state)
+        self.visual_panel.pack_forget()
+        self.visual_status.set("")
 
     def _visual_auto_changed(self):
         self._save_settings()
-        self._sync_media()
         self._visual_idle_text()
         if self.auto_festival.get():
             self._prepare_closed_cache()
 
     def _visual_start(self):
         self.visual_busy = True
+        self.visual_panel.pack(fill="x",padx=6,pady=(0,5),before=self.content_area)
         self.visual_updates.clear()
         self.visual_status.set("Buscando o cache do jogo…")
         self.visual_result.set("O resultado aparece quando esta operação terminar.")
@@ -725,7 +728,7 @@ class BetterNarutoLauncher:
             self.visual_tick_job = None
         self.visual_progress.stop()
         self.visual_progress.pack_forget()
-        self.visual_result.set("Último preparo · "+message)
+        self.visual_result.set("R8.8.7 · "+message)
         self.settings["visual_last_result"] = self.visual_result.get()
         self._visual_idle_text()
         self._log(message)
@@ -740,22 +743,24 @@ class BetterNarutoLauncher:
             self.status_text.set("Aguarde a operação do cache terminar…")
             return
         if not messagebox.askyesno("Limpar cache do jogo",
-                                   "Remover os blocos de cache do Naruto Online? "
-                                   "O jogo vai baixar os recursos novamente. Seus logins, configurações e artes são preservados.",
+                                   "Limpar os blocos de mídia dos perfis do Naruto Online e ligar o tema automático?\n\n"
+                                   "O cliente vai baixar os recursos novamente. Após visitar a área, feche o jogo pelo BNO "
+                                   "e aguarde o preparo antes de entrar de novo. Logins, ajustes e artes serão preservados.",
                                    parent=self.root):
             return
         path = self.install_path.get().strip()
         self.editing_media = True
         self.prepared_visual = None
+        preferred = self.settings.get("cache_path")
+        self.auto_festival.set(True)
+        self._save_settings()
         self._visual_start()(0,0,"Limpando o cache do jogo")
 
         def finished(message,error):
             self.editing_media = False
             self._visual_finish(message if not error else "Falha na limpeza · "+automatic.cache_error(error))
-            if self.current_page=="studio" and self.visual_studio:
-                self.visual_studio.refresh()
 
-        self._background(lambda:cache_maintenance.clear(path),finished)
+        self._background(lambda:cache_maintenance.clear(path,preferred),finished)
 
     def _prepare_closed_cache(self,path=None):
         path = path or self.install_path.get().strip()
@@ -767,7 +772,7 @@ class BetterNarutoLauncher:
 
         def prepare():
             result = automatic.prepare(path,studio.asset_root(),preferred,progress,strict=True)
-            stamp = automatic.cache_stamp(path,preferred)
+            stamp = automatic.cache_stamp(path,preferred,studio.asset_root())
             return result, (path,preferred,stamp) if stamp else None
 
         def prepared(value,error):
@@ -780,8 +785,6 @@ class BetterNarutoLauncher:
                     self.on_play(without_mods=queued)
                 else:
                     self.status_text.set("Preparo incompleto · tente novamente ou jogue sem mods")
-            elif self.current_page=="studio" and self.visual_studio:
-                self.visual_studio.refresh()
 
         self._background(prepare,prepared)
 
@@ -951,16 +954,44 @@ class BetterNarutoLauncher:
         self._button(actions, "SALVAR TXT", self.on_save_diagnostic, "quiet").pack(side="left", padx=(0, 8))
         self._button(actions, "ABRIR PASTA", self.on_open_game_folder, "quiet").pack(side="left")
 
+    def _show_art_report(self):
+        summary = self.visual_result.get() or "Aguardando o primeiro preparo."
+        report = user_data_dir() / "visual-br.txt"
+        try:
+            details = report.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            details = ""
+        dialog = tk.Toplevel(self.root)
+        dialog.title("Relatório de aplicação")
+        dialog.transient(self.root)
+        dialog.geometry("740x460")
+        scroll = ttk.Scrollbar(dialog)
+        scroll.pack(side="right", fill="y")
+        text = tk.Text(dialog, wrap="word", bg=COLORS["background"], fg=COLORS["text"],
+                       font=("Segoe UI",10), padx=16, pady=12, yscrollcommand=scroll.set)
+        scroll.config(command=text.yview)
+        text.pack(fill="both", expand=True)
+        text.insert("end", summary)
+        if details:
+            text.insert("end", "\n\nÚltimo relatório gravado\n\n" + details)
+        text.configure(state="disabled")
+
+    def _locate_cache(self):
+        if self.visual_busy or self.editing_media or self.game_process_id or self.launching:
+            messagebox.showinfo("Cache", "Aguarde o fim do preparo e feche o jogo.", parent=self.root)
+            return
+        folder = filedialog.askdirectory(parent=self.root, title="Localizar cache do jogo")
+        if folder:
+            self.settings["cache_path"] = folder
+            self.prepared_visual = None
+            self._visual_auto_changed()
+
     def _render_settings(self):
         card = self._card(self.content, 22, 20)
         card.pack(fill="x", pady=(0, 14))
         tk.Label(card, text="Preferencias do launcher", bg=COLORS["panel"], fg=COLORS["text"], font=("Segoe UI", 13, "bold")).pack(anchor="w")
         tk.Label(card, text="As preferencias ficam no perfil local do Windows. Nenhuma senha ou sessao do jogo e salva pelo Better Naruto Online.", bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI", 9), wraplength=870, justify="left").pack(anchor="w", pady=(6, 15))
-        tk.Checkbutton(card, text="Preparar o tema visual automaticamente", variable=self.auto_festival,
-                       command=self._visual_auto_changed, bg=COLORS["panel"], fg=COLORS["text"],
-                       selectcolor=COLORS["panel_alt"], activebackground=COLORS["panel"],
-                       activeforeground=COLORS["text"], font=("Segoe UI",10)).pack(anchor="w")
-        tk.Label(card, text="Para voltar ao original, use Visual e música → Restaurar tudo.",
+        tk.Label(card, text="Arte e música são preparadas automaticamente. F11 alterna entre janela e tela cheia.",
                  bg=COLORS["panel"], fg=COLORS["muted"], font=("Segoe UI",9)).pack(anchor="w",pady=(2,11))
         tk.Label(card, text="Pasta do jogo", bg=COLORS["panel"], fg=COLORS["muted_2"], font=("Segoe UI", 8, "bold")).pack(anchor="w")
         row = tk.Frame(card, bg=COLORS["panel"])
@@ -970,7 +1001,11 @@ class BetterNarutoLauncher:
         actions = tk.Frame(card, bg=COLORS["panel"])
         actions.pack(anchor="w", pady=(13, 0))
         self._button(actions, "SALVAR PREFERÊNCIAS", self.on_save_settings, "primary").pack(side="left")
-        self._button(actions, "VÍDEO E TELA CHEIA", self.view.settings, "quiet").pack(side="left", padx=8)
+        tools = tk.Frame(card, bg=COLORS["panel"])
+        tools.pack(anchor="w", pady=(10,0))
+        for label, command in (("RELATÓRIO", self._show_art_report), ("LOCALIZAR CACHE", self._locate_cache),
+                               ("LIMPAR CACHE", self.on_clear_cache), ("JOGAR SEM MODS", self.on_play_original)):
+            self._button(tools, label, command, "quiet").pack(side="left", padx=(0,6))
 
         links = self._card(self.content, 22, 18)
         links.pack(fill="x")
@@ -1120,7 +1155,7 @@ class BetterNarutoLauncher:
         self._save_settings()
         report = []
         prepared_visual = self.prepared_visual
-        last_result = self.settings["visual_last_result"].removeprefix("Último preparo · ")
+        last_result = self.settings["visual_last_result"].removeprefix("Último preparo · ").removeprefix("R8.8.7 · ")
         self.prepared_visual = None
         preferred = self.settings.get("cache_path")
 
@@ -1131,7 +1166,7 @@ class BetterNarutoLauncher:
                 if original:
                     report.append(automatic.restore_for_play(path,studio.asset_root(),preferred,progress))
                 else:
-                    stamp = automatic.cache_stamp(path,preferred) if prepared_visual else None
+                    stamp = automatic.cache_stamp(path,preferred,studio.asset_root()) if prepared_visual else None
                     if stamp and prepared_visual==(path,preferred,stamp):
                         report.append(last_result)
                     else:
@@ -1155,7 +1190,7 @@ class BetterNarutoLauncher:
                 return
             self.playing_original = original
             self.game_process_id = result.process_id
-            self._sync_media()
+            self._log("Cache preservado durante a partida • preparo somente com o cliente fechado")
             self._visual_idle_text()
             self._check_client_version()
             self.root.after(30000,self._check_client_version)
@@ -1289,7 +1324,6 @@ class BetterNarutoLauncher:
         self._save_settings()
         if self.embedder:
             self.embedder.detach()
-        self._stop_media()
         self.root.destroy()
 
 
