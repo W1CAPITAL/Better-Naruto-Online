@@ -132,8 +132,9 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, consistent_maps=True,
                    complete_maps_only=True,
                    tracks={},
-                   adaptive=not mains_only,automatic=__version__+'-stable88',mains_only=mains_only)
+                   adaptive=not mains_only,automatic=__version__+'-winter882',mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
+    inventory_total = Counter()
     reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
     for i,(folder,rows) in enumerate(profiles,1):
         options['matching'] = Counter()
@@ -156,6 +157,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         stats["Cenas presentes"]+=options["matching"]["Cena"]
         stats["Iguais"]+=sum(options["matching"].values())
         inventory = Counter(s.kind for s in rows)
+        inventory_total.update(inventory)
         reports.append(f'Perfil {i} • Gravados no cache / encontrados')
         reports.extend(f"{kind}   {current['Verificado · '+kind]}/{n}" for kind,n in sorted(inventory.items()))
         for kind,total in sorted(options['matching'].items()):
@@ -165,6 +167,9 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         for kind in ('Provador','Cena','Luta','Missão','Efeito'):
             if not inventory[kind]:
                 reports.append(kind+' • sem arquivo próprio detectado neste perfil')
+    reports.append('O inverno em vídeo muda a paleta do terreno na tela cheia integrada, inclusive durante downloads. Não substitui arquivos do mapa.')
+    if mains_only:
+        reports.append('Pasta Arte/Natal ausente. Use o pacote completo para incluir as mídias externas.')
     reports.append('Atlas R8.7 identifica quadros vinculados ao modelo BR. As poses podem se repetir entre ações.')
     reports.append('Cada URL usa a versão pedida pelo cliente. O catálogo Mobile serve para comparação de tamanho. A assinatura de cada animação determina a prancha compatível.')
     reports.append('Prancha por sequência vincula a arte aos eventos da animação. Tecido local indica a personalização das poses existentes. Costura usa poses validadas do mesmo personagem.')
@@ -189,21 +194,26 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
             return f"0 aplicados · {stats['Manuais']} edições manuais preservadas"
         return ('0 aplicados · '
                 f"{stats['Ignorados']} incompatíveis · {stats['Sem modelo completo']} sem modelo completo · "
-                f"{stats['Mapas sem conjunto completo']} mapas em original")
+                f"{stats['Mapas sem conjunto completo']} mapas sem panorama completo")
     summary = (f"{stats['Gravações do tema']} aplicados · {stats['Em dia']} já ativos · "
                f"{stats['Verificado · Luta']} modelos de luta · {stats['Verificado · Vila']} de vila · "
-               f"{stats['Verificado · Provador']} no provador · {stats['Verificado · Veste']} miniaturas · "
+               f"{stats['Verificado · Provador']} no provador · "
                f"{stats['Verificado · Retrato']} retratos · "
                f"{stats['Verificado · Ícone']} PNGs avulsos · {stats['Mapas completos']} mapas completos · "
                f"{stats['Verificado · Música']} músicas")
-    summary += f" · {stats['Verificado · Efeito']} efeitos · {stats['Verificado · Cena']} cenas gravadas"
+    summary += f" · {stats['Verificado · Efeito']} efeitos"
+    for kind,label in (('Veste','miniaturas'),('Cena','cenas'),('Evento','painéis e carregamentos')):
+        if inventory_total[kind]:
+            summary += f" · {stats['Verificado · '+kind]}/{inventory_total[kind]} {label}"
+    if mains_only:
+        summary += ' · pacote compacto, falta Arte/Natal'
     if stats['Cenas presentes']:
         summary += f" · {stats['Cenas presentes']} cenas já iguais"
     if stats['Iguais']:
         summary += f" · {stats['Iguais']} arquivos já iguais ao pacote"
     incomplete = stats['Mapas sem conjunto completo']
     if incomplete:
-        summary += f' · {incomplete} mapas em original'
+        summary += f' · {incomplete} mapas sem panorama completo'
     if stats['Restaurados pela preparação']:
         summary += f" · {stats['Restaurados pela preparação']} restaurados"
     if stats['Ignorados']:

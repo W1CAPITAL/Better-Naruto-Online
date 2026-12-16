@@ -26,6 +26,8 @@ CINEMA = 512
 CONTRAST = 1024
 BATTLE = 64
 ARENA = BATTLE | CINEMA
+WINTER_GRADE = 4096
+EMBLEMS = 2048
 SPLIT = 128
 SMOOTH = 4
 LITE = 32
@@ -126,6 +128,7 @@ class Presentation:
         self.auto_battle = False
         self.auto_arena = False
         self.launch_job = None
+        self.recoveries = []
         self.show_hud = app.settings.get("video_hud", True)
         self.hud_label = tk.StringVar(value="Ocultar FPS" if self.show_hud else "Mostrar FPS")
         rate = app.settings.get("replay_rate",0)
@@ -235,7 +238,7 @@ class Presentation:
             tk.Label(d, text=s, font=("Segoe UI",size,"bold" if size > 10 else "normal"),
                      fg=c[color], bg=c["panel"], wraplength=490, justify="left").pack(anchor="w", pady=(0,pad))
         label("FPS e imagem do jogo online", 15, "text")
-        label("Em tela cheia, Cinema ajusta a cor do quadro atual. Contraste ± muda a intensidade. Direto desliga o vídeo.", 9, pad=8)
+        label("Com o tema ativo, a tela cheia abre em Cinema + com inverno. Direto mantém só os emblemas e as artes instaladas.", 9, pad=8)
         opts = {"video_fps":tk.IntVar(value=self.fps.get())}
         self._fps_row(d,opts["video_fps"])
         label("Para baixar a carga, escolha Cinema ou Leve. Mudar a meta mantém o perfil de vídeo selecionado. Se houver sobrecarga, o vídeo pode desligar.", 9, pad=10)
@@ -244,7 +247,7 @@ class Presentation:
             tk.Checkbutton(d, text=name, variable=opts[key], anchor="w", fg=c["text"], bg=c["panel"],
                            activebackground=c["panel"], activeforeground=c["gold"], selectcolor=c["background"],
                            font=("Segoe UI",10,"bold"), highlightthickness=0, bd=0).pack(fill="x", pady=(0,6))
-        label("F6 combina Batalha com ampliação até 4K. O vídeo usa a imagem atual. As artes dos cenários são aplicadas pelo tema local. F10 alterna o perfil salvo.", 9, pad=10)
+        label("F6 combina Batalha com ampliação até 4K. O vídeo usa a imagem atual. O inverno em vídeo também cobre mapas em download. F10 alterna o perfil salvo.", 9, pad=10)
         label("Leitura de diálogos", 12, "gold")
         label("F7 pausa ou retoma a imagem com até 10 s de histórico. F8 escolhe de 2× a 10× para rever o vídeo. F9 volta ao vivo. O jogo e o som continuam.", 9, pad=12)
         row = tk.Frame(d, bg=c["panel"])
@@ -260,7 +263,7 @@ class Presentation:
                 self.set_full(True)
                 self.root.after(300, self.start)
             elif self.full:
-                self._launch_visual()
+                self._launch_theme()
         self.app._button(row, "SALVAR", save, "quiet").pack(side="left")
         if self.app.game_window_hwnd and self.app.current_page == "game":
             self.app._button(row, "APLICAR EM TELA CHEIA", lambda: save(True), "primary").pack(side="right")
@@ -309,7 +312,7 @@ class Presentation:
             if self.auto_battle or self.auto_arena:
                 self.launch_job = root.after(750,self._launch_battle)
             elif a.auto_festival.get() and not a.playing_original:
-                self.launch_job = root.after(750,self._launch_visual)
+                self.launch_job = root.after(350,self._launch_theme)
         else:
             self.full = False
             self.stop()
@@ -331,6 +334,31 @@ class Presentation:
         root.after(180, a._resize_embedded_game)
         a._log(("Tela cheia" if enable else "Janela") +
                f" • painel {a.game_host.winfo_width()} × {a.game_host.winfo_height()}")
+
+    def _launch_theme(self):
+        self.launch_job = None
+        if self.full and not self.proc and self.app.auto_festival.get() and not self.app.playing_original:
+            mode = ARENA | CONTRAST
+            if self.app.settings.get("video_smooth", True):
+                mode |= SMOOTH
+            self.start(mode=mode)
+
+    def _recover_theme(self, result, previous, now):
+        # Restore the visual layer, never restart the client. Avoid busy loops
+        # when capture is unavailable or the machine cannot keep up.
+        if not self.full or not self.app.auto_festival.get() or self.app.playing_original:
+            return False
+        self.recoveries = [t for t in self.recoveries if now-t < 30.]
+        if len(self.recoveries) >= 2 or result in (1,2,4):
+            return False
+        self.recoveries.append(now)
+        mode = previous
+        if result == 9 or len(self.recoveries) == 2:
+            mode = (ARENA | CONTRAST) if previous & SMOOTH else 0
+        self.app._log(f"Recuperando vídeo • código {result} • perfil {mode}")
+        self.metrics.set("Retomando o tema visual…")
+        self.launch_job = self.root.after(800*len(self.recoveries), self.resized, mode)
+        return True
 
     def _launch_visual(self):
         self.launch_job=None
@@ -415,6 +443,7 @@ class Presentation:
                 result = self.proc.poll()
                 if result is not None:
                     previous=self.proc.mode
+                    reading=self.proc.only_reading
                     self.stop()
                     now=time.monotonic()
                     if result==3:
@@ -427,6 +456,8 @@ class Presentation:
                             self.launch_job=self.root.after(280,self.resized,previous)
                         else:
                             self.fail(result)
+                    elif not reading and self._recover_theme(result, previous, now):
+                        pass
                     elif result:
                         self.fail(result)
                 else:
@@ -490,7 +521,9 @@ class Presentation:
         self.root.update_idletasks()
         launch_flags = mode | (0 if self.show_hud or reading else 256)
         if self.app.auto_festival.get() and not self.app.playing_original:
-            launch_flags |= 2048
+            launch_flags |= EMBLEMS
+            if mode and not reading:
+                launch_flags |= WINTER_GRADE
         args=[str(self.binary),str(self.keys.owner(self.root)),str(os.getpid()),str(launch_flags),
               str(self.keys.owner(self.bar)),str(self.rate),str(int(reading)),str(self.fps.get())]
         try:
@@ -510,6 +543,8 @@ class Presentation:
         proc.mode = mode
         proc.only_reading = reading
         proc.title = "Leitura" if reading else profile_name(mode)
+        if launch_flags & WINTER_GRADE:
+            proc.title += " • Inverno"
         self.proc = proc
         threading.Thread(target=measure,args=(proc.stdout,proc),daemon=True).start()
         self.app._log(f"Imagem online • {proc.title} • perfil {mode} • {fps_name(self.fps.get())}")

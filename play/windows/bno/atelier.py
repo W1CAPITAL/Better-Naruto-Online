@@ -4,8 +4,30 @@ from . import wardrobe as w, winter_media, motion, outfit
 
 def dye(data, key, trim, texture=None):
     im=w.picture(data)
-    if min(im.size)<8 or im.mode!='P':
+    if min(im.size)<8:
         return data
+    if im.mode=='RGBA':
+        # The small village props use true colour instead of an indexed atlas.
+        # Fit the same pose and copy alpha byte-for-byte, including soft edges.
+        if not key.isdigit() or len(key)!=5:
+            return data
+        rgb=im.convert('RGB')
+        cold=rgb.point([min(255,round(v*f)) for f in (.82,1.02,1.18) for v in range(256)])
+        cold.putalpha(im.getchannel('A'))
+        for bits in (0,1,2,3):
+            try:
+                return w.encode(winter_media.reduce_rgb(cold,bits),size=len(data))
+            except ValueError:
+                continue
+        return data
+    if im.mode!='P':
+        return data
+    if key.isdigit() and len(key)==5:
+        # Some props consist of several indexed particles and one idle loop.
+        # Keep their indices and transparency, including tiny highlights.
+        im.putpalette([min(255,round(value*f + bias))
+                       for value,(f,bias) in zip(im.getpalette(),((.69,3),(.89,9),(.96,22))*256)])
+        return winter_media.recolor_palette(data,im)
     rgba=im.convert('RGBA')
     alpha=rgba.getchannel('A')
     box=alpha.getbbox()
@@ -34,9 +56,12 @@ def dye(data, key, trim, texture=None):
         if not creature and (lum>140 or (r<b and b-r>18 and lum>95)):
             continue
         cloth.append(i)
-        # No ID-based hue rotation. Keep the artist's color ratios.
-        d=3 if lum>=78 else -3
-        edited[3*i:3*i+3]=[min(255,max(0,v+d)) for v in (r,g,b)]
+        # Midnight-blue cloth and icy highlights. Keep warm accents, faces,
+        # line work, the alpha table and the brightness order of the folds.
+        cold=(lum*.58,lum*.98+3,lum*1.32+11)
+        mix=.38 if r>g+36 else .70
+        edited[3*i:3*i+3]=[min(255,round(v*(1.-mix)+t*mix))
+                           for v,t in zip((r,g,b),cold)]
     if not cloth:
         return data
     im.putpalette(edited)

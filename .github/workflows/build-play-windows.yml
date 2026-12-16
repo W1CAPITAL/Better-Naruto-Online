@@ -78,7 +78,7 @@ jobs:
             if (-not $launcher.HasExited) { $launcher.Kill() }
           }
 
-      - name: Package Windows R8.8.1
+      - name: Package Windows R8.8.2
         if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
@@ -86,13 +86,13 @@ jobs:
           $digest = (Get-FileHash -Algorithm SHA256 dist/BetterNarutoOnline.exe).Hash.ToLowerInvariant()
           "$digest  BetterNarutoOnline.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
           Write-Host "SHA256 BetterNarutoOnline.exe $digest"
-          Compress-Archive -Path dist/* -DestinationPath BNO-Windows-R8.8.1.zip
+          Compress-Archive -Path dist/* -DestinationPath BNO-Windows-R8.8.2.zip
       - name: Upload compact Windows package
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: BNO-Windows-R8.8.1
-          path: play/windows/BNO-Windows-R8.8.1.zip
+          name: BNO-Windows-R8.8.2
+          path: play/windows/BNO-Windows-R8.8.2.zip
           if-no-files-found: error
       - name: Upload portable launcher
         if: github.event_name != 'pull_request'
@@ -100,4 +100,44 @@ jobs:
         with:
           name: BNO-Play-Windows
           path: play/windows/dist/BetterNarutoOnline.exe
+          if-no-files-found: error
+
+      - name: Validate existing W1 art and assemble complete preview
+        if: github.event_name == 'push' && github.ref == 'refs/heads/preview/windows-r881'
+        shell: pwsh
+        run: |
+          curl.exe -fLsS --retry 3 "https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/windows-r8.8/BNO-Windows-R8.8-Completo.zip" -o base.zip
+          if ($LASTEXITCODE) { exit 1 }
+          if ((Get-FileHash base.zip -Algorithm SHA256).Hash -ne '4a89eb7e953aa6fa9ede6f218b8d6cae3529ef30d7dea53e827df9091df12a50') { throw 'Wrong R8.8 archive' }
+          @'
+          import hashlib, zipfile
+          from pathlib import Path
+          from shutil import copyfileobj
+          result = Path("BNO-Windows-R8.8.2-Completo.zip")
+          with zipfile.ZipFile("base.zip") as base, zipfile.ZipFile("BNO-Windows-R8.8.2.zip") as app, zipfile.ZipFile(result,"w") as dst:
+              assert len(base.namelist()) == 6423
+              for entry in base.infolist():
+                  key=entry.filename
+                  if key.startswith("Arte/") or key.endswith(".html"):
+                      with base.open(entry) as src, dst.open(zipfile.ZipInfo(key,entry.date_time),"w") as out:
+                          copyfileobj(src,out)
+              for name in app.namelist():
+                  dst.writestr(name,app.read(name),compress_type=zipfile.ZIP_DEFLATED)
+          with zipfile.ZipFile(result) as z:
+              assert sum(n.startswith("Arte/") for n in z.namelist())==6414
+              assert sum(n.endswith(".html") for n in z.namelist())==4
+              assert len(z.namelist())==len(set(z.namelist()))==6424
+              assert z.testzip() is None
+              assert hashlib.sha256(z.read("BetterNarutoOnline.exe")).hexdigest()==z.read("SHA256SUMS.txt").decode().split()[0]
+          print("Verified all 6424 files including 6414 art files")
+          print("Complete SHA256",hashlib.file_digest(result.open("rb"),"sha256").hexdigest())
+          '@ | python -
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Store complete test package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/preview/windows-r881'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BNO-Windows-R8.8.2-Completo
+          path: play/windows/BNO-Windows-R8.8.2-Completo.zip
+          compression-level: 0
           if-no-files-found: error
