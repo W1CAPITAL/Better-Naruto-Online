@@ -68,7 +68,7 @@ struct Screen {
     bool flowReady=false;
     bool fx=false, split=false;
     Surface candidate, probe;
-    bool cinema=false,strong=false;
+    bool cinema=false,strong=false,winter=false;
     com_ptr<ID3D11PixelShader> changed;
     com_ptr<ID3D11Query> difference;
 
@@ -184,6 +184,7 @@ struct Screen {
         fx=(flags&64)!=0;
         cinema=(flags&512)!=0;
         strong=(flags&1024)!=0;
+        winter=(flags&4096)!=0;
         split=fx && (flags&128);
         if (smooth) {
             allocate(next,w,h);
@@ -293,10 +294,11 @@ struct Screen {
         // No intermediate native-size allocation or extra blit without
         // interpolation. In FPS-only mode preserve the source without a shader.
         Surface& dest=smooth ? next : output;
-        if (!fsr && !color && !lite && !fx)
+        if (!fsr && !color && !lite && !fx && !winter)
             context->CopyResource(dest.data.get(),source.data.get());
         else
-            draw(dest,fsr?crisp:source,picture,color || lite || fx,split?&source:nullptr);
+            draw(dest,fsr?crisp:source,picture,color || lite || fx,split?&source:nullptr,
+                 nullptr,winter?1.f:0.f);
         if (locate && !smooth) buttons(dest);
     }
 
@@ -429,6 +431,21 @@ int offline() {
         bar.process();
         if(bar.sample(bar.output,45,45)!=64) return 53;
         printf("PASS toolbar detection, caption exclusion and stale overlay removal\n");
+    }
+    {
+        // Exercise the real pixel shader. A green field should turn pale,
+        // while a saturated red marker and the top strip keep their colours.
+        Screen snow(nullptr,640,420,4096,true);
+        auto probe=[&](float red,float green,float blue) {
+            float rgba[]={red,green,blue,1.f};
+            snow.context->ClearRenderTargetView(snow.source.write.get(),rgba);
+            snow.process();
+            return snow.sample(snow.output,320,210);
+        };
+        if (probe(.36f,.68f,.12f)<146 || abs(snow.sample(snow.output,320,10)-92)>2) return 58;
+        if (abs(probe(.90f,.08f,.03f)-230)>2) return 59;
+        if (abs(probe(.47f,.47f,.47f)-120)>2) return 60;
+        printf("PASS winter terrain, neutral text and red marker preservation\n");
     }
     Cadence limits;
     if (!limits.select('d') || limits.target!=30 ||

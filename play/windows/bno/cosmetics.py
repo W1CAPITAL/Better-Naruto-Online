@@ -36,7 +36,7 @@ PATTERNS = {
     'Missão': r'role/npc/scene/npcres/([0-9]{8})_rpg\.swf',
     'Diálogo': r'newplot/dialog/([0-9]{8})/[0-9]{1,4}\.png',
     'Perfil': r'(?:user/ninja/ninjaBigImg/(?:H120/)?|bag/ninja/preview/)([0-9]{8})\.png',
-    'Evento': r'(?:activityHub/preview|operatingActivity/dailyActivity)/([0-9]+|exercise_exp)\.(?:jpg|png)',
+    'Evento': r'(?:activityHub/preview|operatingActivity/dailyActivity|loading|ninjaManual/backgrounds|activity(?:/monthActivity)?|dungeon/befall/[0-9]+)/([0-9]+|exercise_exp|7days_[0-9]+|head|bg[0-9]+)\.(?:jpg|png)',
     'Fase': r'dungeon/dungeonImg/([0-9]{8})\.png',
     'Recrutamento': r'cardPackage/bg/([0-9]+)\.png',
     'Ilustração': r'plot/plotimg/([0-9]+)\.jpg',
@@ -46,7 +46,7 @@ PATTERNS = {
     'Efeito': r'battle/effect/([a-zA-Z0-9_-]{1,90})\.swf',
     'Mapa': r'scene/map/([0-9]+)/(?:ImgItem/[a-fA-F0-9]{32}|sceneMap)\.jpg',
     'Luta': r'battle/role/(?:left|right)/([0-9]{8})\.swf',
-    'Vila': r'role/npc/scene/npcres/([0-9]{8})_outdoor\.swf',
+    'Vila': r'role/npc/scene/npcres/([0-9]{8}|60001|7000[1279]|70153)_outdoor\.swf',
     'Ficha': r'user/ninja/ninjaImg/([0-9]{8})\.swf',
     'Retrato': r'battle/role/head_[0-9]+_[0-9]+/([0-9]{8})(?:/[0-9]+)?\.png',
     'Veste': r'fashion/([0-9]{8})\.png',
@@ -545,7 +545,7 @@ def change(slot,raw,pack,settings,donor):
             return jpeg(fit_background(raw,limited(pack.story[key])),len(raw),minimum=16),0,0
         if kind=='Evento':
             im = picture(raw)
-            if min(im.size)<64 or max(im.size)>1024:
+            if min(im.size)<64 or max(im.size)>1600:
                 return None
             if im.format=='JPEG':
                 return jpeg(winter_media.border(im),len(raw)),0,0
@@ -1116,7 +1116,8 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                 progress(i+1,len(shown),s.kind)
                 if s.kind=='Mapa' and not restore:
                     continue
-                if stamp and settings.get('mains_only') and not main_resource(s):
+                if stamp and settings.get('mains_only') and not main_resource(s) and not (
+                        s.kind=='Evento' or (s.kind=='Vila' and len(s.key)==5)):
                     continue
                 if stamp:
                     try:
@@ -1124,7 +1125,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                     except (OSError,ValueError):
                         stats['Ignorados'] += 1
                         continue
-                    if (settings.get('adaptive') or enemy(s)) and version.endswith('-sem-modelo-completo'):
+                    if (settings.get('adaptive') or enemy(s) or (s.kind=='Vila' and len(s.key)==5)) and version.endswith('-sem-modelo-completo'):
                         version=version.removesuffix('-sem-modelo-completo')+'-tecido-local'
                     revisions[s.name]=version
                     no_full_source = version.endswith('-sem-modelo-completo')
@@ -1163,7 +1164,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         result = (base,0,0)
                     else:
                         options = settings
-                        if stamp and enemy(s) and settings.get("mains_only"):
+                        if stamp and settings.get("mains_only") and (enemy(s) or (s.kind=="Vila" and len(s.key)==5)):
                             options = dict(settings, adaptive=True)
                         result = change(s,base,pack,options,donor)
                     if result and s.kind in PANELS+('Ícone','Veste','Retrato') and result[0]!=base:

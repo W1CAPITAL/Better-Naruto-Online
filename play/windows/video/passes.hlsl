@@ -108,8 +108,42 @@ float3 film(float3 col,float strength) {
     return saturate(col+(target-y));
 }
 
+// Use a continuous colour transform across the live frame. No individual
+// tile coordinates or stored screenshots are needed when the client streams
+// a new map. Keep dark outlines, neutral text and red highlights intact.
+float terrainWeight(float3 c) {
+    float green=smoothstep(.035,.16,c.g-c.b)*smoothstep(-.14,.04,c.g-c.r);
+    float sand=smoothstep(.54,.78,c.g)*smoothstep(.08,.24,c.g-c.b)
+              *(1.-smoothstep(.12,.27,c.r-c.g));
+    return max(green,sand)*smoothstep(.055,.27,luma(c));
+}
+float3 snowField(float2 uv,float3 base,float3 graded) {
+    float2 p=uv*dest;
+    float weight=terrainWeight(base);
+    if (weight<.001 || p.y<42.) return graded;
+    // Require a broad patch. A single golden digit or coloured label should
+    // not be enough to classify the surrounding UI as a landscape.
+    float2 x=float2(9./dest.x,0.), y=float2(0.,9./dest.y);
+    float nearby=terrainWeight(current.SampleLevel(edge,uv-x,0).rgb)
+                +terrainWeight(current.SampleLevel(edge,uv+x,0).rgb)
+                +terrainWeight(current.SampleLevel(edge,uv-y,0).rgb)
+                +terrainWeight(current.SampleLevel(edge,uv+y,0).rgb);
+    weight*=smoothstep(.75,2.7,nearby);
+    float left=(1.-smoothstep(395.,465.,p.x))*(1.-smoothstep(135.,180.,p.y));
+    float right=(1.-smoothstep(190.,240.,dest.x-p.x))*(1.-smoothstep(258.,325.,p.y));
+    float bottom=(1.-smoothstep(48.,110.,dest.y-p.y))*
+                 (1.-smoothstep(350.,410.,min(p.x,dest.x-p.x)));
+    weight*=1.-max(left,max(right,bottom));
+    float light=luma(graded);
+    float3 ice=lerp(float3(.065,.13,.225),float3(.68,.81,.94),smoothstep(.02,.65,light));
+    ice=lerp(ice,float3(.99,.995,1.),smoothstep(.59,1.,light));
+    ice+=(light-.5)*.045;
+    return lerp(graded,ice,.97*weight);
+}
+
 float4 picture(Screen s) : SV_Target {
     float3 rgb = current.SampleLevel(edge,s.uv,0).rgb;
+    float3 baseColor=rgb;
     if (grade > 3.5) {
         if (reserved.x>0.5 && s.uv.x<0.5)
             return float4(prior.SampleLevel(edge,s.uv,0).rgb,1);
@@ -169,6 +203,7 @@ float4 picture(Screen s) : SV_Target {
         rgb = lerp(y.xxx,rgb,1.19);
         rgb = lerp(rgb,smoothstep(0,1,rgb),0.17);
     }
+    if (phase>.5) rgb=snowField(s.uv,baseColor,rgb);
     return float4(saturate(rgb),1);
 }
 
