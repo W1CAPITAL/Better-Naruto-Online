@@ -282,6 +282,8 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
             summary += f" · {stats['Verificado · '+kind]}/{inventory_total[kind]} {label}"
     if mains_only:
         summary += ' · pacote compacto, falta Arte/Natal'
+    if stats['Aparência Pacote']:
+        summary += f" · trajes iguais ao ZIP {stats['Aparência Pacote']}"
     if stats['Cenas presentes']:
         summary += f" · {stats['Cenas presentes']} cenas já iguais"
     if stats['Iguais']:
