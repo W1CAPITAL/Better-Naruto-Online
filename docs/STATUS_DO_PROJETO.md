@@ -1,4 +1,12 @@
-# Estado do projeto — 15/12/2026
+# Estado do projeto — 16/12/2026
+
+## Windows 0.6.7 • R8.7
+
+A [revisão R8.7](remake/atlas-r87.md) inclui dois trajes com poses de combate, dois lobos, dois cenários com grades locais, artes para o HUD e reaplicação de mídias após reinício. O botão de XP atua na campanha solo. A retomada de vídeo funciona de 2× a 10×. [Compilação no Windows](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49755162754) · [Termo de uso](../play/windows/TERMO-DE-USO.txt)
+
+A suíte local executou 200 testes com o ZIP de referência. Passaram 199 e o teste de compartilhamento de arquivos do Windows foi pulado no Linux. No Windows passaram 199 testes e apenas o teste opcional com a captura privada foi pulado. O GitHub Actions compilou o executável e publicou o ZIP de teste. A revisão não certifica uma partida ao vivo nem todos os modelos BR. Faltaram 50 blocos na captura dos dois mapas. A continuidade em builds diferentes depende da assinatura dos arquivos.
+
+## Histórico
 
 ## Candidata 0.6.6
 
@@ -15,7 +23,7 @@ A edição Windows BR reúne os três protagonistas e o Hermes Ninja. O [checkpo
 
 A edição Play começou com o EXE portátil 0.4.1 e o APK 1.3.21. As [versões preparadas na main](../release/versions.json) incluem a candidata Windows. A publicação pública exige a promoção do par Windows e Android. O instalador 0.3.5 e o ZIP 0.3.4 são anteriores à linha Play.
 
-O [Windows Play 0.5.0](../play/windows/) substitui o treino pela campanha offline original **A última lanterna**. O teste completou as 12 missões e o primeiro andar da torre com 101 recargas de estado, uma após cada turno, sem acesso à rede. O modo solo usa banco próprio, três perfis, melhorias, teleporte pelo mouse, movimento em 1×, 2× e 3× e edição de nível. O executável inclui a arte e as regras da campanha. O inventário mobile de 57.806 caminhos contém metadados e continua separado do jogo offline.
+O [Windows Play 0.5.0](../play/windows/) substitui o treino pela campanha offline original **A última lanterna**. O teste completou as 12 missões e o primeiro andar da torre com 101 recargas de estado, uma após cada turno, sem acesso à rede. O modo solo usa banco próprio, três perfis, melhorias, teleporte pelo mouse, ritmo de campanha de 1× a 10× na R8.7 e edição de nível. O executável inclui a arte e as regras da campanha. O inventário mobile de 57.806 caminhos contém metadados e continua separado do jogo offline.
 
 O [Windows Play 0.5.5](../play/windows/) aplica o modo **Batalha + FPS** na saída da janela integrada. O efeito desenha contornos, brilho e uma trama nas áreas escuras. A opção **Comparar** permite ver os dois tratamentos na mesma cena. O perfil de vídeo é independente do relógio do cliente. Alterar a meta para 60, 90, 120 ou Sem limite na barra ao vivo passa a habilitar a interpolação mesmo quando o perfil anterior usava apenas nitidez ou escala.
 

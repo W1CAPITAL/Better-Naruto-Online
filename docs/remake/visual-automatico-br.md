@@ -1,5 +1,11 @@
 # Visual automático no BNO Play 0.6.7 para Windows
 
+## R8.7 • 16 de dezembro de 2026
+
+A arte nova está em [art/sprites](../../play/windows/art/sprites/) e vai dentro do executável. O BNO prepara o tema depois do aceite do [termo](../../play/windows/TERMO-DE-USO.txt). Preserva opções salvas e alterações manuais reconhecidas. Se o cache estiver vazio, o cliente pode abrir para fazer o primeiro download. As grades incluídas permitem conferir os blocos recebidos durante a sessão. Consulte o [guia da R8.7](atlas-r87.md) para conferir a cobertura e restaurar o original.
+
+As orientações abaixo registram a distribuição das revisões anteriores.
+
 ## R8.5 para Windows · 15 de dezembro de 2026
 
 Feche o cliente e o launcher antes de extrair a atualização cumulativa na pasta que contém BetterNarutoOnline.exe e Arte. A base é o pacote privado da R8.3 ou R8.4. O artefato público do Actions contém só o programa. O conjunto de arte atualizado continua fora do GitHub. A pasta Edicao85 contém a relação dos arquivos revisados e seus hashes. Uma extração parcial dessa pasta interrompe o preparo e identifica o arquivo que faltou ou divergiu.

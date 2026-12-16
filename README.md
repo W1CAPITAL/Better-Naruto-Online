@@ -1,6 +1,24 @@
 # Better Naruto Online
 
-## Windows BR · 0.6.7 para teste
+## Festival de Inverno · Windows R8.7
+
+[Leia o termo de uso](play/windows/TERMO-DE-USO.txt) · [Baixe o ZIP de teste no GitHub Actions](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/49755162754/artifacts/16977454014) · [Guia de instalação e cobertura](docs/remake/atlas-r87.md) · [Licença e créditos](NOTICE.md)
+
+<p>
+<img src="play/windows/art/sprites/rubi-luta.webp" width="31%" alt="Rubi em combate">
+<img src="play/windows/art/sprites/rosa-luta.webp" width="31%" alt="Rosa em combate">
+<img src="play/windows/art/sprites/eventos.webp" width="31%" alt="Novos emblemas de eventos">
+</p>
+
+A R8.7 inclui 354 recortes em 20 folhas, dois panoramas e novos ícones para os 32 atalhos identificados. Rubi e Rosa têm poses próprias de movimento, luta e ações aéreas. Confira a [pasta dos sprites](play/windows/art/sprites/) ou abra **Campanha solo → Opções → Coleção de arte**.
+
+- **Atualização** — Feche o jogo, baixe o artefato **BNO-Play-0.6.7-R8.7-Hotfix** e extraia o ZIP interno na pasta do launcher. Mantenha a pasta Arte e o banco de restauração.
+- **Online** — Com o tema automático ativo, use F11 no modo integrado. Os emblemas de força, saúde, cupons e lingotes mudam na imagem. A retomada de vídeo de 2× a 10× pelo F8 preserva o relógio da partida.
+- **Solo** — Escolha o traje, ajuste o ritmo até 10× e teste a pílula de 100 XP no perfil da campanha.
+
+A compilação de teste do Windows está separada da última versão pública em Releases. Esta revisão mantém a versão Android existente.
+
+## Pacote completo anterior · Windows BR 0.6.7
 
 O pacote completo é portátil, inclui o cliente e a arte e reúne as prévias em uma pasta separada. No launcher, **Mais → Recursos → Exportar tudo em ZIP** salva toda a captura reconhecida da origem ativa. [Guia e pendências da edição](docs/remake/entrega-windows-067.md) · [Guia do Hermes](docs/remake/hermes-ninja-066.md)
 
@@ -80,8 +98,8 @@ $env:PYTHONPATH = "companion"
 py -3 -m unittest discover -s companion/tests -v
 ```
 
-## Privacidade, licencas e distribuicao
+## Privacidade, licença e distribuição
 
-Capturas e indices devem omitir cookies, Authorization, tokens, senhas, valores de formularios e dados de sessao. Os binarios proprietarios do jogo nao sao publicados em massa; o repositorio preserva codigo, metadados, hashes e documentacao conforme os direitos aplicaveis. Consulte [GITHUB_STORAGE.md](docs/GITHUB_STORAGE.md) e `THIRD_PARTY_NOTICES.md`.
+Omita cookies, cabeçalhos de autorização, tokens, senhas e dados de sessão de capturas e índices. Consulte a [política de armazenamento](docs/GITHUB_STORAGE.md), a [licença MIT](LICENSE) e os [avisos de terceiros](play/windows/THIRD_PARTY_NOTICES.md).
 
 As etapas permanecem separadas: Etapa 2 e Etapa 3 nao sao iniciadas sem autorizacao explicita do usuario.
