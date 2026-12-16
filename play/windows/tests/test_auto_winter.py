@@ -89,3 +89,18 @@ class AutomaticWinter(TestCase):
             out = wardrobe.picture(changed).convert('RGBA')
             self.assertNotEqual(out.tobytes(),src.convert('RGBA').tobytes())
             self.assertEqual(out.getchannel('A').tobytes(),src.convert('RGBA').getchannel('A').tobytes())
+
+    def test_non_cloth_lighting_keeps_sprite_and_timeline(self):
+        from test_motion import sample
+        raw = sample()
+        out,_,_ = atelier.render(raw,'91000113','Missão')
+        self.assertEqual(len(out),len(raw))
+        self.assertNotEqual(out,raw)
+        self.assertTrue(cosmetics.unchanged_logic(raw,out))
+        before,seq = wardrobe.sprites(raw)
+        after,events = wardrobe.sprites(out)
+        self.assertEqual(seq,events)
+        for key in before:
+            a,b = (wardrobe.picture(frames[key]).convert('RGBA') for frames in (before,after))
+            self.assertEqual(a.size,b.size)
+            self.assertEqual(a.getchannel('A').tobytes(),b.getchannel('A').tobytes())
