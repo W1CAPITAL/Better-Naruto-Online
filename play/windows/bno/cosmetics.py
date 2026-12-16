@@ -379,7 +379,7 @@ def enemy(slot):
 
 
 def main_resource(slot):
-    return (enemy(slot) or bool(sprite_bank.plan(slot)) or (slot.kind in ACTORS and slot.key in protagonists.ACTORS)
+    return (enemy(slot) or sprite_bank.native_battle(slot) or bool(sprite_bank.plan(slot)) or (slot.kind in ACTORS and slot.key in protagonists.ACTORS)
             or (slot.kind=='Efeito' and slot.key in elemental.SOURCES) or slot.kind=='Ícone')
 
 
@@ -461,6 +461,11 @@ def change(slot,raw,pack,settings,donor):
     swap = settings.get('swaps',{}).get(key)
     custom = settings.get('edits',{}).get(slot.name)
     if theme==EXTENDED and not swap and not custom and kind in ACTORS+EXTRA_ACTORS:
+        if settings.get('automatic') and sprite_bank.native_battle(slot):
+            rendered = atelier.render(raw, key, kind)
+            if rendered:
+                settings.setdefault('dyed', set()).add(slot.name)
+            return rendered
         if settings.get('automatic') and sprite_bank.plan(slot):
             rendered = sprite_bank.render(slot, raw)
             if rendered:
@@ -816,6 +821,8 @@ def portrait_source(slot,pack):
 
 
 def revision(stamp,slot,pack):
+    if sprite_bank.native_battle(slot):
+        return stamp + "-poses883"
     if sprite_bank.plan(slot):
         stamp += sprite_bank.revision(slot.kind + slot.key)
     if slot.kind in ('Perfil','Diálogo','Efeito'):

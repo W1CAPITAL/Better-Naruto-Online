@@ -46,6 +46,8 @@ class Catalogue:
                 pack.panorama_groups.add(prefix)
 
     def edition(self,slot):
+        if sprite_bank.native_battle(slot):
+            return "-poses883"
         if sprite_bank.plan(slot):
             return sprite_bank.revision(slot.kind + slot.key)
         if slot.kind=='Mapa' and slot.key in sprite_bank.MAPS and fx.map_prefix(slot) in self.pack.panorama_groups:

@@ -78,7 +78,7 @@ jobs:
             if (-not $launcher.HasExited) { $launcher.Kill() }
           }
 
-      - name: Package Windows R8.8.2
+      - name: Package Windows R8.8.3
         if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
@@ -86,13 +86,13 @@ jobs:
           $digest = (Get-FileHash -Algorithm SHA256 dist/BetterNarutoOnline.exe).Hash.ToLowerInvariant()
           "$digest  BetterNarutoOnline.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
           Write-Host "SHA256 BetterNarutoOnline.exe $digest"
-          Compress-Archive -Path dist/* -DestinationPath BNO-Windows-R8.8.2.zip
+          Compress-Archive -Path dist/* -DestinationPath BNO-Windows-R8.8.3.zip
       - name: Upload compact Windows package
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: BNO-Windows-R8.8.2
-          path: play/windows/BNO-Windows-R8.8.2.zip
+          name: BNO-Windows-R8.8.3
+          path: play/windows/BNO-Windows-R8.8.3.zip
           if-no-files-found: error
       - name: Upload portable launcher
         if: github.event_name != 'pull_request'
@@ -113,8 +113,8 @@ jobs:
           import hashlib, zipfile
           from pathlib import Path
           from shutil import copyfileobj
-          result = Path("BNO-Windows-R8.8.2-Completo.zip")
-          with zipfile.ZipFile("base.zip") as base, zipfile.ZipFile("BNO-Windows-R8.8.2.zip") as app, zipfile.ZipFile(result,"w") as dst:
+          result = Path("BNO-Windows-R8.8.3-Completo.zip")
+          with zipfile.ZipFile("base.zip") as base, zipfile.ZipFile("BNO-Windows-R8.8.3.zip") as app, zipfile.ZipFile(result,"w") as dst:
               assert len(base.namelist()) == 6423
               for entry in base.infolist():
                   key=entry.filename
@@ -137,7 +137,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/preview/windows-r881'
         uses: actions/upload-artifact@v4
         with:
-          name: BNO-Windows-R8.8.2-Completo
-          path: play/windows/BNO-Windows-R8.8.2-Completo.zip
+          name: BNO-Windows-R8.8.3-Completo
+          path: play/windows/BNO-Windows-R8.8.3-Completo.zip
           compression-level: 0
           if-no-files-found: error

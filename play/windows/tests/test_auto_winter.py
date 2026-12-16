@@ -1,4 +1,4 @@
-"""R8.8.2 startup, recovery and visual resource coverage."""
+"""R8.8.3 startup, recovery and visual resource coverage."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, mock
@@ -33,13 +33,32 @@ class AutomaticWinter(TestCase):
         v.metrics = mock.Mock()
         v.recoveries = []
 
-    def test_cinema_contrast_and_battle_fps_from_first_launch(self):
+    def test_battle_fps_from_first_launch(self):
         v = self.view
         v._launch_theme()
-        v.start.assert_called_once_with(mode=1604)
+        v.start.assert_called_once_with(mode=68)
         v.app.settings['video_smooth'] = False
         v._launch_theme()
-        v.start.assert_called_with(mode=1600)
+        v.start.assert_called_with(mode=64)
+
+    def test_repair_only_battle_poses_and_reviewed_costumes(self):
+        bank = cosmetics.sprite_bank
+        for key in ('11000101','11000111','11001601'):
+            slot = mock.Mock(kind='Luta',key=key)
+            slot.name = 'model.swf'
+            with mock.patch.object(atelier, 'render',return_value=(b'new',1,1)) as render:
+                result = cosmetics.change(slot,b'old',None,
+                        dict(theme=cosmetics.EXTENDED, automatic='auto', adaptive=True),None)
+                render.assert_called_once_with(b'old',key,'Luta')
+                self.assertEqual(result[0],b'new')
+            self.assertNotEqual(cosmetics.revision("old",slot,None),"old")
+            slot.kind = 'Vila'
+            self.assertFalse(bank.native_battle(slot))
+        for kind in ('Luta','Vila','Ficha'):
+            slot = mock.Mock(kind=kind,key='10000101')
+            self.assertTrue(bank.plan(slot))
+            self.assertTrue(bank.revision(kind+slot.key))
+            self.assertIsNone(bank.render(slot,b'unreviewed'))
 
     def test_startup_guard(self):
         v = self.view
@@ -65,6 +84,18 @@ class AutomaticWinter(TestCase):
         v.app.game_launcher.launch.assert_not_called()
         v.app.playing_original = True
         self.assertFalse(v._recover_theme(5,1604,45.))
+
+    def test_recovery_waits_for_foreground_and_preserves_theme(self):
+        v = self.view
+        v.launch_job = None
+        v.recoveries = [1., 5.]
+        self.assertFalse(v._recover_theme(5, 0, 10.))
+        v._retry_when_visible(True, 39.)
+        v._retry_when_visible(False, 42.)
+        v.start.assert_not_called()
+        v._retry_when_visible(True, 43.)
+        v._retry_when_visible(True, 44.)
+        v.start.assert_called_once_with(mode=0)
 
     def test_new_media_scope(self):
         prefix = 'PT_NarutoAlpha6.00Build300/assets/'

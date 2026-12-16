@@ -58,7 +58,7 @@ public:
         wchar_t title[144]{},cap[20]{};
         if (target) swprintf_s(cap,L"%d",target);
         else wcscpy_s(cap,L"livre");
-        const wchar_t* preset=(flags&128)?L"Original / FX":(flags&512)?L"Cinema":(flags&64)?((flags&8)?L"FX UHD":L"Batalha"):
+        const wchar_t* preset=(flags&128)?L"Original / FX":(flags&4096)?L"Neve":(flags&512)?L"Cinema":(flags&64)?((flags&8)?L"FX UHD":L"Batalha"):
                               (flags&32)?L"Leve":(flags&8)?L"Até 4K":L"BNO";
         swprintf_s(title,L"%ls  |  Meta %ls  |  Saída %.0f FPS  |  %.0f ger./s%ls",preset,cap,output,generated,
                    limited?L"  |  Pausa FG":L"");
