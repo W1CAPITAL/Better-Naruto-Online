@@ -83,6 +83,9 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item TERMO-DE-USO.txt,LICENSE,THIRD_PARTY_NOTICES.md,LEIA-ME-R8.8.txt -Destination dist
+          $digest = (Get-FileHash -Algorithm SHA256 dist/BetterNarutoOnline.exe).Hash.ToLowerInvariant()
+          "$digest  BetterNarutoOnline.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          Write-Host "SHA256 BetterNarutoOnline.exe $digest"
           Compress-Archive -Path dist/* -DestinationPath BNO-Windows-R8.8.1.zip
       - name: Upload compact Windows package
         if: github.event_name != 'pull_request'
