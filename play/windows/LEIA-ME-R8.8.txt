@@ -1,27 +1,21 @@
-Better Naruto Online • R8.8.5 • Windows 10/11 x64
+Better Naruto Online • R8.8.6 • Windows 10/11 x64
 
-Se você já usa o pacote completo R8.8, feche o jogo e o launcher. Faça uma cópia da pasta completa e substitua apenas BetterNarutoOnline.exe na cópia. Mantenha a pasta Arte e os painéis HTML ao lado do executável.
+Atualização
+Feche o BNO e o jogo. Guarde uma cópia do executável anterior. Extraia a atualização na pasta do BNO, ao lado de Arte. Substitua BetterNarutoOnline.exe e abra o executável atualizado. Confirme R8.8.6 no título. Preserve a pasta Arte, os complementos HTML e os dados de restauração.
 
-Confirme R8.8.5 no topo do launcher. A primeira abertura desta revisão reativa o tema inclusive em perfis antigos. Alterações posteriores nas preferências são respeitadas. Aguarde o preparo antes de entrar.
+Primeira instalação
+Leia TERMO-DE-USO.txt. Extraia todo o pacote completo para uma pasta gravável e abra BetterNarutoOnline.exe. O BNO requer o cliente oficial BR instalado. Se necessário, use Mais → Instalação do jogo para indicar a pasta onde está Naruto Online.exe.
 
-O BNO agora confere cada perfil separadamente, mesmo quando um cache contém outros. Se o perfil mudar antes da aplicação, o BNO relê os dados até três vezes. Em Visual e música → Relatório, confira o resultado do preparo.
+Como jogar
+Aguarde o preparo e escolha Jogar online. A cada abertura o BNO seleciona o tema, a música, a integração da janela e a tela cheia. O perfil de vídeo combina nitidez adaptativa, emblemas e geração de quadros. O monitor define a meta inicial de 60, 90 ou 120 FPS. O BNO ajusta a meta conforme a carga do computador. A velocidade do jogo permanece igual.
 
-A limpeza automática retira as mídias temporárias de versões antigas do BNO e revalida as artes. Os downloads do jogo e os originais de restauração são preservados. Para começar do zero, escolha Visual e música → Limpar cache e confirme. Isso inclui os perfis do jogo encontrados na pasta indicada manualmente. A limpeza completa exige baixar os recursos de novo. Entre na área desejada, feche o jogo pelo BNO, aguarde o preparo e entre de novo. Use essa limpeza apenas uma vez.
+Use F11 para alternar entre a tela cheia e a janela do launcher. Os efeitos de vídeo funcionam em tela cheia. Trocar de aplicativo mantém a captura da janela do BNO. Ao minimizar, o Windows pode interromper o envio de quadros. Ao restaurar, o BNO volta a exibir a imagem com o mesmo perfil. A barra de vídeo, o contador e os atalhos F6 a F10 foram removidos.
 
-Batalha + FPS e os emblemas continuam disponíveis. O BNO desativou o filtro de neve. A arte do mapa funciona em janela e em tela cheia.
+Arte, música e cache
+O BNO prepara os arquivos com o jogo fechado. A arte dos mapas usa os blocos disponíveis e os panoramas da pasta Arte. O filtro de neve está desligado. A cobertura depende dos recursos já baixados e das artes compatíveis. Ao visitar uma área nova, feche o jogo pelo BNO e aguarde o preparo antes de entrar novamente.
 
-O BNO usa a posição de cada bloco disponível para recortar o panorama correspondente de Arte/Natal/Panoramas. Um mapa parcial pode ter todos os blocos baixados já modificados. O relatório Visual e música indica o total previsto, os blocos que faltam e os que receberam arte. Mapas sem arte correspondente ou com coordenadas desconhecidas mantêm os arquivos do cliente.
+Em Mais → Configurações, use Relatório para conferir os blocos e modelos preparados ou Localizar cache para indicar uma pasta. Jogar sem mods é uma opção para diagnóstico. Preserve %APPDATA%\BetterNarutoOnline\arte.sqlite3 para restauração.
 
-O painel confirma a veste Rubi da Garras por categoria. O BNO prioriza pranchas compatíveis e distingue mudanças de silhueta de acabamentos. Kakashi e Naruto mantêm as poses da luta de cada lado e recebem acabamento de cor.
+A atualização dispensa a limpeza completa. Limpar cache pede confirmação e faz o cliente baixar os recursos de novo. Use apenas se precisar refazer os downloads.
 
-O BNO prepara os arquivos com o jogo fechado e preserva as edições manuais. Para incluir novos downloads, feche o jogo pelo BNO, espere o preparo e abra o jogo de novo. Preserve o cache.
-
-1. Leia TERMO-DE-USO.txt. Feche o BNO e o cliente. Extraia todo o ZIP para uma pasta gravável, por exemplo, C:\Jogos\BNO88. Evite executar dentro do ZIP.
-2. Abra BetterNarutoOnline.exe e confirme o aviso. O BNO requer o cliente oficial BR instalado. Se necessário, use Mais → Instalação do jogo para indicar a pasta que contém Naruto Online.exe.
-3. Aguarde o preparo e clique em Jogar online. A atualização já ativa o tema. Use Mais → Configurações para reativá-lo se o desativou anteriormente.
-4. Use F11 no modo integrado. F7 pausa a imagem, F8 escolhe o ritmo do vídeo e F9 volta ao vivo. A partida continua mesmo com a imagem pausada.
-5. Em Visual e música, abra o relatório de aplicação. Para comparar, feche o jogo e use Jogar sem mods. Preserve %APPDATA%\BetterNarutoOnline\arte.sqlite3 para restauração.
-
-O pacote completo contém a pasta Arte, a Central BR, o comparador de jutsus e o conferidor de recursos. Mantenha os arquivos juntos. A versão compacta do launcher tem apenas o conjunto incorporado e aceita os complementos da mesma pasta.
-
-Este teste público não inclui credenciais, cache de jogadores, cliente oficial, campanha solo ou modificação de inventário. Para relatar falhas, inclua a versão, o nome do mapa, a etapa em que a falha ocorreu e os registros revisados sem informações pessoais.
+O pacote completo contém Arte, a Central BR, o comparador de jutsus e o conferidor de recursos. A atualização reaproveita esses arquivos. Para relatar uma falha, inclua a versão, a etapa e os registros revisados sem informações pessoais.

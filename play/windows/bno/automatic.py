@@ -221,7 +221,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         for kind in ('Provador','Cena','Luta','Missão','Efeito'):
             if not inventory[kind]:
                 reports.append(kind+' • sem arquivo próprio detectado neste perfil')
-    reports.append('R8.8.5 • O relatório conta blocos de mapa gravados e verificados. O filtro de neve está desligado.')
+    reports.append('R8.8.6 • O relatório conta blocos de mapa gravados e verificados. O filtro de neve está desligado.')
     if mains_only:
         reports.append('Pasta Arte/Natal ausente. Use o pacote completo para incluir as mídias externas.')
     reports.append('Atlas R8.7 identifica quadros vinculados ao modelo BR. As poses podem se repetir entre ações.')
