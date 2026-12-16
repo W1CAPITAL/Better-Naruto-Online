@@ -1164,7 +1164,7 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         result = (base,0,0)
                     else:
                         options = settings
-                        if stamp and settings.get("mains_only") and (enemy(s) or (s.kind=="Vila" and len(s.key)==5)):
+                        if stamp and settings.get("mains_only") and (enemy(s) or sprite_bank.plan(s) or (s.kind=="Vila" and len(s.key)==5)):
                             options = dict(settings, adaptive=True)
                         result = change(s,base,pack,options,donor)
                     if result and s.kind in PANELS+('Ícone','Veste','Retrato') and result[0]!=base:

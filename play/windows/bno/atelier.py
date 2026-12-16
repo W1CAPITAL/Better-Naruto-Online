@@ -2,32 +2,33 @@
 from PIL import Image, ImageChops, ImageFilter
 from . import wardrobe as w, winter_media, motion, outfit
 
+def frost(data,step,*,fixed=False):
+    """Cool lighting for scenery, single poses and effects without clothing."""
+    image=w.picture(data)
+    if min(image.size)<8 or not image.convert("RGBA").getbbox():
+        return data
+    curves=[[max(0,min(255,round(v + shift*4*(v/255)*(1-v/255)))) for v in range(256)]
+            for shift in (-24,4,33)]
+    if image.mode=="P":
+        image.putpalette([curves[i%3][v] for i,v in enumerate(image.getpalette())])
+        result=winter_media.recolor_palette(data,image)
+        return compact(result,step) if step else result
+    if image.mode=="RGBA":
+        rgb=image.convert("RGB").point(sum(curves,[]))
+        rgb.putalpha(image.getchannel("A"))
+        return w.encode(winter_media.reduce_rgb(rgb,step.bit_length()-1) if step else rgb,
+                        size=len(data) if fixed else 0)
+    return data
+
+
 def dye(data, key, trim, texture=None):
     im=w.picture(data)
     if min(im.size)<8:
         return data
-    if im.mode=='RGBA':
-        # The small village props use true colour instead of an indexed atlas.
-        # Fit the same pose and copy alpha byte-for-byte, including soft edges.
-        if not key.isdigit() or len(key)!=5:
-            return data
-        rgb=im.convert('RGB')
-        cold=rgb.point([min(255,round(v*f)) for f in (.82,1.02,1.18) for v in range(256)])
-        cold.putalpha(im.getchannel('A'))
-        for bits in (0,1,2,3):
-            try:
-                return w.encode(winter_media.reduce_rgb(cold,bits),size=len(data))
-            except ValueError:
-                continue
-        return data
+    if key.isdigit() and len(key)==5:
+        return frost(data,0,fixed=True)
     if im.mode!='P':
         return data
-    if key.isdigit() and len(key)==5:
-        # Some props consist of several indexed particles and one idle loop.
-        # Keep their indices and transparency, including tiny highlights.
-        im.putpalette([min(255,round(value*f + bias))
-                       for value,(f,bias) in zip(im.getpalette(),((.69,3),(.89,9),(.96,22))*256)])
-        return winter_media.recolor_palette(data,im)
     rgba=im.convert('RGBA')
     alpha=rgba.getchannel('A')
     box=alpha.getbbox()
@@ -134,18 +135,26 @@ def render(raw,key,kind,template=None,*,fabric=None):
         ids.update(idle|charge)
     if not any(w.picture(frames[i]).convert('RGBA').getbbox() for i in ids):
         return None
-    for trim,step in ((True,0),(True,8),(False,16),(False,32)):
+    attempts=[(True,0,False),(True,8,False),(False,16,False),(False,32,False)]
+    if not template and kind in ('Vila','Missão'):
+        attempts.extend((False,step,True) for step in (0,4,8,16,32))
+    for trim,step,ambient in attempts:
         try:
             out=frames.copy()
             for i in ids:
-                new=dye(src[i],key,trim,texture)
+                if ambient:
+                    new=frost(src[i],step)
+                else:
+                    new=dye(src[i],key,trim,texture)
+                    if step and new!=src[i]:
+                        new=compact(new,step)
                 if new==src[i]:
                     continue
                 a=w.picture(src[i]).convert('RGBA').getchannel('A')
                 b=w.picture(new).convert('RGBA').getchannel('A')
                 if a.size!=b.size or a.tobytes()!=b.tobytes() or w.picture(frames[i]).size!=a.size:
                     raise ValueError('Máscara da pose mudou')
-                out[i]=compact(new,step) if step else new
+                out[i]=new
             if frames==out:
                 raise ValueError('Sem tecido visível nas poses')
             result=w.paint(raw,0,(out,actions),exact_only=True)
@@ -156,5 +165,5 @@ def render(raw,key,kind,template=None,*,fabric=None):
             outfit.check_body_bounds(raw,result[0],battle=kind=='Luta')
             return result
         except ValueError:
-            if step==32:
+            if (trim,step,ambient)==attempts[-1]:
                 raise
