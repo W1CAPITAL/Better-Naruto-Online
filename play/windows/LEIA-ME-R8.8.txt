@@ -1,7 +1,7 @@
-Better Naruto Online • R8.8.6 • Windows 10/11 x64
+Better Naruto Online • R8.8.7 • Windows 10/11 x64
 
 Atualização
-Feche o BNO e o jogo. Guarde uma cópia do executável anterior. Extraia a atualização na pasta do BNO, ao lado de Arte. Substitua BetterNarutoOnline.exe e abra o executável atualizado. Confirme R8.8.6 no título. Preserve a pasta Arte, os complementos HTML e os dados de restauração.
+Feche o BNO e o jogo. Guarde uma cópia do executável anterior. Extraia a atualização na pasta do BNO, ao lado de Arte. Substitua BetterNarutoOnline.exe e abra o executável atualizado. Confirme R8.8.7 no título. Preserve a pasta Arte, os complementos HTML e os dados de restauração.
 
 Primeira instalação
 Leia TERMO-DE-USO.txt. Extraia todo o pacote completo para uma pasta gravável e abra BetterNarutoOnline.exe. O BNO requer o cliente oficial BR instalado. Se necessário, use Mais → Instalação do jogo para indicar a pasta onde está Naruto Online.exe.
@@ -10,6 +10,11 @@ Como jogar
 Aguarde o preparo e escolha Jogar online. A cada abertura o BNO seleciona o tema, a música, a integração da janela e a tela cheia. O perfil de vídeo combina nitidez adaptativa, emblemas e geração de quadros. O monitor define a meta inicial de 60, 90 ou 120 FPS. O BNO ajusta a meta conforme a carga do computador. A velocidade do jogo permanece igual.
 
 Use F11 para alternar entre a tela cheia e a janela do launcher. Os efeitos de vídeo funcionam em tela cheia. Trocar de aplicativo mantém a captura da janela do BNO. Ao minimizar, o Windows pode interromper o envio de quadros. Ao restaurar, o BNO volta a exibir a imagem com o mesmo perfil. A barra de vídeo, o contador e os atalhos F6 a F10 foram removidos.
+
+Pasta Arte
+Mantenha a pasta Arte ao lado de BetterNarutoOnline.exe. Ela já reúne Modelos, Natal e os demais recursos. Deixe os ZIPs de cada modelo fechados. O BNO lê as poses diretamente deles.
+
+O relatório lista as pastas detectadas e separa os modelos com nova silhueta dos acabamentos de cor. Um ZIP pode corresponder a uma variação de um personagem. Para cada arquivo compatível, o BNO escolhe só uma fonte e confere as poses antes de gravar. Quando não há traje completo, o BNO tenta um acabamento compatível ou mantém o recurso existente. A cópia de restauração fica fora do jogo.
 
 Arte, música e cache
 O BNO prepara os arquivos com o jogo fechado. A arte dos mapas usa os blocos disponíveis e os panoramas da pasta Arte. O filtro de neve está desligado. A cobertura depende dos recursos já baixados e das artes compatíveis. Ao visitar uma área nova, feche o jogo pelo BNO e aguarde o preparo antes de entrar novamente.
