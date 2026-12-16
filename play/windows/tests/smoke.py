@@ -58,7 +58,11 @@ def exercise_fullscreen(app):
                 app.view.fps.set(120)
                 app.view._launch_battle()
                 start.assert_called_with(mode=576)
-                assert app.view.fps.get()==60
+                # Switching profiles keeps an explicit frame rate.
+                assert app.view.fps.get() == 120
+                app.view.fps.set(0)
+                app.view._launch_battle()
+                assert app.view.fps.get() == 60
                 app.view.contrast()
                 start.assert_called_with(mode=1600)
                 app.view.auto_arena=False
