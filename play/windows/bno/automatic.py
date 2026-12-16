@@ -36,7 +36,7 @@ def verify_edition(root):
         raise PreparationBlocked('Pacote R8.6 misturado ou incompleto. Extraia todas as partes na mesma pasta. Confira '+locals().get('name','Edicao85/pacote.json')) from exc
 
 
-def cache_stamp(installation,preferred=None):
+def cache_stamp(installation,preferred=None,art_root=None):
     """Check cheaply whether a successfully prepared local cache is unchanged."""
     entries = []
     try:
@@ -45,6 +45,14 @@ def cache_stamp(installation,preferred=None):
                 if CACHE_FILES.fullmatch(item.name):
                     info = item.lstat()
                     entries.append((str(item),info.st_size,info.st_mtime_ns))
+        if art_root is not None:
+            folders = [art_root/'Modelos']
+            folders.extend(art_root/'Natal'/name for name in fx.POSE_FOLDERS)
+            for folder in folders:
+                for item in folder.glob('*'):
+                    if item.suffix.lower()=='.zip':
+                        info = item.lstat()
+                        entries.append((str(item),info.st_size,info.st_mtime_ns))
         backup = user_data_dir()/'arte.sqlite3'
         if backup.exists():
             info = backup.stat()
@@ -189,6 +197,16 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
                    adaptive=not mains_only,automatic=__version__+'-winter885',mains_only=mains_only)
     inventory_total = Counter()
     reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
+    reports.append('BNO R8.8.7 • Pastas de arte em uso')
+    reports.append(f'Arte/Modelos • {len(pack.models)} ZIPs')
+    for directory in fx.POSE_FOLDERS:
+        count = (len(pack.costumes) if directory=='Modelos' else
+                 sum(len(files) for (_,group),files in pack.actor_sources.items() if group==directory))
+        reports.append(f'Arte/Natal/{directory} • {count} ZIPs')
+    total = len(pack.models)+len(pack.costumes)+sum(len(g) for g in pack.actor_sources.values())
+    reports.append(f'{total} ZIPs de poses no catálogo. Cada arquivo de personagem usa uma única fonte compatível.')
+    if not total:
+        reports.append('Sem ZIPs de poses. Confira se Arte contém Modelos e Natal ao lado do executável. Mantenha os ZIPs internos fechados.')
     reports.append(f'Cache visual antigo • {cleaned} mídias temporárias removidas • originais preservados')
     for i,(folder,rows) in enumerate(profiles,1):
         def update(done,total,stage):
@@ -221,7 +239,8 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         for kind in ('Provador','Cena','Luta','Missão','Efeito'):
             if not inventory[kind]:
                 reports.append(kind+' • sem arquivo próprio detectado neste perfil')
-    reports.append('R8.8.6 • O relatório conta blocos de mapa gravados e verificados. O filtro de neve está desligado.')
+    reports.append(f"Modelos • {stats['Aparência Atlas']+stats['Aparência Silhueta']} com silhueta nova • {stats['Aparência Acabamento']} com acabamento • {stats['Aparência Pacote']} já iguais ao ZIP de traje • {stats['Sem modelo completo']} sem troca completa")
+    reports.append('R8.8.7 • O relatório conta blocos de mapa gravados e verificados. O filtro de neve está desligado.')
     if mains_only:
         reports.append('Pasta Arte/Natal ausente. Use o pacote completo para incluir as mídias externas.')
     reports.append('Atlas R8.7 identifica quadros vinculados ao modelo BR. As poses podem se repetir entre ações.')
