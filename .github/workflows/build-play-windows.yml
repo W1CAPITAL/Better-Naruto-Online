@@ -46,15 +46,27 @@ jobs:
       - name: Test Play Windows
         run: python -m unittest discover -s tests -v
 
+      - name: Build and test native video
+        run: python scripts/build_video.py
+
+      - name: Test launcher and captured video integration
+        env:
+          PYTHONUTF8: '1'
+          BNO_SMOKE_IMAGE: '${{ runner.temp }}/BNO-launcher.png'
+        run: python tests/smoke.py
+
+      - name: Upload launcher preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: BNO-launcher-preview
+          path: '${{ runner.temp }}/BNO-launcher.png'
+          if-no-files-found: warn
+
       - name: Build portable launcher
         if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
-          python scripts/build_video.py
-          if ($LASTEXITCODE) { exit 1 }
           $env:PYTHONUTF8 = '1'
-          python tests/smoke.py
-          if ($LASTEXITCODE) { exit 1 }
           # Leave legacy test fixtures out of the portable distribution.
           Remove-Item assets/actors.webp,assets/valley.webp,assets/arenas.webp,assets/terrain-*.png
           python -m PyInstaller --exclude-module bno.training --exclude-module bno.campaign --exclude-module bno.scene --noconfirm --clean --onefile --windowed --name BetterNarutoOnline --icon assets/app.ico --add-data "assets;assets" --add-data "central_br/br.json;central_br" --collect-all psutil launcher.py

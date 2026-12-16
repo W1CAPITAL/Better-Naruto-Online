@@ -24,6 +24,7 @@
 #include <vector>
 #include <memory>
 #include "cadence.h"
+#include "quality_budget.h"
 #include "display_hud.h"
 using winrt::com_ptr;
 using winrt::check_hresult;
@@ -285,9 +286,17 @@ struct Screen {
         context->OMSetRenderTargets(0,nullptr,nullptr);
     }
 
-    void process() {
+    void process(bool fullQuality=true) {
         flowReady=false;
         if (smooth) std::swap(last,next);
+        // Overload fallback: keep original pixels and the native-size output.
+        // Avoid optional scaling and color passes until the budget recovers.
+        if (!fullQuality) {
+            Surface& dest=smooth ? next : output;
+            context->CopyResource(dest.data.get(),source.data.get());
+            if (locate && !smooth) buttons(dest);
+            return;
+        }
         if (big.w) draw(big,source,enlarge);
         if (fsr) draw(crisp,big.w?big:source,sharpen);
         // No intermediate native-size allocation or extra blit without
@@ -483,6 +492,13 @@ int offline() {
         printf("PASS WARP initial frame + 30 changes, %d repeats, %d generated, %d outputs\n",duplicates,interpolated,submitted-1);
     }
     {
+        QualityBudget quality;
+        if (quality.observe(.82) || quality.observe(.55) || quality.observe(.82) ||
+            !quality.observe(.85) || !quality.reduced) return 91;
+        for(int i=0;i<3;++i) if (quality.observe(.30) || !quality.reduced) return 92;
+        if (quality.observe(.70)) return 93;
+        for(int i=0;i<3;++i) if (quality.observe(.30) || !quality.reduced) return 94;
+        if (!quality.observe(.30) || quality.reduced || !quality.observe(.99)) return 95;
         RenderBudget limit;
         if (limit.exceeded(.03,2) || limit.exceeded(.01,0) || limit.exceeded(.91,32) ||
             limit.exceeded(.7,14) || !limit.exceeded(.77,11) || limit.exceeded(.3,15)) return 42;
@@ -689,6 +705,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
     unsigned received=0;
     double busy=0.;
     RenderBudget budget;
+    QualityBudget quality;
     unsigned captured=0,shown=0,extra=0,duplicates=0,uncertain=0;
     bool visible=false, have=false;
     int result=0;
@@ -714,6 +731,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         if (!test || exercise) pollCommands(replay,pace,seconds,hud);
         if (announced!=pace.target) {
             budget={};
+            quality={};
             announced=pace.target;
             printf("LIMIT %d\n",announced);
             fflush(stdout);
@@ -736,6 +754,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             passMouse(layer,true);
             lastMode=-1;
             budget={};
+            quality={};
             if (!flags) break;
             pauseOnStart=false;
             if (visible) ShowWindow(layer,SW_HIDE);
@@ -807,18 +826,20 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
                 if (replay.mode!=Playback::Live) {
                     history.append(gpu,seconds);
                 } else {
-                    int change=compare ? gpu.distinct() : 1;
+                    // Do not wait for the GPU difference probe under overload.
+                    // Such captures remain explicitly unverified in telemetry.
+                    int change=compare ? (quality.reduced ? -1 : gpu.distinct()) : 1;
                     if (!change) {
                         // A duplicate must not replace a pending generated phase.
                         ++duplicates;
                     } else {
                         if (change<0) ++uncertain;
                         if (compare) std::swap(gpu.source,gpu.candidate);
-                        gpu.process();
+                        gpu.process(!quality.reduced);
                         ++captured;
                         if (gpu.smooth && have && (arrivals>=3 || (pace.pending() && !pace.target)))
                             guard.overload(seconds);
-                        const bool flow=gpu.smooth && have && change==1 && guard.allow(seconds);
+                        const bool flow=gpu.smooth && have && change==1 && !quality.reduced && guard.allow(seconds);
                         pace.plan(flow,std::chrono::duration<double>(now-previous).count());
                         previous=now;
                         have=true;
@@ -829,6 +850,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         if (replay.mode!=Playback::Live) {
             hud.hide();
             budget={};
+            quality={};
             history.show(gpu,replay,seconds);
             stats=previous=now;
             shown=captured=extra=duplicates=uncertain=received=0; busy=0.;
@@ -877,12 +899,21 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         }
         double elapsed=std::chrono::duration<double>(now-stats).count();
         if (elapsed>=1.0) {
-            bool limited=gpu.smooth && !guard.allow(seconds);
+            const double load=busy/elapsed;
+            const bool severe=!test && budget.exceeded(load,shown/elapsed);
+            // Try the inexpensive native presentation before abandoning an overloaded overlay.
+            const bool wasReduced=quality.reduced;
+            if (!test) quality.observe(severe && !wasReduced ? 1. : load);
+            if (quality.reduced!=wasReduced) {
+                budget={};
+                guard.overload(seconds);
+                pace.skipLate();
+            } else if (severe && wasReduced) { result=9; break; }
+            bool limited=quality.reduced || (gpu.smooth && !guard.allow(seconds));
             hud.update(flags,pace.target,shown/elapsed,extra/elapsed,limited);
-            printf("LOAD %.1f %.1f\n",received/elapsed,100.*busy/elapsed);
-            if (!test && budget.exceeded(busy/elapsed,shown/elapsed)) { result=9; break; }
+            printf("LOAD %.1f %.1f\n",received/elapsed,100.*load);
             printf("%.1f %.1f %.1f %u %u %u %u %d %.1f %.1f\n",captured/elapsed,extra/elapsed,shown/elapsed,
-                   gpu.fsr?gpu.crisp.w:gpu.source.w,gpu.fsr?gpu.crisp.h:gpu.source.h,
+                   gpu.fsr && !wasReduced?gpu.crisp.w:gpu.source.w,gpu.fsr && !wasReduced?gpu.crisp.h:gpu.source.h,
                    gpu.output.w,gpu.output.h,int(limited),duplicates/elapsed,uncertain/elapsed);
             fflush(stdout);
             stats=now;
