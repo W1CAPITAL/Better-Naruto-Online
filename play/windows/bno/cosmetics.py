@@ -97,11 +97,15 @@ def valid_file(path):
     return s.st_size
 
 
-def scan(root):
+class ProfileChanged(ValueError):
+    """The inventory for this exact index differs from the preview."""
+
+
+def scan(root,*,profile_only=False,index_stream=None):
     profiles = []
     if root is None or not root.is_dir():
         return profiles
-    with inputs(root) as (names,get):
+    with inputs(root,profile_only=profile_only,index_stream=index_stream) as (names,get):
         for group in cache_groups(names):
             folder = root.joinpath(*group['index'].split('/')[1:-1])
             if not folder.resolve().is_relative_to(root.resolve()):
@@ -121,9 +125,14 @@ def scan(root):
 def scan_locations(roots,on_error=lambda _:None):
     profiles = []
     failed = 0
+    seen = set()
     for root in roots:
         try:
-            profiles.extend(scan(root))
+            for folder,rows in scan(root,profile_only=(root/'index').is_file()):
+                identity=folder.resolve()
+                if identity not in seen:
+                    profiles.append((folder,rows))
+                    seen.add(identity)
         except (OSError,ValueError) as error:
             failed += 1
             on_error(error)
@@ -1176,6 +1185,8 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
             if stamp and current==new==base and eligible:
                 settings.get('matching',Counter())['Mapa'] += 1
             if stamp and current==new and base!=current:
+                if settings.get('verified_maps') is not None:
+                    settings['verified_maps'].append((backup_id(folder,slot),slot.digest,version))
                 stats['Em dia'] += 1
                 stats['Verificado · Mapa'] += 1
             if current!=new:
@@ -1216,9 +1227,6 @@ def appearance(slot,base,new,options):
 def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:None):
     ensure_idle()
     progress(0,len(shown),'Conferindo o perfil')
-    fresh = scan(folder)
-    if len(fresh)!=1 or fresh[0]!=(folder,shown):
-        raise ValueError('A lista mudou. Clique em Atualizar antes de continuar.')
     saved = backup.parent
     saved.mkdir(exist_ok=True,parents=True)
     db = sqlite3.connect(backup)
@@ -1230,15 +1238,20 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
         db.execute('pragma synchronous=FULL')
         with exclusive(folder/'index') as index_stream:
             ensure_idle()
+            # Validate only the selected profile using the already locked
+            # index. Opening it a second time on Windows fails with share=0.
+            fresh = scan(folder,profile_only=True,index_stream=index_stream)
+            if len(fresh)!=1 or fresh[0]!=(folder,shown):
+                raise ProfileChanged('A lista mudou. Clique em Atualizar antes de continuar.')
             stats = Counter()
             details = []
+            checked = []
             if restore:
                 staged,revisions = [],{}
             else:
                 if stamp and (settings.get('continuous_maps') or settings.get('complete_maps_only')):
                     pack.enable_atlas()
-                staged,revisions = plan_maps(folder,shown,db,pack,settings,stamp,stats,details,progress,index_stream)
-            checked = []
+                staged,revisions = plan_maps(folder,shown,db,pack,dict(settings,verified_maps=checked),stamp,stats,details,progress,index_stream)
             sources = {(s.kind,s.key):s for s in shown if s.kind in ACTORS+EXTRA_ACTORS}
             def donor(kind,code):
                 if (kind,code) in sources:

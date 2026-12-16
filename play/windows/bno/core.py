@@ -64,6 +64,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "visual_auto_v1": False,
     "visual_auto_v2": False,
     "visual_auto_v3": False,
+    "visual_auto_v4": False,
     "visual_last_result": "",
     "auto_fullscreen": True,
     "video_detail": True,
