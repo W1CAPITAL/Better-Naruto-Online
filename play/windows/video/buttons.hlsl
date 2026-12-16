@@ -62,7 +62,7 @@ void locateUI(uint3 dispatchID : SV_DispatchThreadID) {
     }
     int2 c=int2(dispatchID.xy);
     if(any(c<18)||any(c>=int2(sizeUI)-18)) return;
-    if(c.x<540 && c.y<190) {
+    if(c.x>=22 && c.x<540 && c.x<int(sizeUI.x)-22 && c.y<190) {
         [loop] for(uint k=32u;k<36u;k++) {
             float e=statusError(c,k);
             if(e<13500.) {
@@ -89,10 +89,10 @@ void locateUI(uint3 dispatchID : SV_DispatchThreadID) {
 }
 #else
 Texture2D<float4> emblemUI : register(t2);
-// Known positions within the icon sheet. -1 retains the live emblem.
-static const int badge[32]={
-    16,17,18,-1,19,20,-1,21,-1,-1,-1,-1,-1,-1,-1,-1,
-    -1,22,23,-1,-1,-1,-1,24,25,26,27,28,29,30,31,4};
+// 23 upper shortcuts and 9 lower shortcuts, in signature order.
+static const uint badge[32]={
+    16,17,18,32,19,20,33,21,34,35,36,37,38,39,40,41,
+    42,22,23,44,45,46,47,24,25,26,27,28,29,30,31,4};
 Buffer<uint> centersUI : register(t1);
 struct Button {
     float4 pos:SV_Position;
@@ -132,7 +132,6 @@ Button buttonVS(uint v:SV_VertexID,uint id:SV_InstanceID) {
         if(other!=0xffffffffu && offset.y<=5 && offset.x>=48 && offset.x<310) {paired=true;break;}
     }
     if(!paired || !stillVisible(c,id)) return r;
-    if(badge[id]>=0 && errorUI(c,id)>=17424.) return r;
     float radius=id<23?24.:21.;
     float2 corner=float2(v==1||v==4||v==5?1:-1,v==2||v==3||v==5?1:-1);
     r.local=corner*radius;
@@ -140,7 +139,7 @@ Button buttonVS(uint v:SV_VertexID,uint id:SV_InstanceID) {
     return r;
 }
 float4 emblem(uint tile,float2 uv) {
-    return emblemUI.SampleLevel(edgeUI,(float2(tile%4u,tile/4u)+clamp(uv,.008,.992))/float2(4,8),0);
+    return emblemUI.SampleLevel(edgeUI,(float2(tile%4u,tile/4u)+clamp(uv,.008,.992))/float2(4,12),0);
 }
 float4 buttonPS(Button s):SV_Target {
     if(s.style>=32u) {
@@ -162,22 +161,10 @@ float4 buttonPS(Button s):SV_Target {
     float radius=s.style<23?23.:20.;
     clip(radius-edge);
     clip(18.5-q.y);
-    float3 ink=captureUI.Load(int3(int2(s.pos.xy),0)).rgb;
-    // Carved bezel, inset brass keylines, ivory corner studs and a top gem.
-    // The source pictogram keeps its own color and animation.
-    int2 p=int2(s.pos.xy);
-    float3 around=(captureUI.Load(int3(p+int2(1,0),0)).rgb+
-                   captureUI.Load(int3(p-int2(1,0),0)).rgb+
-                   captureUI.Load(int3(p+int2(0,1),0)).rgb+
-                   captureUI.Load(int3(p-int2(0,1),0)).rgb)*.25;
-    float3 art=saturate(ink+.48*(ink-around));
-    int tileId=badge[min(31u,s.style)];
-    if(tileId>=0 && s.style<32u) {
-        // Keep the notification corner and captions untouched.
-        if(q.x>9. && q.y< -9.) discard;
-        float4 glyph=emblem(uint(tileId),q/(2.*radius)+.5);
-        art=lerp(float3(.052,.082,.145)+.10*saturate(1.-length(q)/radius),glyph.rgb,glyph.a);
-    }
+    // Leave the notification corner and captions to the live client.
+    if(q.x>9. && q.y< -9.) discard;
+    float4 glyph=emblem(badge[min(31u,s.style)],q/(2.*radius)+.5);
+    float3 art=lerp(float3(.052,.082,.145)+.10*saturate(1.-length(q)/radius),glyph.rgb,glyph.a);
     float gap=radius-edge;
     float3 obsidian=float3(.064,.048,.061);
     float light=saturate(.54-(q.y+.48*q.x)*.023);

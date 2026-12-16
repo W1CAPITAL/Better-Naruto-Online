@@ -1,6 +1,7 @@
 """Public fixtures plus optional tests with an existing, local BR media export."""
 from hashlib import sha256
 import os
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, mock, skipUnless
@@ -9,14 +10,14 @@ from zipfile import ZipFile
 from bno import automatic, cosmetics as fx, live_art, panorama, sprite_bank as bank, wardrobe
 from bno.training import OfflineGame
 from bno.scene import Stage
-from bno.campaign import Journey, Slots
+from bno.campaign import Slots
 from test_cache_export import example, HOST
 import test_visual_r82 as fixture
 
 
 class Atlas(TestCase):
     def test_complete_rectangles_and_bindings(self):
-        self.assertEqual(sum(map(len, bank.BOXES.values())), 338)
+        self.assertEqual(sum(map(len, bank.BOXES.values())), 354)
         for name, boxes in bank.BOXES.items():
             atlas = bank.sheet(name)
             for i, (x, y, r, b) in enumerate(boxes):
@@ -31,6 +32,15 @@ class Atlas(TestCase):
             if label.startswith("Luta"):
                 self.assertEqual(len(spec["poses"]), 202)
                 self.assertTrue(any(row[0].endswith("-aerea") for row in spec["poses"].values()))
+
+    def test_all_toolbar_slots_resolve_to_distinct_images(self):
+        shader = (bank.ROOT.parents[1] / "video/buttons.hlsl").read_text(encoding="utf8")
+        table = shader.split("badge[32]={", 1)[1].split("}", 1)[0]
+        entries = list(map(int, re.findall(r"[0-9]+", table)))
+        self.assertEqual(len(entries), 32)
+        self.assertEqual(len(set(entries)), 32)
+        for index in entries:
+            self.assertTrue(bank.frame(("hud", "sistemas", "eventos")[index//16], index%16).getbbox())
 
     def test_map_geometry_and_fallback(self):
         for prefix, grid in bank.GRIDS.items():

@@ -153,8 +153,8 @@ struct Screen {
             pixel("buttonPS",buttonPS);
             D3D11_BUFFER_DESC bd{};
             auto atlas=shader("emblems",".rgba");
-            if (atlas.size()!=768u*1536u*4u) throw std::runtime_error("emblems");
-            allocate(emblems,768,1536,DXGI_FORMAT_R8G8B8A8_UNORM);
+            if (atlas.size()!=768u*2304u*4u) throw std::runtime_error("emblems");
+            allocate(emblems,768,2304,DXGI_FORMAT_R8G8B8A8_UNORM);
             context->UpdateSubresource(emblems.data.get(),0,nullptr,atlas.data(),768*4,0);
             bd.ByteWidth=36*sizeof(UINT);
             bd.BindFlags=D3D11_BIND_SHADER_RESOURCE|D3D11_BIND_UNORDERED_ACCESS;
