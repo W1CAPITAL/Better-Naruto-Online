@@ -2,7 +2,7 @@ name: Build Play Windows
 
 on:
   push:
-    branches: [main]
+    branches: [main, preview/windows-r881]
     paths:
       - 'play/windows/**'
       - 'local-admin/world.py'
@@ -78,18 +78,18 @@ jobs:
             if (-not $launcher.HasExited) { $launcher.Kill() }
           }
 
-      - name: Package Windows R8.8
+      - name: Package Windows R8.8.1
         if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           Copy-Item TERMO-DE-USO.txt,LICENSE,THIRD_PARTY_NOTICES.md,LEIA-ME-R8.8.txt -Destination dist
-          Compress-Archive -Path dist/* -DestinationPath BNO-Windows-R8.8.zip
+          Compress-Archive -Path dist/* -DestinationPath BNO-Windows-R8.8.1.zip
       - name: Upload compact Windows package
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: BNO-Windows-R8.8
-          path: play/windows/BNO-Windows-R8.8.zip
+          name: BNO-Windows-R8.8.1
+          path: play/windows/BNO-Windows-R8.8.1.zip
           if-no-files-found: error
       - name: Upload portable launcher
         if: github.event_name != 'pull_request'
