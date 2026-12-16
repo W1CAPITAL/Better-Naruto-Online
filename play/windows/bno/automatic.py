@@ -130,7 +130,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     pack = fx.Pack(art_root)
     stats = Counter()
     options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, consistent_maps=True,
-                   complete_maps_only=True,
+                   progressive_maps=True, continuous_maps=True, resident_art=True,
                    tracks={},
                    adaptive=not mains_only,automatic=__version__+'-winter882',mains_only=mains_only)
     backup = user_data_dir()/'arte.sqlite3'
@@ -140,6 +140,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         options['matching'] = Counter()
         options['dyed'] = set()
         options['atlas87'] = set()
+        options['costume_source'] = {}
         def update(done,total,stage):
             if stage=='Gravando':
                 label='Gravando e conferindo'
@@ -162,12 +163,12 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         reports.extend(f"{kind}   {current['Verificado · '+kind]}/{n}" for kind,n in sorted(inventory.items()))
         for kind,total in sorted(options['matching'].items()):
             reports.append(f'{kind} • {total} com conteúdo já igual ao pacote antes do preparo')
-        reports.extend(item for item in details if item.startswith('Mapa ') or 'ignorado (' in item or 'restaurado (' in item or 'sem modelo completo' in item or 'camada transparente' in item)
+        reports.extend(item for item in details if item.startswith(('Mapa ','Personagem ')) or 'ignorado (' in item or 'restaurado (' in item or 'sem modelo completo' in item or 'camada transparente' in item)
         reports.extend(line for line in details if any(' • '+v+' • ' in line for v in ('Atlas R8.7','Elenco','Variantes','Acabamento','Movimento','Costura','Tecido local','Prancha por sequência')))
         for kind in ('Provador','Cena','Luta','Missão','Efeito'):
             if not inventory[kind]:
                 reports.append(kind+' • sem arquivo próprio detectado neste perfil')
-    reports.append('O inverno em vídeo muda a paleta do terreno na tela cheia integrada, inclusive durante downloads. Não substitui arquivos do mapa.')
+    reports.append('R8.8.4 • O relatório conta blocos de mapa gravados e verificados. O filtro de neve está desligado.')
     if mains_only:
         reports.append('Pasta Arte/Natal ausente. Use o pacote completo para incluir as mídias externas.')
     reports.append('Atlas R8.7 identifica quadros vinculados ao modelo BR. As poses podem se repetir entre ações.')
@@ -175,7 +176,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     reports.append('Prancha por sequência vincula a arte aos eventos da animação. Tecido local indica a personalização das poses existentes. Costura usa poses validadas do mesmo personagem.')
     reports.append('Movimento identifica os ciclos disponíveis de repouso e corrida conferidos no arquivo. A alteração pode ser de desenho, tecido ou cor.')
     reports.append('Elenco substitui desenhos compatíveis. Variantes têm bordados. Acabamento preserva a roupa e trata a paleta.')
-    reports.append('O panorama exige a grade completa e a visão geral. Se faltar um bloco, o BNO restaura os blocos automáticos identificados e preserva as edições manuais.')
+    reports.append('Cada bloco disponível usa o recorte da sua posição no panorama. Novos downloads entram no próximo preparo com o jogo fechado. Edições manuais são preservadas.')
     reports.append('Os retratos de Boruto, Mitsuki e Sarada são visuais locais. Consulte as linhas Elenco para confirmar as poses aplicadas.')
     reports.append('Veste inclui ilustrações vinculadas pelo código exato e acabamento nas demais miniaturas. O modelo equipado é independente.')
     reports.append('Ícone inclui PNGs de eventos, avisos, títulos, itens, habilidades e atalhos. O estilo dos botões reconhecidos é desenhado na tela cheia com vídeo ativo.')
@@ -194,12 +195,14 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
             return f"0 aplicados · {stats['Manuais']} edições manuais preservadas"
         return ('0 aplicados · '
                 f"{stats['Ignorados']} incompatíveis · {stats['Sem modelo completo']} sem modelo completo · "
-                f"{stats['Mapas sem conjunto completo']} mapas sem panorama completo")
+                f"{stats['Mapas sem conjunto completo']} mapas sem troca")
+    rubi = [kind.lower() for kind in ('Vila','Luta','Ficha') if stats['Rubi '+kind]]
+    garras = 'Garras Rubi em '+', '.join(rubi) if rubi else 'Rubi não confirmada'
     summary = (f"{stats['Gravações do tema']} aplicados · {stats['Em dia']} já ativos · "
-               f"{stats['Verificado · Luta']} modelos de luta · {stats['Verificado · Vila']} de vila · "
-               f"{stats['Verificado · Provador']} no provador · "
-               f"{stats['Verificado · Retrato']} retratos · "
-               f"{stats['Verificado · Ícone']} PNGs avulsos · {stats['Mapas completos']} mapas completos · "
+               f"{garras} · {stats['Aparência Atlas']+stats['Aparência Silhueta']} modelos com nova silhueta · "
+               f"{stats['Aparência Acabamento']} com acabamento · "
+               f"{stats['Blocos aplicados']}/{stats['Blocos presentes']} blocos disponíveis com arte · "
+               f"{stats['Mapas completos']} mapas completos · {stats['Mapas por trechos']} {'parcial' if stats['Mapas por trechos']==1 else 'parciais'} · "
                f"{stats['Verificado · Música']} músicas")
     summary += f" · {stats['Verificado · Efeito']} efeitos"
     for kind,label in (('Veste','miniaturas'),('Cena','cenas'),('Evento','painéis e carregamentos')):
@@ -213,7 +216,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
         summary += f" · {stats['Iguais']} arquivos já iguais ao pacote"
     incomplete = stats['Mapas sem conjunto completo']
     if incomplete:
-        summary += f' · {incomplete} mapas sem panorama completo'
+        summary += f' · {incomplete} mapas sem troca'
     if stats['Restaurados pela preparação']:
         summary += f" · {stats['Restaurados pela preparação']} restaurados"
     if stats['Ignorados']:

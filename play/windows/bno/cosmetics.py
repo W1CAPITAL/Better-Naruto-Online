@@ -6,7 +6,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageChops
 import re
 import sqlite3
 import stat
@@ -286,8 +286,14 @@ class Pack:
         self.busts = files('Natal/Personagens',('.png',))
         self.garments = files('Natal/Veste',('.png',))
         self.variants = {}
-        for folder in ('Acabamento','Variantes','Elenco','Movimento','Costura'):
-            self.variants.update(files('Natal/'+folder,('.zip',)))
+        self.actor_sources = {}
+        for folder in ('Acabamento','Variantes','Elenco','Movimento','Costura','Pranchas'):
+            group = self.sheets if folder=='Pranchas' else files('Natal/'+folder,('.zip',))
+            if folder!='Pranchas':
+                self.variants.update(group)
+            if folder not in ('Acabamento','Variantes'):
+                for name,path in group.items():
+                    self.actor_sources.setdefault((name.rpartition('-')[0],folder),{})[name]=path
         def manifest(name):
             try:
                 content = json.loads(limited(self.winter/name))
@@ -322,6 +328,8 @@ class Pack:
     def enable_atlas(self):
         for prefix, grid in sprite_bank.GRIDS.items():
             self.grids.setdefault(prefix, grid)
+        for prefix,record in sprite_bank.BR_GRIDS.items():
+            self.grids[prefix] = panorama.expand_grid(prefix,record)
         self.panoramas.update(sprite_bank.MAPS)
 
     def options(self):
@@ -419,6 +427,58 @@ def recovered(slot,raw,pack):
     return data
 
 
+def costume_candidates(slot, raw, pack):
+    """Retain alternatives that share a basename across costume directories."""
+    label = slot.kind+'-'+slot.key
+    prefix = label+'-'
+    exact = prefix+sha256(raw).hexdigest()
+    timeline = outfit.signature(raw)
+    for directory in ('Elenco','Movimento','Pranchas','Costura'):
+        for name,path in sorted(pack.actor_sources.get((label,directory),{}).items(),
+                                key=lambda item: item[0]!=exact):
+            if name in (exact,prefix+timeline):
+                yield path
+                continue
+            # Only reuse a different stream if it has the same event timeline.
+            try:
+                with zipfile.ZipFile(path) as archive:
+                    if (archive.getinfo('timeline.sha256').file_size==64 and
+                            archive.read('timeline.sha256')==timeline.encode('ascii')):
+                        yield path
+            except (OSError,KeyError,zipfile.BadZipFile):
+                continue
+    for path in (pack.costumes.get(label), pack.models.get((slot.kind,slot.key))):
+        if path:
+            yield path
+
+
+def matching_costume(slot,raw,pack,settings):
+    # Prefer an actual replacement to a palette change. Preserve native
+    # actions, event references, image dimensions, body bounds and timing.
+    original = None
+    for path in costume_candidates(slot,raw,pack):
+        try:
+            if original is None:
+                original = sprites(raw)
+            frames,actions = original
+            other,seq = model(path,raw)
+            if seq!=actions or frames.keys()!=other.keys() or frames==other:
+                continue
+            if any(picture(frames[i]).size!=picture(img).size for i,img in other.items() if frames[i]!=img):
+                continue
+            if slot.kind=='Vila' and any(a.startswith(('idle_','run_')) for a in actions):
+                outfit.check_walk(frames,actions,other)
+            result=paint(raw,0,(other,seq),exact_only=True)
+            if sprites(result[0])!=(other,seq) or not unchanged_logic(raw,result[0]):
+                continue
+            outfit.check_body_bounds(raw,result[0],battle=slot.kind=='Luta')
+            settings.setdefault('costume_source',{})[slot.name]=path.parent.name
+            return result
+        except (ValueError,KeyError,IndexError,struct.error,OSError,ParseError,zipfile.BadZipFile):
+            continue
+    return None
+
+
 def change(slot,raw,pack,settings,donor):
     kind,key = slot.kind,slot.key
     safe = settings.get('safe_visuals')
@@ -471,6 +531,23 @@ def change(slot,raw,pack,settings,donor):
             if rendered:
                 settings.setdefault('atlas87', set()).add(slot.name)
                 return rendered
+        if settings.get('resident_art') and settings.get('adaptive'):
+            rendered = matching_costume(slot,raw,pack,settings)
+            if rendered:
+                return rendered
+            # Unmatched editions may use the native fabric finish only. Never
+            # apply an incomplete sheet that failed one of the checks above.
+            if kind in ACTORS and key in protagonists.ACTORS:
+                try:
+                    tailored=protagonists.prepare(raw,kind,key)
+                    if tailored:
+                        return outfit.full_swap(raw,tailored)
+                except ValueError:
+                    pass
+            rendered = atelier.render(raw,key,kind,fabric=pack.fabrics.get(str(int(key)%6)))
+            if rendered:
+                settings.setdefault('dyed',set()).add(slot.name)
+            return rendered
         path = getattr(pack,'variants',{}).get(f'{kind}-{key}-{sha256(raw).hexdigest()}')
         if settings.get('adaptive'):
             sheets=getattr(pack,'sheets',{})
@@ -846,11 +923,15 @@ def revision(stamp,slot,pack):
         return stamp+'-audio-'+sha256(json.dumps(info,sort_keys=True).encode()+(limited(path) if path else b'')).hexdigest()
     if slot.kind in ACTORS+EXTRA_ACTORS:
         prefix = slot.kind+'-'+slot.key+'-'
+        stamp += '-actor884'
         variants = [p for n,p in getattr(pack,'variants',{}).items() if n.startswith(prefix)]
         variants.extend(p for n,p in getattr(pack,'sheets',{}).items() if n.startswith(prefix))
+        for directory in ('Elenco','Movimento','Costura'):
+            variants.extend(getattr(pack,'actor_sources',{}).get((prefix[:-1],directory),{}).values())
         if variants:
             digest = sha256()
-            for path in variants:
+            for path in sorted(set(variants)):
+                digest.update(path.parent.name.encode())
                 digest.update(path.name.encode())
                 digest.update(sha256(limited(path)).digest())
             stamp += '-var-'+digest.hexdigest()
@@ -906,6 +987,7 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
     if not mode or not groups:
         return [],{}
     complete_only = settings.get('complete_maps_only')
+    resident = bool(settings.get('resident_art') and mode==WINTER)
     pack.layout = panorama.layouts(folder,{slots[0].key for slots in groups.values()},index_stream)
     pack.panorama_groups.clear()
     pack.seams.clear()
@@ -915,7 +997,7 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
         prefix = name.rsplit('ImgItem/',1)[0]
         expected.setdefault(prefix,set()).add(name)
     staged, revisions = [],{}
-    recipe = str(stamp)+'-panorama-3-'+str(mode)
+    recipe = str(stamp)+('-panorama-884-' if resident else '-panorama-3-')+str(mode)
     for position,(prefix,slots) in enumerate(groups.items(),1):
         progress(position,len(groups),'Mapas')
         key = slots[0].key
@@ -945,6 +1027,9 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
                 slots = [slot for slot in slots if slot.name in background]
         names = {slot.name for slot in slots}
         continuous = settings.get('continuous_maps') and not complete_only
+        if resident:
+            stats['Blocos previstos'] += len(tiles)
+            stats['Blocos presentes'] += len(tiles & names)
         complete = bool(tiles and tiles | {prefix+'sceneMap.jpg'} == names and (len(names)==len(slots) or continuous))
         reason = 'cache incompleto' if tiles else 'coordenadas ausentes ou inválidas'
         # Some clients retain only the visited portion of a map. Enable
@@ -956,7 +1041,7 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
         consistent = settings.get('consistent_maps') and mode==WINTER
         if partial and consistent and not continuous:
             pack.seams.update(panorama.transitions(tiles,names,pack.layout))
-        lighting = bool(not complete_only and consistent and not complete and not partial and (len(names)==len(slots) or continuous))
+        lighting = bool(not resident and not complete_only and consistent and not complete and not partial and (len(names)==len(slots) or continuous))
         eligible = complete or partial or lighting
         if eligible and mode==WINTER and not lighting:
             direct = all((pack.winter/'Mapas'/key/Path(name).name).is_file()
@@ -964,9 +1049,12 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
             if (not direct or partial or (consistent and key in pack.panoramas)) and key in pack.panoramas:
                 pack.panorama_groups.add(prefix)
             elif not direct:
-                lighting = bool(consistent and not complete_only)
+                lighting = bool(not resident and consistent and not complete_only)
                 eligible = lighting
                 reason = 'sem arte completa para este mapa'
+        if resident and not eligible and tiles:
+            reason = ('sem arte do mapa' if key not in pack.panoramas else
+                      'sem blocos identificados' if not (tiles & names) else 'panorama e grade incompatíveis')
         category = 'Mapas por trechos' if partial else 'Mapas completos'
         coverage = (f'{len(tiles & names)}/{len(tiles)} blocos por trechos' if partial
                     else f'conjunto completo de {len(slots)} arquivos')
@@ -1002,11 +1090,14 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
         if eligible and stamp and all(db.execute(
                 'select 1 from prepared where k=? and digest=? and version=?',
                 (backup_id(folder,slot),slot.digest,version)).fetchone() for slot in slots):
+            if resident:
+                stats['Blocos aplicados'] += len(tiles & names)
             stats[category] += 1
             details.append(f'Mapa {key} • {coverage} • conferido')
             stats['Em dia'] += len(slots)
             stats['Verificado · Mapa'] += len(slots)
             continue
+        verified_tiles = set()
         if stamp and eligible and continuous and prefix in pack.panorama_groups:
             pending=[]
             for slot in slots:
@@ -1014,6 +1105,8 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
                               (backup_id(folder,slot),slot.digest,version)).fetchone():
                     stats['Em dia']+=1
                     stats['Verificado · Mapa']+=1
+                    if slot.name in tiles:
+                        verified_tiles.add(slot.name)
                 else:
                     pending.append(slot)
             slots=pending
@@ -1059,6 +1152,14 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
                 category = 'Mapas por trechos'
                 coverage += f' • {deferred} pendentes para nova verificação'
         if eligible:
+            if resident:
+                verified_tiles.update(s.name for s,_,base,new in replacements if s.name in tiles and new!=base)
+                stats['Blocos aplicados'] += len(verified_tiles)
+                coverage += f' • {len(verified_tiles)} blocos com arte verificada'
+                if not verified_tiles:
+                    category = 'Mapas sem conjunto completo'
+                elif len(verified_tiles)!=len(tiles):
+                    category = 'Mapas por trechos'
             stats[category] += 1
             details.append(f'Mapa {key} • {coverage}')
         else:
@@ -1082,6 +1183,34 @@ def plan_maps(folder,rows,db,pack,settings,stamp,stats,details,progress=lambda *
                 revisions[slot.name]=version
                 stats['Mapa'] += 1
     return staged,revisions
+
+
+def record_appearance(slot,source,stats,details):
+    stats['Aparência '+source] += 1
+    details.append(f'Personagem {slot.kind} {slot.key} • {source}')
+    if slot.key=='10000101' and source=='Atlas':
+        stats['Rubi '+slot.kind] += 1
+
+
+def appearance(slot,base,new,options):
+    if slot.name in options.get('atlas87',()):
+        return 'Atlas'
+    if slot.name in options.get('dyed',()):
+        return 'Acabamento'
+    # A pose ZIP can itself contain just a recolour. Only count a visibly
+    # changed contour as a new silhouette, ignoring compression noise.
+    before,_ = sprites(base)
+    after,_ = sprites(new)
+    for key,frame in before.items():
+        if frame==after[key]:
+            continue
+        a=picture(frame).convert('RGBA').getchannel('A')
+        b=picture(after[key]).convert('RGBA').getchannel('A')
+        if a.size==b.size and a.height>=32:
+            delta=ImageChops.difference(a,b)
+            if sum(delta.histogram()[128:]) > max(15,a.width*a.height//40):
+                return 'Silhueta'
+    return 'Acabamento'
 
 
 def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:None):
@@ -1136,8 +1265,15 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         version=version.removesuffix('-sem-modelo-completo')+'-tecido-local'
                     revisions[s.name]=version
                     no_full_source = version.endswith('-sem-modelo-completo')
-                    if db.execute('select 1 from prepared where k=? and digest=? and version=?',
-                                  (backup_id(folder,s),s.digest,version)).fetchone():
+                    actor = settings.get('resident_art') and s.kind in ACTORS+EXTRA_ACTORS
+                    saved = db.execute('select version from prepared where k=? and digest=?',
+                                       (backup_id(folder,s),s.digest)).fetchone()
+                    if saved and actor and saved[0] in (version+'#Atlas',version+'#Silhueta',version+'#Acabamento'):
+                        record_appearance(s,saved[0].rsplit('#',1)[1],stats,details)
+                        stats['Em dia'] += 1
+                        stats['Verificado · '+s.kind] += 1
+                        continue
+                    if saved and saved[0]==version and (not actor or no_full_source):
                         if no_full_source:
                             stats['Sem modelo completo'] += 1
                             details.append(f'{s.kind} {s.key} • sem modelo completo compatível')
@@ -1215,6 +1351,15 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                             details.append(f'{s.kind} {s.key} • Tecido local • {result[1]} quadros')
                         elif path:
                             details.append(f'{s.kind} {s.key} • {path.parent.name} • {result[1]} quadros')
+                    if stamp and actor and result and result[0]!=base:
+                        if len(result[0])!=s.size or not unchanged_logic(base,result[0]):
+                            raise ValueError('Estrutura da animação incompatível')
+                        source = appearance(s,base,result[0],options)
+                        record_appearance(s,source,stats,details)
+                        version += '#'+source
+                        revisions[s.name] = version
+                        if s.name in options.get('costume_source',{}):
+                            details.append(f"Personagem {s.kind} {s.key} • pasta {options['costume_source'][s.name]}")
                     if stamp and result and current==result[0] and base!=current:
                         checked.append((backup_id(folder,s),s.digest,version))
                         stats['Em dia'] += 1

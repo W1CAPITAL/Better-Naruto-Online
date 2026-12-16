@@ -78,7 +78,7 @@ jobs:
             if (-not $launcher.HasExited) { $launcher.Kill() }
           }
 
-      - name: Package Windows R8.8.3
+      - name: Package Windows R8.8.4
         if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
@@ -86,13 +86,13 @@ jobs:
           $digest = (Get-FileHash -Algorithm SHA256 dist/BetterNarutoOnline.exe).Hash.ToLowerInvariant()
           "$digest  BetterNarutoOnline.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
           Write-Host "SHA256 BetterNarutoOnline.exe $digest"
-          Compress-Archive -Path dist/* -DestinationPath BNO-Windows-R8.8.3.zip
+          Compress-Archive -Path dist/* -DestinationPath BNO-Windows-R8.8.4.zip
       - name: Upload compact Windows package
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: BNO-Windows-R8.8.3
-          path: play/windows/BNO-Windows-R8.8.3.zip
+          name: BNO-Windows-R8.8.4
+          path: play/windows/BNO-Windows-R8.8.4.zip
           if-no-files-found: error
       - name: Upload portable launcher
         if: github.event_name != 'pull_request'
@@ -109,12 +109,15 @@ jobs:
           curl.exe -fLsS --retry 3 "https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/windows-r8.8/BNO-Windows-R8.8-Completo.zip" -o base.zip
           if ($LASTEXITCODE) { exit 1 }
           if ((Get-FileHash base.zip -Algorithm SHA256).Hash -ne '4a89eb7e953aa6fa9ede6f218b8d6cae3529ef30d7dea53e827df9091df12a50') { throw 'Wrong R8.8 archive' }
+          $env:BNO_ART_RELEASE = 'base.zip'
+          python -m unittest discover -s tests -p test_resident_art.py -v
+          if ($LASTEXITCODE) { exit 1 }
           @'
           import hashlib, zipfile
           from pathlib import Path
           from shutil import copyfileobj
-          result = Path("BNO-Windows-R8.8.3-Completo.zip")
-          with zipfile.ZipFile("base.zip") as base, zipfile.ZipFile("BNO-Windows-R8.8.3.zip") as app, zipfile.ZipFile(result,"w") as dst:
+          result = Path("BNO-Windows-R8.8.4-Completo.zip")
+          with zipfile.ZipFile("base.zip") as base, zipfile.ZipFile("BNO-Windows-R8.8.4.zip") as app, zipfile.ZipFile(result,"w") as dst:
               assert len(base.namelist()) == 6423
               for entry in base.infolist():
                   key=entry.filename
@@ -137,7 +140,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/preview/windows-r881'
         uses: actions/upload-artifact@v4
         with:
-          name: BNO-Windows-R8.8.3-Completo
-          path: play/windows/BNO-Windows-R8.8.3-Completo.zip
+          name: BNO-Windows-R8.8.4-Completo
+          path: play/windows/BNO-Windows-R8.8.4-Completo.zip
           compression-level: 0
           if-no-files-found: error

@@ -1,14 +1,14 @@
-Better Naruto Online • R8.8.3 • Windows 10/11 x64
+Better Naruto Online • R8.8.4 • Windows 10/11 x64
 
 Se você já usa o pacote completo R8.8, feche o jogo e o launcher. Faça uma cópia da pasta completa e substitua apenas BetterNarutoOnline.exe na cópia. Mantenha a pasta Arte e os painéis HTML ao lado do executável.
 
-Na primeira abertura da R8.8.3, o launcher ativa o tema, o modo integrado e a tela cheia. Clique em Jogar online. Batalha + FPS, emblemas e inverno entram automaticamente. A geração de quadros se adapta à carga do computador. Direto mantém a neve e os emblemas do tema automático. O indicador Neve identifica a camada de vídeo. Ao voltar de outra janela, aguarde o primeiro quadro novo. F11 alterna a tela cheia.
+Confirme R8.8.4 no topo do launcher. Deixe o tema automático ligado e aguarde o preparo antes de entrar. Batalha + FPS e os emblemas continuam disponíveis. O BNO desativou o filtro de neve. A arte do mapa funciona em janela e em tela cheia.
 
-Na luta, Kakashi e Naruto usam as poses de cada lado do cliente com acabamento de cor, preservando tamanho e movimento. Garras usa a veste Rubi nos modelos verificados de vila, luta e ficha.
+O BNO usa a posição de cada bloco disponível para recortar o panorama correspondente de Arte/Natal/Panoramas. Um mapa parcial pode ter todos os blocos baixados já modificados. O relatório Visual e música indica o total previsto, os blocos que faltam e os que receberam arte. Mapas sem arte correspondente ou com coordenadas desconhecidas mantêm os arquivos do cliente.
 
-Mapas em download recebem o tratamento de inverno na imagem. A transformação de cores preserva as posições dos caminhos. O tratamento pode atingir outras áreas verdes e amarelas. O relatório separa os panoramas completos das alterações de vídeo.
+O painel confirma a veste Rubi da Garras por categoria. O BNO prioriza pranchas compatíveis e distingue mudanças de silhueta de acabamentos. Kakashi e Naruto mantêm as poses da luta de cada lado e recebem acabamento de cor.
 
-O launcher aplica o tema com o cliente fechado. Recursos que o jogo baixar durante uma partida poderão receber o tema na próxima abertura. O BNO só troca o panorama quando o mapa está completo. Ele tenta restaurar blocos automáticos antigos pela cópia de segurança e mantém as edições manuais.
+O BNO prepara os arquivos com o jogo fechado e preserva as edições manuais. Para incluir novos downloads, feche o jogo pelo BNO, espere o preparo e abra o jogo de novo. Preserve o cache.
 
 1. Leia TERMO-DE-USO.txt. Feche o BNO e o cliente. Extraia todo o ZIP para uma pasta gravável, por exemplo, C:\Jogos\BNO88. Evite executar dentro do ZIP.
 2. Abra BetterNarutoOnline.exe e confirme o aviso. O BNO requer o cliente oficial BR instalado. Se necessário, use Mais → Instalação do jogo para indicar a pasta que contém Naruto Online.exe.
