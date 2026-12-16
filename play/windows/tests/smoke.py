@@ -64,7 +64,7 @@ def exercise_fullscreen(app):
                 app.view.auto_arena=False
             print("PASS • battle 68, split 196, UHD 95, arena 576 and contrast 1600")
         app.view.change_rate()
-        assert app.view.rate == (3 if _ == 0 else 2)
+        assert app.view.rate == 3 + _
         app.view.toggle()
         root.update()
         assert app.sidebar.winfo_ismapped() and app.game_header.winfo_ismapped()
@@ -192,66 +192,17 @@ with tempfile.TemporaryDirectory() as profile:
     root.report_callback_exception = lambda *args: errors.append(str(args[1]))
     from unittest.mock import patch
     with patch.object(sys, "argv", ["BNO", "--offline"]), \
-         patch("launcher.discover_installation",side_effect=AssertionError("unneeded online discovery")), \
+         patch("launcher.discover_installation",return_value=None), \
          patch("socket.socket",side_effect=AssertionError("network call")):
         app = BetterNarutoLauncher(root)
         root.update()
-        assert app.current_page=="offline" and app.offline
+        assert app.current_page=="dashboard" and "offline" not in app.nav_buttons
+        app.show_page("training")
+        assert app.current_page=="dashboard"
     for name in PAGE_TITLES:
         app.show_page(name)
         root.update()
         assert app.content.winfo_ismapped(), name
-        if name == "offline":
-            from bno.campaign import Slots
-            o = app.offline
-            def settle(t=.1):
-                until = time.monotonic()+t
-                while o.job or o.resize_job or time.monotonic()<until:
-                    root.update()
-                    time.sleep(.01)
-                    assert time.monotonic()<until+8,errors
-            def click(x,y,button=1):
-                px,py=o.points(x,y)
-                o.canvas.event_generate(f"<Button-{button}>",x=px,y=py)
-                root.update()
-                settle()
-            settle()
-            assert o.page=="intro",errors
-            click(985,37)
-            click(897,32)
-            click(897,32)
-            assert o.game.speed==3 and not o.game.sound
-            click(240,515)
-            assert o.page=="fight"
-            click(170,596)
-            assert Slots(o.slots.path.parent).game.battle.turn==2
-            click(1152,112)
-            assert app.current_page=="dashboard"
-            app.show_page("offline")
-            root.update()
-            settle()
-            click(170,596)
-            click(1087,606)
-            assert o.page=="result" and o.game.coins==55
-            click(299,541)
-            assert o.page=="map" and o.stage==1
-            click(108,238,3)
-            assert o.game.coins==75
-            click(1050,668)
-            click(972,296)
-            assert o.game.gear[0]==1 and o.game.coins==15
-            click(1112,166)
-            click(1080,31)
-            click(579,290)
-            assert o.slots.slot==2 and o.game.cleared==0
-            o.select(1)
-            assert o.game.cleared==1
-            o.fullscreen()
-            settle()
-            o.fullscreen()
-            settle()
-            assert not o.zoom
-            print("PASS • offline intro, turn, pause, resume, loot, shop, slots and F11")
         if name == "resources":
             end=time.monotonic()+20
             while not app.inventory and time.monotonic() < end:
@@ -313,4 +264,4 @@ with tempfile.TemporaryDirectory() as profile:
     assert "BNO Play" in root.clipboard_get()
     app.close()
     assert not errors,errors
-    print("PASS • all eight views, offline index and clipboard")
+    print("PASS • all seven views, local index and clipboard")

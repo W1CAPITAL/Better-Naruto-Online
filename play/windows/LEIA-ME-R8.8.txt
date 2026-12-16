@@ -1,0 +1,11 @@
+Better Naruto Online • R8.8 • Windows 10/11 x64
+
+1. Leia TERMO-DE-USO.txt. Feche o BNO e o cliente. Extraia todo o ZIP para uma pasta gravável, por exemplo, C:\Jogos\BNO88. Evite executar dentro do ZIP.
+2. Abra BetterNarutoOnline.exe e confirme o aviso. O BNO requer o cliente oficial BR instalado. Se necessário, use Mais → Instalação do jogo para indicar a pasta que contém Naruto Online.exe.
+3. Aguarde o preparo e clique em Jogar online. O tema vem ativado em novos perfis. Use Mais → Configurações para reativá-lo se o desativou anteriormente.
+4. Use F11 no modo integrado. F7 pausa a imagem, F8 escolhe o ritmo do vídeo e F9 volta ao vivo. A partida continua mesmo com a imagem pausada.
+5. Em Visual e música, abra o relatório de aplicação. Para comparar, feche o jogo e use Jogar sem mods. Preserve %APPDATA%\BetterNarutoOnline\arte.sqlite3 para restauração.
+
+O pacote completo contém a pasta Arte, a Central BR, o comparador de jutsus e o conferidor de recursos. Mantenha os arquivos juntos. A versão compacta do launcher tem apenas o conjunto incorporado e aceita os complementos da mesma pasta.
+
+Este teste público não inclui credenciais, cache de jogadores, cliente oficial, campanha solo ou modificação de inventário. Para relatar falhas, inclua a versão, o nome do mapa, a etapa em que a falha ocorreu e os registros revisados sem informações pessoais.

@@ -29,6 +29,11 @@ class LocalControls(TestCase):
                 slots.commit(Journey.xp_pill)
             self.assertEqual(Slots(Path(tmp)).game.xp,110)
 
+    def test_only_client_is_available(self):
+        self.assertFalse({"training","offline"} & set(launcher.PAGE_TITLES))
+        self.assertEqual(launcher.PERSISTENT_PAGES, {"game"})
+        self.assertFalse(hasattr(launcher.BetterNarutoLauncher, "_render_offline"))
+
     def test_limits(self):
         for value in (0,11,True,3.0):
             with self.assertRaises(ValueError):
@@ -59,7 +64,7 @@ class LocalControls(TestCase):
             self.assertTrue(launcher.confirm_terms(None,store))
             self.assertTrue(launcher.confirm_terms(None,store))
             self.assertEqual(ask.call_count,2)
-            self.assertEqual(store.load()["terms_revision"],"R8.7")
+            self.assertEqual(store.load()["terms_revision"],"R8.8")
 
     @mock.patch("launcher.native_dpi")
     @mock.patch("launcher.BetterNarutoLauncher")

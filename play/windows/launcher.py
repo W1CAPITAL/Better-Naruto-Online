@@ -57,13 +57,12 @@ PAGE_TITLES = {
     "dashboard": "Início",
     "game": "Naruto Online",
     "studio": "Visual e música",
-    "offline": "Campanha offline",
     "resources": "Recursos",
     "events": "Central BR",
     "installation": "Instalação do jogo",
     "settings": "Configurações",
 }
-PERSISTENT_PAGES = {"game", "offline"}
+PERSISTENT_PAGES = {"game"}
 
 
 def resource_path(relative: str) -> Path:
@@ -74,7 +73,7 @@ def resource_path(relative: str) -> Path:
 class BetterNarutoLauncher:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.7")
+        self.root.title(f"{APP_NAME} | Play {__version__} • Automático BR R8.8")
         width = min(1260, max(900, self.root.winfo_screenwidth() - 40))
         height = min(820, max(600, self.root.winfo_screenheight() - 96))
         self.root.geometry(f"{width}x{height}")
@@ -136,13 +135,11 @@ class BetterNarutoLauncher:
         self.brand_image = None
         self.hero_image = None
 
-        direct = "--offline" in sys.argv
-        start_page = "offline" if direct else self.settings.get("last_page","dashboard")
-        if not direct and (start_page in ("training","offline") or "--online" in sys.argv):
+        # Older installations may have saved a view that no longer ships.
+        start_page = self.settings.get("last_page", "dashboard")
+        if start_page not in PAGE_TITLES or "--online" in sys.argv:
             start_page = "dashboard"
-        self.online_pending = start_page in ("offline","training")
-        if not self.online_pending:
-            self._locate_client()
+        self._locate_client()
 
         self._load_visual_assets()
         self._build_shell()
@@ -150,19 +147,17 @@ class BetterNarutoLauncher:
         self.full_requested = False
         self.hermes_window = None
         self.view = Presentation(self, COLORS, resource_path("assets/video/BnoDisplay.exe"))
-        self.view.auto_battle = not direct and "--online" in sys.argv and "--batalha" in sys.argv
-        self.view.auto_arena = not direct and "--online" in sys.argv and "--luar" in sys.argv
+        self.view.auto_battle = "--online" in sys.argv and "--batalha" in sys.argv
+        self.view.auto_arena = "--online" in sys.argv and "--luar" in sys.argv
         if self.view.auto_battle or self.view.auto_arena:
             self.full_requested = True
             self.embed_game.set(True)
-        self.offline = None
         self.show_page("studio" if "--visual" in sys.argv else start_page)
-        if not self.online_pending:
-            self._refresh_install_status()
-        if "--online" in sys.argv and not direct:
-            self.root.after(250,self.on_play)
-        elif not self.online_pending:
-            self.root.after(300,self._prepare_closed_cache)
+        self._refresh_install_status()
+        if "--online" in sys.argv:
+            self.root.after(250, self.on_play)
+        else:
+            self.root.after(300, self._prepare_closed_cache)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.after(15000, self._check_event_reminders)
 
@@ -217,7 +212,6 @@ class BetterNarutoLauncher:
             ("dashboard", "Início", "dashboard"),
             ("game", "Jogo online", "play"),
             ("studio", "Visual e música", "combo"),
-            ("offline", "Campanha solo", "quest"),
             ("events", "Central BR", "calendar"),
         ]
         for page, label, icon in nav_items:
@@ -345,32 +339,13 @@ class BetterNarutoLauncher:
         if self.editing_media:
             self.status_text.set("Aguarde a edição do cache…")
             return
-        if page == "training":
-            page = "offline"
         if page not in PAGE_TITLES:
             page = "dashboard"
         if page != "game":
             self.view.set_full(False)
-        if self.current_page == "offline" and page!="offline":
-            if self.offline:
-                self.offline.leave()
-            self.sidebar.pack(side="left",fill="y",before=self.main)
-            self.visual_panel.pack(fill="x",padx=6,pady=(0,5),before=self.content_area)
-            self.topbar.pack(fill="x",before=self.visual_panel)
-            self.footer.pack(fill="x")
-            self.content_area.configure(padx=30,pady=5)
-            if self.online_pending:
-                self.online_pending = False
-                self._locate_client()
-                self._refresh_install_status()
-                self.root.after(300,self._prepare_closed_cache)
-        if page=="offline":
-            for panel in (self.sidebar,self.topbar,self.visual_panel,self.footer):
-                panel.pack_forget()
-            self.content_area.configure(padx=0,pady=0)
         if page=="game" and not self.view.full:
             self._game_layout()
-        elif self.current_page=="game" and page not in ("game", "offline"):
+        elif self.current_page=="game" and page != "game":
             self.topbar.pack(fill="x",before=self.visual_panel)
             self.footer.pack(fill="x")
             self.content_area.configure(padx=30,pady=5)
@@ -396,7 +371,6 @@ class BetterNarutoLauncher:
                 "dashboard": self._render_dashboard,
                 "game": self._render_game,
                 "studio": self._render_studio,
-                "offline": self._render_offline,
                 "resources": lambda: inventory_view.render(self, COLORS, resource_path("assets/catalog.tsv.gz")),
                 "events": self._render_events,
                 "installation": self._render_installation,
@@ -405,8 +379,6 @@ class BetterNarutoLauncher:
             render()
         self.content = self.page_frames[page]
         self.content.pack(fill="both", expand=True)
-        if page=="offline" and self.offline:
-            self.offline.enter()
 
     def _game_layout(self):
         self.topbar.pack_forget()
@@ -435,10 +407,10 @@ class BetterNarutoLauncher:
         hero.pack(fill="both", expand=True)
         hero.create_image(0,0,image=self.hero_image,anchor="nw",tags="art")
         caption="Festival de Inverno" if self.auto_festival.get() else "Naruto Online"
-        hero.create_text(34,44,text="BETTER NARUTO ONLINE     •     BRASIL    /    R8.7",anchor="w",
+        hero.create_text(34,44,text="BETTER NARUTO ONLINE     •     BRASIL    /    R8.8",anchor="w",
                          fill=COLORS["gold"],font=("Segoe UI",-13,"bold"))
         hero.create_text(32,91,text=caption,anchor="w",fill="white",font=("Segoe UI",-36,"bold"))
-        self._button(hero, "Campanha solo   ›", lambda: self.show_page("offline"), "primary").place(x=34,y=136)
+        self._button(hero, "Visual e música   ›", lambda: self.show_page("studio"), "primary").place(x=34,y=136)
         self._button(hero, "Comparar jutsus", self._compare_actions, "quiet").place(x=212,y=136)
         path = sprite_bank.ROOT / "vila.webp"
         if not self.auto_festival.get():
@@ -476,17 +448,6 @@ class BetterNarutoLauncher:
             pending = hero.after(150,render)
         hero.bind("<Configure>", resized)
         hero.bind("<Destroy>", lambda _: hero.after_cancel(pending) if pending else None)
-
-    def _render_offline(self):
-        import sqlite3
-        from bno.training import OfflineGame
-        try:
-            self.offline = OfflineGame(self, resource_path("assets"))
-        except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:
-            tk.Label(self.content, text=f"Não foi possível abrir a campanha. {error}",
-                     bg=COLORS["background"], fg=COLORS["gold"]).pack(pady=25)
-            self._button(self.content,"VOLTAR AO PAINEL",lambda:self.show_page("dashboard")).pack()
-            self.offline = None
 
     def _render_game(self):
         header = tk.Frame(self.content, bg=COLORS["background"])
@@ -798,7 +759,7 @@ class BetterNarutoLauncher:
 
     def _prepare_closed_cache(self,path=None):
         path = path or self.install_path.get().strip()
-        if (not path or self.current_page=="offline" or not self.auto_festival.get() or
+        if (not path or not self.auto_festival.get() or
                 self.game_process_id or self.launching or self.visual_busy or self.editing_media):
             return
         preferred = self.settings.get("cache_path")
@@ -1058,7 +1019,7 @@ class BetterNarutoLauncher:
         self.scan_generation += 1
         generation = self.scan_generation
         if not path:
-            self.status_text.set("Offline disponível")
+            self.status_text.set("Selecione a pasta do cliente em Mais → Instalação")
             return
         self.status_text.set("Verificando instalação…")
         def finished(report, error):
@@ -1325,8 +1286,6 @@ class BetterNarutoLauncher:
             return
         self.view.set_full(False)
         self.view.stop()
-        if self.offline:
-            self.offline.leave()
         self._save_settings()
         if self.embedder:
             self.embedder.detach()
@@ -1336,12 +1295,12 @@ class BetterNarutoLauncher:
 
 def confirm_terms(root, store):
     settings = store.load()
-    if settings["terms_revision"] == "R8.7":
+    if settings["terms_revision"] == "R8.8":
         return True
     text = resource_path("assets/TERMO-DE-USO.txt").read_text(encoding="utf-8")
     if not messagebox.askokcancel("Termo de uso • Better Naruto Online",text,parent=root):
         return False
-    settings["terms_revision"] = "R8.7"
+    settings["terms_revision"] = "R8.8"
     try:
         store.save(settings)
     except OSError:
@@ -1351,7 +1310,7 @@ def confirm_terms(root, store):
 
 def main():
     if not getattr(sys, "frozen", False) and not all(resource_path("assets/"+f).is_file()
-            for f in ("actors.webp","TERMO-DE-USO.txt","sprites/eventos.webp")):
+            for f in ("app.ico","TERMO-DE-USO.txt","sprites/eventos.webp")):
         subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "scripts" / "generate_assets.py")], check=True)
     if not getattr(sys, "frozen", False) and not resource_path("assets/catalog.tsv.gz").is_file():
         subprocess.run([sys.executable, str(resource_path("scripts/build_index.py"))], check=True)

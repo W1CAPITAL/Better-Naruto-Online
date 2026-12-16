@@ -133,7 +133,7 @@ class Presentation:
         self.fps = tk.IntVar(value=fps_value(app.settings.get("video_fps")))
         self.metrics = tk.StringVar(value="Ao vivo   •   Imagem original")
         self.pause_label = tk.StringVar(value="F7  Pausar imagem")
-        self.speed_label = tk.StringVar(value=f"F8  Retomar {self.rate}×")
+        self.speed_label = tk.StringVar(value=f"F8  Vídeo {self.rate}×")
         self.root.after(65, self.poll)
         if os.name != "nt":
             self.root.bind("<F11>", lambda e: self.toggle())
@@ -541,7 +541,7 @@ class Presentation:
         self.app.settings["replay_rate"] = self.rate
         self.app.settings["catchup_3x"] = self.rate==3
         self.app._save_settings()
-        self.speed_label.set(f"F8  Retomar {self.rate}×")
+        self.speed_label.set(f"F8  Vídeo {self.rate}×")
         # One byte per video command. 0 encodes 10×.
         self.command(str(self.rate%10).encode("ascii"))
         if not self.proc:
