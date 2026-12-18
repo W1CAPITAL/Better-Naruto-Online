@@ -6,6 +6,37 @@ using CefSharp;
 using CefSharp.Handler;
 using CefSharp.WinForms;
 
+sealed class LunaForm : Form
+{
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint key);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool UnregisterHotKey(IntPtr window, int id);
+    private bool registered;
+    private long lastReload;
+    public Action ReloadClient;
+    protected override void OnActivated(EventArgs e) {
+        base.OnActivated(e);
+        if (!registered) registered=RegisterHotKey(Handle, 8, 0x4000, (uint)Keys.F8);
+    }
+    protected override void OnDeactivate(EventArgs e) {
+        if (registered) UnregisterHotKey(Handle,8);
+        registered=false;
+        base.OnDeactivate(e);
+    }
+    protected override void WndProc(ref Message m) {
+        if (m.Msg==0x0312 && m.WParam.ToInt32()==8 && ReloadClient!=null) {
+            long now=Stopwatch.GetTimestamp();
+            if(now-lastReload>=5*Stopwatch.Frequency) {
+                lastReload=now;
+                ReloadClient();
+            }
+            return;
+        }
+        base.WndProc(ref m);
+    }
+}
+
 sealed class LocalRequests : RequestHandler
 {
     private readonly Uri origin;
@@ -65,10 +96,11 @@ static class OfflineClient
             if (!Cef.Initialize(settings)) throw new InvalidOperationException("CEF initialization failed");
             try
             {
-                using (var form = new Form())
+                using (var form = new LunaForm())
                 using (var browser = new ChromiumWebBrowser(address.AbsoluteUri))
                 {
-                    form.Text = "BNO - Inicializacao local do cliente";
+                    form.Text = "Luna   |   F8 para recarregar a interface";
+                    form.ReloadClient = delegate { browser.Load(address.AbsoluteUri); };
                     var usable = Screen.PrimaryScreen.WorkingArea;
                     form.StartPosition = FormStartPosition.CenterScreen;
                     form.ClientSize = new System.Drawing.Size(Math.Min(1280, usable.Width - 20), Math.Min(792, usable.Height - 48));

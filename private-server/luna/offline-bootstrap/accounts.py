@@ -119,7 +119,7 @@ class Account:
                 raise ValueError('Assinatura do save inválida. O arquivo local foi preservado.')
             data=json.loads(save['payload'])
             if (data.get('version')!=1 or data['character'][0]!=self.row['nickname']
-                    or len(data['owned'])>3 or not isinstance(data['state'],dict)):
+                    or len(data['owned'])>128 or not isinstance(data['state'],dict)):
                 raise ValueError('Versão ou personagem incompatível.')
             local=LocalProtocol(self.path)
             name,category,portrait=data['character']
@@ -128,6 +128,13 @@ class Account:
                 db.execute('INSERT INTO world VALUES(1,?)',(json.dumps(data['state']),))
                 db.executemany('INSERT INTO owned_ninja VALUES(?,?,?,?)',data['owned'])
             self.last=export_profile(self.path)
+        if self.row.get('balance') is not None:
+            from benefits import apply
+            from chapter import resume
+            game=LocalProtocol(self.path)
+            apply(game,self.row['balance'])
+            resume(game)
+            self.flush()
         return self.path
 
     def flush(self):

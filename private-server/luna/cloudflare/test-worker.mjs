@@ -157,3 +157,37 @@ test('world chat, local chat, throttling and private channel rejection',async t=
   assert.equal((await post('inbox',{scene:2,cursor:2},b.token)).messages.length,0);
   assert.equal((await post('inbox',{scene:2,cursor:0})).status,401);
 });
+
+test('one free Genin and Chunin, priced renewals, and atomic Jounin purchase',async t=>{
+  const DB=database(t);
+  const buy=async(tier,previous,key='a')=>{
+    const body=JSON.stringify({tier,previous});
+    const reply=await worker.fetch(new Request('https://luna.invalid/v1/medal',{method:'POST',body,headers:{
+      Authorization:'Bearer '+key.repeat(64),'Content-Type':'application/json','Content-Length':String(body.length)
+    }}),{DB});
+    return {status:reply.status,...await reply.json()};
+  };
+  DB.sqlite.prepare('INSERT INTO wallets VALUES(1,20000,20000)').run();
+  DB.sqlite.prepare('INSERT INTO wardrobe VALUES(1)').run();
+  assert.equal((await buy(1,0)).balance.dianquan,20000);
+  assert.equal((await buy(1,0)).status,409);
+  assert.equal((await buy(1,1)).status,409);
+  DB.sqlite.prepare('UPDATE medals SET expires=0 WHERE profile_id=1 AND tier=1').run();
+  assert.equal((await buy(1,1)).balance.dianquan,19500);
+  assert.equal((await buy(2,0)).balance.dianquan,19500);
+  DB.sqlite.prepare('UPDATE medals SET expires=0 WHERE profile_id=1 AND tier=2').run();
+  assert.equal((await buy(2,1)).balance.dianquan,18000);
+  const first=await buy(3,0);
+  assert.equal(first.balance.yuanbao,18500);
+  assert.equal(first.balance.wardrobe,1);
+  assert.equal(first.balance.dianquan,21600);
+  assert.equal((await buy(3,1)).status,409);
+  DB.sqlite.prepare('UPDATE medals SET expires=0 WHERE profile_id=1 AND tier=3').run();
+  assert.equal((await buy(3,1)).balance.dianquan,21600);
+  assert.equal((await buy(3,0)).status,409);
+  assert.equal((await buy(3,0,'b')).status,409);
+  const other=await buy(2,0,'b');
+  assert.equal(other.balance.wardrobe,0);
+  assert.equal(other.balance.dianquan,0);
+  assert.equal((await buy(2,1,'b')).status,409);
+});

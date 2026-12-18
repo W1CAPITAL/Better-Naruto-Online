@@ -42,6 +42,6 @@ class Encounters:
             title=row.findtext('name')
             if int(row.findtext('type')) != (3 if elite else 1) or title.encode() not in compiled:
                 raise ValueError(f'Catálogo de fases divergente. Fase {i}.')
-            stages[i]=dict(id=i,name=title,elite=elite,role=role,level=level)
+            stages[i]=dict(id=i,scene=int(row.findtext("subSceneId").split(";")[0]),name=title,elite=elite,role=role,level=level)
         self.stages=stages
         return stages

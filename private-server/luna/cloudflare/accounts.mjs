@@ -23,7 +23,32 @@ export async function accounts(request, env, path) {
   if (!data || typeof data!=="object" || Array.isArray(data)) return fail('fields',400);
   const now=Math.floor(Date.now()/1000);
   const one = async (sql,...params) => (await env.DB.prepare(sql).bind(...params).all()).results[0];
+  async function balance(id) {
+    await one(`INSERT OR IGNORE INTO jonin_credit(profile_id)
+      SELECT profile_id FROM medals WHERE tier=3 AND profile_id=? RETURNING profile_id`,id);
+    return one("SELECT * FROM s1_balance WHERE id=?",id);
+  }
   try {
+    if (path==="/v1/medal") {
+      const auth=request.headers.get("Authorization") || "";
+      if (!/^Bearer [a-f0-9]{64}$/.test(auth)) return fail("session",401);
+      const {tier,previous}=data;
+      if (![1,2,3].includes(tier) || !Number.isSafeInteger(previous) || previous<0)
+        return fail("medal",400);
+      const cost=tier===3?1500:previous===0?0:tier===2?1500:500;
+      const session=await digest(auth.slice(7));
+      // Compare the activation count and debit through the balance view atomically.
+      const applied=await one(`INSERT INTO medals(profile_id,tier,activations,expires)
+        SELECT p.id,?,1,? FROM profiles p JOIN s1_balance b ON b.id=p.id
+        WHERE p.session=? AND p.expires>? AND (CASE ? WHEN 1 THEN b.g WHEN 2 THEN b.c ELSE b.j END)=?
+          AND (CASE ? WHEN 1 THEN b.genin WHEN 2 THEN b.chunin ELSE b.jonin END)<=?
+          AND b.yuanbao>=? AND b.dianquan>=?
+        ON CONFLICT(profile_id,tier) DO UPDATE SET activations=medals.activations+1,
+          expires=MAX(medals.expires,?)+2592000 RETURNING profile_id`,
+        tier,now+2592000,session,now,tier,previous,tier,now,tier===3?cost:0,tier===3?0:cost,now);
+      if (!applied) return fail("balance_or_revision",409);
+      return response({balance:await balance(applied.profile_id)});
+    }
     if (path === "/v1/chat" || path === "/v1/inbox") {
       const auth=request.headers.get("Authorization") || "";
       if (!/^Bearer [a-f0-9]{64}$/.test(auth)) return fail("session",401);
@@ -61,7 +86,7 @@ export async function accounts(request, env, path) {
       try { profile=JSON.parse(data.save.payload); } catch { return fail("save",400); }
       const state=profile?.state;
       if (profile?.version!==1 || !Array.isArray(profile.character) || typeof profile.character[0]!=="string"
-          || !Array.isArray(profile.owned) || profile.owned.length>3
+          || !Array.isArray(profile.owned) || profile.owned.length>128
           || !Number.isSafeInteger(state?.yuanbao) || !Number.isSafeInteger(state?.dianquan))
         return fail("save",400);
       // Premium currency is assigned in D1 only. Reject a stale or altered wallet
@@ -69,8 +94,8 @@ export async function accounts(request, env, path) {
       const updated = await one(
         `UPDATE profiles SET save=?,rev=rev+1,updated=? WHERE session=? AND expires>? AND rev=?
         AND nickname=? COLLATE BINARY
-        AND COALESCE((SELECT yuanbao FROM wallets WHERE profile_id=profiles.id),0)=?
-        AND COALESCE((SELECT dianquan FROM wallets WHERE profile_id=profiles.id),0)=?
+        AND COALESCE((SELECT yuanbao FROM s1_balance WHERE id=profiles.id),0)=?
+        AND COALESCE((SELECT dianquan FROM s1_balance WHERE id=profiles.id),0)=?
         RETURNING rev`,
         JSON.stringify(data.save),now,session,now,data.rev,profile.character[0],state.yuanbao,state.dianquan);
       return updated ? response(updated) : fail("conflict",409);
@@ -94,7 +119,7 @@ export async function accounts(request, env, path) {
         RETURNING id,nickname,category,rev,save`,salt,verifier,session,now+43200,login,
         "reserved:"+await digest(data.claim));
       if (!row) return fail("invalid",401);
-      return response({...row,token,save:null,claimed:true});
+      return response({...row,token,balance:await balance(row.id),save:null,claimed:true});
     } else if (path==='/v1/register') {
       if (typeof salt!=="string" || !/^[0-9a-f]{32}$/.test(salt) || !validName(name)
           || !Number.isInteger(category) || category<1 || category>5) return fail('fields',400);
@@ -107,6 +132,6 @@ export async function accounts(request, env, path) {
         RETURNING id,nickname,category,rev,save`,session,now+43200,login,verifier);
       if (!row) return fail('invalid',401);
     } else return fail("route",404);
-    return response({...row,token,save:row.save?JSON.parse(row.save):null});
+    return response({...row,token,balance:await balance(row.id),save:row.save?JSON.parse(row.save):null});
   } catch { return fail("unavailable",503); }
 }

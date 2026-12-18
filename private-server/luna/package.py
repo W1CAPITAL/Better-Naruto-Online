@@ -41,7 +41,20 @@ FILES = [
     "RELEASE.md",
     "package.py",
     "INSTALAR-LUNA.cmd",
-    "install.py"
+    "install.py",
+    "offline-bootstrap/benefits.py",
+    "offline-bootstrap/native_fight.py",
+    "offline-bootstrap/supplies.py",
+    "offline-bootstrap/Login.cs",
+    "offline-bootstrap/Login.xaml",
+    "offline-bootstrap/login_window.py",
+    "offline-bootstrap/village.py",
+    "offline-bootstrap/survival.py",
+    "offline-bootstrap/packs.py",
+    "offline-bootstrap/equipment.py",
+    "offline-bootstrap/chapter.py",
+    "offline-bootstrap/clan.py",
+    "offline-bootstrap/creator_dialog.py"
 ]
 BASE = Path(__file__).resolve().parent
 

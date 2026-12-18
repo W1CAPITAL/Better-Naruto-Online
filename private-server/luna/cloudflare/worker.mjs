@@ -16,7 +16,7 @@ function valid(p) {
 export default {
   async fetch(request, env) {
     const path=new URL(request.url).pathname;
-    if (["/v1/chat","/v1/inbox","/v1/claim","/v1/register","/v1/login","/v1/salt","/v1/save","/v1/logout"].includes(path))
+    if (["/v1/medal","/v1/chat","/v1/inbox","/v1/claim","/v1/register","/v1/login","/v1/salt","/v1/save","/v1/logout"].includes(path))
       return accounts(request,env,path);
     if (path !== "/v1/presence") return reply({error:"route"},404);
     if (request.method !== "POST") return reply({error:"method"},405);

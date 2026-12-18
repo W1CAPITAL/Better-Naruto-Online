@@ -175,12 +175,25 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                 mime = 'text/xml'
             else:
                 file = resources.get(path)
+                if (file is None or not file.is_file()) and '/assets/battle/role/head_110_100/' in path:
+                    # Some NPCs ship only a widescreen portrait. Preserve the actor ID.
+                    name=path.rsplit('/',1)[-1]
+                    for size in ('head_176_68','head_45_45'):
+                        alternate=resources.get('/assets/battle/role/'+size+'/'+name)
+                        if alternate and alternate.is_file():
+                            file=alternate
+                            break
                 if file is None or not file.is_file():
                     self.record(path, 404)
                     self.send_error(404, 'Recurso ausente no catalogo local')
                     return
                 if file.suffix.lower() == '.swf':
                     data = small_module(file) if file.stat().st_size < 524288 else localize_swf(file.read_bytes())
+                    if path.endswith('/flash/vip/VIPPlugin.swf'):
+                        from benefits import reward_art
+                        sprite=resources.get('/assets/user/ninja/ninjaBigImg/11000251.png')
+                        if sprite and sprite.is_file():
+                            data=reward_art(data,sprite.read_bytes())
                 else:
                     data = file.read_bytes()
                 if path.endswith('/flash/core/LoginConfig.xml'):
@@ -290,10 +303,32 @@ def main():
     profile = None
     if args.luna_url:
         from accounts import prompt_account
-        account = prompt_account(args.luna_url)
+        if (BASE / 'data' / 'claim-s1.key').is_file():
+            account = prompt_account(args.luna_url)
+        else:
+            from accounts import authenticate
+            from login_window import prompt
+            try:
+                account = prompt(args.luna_url,resources,authenticate)
+            except (OSError,subprocess.CalledProcessError):
+                account = prompt_account(args.luna_url)
         if not account:
             return 0
+        new_main=account.row.get('save') is None and not account.row.get('claimed')
         profile = account.install(BASE / 'data', resources)
+        if (new_main or getattr(account,'edit_main',False)) and not args.serve_only:
+            from local_protocol import LocalProtocol
+            from creator_dialog import choose
+            from clan import configure
+            hero=LocalProtocol(profile)
+            hero.world_data().resources=resources
+            try:
+                selection=choose(hero)
+                if selection:
+                    configure(hero,*selection)
+                    account.flush()
+            except (ValueError,OSError,subprocess.SubprocessError) as error:
+                print('[creator] Reabra por Trocar classe.',type(error).__name__,flush=True)
     host = None if args.serve_only else build_host()
     try:
         from game_server import GameServer
@@ -301,6 +336,7 @@ def main():
         if account:
             game.protocol.account = account
             game.protocol.presence.key = account.token
+        game.protocol.creator_enabled = not args.serve_only
         game.protocol.world_data().resources = resources
         game.protocol.preload()
         game.start()

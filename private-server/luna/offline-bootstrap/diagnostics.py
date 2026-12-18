@@ -106,7 +106,15 @@ class Diagnostics:
             dest = self.root / 'diagnostico.json'
             tmp = dest.with_suffix(f'.{os.getpid()}.tmp')
             tmp.write_text(data, encoding='utf-8')
-            tmp.replace(dest)
+            # File sync tools and viewers can briefly hold the previous snapshot.
+            for attempt in range(3):
+                try:
+                    tmp.replace(dest)
+                    break
+                except PermissionError:
+                    if attempt==2:
+                        raise
+                    time.sleep(0.05*(attempt+1))
             self.last_saved = data
 
     def run(self):

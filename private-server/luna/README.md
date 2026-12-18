@@ -22,11 +22,27 @@ Jogadores na mesma cena veem nome, classe, nível e posição. A presença é at
 
 No chat do jogo, use **Mundo** para todo o S1 ou **Atual** para a sua cena. Envie texto simples de até 180 caracteres com dois segundos de intervalo. O cliente consulta o chat a cada oito segundos e mostra as mensagens quando há atividade do jogo. Ao entrar, podem aparecer até 20 mensagens dos últimos 15 minutos. A limpeza horária remove mensagens com mais de uma hora. Não publique dados pessoais.
 
+## Atualizar uma instalação anterior
+
+Feche o jogo e aguarde a sincronização. Faça uma cópia de segurança da pasta instalada. Extraia o ZIP em outra pasta. Copie os arquivos de código de `luna/offline-bootstrap` para `offline-bootstrap` da instalação, substituindo somente arquivos com o mesmo nome. Faça o mesmo com os três atalhos de jogo e preparação na raiz. Preserve a pasta `data` inteira, os recursos e o runtime. Execute `python offline-bootstrap\run.py --check` antes de abrir o atalho online.
+
+## Criador por clã
+
+O criador abre após cadastrar o personagem. Na próxima entrada, marque **Escolher clã e habilidades ao entrar** ou abra **Personagem → Trocar classe**. Sua classe atual aparece no alto. Termine de editar antes de mudar a classe. O servidor salva uma combinação por classe no mesmo personagem. **Usar classe padrão** restaura os talentos da classe. Fechar a janela ou cancelar mantém a escolha anterior.
+
+Escolha uma esotérica, um ataque comum, uma perseguição e até duas passivas. Há 14 clãs na configuração inicial. O catálogo inclui ninjas cujos fragmentos aparecem em algum baú do Luna, mesmo se o personagem ainda não tiver nível para abrir esse baú. Cada habilidade vem da lista do ninja correspondente. O criador rejeita habilidades repetidas ou de outro clã. As escolhas de nível superior ficam salvas até o desbloqueio.
+
+O PvE do Luna usa o chakra e a recarga da esotérica. A perseguição segue o golpe especial se o alvo sobreviver. Cada passiva liberada acrescenta 10% dos atributos básicos do ninja de origem, com arredondamento para baixo. São regras locais simplificadas. Os efeitos específicos e animações de cada combinação ainda precisam de validação no cliente.
+
 ## Jogabilidade
 
-O perfil inicial tem nível 1, três companheiros e um kit local. A rota de introdução inclui seis entregas a NPCs e duas missões de exploração com XP e ryos. A primeira entrega começa no Terceiro Hokage. A formação, a comida, as estrelas, o treino e o despertar têm regras locais. Os catálogos do cliente determinam a aparência e as habilidades das variantes. O nível de quatro estrelas mantém a forma de três estrelas.
+A rota inicial contém entregas, exploração e cinco fases de história. O menu Fases também oferece seis de elite. As batalhas usam a tela nativa do cliente e regras de dano do Luna. O primeiro encontro da trilha começa na entrada. Termine o combate e o diálogo de encerramento antes de sair. Uma vitória antiga confirmada sem entrega da missão é reconciliada ao entrar na conta. A tecla F8 recarrega a interface.
 
-O menu **Fases** do cliente recebe uma seleção de cinco fases de história e seis de elite. A luta nativa ainda não está disponível. Iniciar uma luta não concede recompensa ou conclusão automática. A campanha completa, as invocações em combate, o humor, lojas, medalhas, eventos e outros sistemas continuam incompletos.
+A primeira Genin e a primeira Chunin são gratuitas. Renovações após o vencimento custam 500 e 1.500 cupons, respectivamente. A Jounin custa 1.500 lingotes e inclui 3.600 cupons na primeira ativação. Cada medalha dura 30 dias. O benefício de maior nível ativo aumenta atributos e a experiência de combate nas fases. A ativação concede um companheiro na reserva uma vez por perfil.
+
+Os baús de cartas têm uma tentativa individual gratuita por intervalo do catálogo. O sorteio de dez exige os pergaminhos do baú. A loja local oferece suprimentos gratuitos. As cartas válidas têm a mesma chance no Luna. O Teste de Sobrevivência usa cinco etapas diárias e baús de runas, com renovação à meia-noite UTC. No teste comum, cada baú dá 10 runas. No de elite, 20. O fortalecimento custa 100 ryos por nível.
+
+O servidor online mantém conta, carteira, presença e chat. As batalhas PvE rodam localmente. Esta versão cobre parte das fases, lojas, eventos e invocações. Os painéis de equipamento, táticas, ninjas e invocações podem apresentar falhas. Ainda há funções sem implementação e a sequência de diálogos precisa de validação adicional no cliente.
 
 ## Diagnóstico e testes
 
