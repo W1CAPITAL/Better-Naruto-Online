@@ -102,6 +102,14 @@ USE_SCENE_TELEPORT = 217110
 GET_TITLES = 254209
 GET_PROMOTION = 202241
 GET_RANK_TOP3 = 259636
+GET_RANK = 655362
+GET_NINJA_COUNT_RANK = 254214
+GET_ARENA_RANK = 254213
+GET_BOSS_RANK = 254211
+GET_DUNGEON_RANK = 254220
+GET_TEST_RANK = 254221
+GET_FLOWER_RANK = 199430
+GET_TOWER_RANK = 261673
 GET_EAT_COST = 217094
 GET_SHOP = 237573
 BUY_ITEM = 237569
@@ -377,6 +385,59 @@ class LocalProtocol:
                   22: 0, 23: 0, 24: ninja, 25: 0, 27: 0, 28: 0, 29: 0}
         return (blob(1, key) + blob(3, name) + blob(5, point) + blob(26, b'')
                 + b''.join(number(field, value) for field, value in values.items()))
+
+    def ranking(self, command, request):
+        # The instance knows only the local team's power and roster. Level is
+        # available for other players who share this scene through the Worker.
+        me = fields(self.player_info())
+        state = self.world()
+        name, category = me[3], me[16]
+        key = me[1]
+        if command == GET_RANK:
+            mode = request.get(1, 1)
+            category_filter = request.get(2,0)
+            first, count = request.get(3,1), request.get(4,100)
+            if (mode not in (1,2) or category_filter not in range(6)
+                    or type(first) is not int or type(count) is not int):
+                return status(-1,'Filtro de classificação inválido.')
+            rows = [(me[10],1,category,name,key)]
+            if mode == 2 and self.presence:
+                for peer in self.presence.visible(state['scene']).values():
+                    who = number(1,peer['id']) + number(2,1) + number(3,1)
+                    rows.append((peer['level'],peer['id'],peer['category'],peer['name'],who))
+            rows = sorted((r for r in rows if not category_filter or r[2] == category_filter),
+                          key=lambda r:(-r[0],r[1]))
+            start = max(0,first-1)
+            result = status()
+            own = None
+            for index,(level,pid,cls,label,player_key) in enumerate(rows):
+                entry = (blob(1,player_key) + number(2,index+1) + blob(3,label)
+                         + number(4,cls) + number(5,level) + number(8,0)
+                         + number(9,0) + blob(10,b''))
+                if pid == 1:
+                    entry += number(6,me[14]) + number(7,me[15])
+                    own = entry
+                if start <= index < start+min(100,count or 100):
+                    result += blob(2,entry)
+            if own:
+                result += blob(3,own)
+            return result + number(4,0)
+        common = (blob(2,key) + blob(3,name) + number(4,category) + number(5,me[10]))
+        if command == GET_NINJA_COUNT_RANK:
+            rank = (number(1,1) + common + number(6,len(self.roster())) + number(7,0)
+                    + number(8,0) + blob(9,b''))
+            return status() + blob(2,rank) + blob(3,rank)
+        if command == GET_FLOWER_RANK:
+            return status()  # two empty repeated lists
+        # A zero placement and no entries mean that no event score exists.
+        own = number(1,0) + common
+        if command in (GET_TOWER_RANK,GET_DUNGEON_RANK,GET_TEST_RANK):
+            own += number(6,me[14])
+        else:
+            own += number(6,0)
+        last = {GET_TOWER_RANK:11,GET_BOSS_RANK:9}.get(command,10)
+        own += b''.join(number(i,0) for i in range(7,last)) + blob(last,b'')
+        return status() + blob(2,own)
 
     def level_definition(self, level):
         if self._levels is None:
@@ -1355,6 +1416,9 @@ class LocalProtocol:
             # PromoteModel.prevStart looks up grade * 100. First catalog ID is 100.
             attr = signed_number(4,1) + signed_number(11,1)
             body = status() + signed_number(2,0) + signed_number(3,100) + blob(4,attr)
+        elif command in (GET_RANK, GET_NINJA_COUNT_RANK, GET_ARENA_RANK, GET_BOSS_RANK,
+                         GET_DUNGEON_RANK, GET_TEST_RANK, GET_FLOWER_RANK, GET_TOWER_RANK):
+            body = self.ranking(command,request)
         elif command == GET_RANK_TOP3:
             body = status() + number(2, 0) + number(3, 0)
         elif command in (CHANGE_SCENE, GO_HOME):
@@ -1425,10 +1489,19 @@ class LocalProtocol:
             # The route already owns the next task. A retry must never award it twice.
             state = self.world()
             task = self.active_task(state)
-            if task is not None and request.get(1) == task['id']:
+            wanted = request.get(1)
+            allowed = {task['id']} if task else set()
+            if task and state.get('intro_route') and state.get('task_history'):
+                # The client also asks to receive the XML nextId. Return the
+                # local route's actual successor without crediting omitted stages.
+                last = state['task_history'][-1]
+                route = self.world_data().introductions() + self.world_data().patrol()
+                allowed.update(q['next_id'] for q in route if q['id'] == last and q['next_id'])
+            if type(wanted) is int and wanted in allowed:
                 body = status() + blob(2,self.task_info(task,state))
             else:
-                body = status(-1,'Esta missão está fora da rota local ativa.')
+                current = task['id'] if task else 'nenhuma'
+                body = status(-1,f'Missão {wanted if type(wanted) is int else 0} fora da rota. Missão ativa no Luna: {current}.')
         elif command == TASK_HISTORY:
             body = status() + b''.join(number(2,i) for i in self.world().get('task_history', []))
         elif command in (TASK_TRIGGER, STORY_BEGIN, STORY_END, CLAIM_TASK):

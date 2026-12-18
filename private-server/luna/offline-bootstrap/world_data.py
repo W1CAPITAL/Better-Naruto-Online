@@ -100,6 +100,7 @@ class WorldData:
                 self.navigation(scene).validate_route([point])
                 visits.append(dict(id=task_id, kind=int(row.findtext('type')), scene=scene,
                                    npc=int(npc['id']), list_id=int(target), point=point, radius=280,
+                                   next_id=int(row.findtext('nextId') or 0),
                                    xp=int(row.findtext('rewardExp')), money=int(row.findtext('rewardMoney'))))
             self._introductions = visits
         return self._introductions
@@ -125,6 +126,7 @@ class WorldData:
                 trigger = triggers[0]
                 missions.append(dict(id=task_id, kind=int(row.findtext('type')), scene=int(scene),
                                      trigger=int(trigger['id']), radius=int(trigger['radius']),
+                                     next_id=int(row.findtext('nextId') or 0),
                                      point=tuple(map(int,trigger['destPixelPoint'].split(','))),
                                      xp=int(row.findtext('rewardExp')), money=int(row.findtext('rewardMoney'))))
             self._patrol = missions

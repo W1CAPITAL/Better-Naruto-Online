@@ -25,6 +25,40 @@ class GameplayTests(unittest.TestCase):
         self.assertEqual(ret[1] == 0, ok, ret)
         return r
 
+    def test_rank_queries_and_same_scene_level(self):
+        from local_protocol import (GET_RANK, GET_NINJA_COUNT_RANK, GET_ARENA_RANK, GET_BOSS_RANK,
+                                    GET_DUNGEON_RANK, GET_TEST_RANK, GET_FLOWER_RANK, GET_TOWER_RANK)
+        from unittest.mock import Mock
+        self.g.presence = Mock()
+        self.g.presence.visible.return_value = {2:dict(id=2,level=70,category=3,name='Outro')}
+        power = fields(self.send(GET_RANK,number(1,1))[3])
+        self.assertEqual(power[2],1)
+        self.assertEqual(power[6],fields(self.g.player_info())[14])
+        local = fields(self.send(GET_RANK,number(1,2))[3])
+        self.assertEqual(local[2],2)
+        self.assertEqual(fields(self.send(GET_RANK,number(1,2)+number(2,2))[3])[2],1)
+        self.assertEqual(fields(self.send(GET_NINJA_COUNT_RANK)[2])[6],1)
+        for cmd in (GET_ARENA_RANK,GET_BOSS_RANK,GET_DUNGEON_RANK,GET_TEST_RANK,GET_TOWER_RANK):
+            response = self.send(cmd)
+            self.assertEqual(fields(response[2])[1],0)
+            self.assertNotIn(3,response)
+        self.assertNotIn(2,self.send(GET_FLOWER_RANK))
+
+    def test_local_route_redirects_only_the_catalog_successor(self):
+        from local_protocol import RECEIVE_TASK, CLAIM_TASK
+        self.g.grant_supplies()
+        self.g.enable_intro()
+        with self.g.update_world() as (state,_):
+            state.update(task_history=[10001,10006], scene=1502001,x=960,y=368)
+        self.send(CLAIM_TASK,number(1,10016))
+        before = self.g.world()
+        for _ in range(2):
+            answer = self.send(RECEIVE_TASK,number(1,10021))
+            self.assertEqual(fields(answer[2])[1],10026)
+        self.send(RECEIVE_TASK,number(1,10011),False)
+        self.send(CLAIM_TASK,number(1,10021),False)
+        self.assertEqual(self.g.world(),before)
+
     def test_grazing_corners_need_open_alternate_cell(self):
         for scene, start, end, alternate in (
             (1003001,(1852,1570),(1596,1938),(80,70)),

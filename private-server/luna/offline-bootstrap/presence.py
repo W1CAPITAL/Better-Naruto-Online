@@ -108,11 +108,15 @@ class Presence:
             if self.closed.wait(24 if not errors else 15*errors):
                 return
 
+    def visible(self, scene):
+        with self.lock:
+            if self.received is None or time.monotonic() - self.received >= 40:
+                return {}
+            return {k:v for k,v in self.peers.items() if v['scene'] == scene}
+
     def update(self, session, scene, initial=False):
         self.last_play = time.monotonic()
-        with self.lock:
-            current = {k:v for k,v in self.peers.items() if v['scene']==scene} if (
-                self.received is not None and self.last_play - self.received < 40) else {}
+        current = self.visible(scene)
         old = {} if initial or session.get('luna_scene') != scene else session.get('luna_seen',{})
         session.update(luna_seen=current,luna_scene=scene)
         changes = [show(old[k],2) for k in old.keys()-current.keys()]
