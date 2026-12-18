@@ -49,12 +49,12 @@ class GameplayTests(unittest.TestCase):
         self.g.grant_supplies()
         self.g.enable_intro()
         with self.g.update_world() as (state,_):
-            state.update(task_history=[10001,10006], scene=1502001,x=960,y=368)
+            state.update(task_history=[10001,10006,10011], scene=1502001,x=960,y=368)
         self.send(CLAIM_TASK,number(1,10016))
         before = self.g.world()
         for _ in range(2):
             answer = self.send(RECEIVE_TASK,number(1,10021))
-            self.assertEqual(fields(answer[2])[1],10026)
+            self.assertEqual(fields(answer[2])[1],10021)
         self.send(RECEIVE_TASK,number(1,10011),False)
         self.send(CLAIM_TASK,number(1,10021),False)
         self.assertEqual(self.g.world(),before)
@@ -260,6 +260,11 @@ class GameplayTests(unittest.TestCase):
         self.assertFalse(self.g.enable_intro())
         ids = [10001,10006,10016,10026,10036,10046]
         for q in self.g.world_data().introductions():
+            if 'dungeon' in q:
+                # This test isolates hand-ins. Battle validation has its own test.
+                with self.g.update_world() as (state,_):
+                    state.setdefault('task_history',[]).append(q['id'])
+                continue
             mission = fields(self.send(GET_TASKS)[2])
             self.assertEqual(mission[1],q['id'])
             self.assertNotIn(5,mission)
@@ -274,7 +279,7 @@ class GameplayTests(unittest.TestCase):
             self.g = LocalProtocol(self.path)
             self.send(CLAIM_TASK,payload,False)
         state = self.g.world()
-        self.assertEqual(state['task_history'],ids)
+        self.assertEqual([i for i in state['task_history'] if i in ids],ids)
         self.assertEqual(state['money'],19000)
         self.assertEqual(fields(self.send(GET_TASKS)[2])[1],12121)
         key = 'upgradeExp' + self.g.ninja_definition()['levelType']
@@ -292,53 +297,38 @@ class GameplayTests(unittest.TestCase):
         self.assertEqual(fields(self.send(GET_TASKS)[2])[1],10001)
         self.assertEqual(self.g.world()['task_history'],[12121])
 
-    def test_white_snake_capture_requires_a_fresh_nearby_target(self):
-        from local_protocol import OPEN_CAPTURE, GET_SUMMONS, GET_SUMMON, FIGHT_START
+    def test_no_automatic_rewards_and_no_fabricated_dungeon_completion(self):
+        from local_protocol import FIGHT_START,BEGIN_DUNGEON,GET_DUNGEON_LIST,OPEN_CAPTURE
         self.load_team()
         self.g.grant_supplies()
-        payload = number(1,20000010)
-        fight = number(1,22)
-        self.send(OPEN_CAPTURE,payload,False)
+        self.g.enable_intro()
         with self.g.update_world() as (state,_):
             state.update(scene=2009001,x=1710,y=571)
-        self.assertEqual(self.send(OPEN_CAPTURE,payload)[2],53)
-        self.send(FIGHT_START,fight,False)
-        self.assertIn('Captura local',self.session['training_result'])
-        after = self.g.world()
-        self.assertEqual(after['capture']['total'],1)
-        self.send(FIGHT_START,fight,False)
-        self.assertEqual(self.g.world(), after)
-        self.assertIn('20000010',after['summons'])
-        self.g = LocalProtocol(self.path)
-        self.assertEqual(self.send(OPEN_CAPTURE,payload)[6],2)
-        self.assertEqual(fields(self.send(GET_SUMMON,payload)[2])[2],2)
-        self.assertIn(1,fields(self.send(GET_SUMMONS)[2]))
-        for left in (1,0):
-            self.send(FIGHT_START,fight,False)
-            self.assertEqual(self.send(OPEN_CAPTURE,payload)[6],left)
-        before = self.g.world()
-        self.send(FIGHT_START,fight,False)
+        packet=self.g.reply(request(GET_DUNGEON_LIST),self.session)
+        listing=fields(packet[38:],repeated=(2,3))
+        self.assertEqual([fields(q)[1] for q in listing[2]],[2030,2031,2026,2027,2023])
+        self.assertEqual(len(listing[3]),6)
+        before=self.g.world()
+        self.send(OPEN_CAPTURE,number(1,20000010))
+        self.send(FIGHT_START,number(1,22),False)
+        self.send(BEGIN_DUNGEON,number(1,2030),False)
         self.assertEqual(self.g.world(),before)
 
-    def test_quick_training_and_spawn(self):
-        from local_protocol import FIGHT_START, GET_NPC_LOCATION
+    def test_naruto_forms_keep_sequence_and_choose_catalog_skills(self):
+        from local_protocol import UPGRADE_NINJA_STAR
         self.load_team()
-        self.g.grant_supplies()
-        with self.g.update_world() as (state, db):
-            state.update(scene=1004001,x=91,y=711)
-        response = self.g.reply(request(GET_NPC_LOCATION),self.session)
-        npcs = [fields(n) for n in fields(response[38:],repeated=(2,))[2]]
-        self.assertTrue(any(n[2]==2 and n[1]==1034 for n in npcs))
-        # The interactive battle start is declined, training resolves separately.
-        body = number(1,2)+signed_number(3,1034)
-        r=self.send(FIGHT_START,body,False)
-        self.assertIn('Treino rápido',fields(r[1])[2].decode())
-        state = LocalProtocol(self.path).world()
-        self.assertTrue(state['training']['won'])
-        self.assertGreater(state['money'],0)
-        self.send(FIGHT_START,body,False)
-        self.assertEqual(self.g.world(),state)
-
+        self.g.stock_training()
+        for i,(role,skill) in enumerate([(11000111,21000115),(11000101,21000104),(11000141,21000147),
+                                         (11000141,21000147),(11000181,21000187)]):
+            if i:
+                self.send(UPGRADE_NINJA_STAR,number(1,2))
+            rec=self.g.roster()[2]
+            row=fields(self.g.ninja_info(rec))
+            skills=fields(row[29],repeated=(11,))[11]
+            self.assertEqual((row[1],row[2],fields(skills[0])[4]),(2,role,skill))
+            formation=fields(self.send(GET_FORMATION)[2],repeated=(4,))
+            self.assertEqual(sint(fields(formation[4][2])[3]),role)
+        self.assertEqual(LocalProtocol(self.path).roster()[2][1],11000101)
 
     def test_captured_hidden_mask_and_character_panels(self):
         from local_protocol import SET_TALENTS, GET_PROMOTION, GET_AID, CMD_NINJA_PROPS_GET_PROPS_LIST

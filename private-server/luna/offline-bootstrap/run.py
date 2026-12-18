@@ -1,6 +1,7 @@
 """Launch the downloaded Flash entry against an isolated local resource server."""
 
 import argparse
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from resource_index import ReferenceReader
 import json
@@ -123,13 +124,22 @@ def load_resources():
     return resources
 
 
-def make_server(resources, port, game_port=11002, diagnostics=None):
+def make_server(resources, port, game_port=11002, diagnostics=None, game=None, account=None):
+    @lru_cache(maxsize=32)
+    def small_module(file):
+        return localize_swf(file.read_bytes())
     lock = threading.Lock()
     log_path = BASE / 'requests.jsonl'
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass
+
+        protocol_version = 'HTTP/1.1'
+
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(20)
 
         def do_GET(self):
             path = unquote(urlsplit(self.path).path)
@@ -169,29 +179,38 @@ def make_server(resources, port, game_port=11002, diagnostics=None):
                     self.record(path, 404)
                     self.send_error(404, 'Recurso ausente no catalogo local')
                     return
-                data = file.read_bytes()
                 if file.suffix.lower() == '.swf':
-                    data = localize_swf(data)
+                    data = small_module(file) if file.stat().st_size < 524288 else localize_swf(file.read_bytes())
+                else:
+                    data = file.read_bytes()
                 if path.endswith('/flash/core/LoginConfig.xml'):
                     data = local_login_config(data, f'http://127.0.0.1:{self.server.server_port}', self.server.game_port)
                 mime = 'application/x-shockwave-flash' if file.suffix.lower() == '.swf' else 'application/octet-stream'
             self.send_response(200)
             self.send_header('Content-Type', mime)
             self.send_header('Content-Length', str(len(data)))
-            self.send_header('Cache-Control', 'no-store')
+            static = path not in ('/', '/crossdomain.xml') and not path.endswith('LoginConfig.xml')
+            self.send_header('Cache-Control','private, max-age=600' if static and not path.endswith('.swf') else 'no-store')
             self.end_headers()
-            self.wfile.write(data)
+            try:
+                self.wfile.write(data)
+            except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
+                return
             self.record(path, 200)
 
         def record(self, path, status):
             if status >= 400 and diagnostics:
                 diagnostics.issue('asset_error', path=path[:240], status=status)
+            if status < 400:
+                return
             with lock:
                 with log_path.open('a', encoding='utf-8') as log:
                     log.write(json.dumps({'path': path, 'status': status}, ensure_ascii=False) + '\n')
             print(f'{status} {path}', flush=True)
 
-    server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    class ResourceServer(ThreadingHTTPServer):
+        request_queue_size = 96
+    server = ResourceServer(('127.0.0.1', port), Handler)
     server.daemon_threads = True
     server.game_port = game_port
     return server
@@ -267,23 +286,37 @@ def main():
                     continue
                 if key.endswith('/' + module) and candidate.is_file():
                     resources[key] = candidate
+    account = None
+    profile = None
+    if args.luna_url:
+        from accounts import prompt_account
+        account = prompt_account(args.luna_url)
+        if not account:
+            return 0
+        profile = account.install(BASE / 'data', resources)
     host = None if args.serve_only else build_host()
     try:
         from game_server import GameServer
-        game = GameServer(host='127.0.0.1', port=args.game_port, log_path=BASE / 'game.log.jsonl', endpoint=args.luna_url)
+        game = GameServer(host='127.0.0.1', port=args.game_port, log_path=BASE / 'game.log.jsonl', endpoint=args.luna_url, profile=profile)
+        if account:
+            game.protocol.account = account
+            game.protocol.presence.key = account.token
         game.protocol.world_data().resources = resources
         game.protocol.preload()
         game.start()
+        if account:
+            account.start(game.diagnostics)
     except Exception as e:
         print(f'[game] não iniciou listener 127.0.0.1:{args.game_port}: {e}', flush=True)
         return 1
-    with make_server(resources, args.port, game_port=args.game_port, diagnostics=game.diagnostics) as server:
+    with make_server(resources, args.port, game_port=args.game_port, diagnostics=game.diagnostics, game=game, account=account) as server:
         server.local_token = game.protocol.token if game else ''
         if host is None:
             try:
                 server.serve_forever()
             finally:
                 if game: game.stop()
+                if account: account.finish()
         else:
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
@@ -293,6 +326,7 @@ def main():
                 server.shutdown()
                 thread.join(timeout=5)
                 if game: game.stop()
+                if account: account.finish()
 
 
 if __name__ == '__main__':

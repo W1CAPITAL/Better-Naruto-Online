@@ -82,10 +82,17 @@ class WorldData:
             rows = {int(r.findtext('id')): r for r in xml_file(self.task_catalog)}
             compiled = zlib.decompress(self.task_binary.read_bytes())
             visits = []
-            # Only active NPC hand-ins with no dungeon or other objective.
-            # The omitted battle stages remain absent from the completion log.
-            for task_id in (10001, 10006, 10016, 10026, 10036, 10046):
+            from encounters import CHAPTER
+            for task_id in (10001,10006,10011,10016,10021,10026,10031,10036,10041,10046,10051):
                 row = rows[task_id]
+                if task_id in CHAPTER:
+                    stage=CHAPTER[task_id]
+                    if (row.findtext('conditionType1')!='2' or row.findtext('conditionData1')!=f'openui,1,{stage}'
+                            or row.findtext('state')!='1' or row.findtext('name').encode() not in compiled):
+                        raise ValueError(f'Fase incompatível. Missão {task_id}.')
+                    visits.append(dict(id=task_id,kind=1,dungeon=stage,next_id=int(row.findtext('nextId')),
+                                       xp=int(row.findtext('rewardExp')),money=int(row.findtext('rewardMoney'))))
+                    continue
                 if (row.findtext('state') != '1' or row.findtext('name').encode() not in compiled
                         or any(e.text for e in row if e.tag.startswith('conditionType'))):
                     raise ValueError(f'Missão inicial incompatível. ID {task_id}.')

@@ -69,7 +69,9 @@ static class OfflineClient
                 using (var browser = new ChromiumWebBrowser(address.AbsoluteUri))
                 {
                     form.Text = "BNO - Inicializacao local do cliente";
-                    form.ClientSize = new System.Drawing.Size(1280, 760);
+                    var usable = Screen.PrimaryScreen.WorkingArea;
+                    form.StartPosition = FormStartPosition.CenterScreen;
+                    form.ClientSize = new System.Drawing.Size(Math.Min(1280, usable.Width - 20), Math.Min(792, usable.Height - 48));
                     browser.RequestHandler = new LocalRequests(address);
                     browser.LifeSpanHandler = new LocalWindows();
                     browser.BrowserSettings.Plugins = CefState.Enabled;

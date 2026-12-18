@@ -6,5 +6,8 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "luna-s1", "database_id": "SUBSTITUA_PELO_ID_DO_D1" }
   ],
+  "ratelimits": [
+    {"name":"AUTH_LIMIT","namespace_id":"8172401","simple":{"limit":30,"period":60}}
+  ],
   "triggers": { "crons": ["13 * * * *"] }
 }

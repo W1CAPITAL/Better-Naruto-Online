@@ -1,0 +1,67 @@
+"""Build a deterministic source distribution, never a copy of a player's directory."""
+from pathlib import Path
+import hashlib
+import zipfile
+
+FILES = [
+    "ABRIR-CLIENTE-LOCAL.cmd",
+    "JOGAR-LUNA-ONLINE.cmd",
+    "PREPARAR-LUNA.cmd",
+    "cloudflare/schema.sql",
+    "cloudflare/worker.mjs",
+    "cloudflare/test-worker.mjs",
+    "cloudflare/wrangler.example.jsonc",
+    "offline-bootstrap/run.py",
+    "offline-bootstrap/OfflineClient.cs",
+    "offline-bootstrap/diagnostics.py",
+    "offline-bootstrap/game_server.py",
+    "offline-bootstrap/local_protocol.py",
+    "offline-bootstrap/local_world.json",
+    "offline-bootstrap/navigation.py",
+    "offline-bootstrap/world_data.py",
+    "offline-bootstrap/manage_roster.py",
+    "offline-bootstrap/presence.py",
+    "offline-bootstrap/resource_index.py",
+    "offline-bootstrap/test_bootstrap.py",
+    "offline-bootstrap/test_local_protocol.py",
+    "offline-bootstrap/test_world_protocol.py",
+    "offline-bootstrap/test_roster_protocol.py",
+    "offline-bootstrap/test_gameplay.py",
+    "offline-bootstrap/test_diagnostics.py",
+    "offline-bootstrap/test_presence.py",
+    "offline-bootstrap/prepare.py",
+    "offline-bootstrap/test_prepare.py",
+    ".gitignore",
+    "README.md",
+    "offline-bootstrap/accounts.py",
+    "offline-bootstrap/encounters.py",
+    "offline-bootstrap/test_luna.py",
+    "cloudflare/accounts.mjs",
+    "VERSION",
+    "RELEASE.md",
+    "package.py",
+    "INSTALAR-LUNA.cmd",
+    "install.py"
+]
+BASE = Path(__file__).resolve().parent
+
+
+def build():
+    output = BASE / 'Luna-S1.zip'
+    with zipfile.ZipFile(output, 'w') as archive:
+        for name in sorted(FILES):
+            source = BASE / name
+            if source.resolve() != source or not source.is_file():
+                raise ValueError(name)
+            item = zipfile.ZipInfo('luna/' + name, date_time=(2026,1,1,0,0,0))
+            item.create_system = 3
+            item.external_attr = 0o100644 << 16
+            archive.writestr(item, source.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+    with zipfile.ZipFile(output) as archive:
+        if archive.testzip() is not None:
+            raise ValueError('Falha de integridade no pacote.')
+    print(hashlib.sha256(output.read_bytes()).hexdigest(), output.name)
+
+
+if __name__ == '__main__':
+    build()

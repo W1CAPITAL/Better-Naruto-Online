@@ -120,6 +120,8 @@ CHAT = 198401
 FOODS = {10800036: 50000, 10800037: 100000, 10800038: 500000}
 SHOP_ITEMS = (*FOODS, 10800001)
 STARTER_GEAR = (30501101, 30502101, 30503101, 30504101, 30505101)
+# NinjaInfoCFG.starIdArr on 11000101, with the fifth tier replaced by the requested Kurama mod.
+NARUTO_FORMS = (11000111,11000101,11000141,11000141,11000181)
 STAR_COSTS = (20, 40, 80, 100, 0)  # local costs for the five display tiers
 GET_AID = 197168
 SPRING_TALK = 1050981
@@ -220,9 +222,15 @@ def catalog(config, kind):
     return compact_catalog(path, path.stat().st_mtime_ns, kind)
 
 
+BEGIN_DUNGEON = 196866
+
+
 class LocalProtocol:
     def __init__(self, path):
         self.path = path
+        from encounters import Encounters
+        self.battles = Encounters(self)
+        self.account = None
         self.presence = None
         self._summons = None
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -561,6 +569,11 @@ class LocalProtocol:
             result.extend(db.execute('SELECT sequence,ninja_id,level,formation_slot FROM owned_ninja ORDER BY sequence'))
         return result
 
+    def effective_role(self, record, state):
+        if record[1] == 11000101:
+            return NARUTO_FORMS[self.star_index(record,state)]
+        return record[1]
+
     def ninja_package(self):
         return b''.join(blob(1, self.ninja_info(record)) for record in self.roster()) + number(2, 4) + number(3, 0)
 
@@ -636,7 +649,7 @@ class LocalProtocol:
 
     def visit_target(self, state):
         task = self.active_task(state)
-        if task and 'npc' not in task and state['scene'] == task['scene'] and state.get('task_ready') != task['id']:
+        if task and 'trigger' in task and state['scene'] == task['scene'] and state.get('task_ready') != task['id']:
             x, y = task['point']
             if (state['x']-x)**2 + (state['y']-y)**2 <= task['radius']**2:
                 state['task_ready'] = task['id']
@@ -780,14 +793,15 @@ class LocalProtocol:
     def attributes(self, record, state=None):
         # Explicit offline balance, not an inferred official level or power formula.
         seq, ninja, level, _ = record
-        data = self.ninja_definition(ninja)
+        state = self.world() if state is None else state
+        data = self.ninja_definition(self.effective_role(record,state))
         stats = [int(data['base' + name]) + (level - 1) * int(data['growth' + name]) // 10
                  for name in STAT_NAMES]
         state = self.world() if state is None else state
         for item in state.get('gear', {}).get(str(seq), []):
             stats = [base + bonus for base, bonus in zip(stats, self.gear_catalog()[item])]
         if seq >= 0:
-            extra = self.star_index(record,state) - (int(data['starLevel'] or 1) - 1)
+            extra = self.star_index(record,state) - (int(self.ninja_definition(ninja)['starLevel'] or 1) - 1)
             bonus = 5 * extra + 2 * state.get('awaken',{}).get(str(seq),0)
             practice = state.get('practice',{}).get(str(seq),[0]*5)
             stats = [v * (100 + bonus) // 100 + rank * scale
@@ -796,9 +810,11 @@ class LocalProtocol:
 
     def ninja_info(self, record=None, state=None):
         record = self.roster()[0] if record is None else record
-        sequence, ninja_id, level, slot = record
-        data = self.ninja_definition(ninja_id)
+        sequence, owned, level, slot = record
         state = self.world() if state is None else state
+        ninja_id = self.effective_role(record,state)
+        data = self.ninja_definition(ninja_id)
+        root = self.ninja_definition(owned)
         full_exp = self.level_definition(level)[f"upgradeExp{int(data['levelType'])}"]
         stats, power = self.attributes(record, state)
         properties = number(1, stats[0])
@@ -810,12 +826,13 @@ class LocalProtocol:
         detail = number(2, 0) + number(3, 0) + number(4, 1) + blob(5, properties)
         # Sequence zero identifies the main role in CrewNinjaModule and TroopNinja.
         stars = self.star_index(record,state)
-        base = int(data['starLevel']) - 1
-        piece = data['risingStarTatter']
+        base = int(root['starLevel']) - 1
+        piece = root['risingStarTatter']
         count = state.get('fragments',{}).get(piece,0)
         awake = state.get('awaken',{}).get(str(sequence),0)
-        # Keep the owned variant and its skill IDs across the five local tiers.
-        star_details = b''.join(blob(3,number(1,ninja_id)+number(2,5*max(0,i-base))) for i in range(5))
+        variants = NARUTO_FORMS if owned==11000101 else (owned,)*5
+        star_details = b''.join(blob(3,number(1,role)+number(2,5*max(0,i-base)))
+                                for i,role in enumerate(variants))
         star_info = number(1,int(piece)) + number(2,base) + star_details
         training = b''
         for i,rank in enumerate(state.get('practice',{}).get(str(sequence),[0]*5),1):
@@ -871,7 +888,7 @@ class LocalProtocol:
             if str(seq) not in team['slots']:
                 continue
             slot = team['slots'][str(seq)]
-            data = self.ninja_definition(ninja_id)
+            ninja_id = self.effective_role(record,state)
             stars = self.star_index(record,state)
             stats, individual = self.attributes(record, state)
             hp = stats[0]
@@ -1058,9 +1075,10 @@ class LocalProtocol:
             # With no condition the client can route directly to commitNpcId.
             return (number(1,task['id']) + number(2,task['kind']) + number(3,2)
                     + number(4,1) + number(7,1))
-        done = int(state.get('task_ready') == task['id'])
+        done = int(state.get('task_ready') == task['id'] or
+                   ('dungeon' in task and state.get('cleared',{}).get(str(task['dungeon']),0)>0))
         # TaskStateDef.RECEIVED/COMMIT_ABLE and TaskConditionStateDef.UNFINISH/FINISHED.
-        condition = number(1,1) + number(2,6) + number(3,done) + number(4,done)
+        condition = number(1,1) + number(2,2 if 'dungeon' in task else 6) + number(3,done) + number(4,done)
         return (number(1, task['id']) + number(2, task['kind']) + number(3, 1 + done)
                 + number(4, 1) + blob(5,condition) + number(7,done))
 
@@ -1086,7 +1104,10 @@ class LocalProtocol:
             if command == CLAIM_TASK:
                 if request.get(1) != task['id']:
                     raise ValueError('Esta missão não está ativa ou já foi entregue.')
-                if 'npc' in task:
+                if 'dungeon' in task:
+                    if not state.get('cleared',{}).get(str(task['dungeon'])):
+                        raise ValueError('Vença a fase no menu Fases antes de receber a missão.')
+                elif 'npc' in task:
                     x, y = task['point']
                     if (state['scene'] != task['scene']
                             or (state['x']-x)**2 + (state['y']-y)**2 > task['radius']**2):
@@ -1099,7 +1120,7 @@ class LocalProtocol:
                 self.earn(state, task['xp'], task['money'])
                 following = self.active_task(state)
                 return status() + (blob(3, self.task_info(following,state)) if following else b'')
-            if 'npc' in task or state['scene'] != task['scene'] or request.get(1) != task['trigger']:
+            if 'trigger' not in task or state['scene'] != task['scene'] or request.get(1) != task['trigger']:
                 raise ValueError('O ponto de missão não pertence à cena atual.')
             if command in (TASK_TRIGGER, STORY_BEGIN):
                 # Movement saves the final path point. A trigger can interrupt a
@@ -1168,84 +1189,16 @@ class LocalProtocol:
         return (status() + number(2,info['level']) + number(3,10) + number(4,total)
                 + number(5,3) + number(6,individual))
 
-    def capture(self, session):
-        target = session.pop('capture_target',None)
-        if not target or time.monotonic()-target[2] > 120:
-            raise ValueError('Abra novamente o painel da invocação.')
-        monster, scene, _ = target
-        with self.update_world() as (state, db):
-            if scene != state['scene']:
-                raise ValueError('A cena da captura mudou.')
-            info, role = self.capture_target(state,monster)
-            level = info['level']
-            if not 1 <= level <= state['level']:
-                raise ValueError(f'Nível necessário para captura. {level}.')
-            if not self.capture_budget(state,monster)[1]:
-                raise ValueError('Limite diário de captura atingido.')
-            won, turns, _, _ = self.resolve_encounter(state, role, level)
-            day = int(time.time()) // 86400
-            if state.get('capture',{}).get('day') != day:
-                state['capture'] = dict(day=day,total=0)
-            used = state['capture']
-            used['total'] += 1
-            used[str(monster)] = used.get(str(monster),0) + 1
-            name = info['name']
-            if not won:
-                return f'Captura local de {name}. Derrota em {turns} rodada(s).'
-            roster = state.setdefault('summons',{})
-            roster.setdefault(str(monster), len(roster)+1)
-            self.earn(state, level*100, level*50)
-            return f'Captura local de {name}. Vitória em {turns} rodada(s). +{level*100} XP e +{level*50} ryos.'
-
-    def resolve_encounter(self, state, role_id, level):
-        enemy, _ = self.attributes((-1,role_id,level,0), {})
-        roster = self.roster()
-        active = self.formation(state,roster)['slots']
-        group = [self.attributes(r,state)[0] for r in roster if str(r[0]) in active]
-        hp, enemy_hp = sum(r[0] for r in group), enemy[0]
-        dealt = sum(max(1, r[1]-enemy[2]//2, r[3]-enemy[4]//2) for r in group)
-        taken = max(1, enemy[1]-group[0][2]//2, enemy[3]-group[0][4]//2)
-        for turns in range(1, 51):
-            enemy_hp -= dealt
-            if enemy_hp <= 0:
-                break
-            hp -= taken
-            if hp <= 0:
-                break
-        won = enemy_hp <= 0
-        return won, turns, dealt, taken
-
-    def train(self, request):
-        # FIGHT_START.npcClientId is a signed protobuf field. The original
-        # battle renderer requires a separate timeline we cannot emit yet.
-        raw = request.get(3)
-        if request.get(1) != 2 or type(raw) is not int or raw < 2 or raw & 1:
-            raise ValueError('Somente treino rápido com inimigos comuns está disponível.')
-        npc_id = raw >> 1
-        with self.update_world() as (state, db):
-            npc = self.world_data().enemies(state['scene']).get(npc_id)
-            if not npc:
-                raise ValueError('Inimigo ausente desta cena.')
-            _, point, level, role_id = npc
-            if sum((a-b)**2 for a,b in zip((state['x'],state['y']),point)) > 320**2:
-                raise ValueError('Aproxime-se do inimigo para treinar.')
-            previous = state.get('training', {})
-            now = int(time.time())
-            if previous.get('at', 0) > now - 3:
-                raise ValueError('Aguarde três segundos entre treinos.')
-            won, turns, dealt, taken = self.resolve_encounter(state, role_id, level)
-            xp, money = (level*100,level*50) if won else (0,0)
-            self.earn(state,xp,money)
-            state['training'] = dict(at=now, npc=npc_id, scene=state['scene'], won=won, turns=turns,
-                                     xp=xp, money=money, damage=dealt, enemy_damage=taken)
-            result = 'Vitória' if won else 'Sem vitória'
-            return f'Treino rápido local. {result} em {turns} rodada(s). +{xp} XP e +{money} ryos.'
-
     def notifications(self, frame, session):
         if not session.get('authenticated'):
             return []
         command = struct.unpack_from('>I', frame, 6)[0]
         events = []
+        if self.account and session.get('in_world') and command in (PING,HELLO,MOVE,CHAT):
+            events.extend((198402,item) for item in self.account.inbox(self.world()['scene']))
+        revision = self.battles.reward_revision
+        if revision and session.get('battle_revision') != revision:
+            session.update(battle_revision=revision,changed_player=True,task_updated=True)
         if session.pop('changed_bag', False):
             events.append((BAG_CHANGED, blob(1, self.bag(self.world())) + number(2, 1)))
         seq = session.pop('changed_ninja', None)
@@ -1346,7 +1299,13 @@ class LocalProtocol:
                 body += blob(2, number(1, item) + number(2, 0) + number(3, 0)
                              + number(4, 0) + number(5, 1) + number(6, i))
         elif command == CHAT:
-            body = status(-1, 'Esta conta local está em modo individual.')
+            try:
+                if not self.account:
+                    raise ValueError('O chat requer uma conta online do Luna.')
+                self.account.send_text(request,self.world()['scene'])
+                body = status()
+            except (ValueError,OSError,UnicodeError) as error:
+                body = status(-1,str(error)[:100])
         elif command in (GET_TACTICS, GET_WOLF_TACTICS):
             # Both replies are necessary for TacticProtocolExecuter.finishQueryCmd.
             # This profile owns no strategies yet; no active index is selected.
@@ -1529,16 +1488,9 @@ class LocalProtocol:
                     body = status() + blob(2,owned)
             except ValueError as error:
                 body = status(-1,str(error))
-        elif command == FIGHT_START:
-            try:
-                result = self.capture(session) if request.get(1) == 22 else self.train(request)
-                # Native success would launch an interactive fight and dereference
-                # fightResToLoad. Close that request and show the quick result.
-                body = status(-1, result)
-                session['training_result'] = result
-                session['changed_player'] = True
-            except ValueError as error:
-                body = status(-1,str(error))
+        elif command in (FIGHT_START, BEGIN_DUNGEON):
+            # No substitute battle UI and no rewards until native combat completes.
+            body = status(-1,'Combate nativo indisponível nesta versão do Luna. Nenhuma tentativa foi consumida.')
         elif command == DAY_ACTIVITY:
             body = status()
         elif command == GET_RAIDS:
@@ -1554,9 +1506,19 @@ class LocalProtocol:
         elif command == WISHING_LIGHT:
             body = status() + number(2, 0) + number(3, 0) + number(4, int(time.time()))
         elif command == GET_DUNGEON_LIST:
-            # ProtoGetDungeonListResponse field 3 is an elite-dungeon MESSAGE
-            # list, not a counter. A new local profile has no unlocked phases.
-            body = status() + number(4, 0) + number(5, 0)
+            state = self.world()
+            body = status()
+            if state.get('intro_route'):
+                for stage in self.battles.catalog().values():
+                    count = state.get('cleared',{}).get(str(stage['id']),0)
+                    info = number(1,stage['id']) + number(2,0) + number(3,1)
+                    if stage['elite']:
+                        info += (number(4,count)+number(5,max(3,count+1))+number(6,3 if count else 0)
+                                 +number(7,0)+number(8,0)+number(9,0)+number(10,0))
+                        body += blob(3,info)
+                    else:
+                        body += blob(2,info+number(4,3 if count else 0))
+            body += number(4,0) + number(5,0)
         elif command == GET_FRIEND_APPLY_LIST:
             # ProtoGetFriendApplicationlistResponse has only retInfo(1) and
             # repeated applicationList(2). An extra field 3 raises #1069 in

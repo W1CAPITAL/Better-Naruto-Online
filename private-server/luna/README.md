@@ -1,57 +1,32 @@
-# S1 Luna
+# S1 Luna para Windows
 
-O Luna executa um servidor Python local para um cliente Windows compatível já disponível no computador. O modo online compartilha a presença na mesma cena por HTTPS. O personagem, a formação, os itens e o progresso ficam em SQLite local. Não há importação de contas, economia compartilhada, PvP ou sincronização de saves entre computadores.
+O S1 Luna é uma versão de testes. Cada jogador executa o cliente e um servidor local em Python. O serviço online compartilha contas, progresso, presença na cena e chat. As regras de exploração e evolução ainda rodam no computador do jogador. O serviço não tem PvP, combate em grupo ou um mundo inteiro simulado na nuvem.
 
-O repositório contém o código do Luna. Cada instalação precisa fornecer o próprio cliente compatível e os recursos que tiver autorização para usar. Não estão incluídos arquivos do jogo, runtime, conta, chaves ou utilitários de download.
+## Instalação
 
-## Instalação no Windows
+1. Instale Python 3.11 ou posterior com Tcl/Tk e o comando `python` no PATH. O host usa o compilador x86 do .NET Framework 4. Os testes foram feitos no Windows com Python 3.14 e Node 24 para o Worker.
+2. Prepare uma pasta gravável e separada da instalação original, com uma cópia dos recursos compatíveis que você tem autorização para usar. Coloque nela `resource.cfg` da build `PT_NarutoAlpha9.44Build300`, `cdn_full` com suas subpastas de versões e `NarutoOnline_Game`. O pacote do Luna inclui somente código e instruções. Cada jogador fornece seus próprios arquivos do cliente.
+3. Extraia o ZIP, abra a pasta `luna` e execute **INSTALAR-LUNA.cmd**. Selecione a pasta que contém os três itens. A instalação verifica o índice, a entrada e as dependências principais. Ela recusa substituir uma instalação existente. Para verificar um Luna já instalado, execute `python offline-bootstrap\\run.py --check` na pasta dele.
+4. Na pasta instalada, execute **JOGAR-LUNA-ONLINE.cmd**, escolha **Criar conta**, preencha usuário, senha, confirmação, personagem e classe. Use uma senha exclusiva de 12 a 128 caracteres. Para voltar ao mesmo personagem, escolha **Entrar**. Uma nova sessão substitui a anterior. Feche o cliente antes de mudar de computador. Não há recuperação de senha nesta versão.
+5. Para jogar localmente com outro perfil, use **PREPARAR-LUNA.cmd** na primeira vez e **ABRIR-CLIENTE-LOCAL.cmd** nas próximas. Feche a janela anterior antes de alternar.
 
-1. Copie esta pasta `luna` para uma pasta gravável e separada da instalação original. Use Python 3.11 ou posterior. Os testes desta revisão foram executados com Python 3.14 no Windows e Node 24 para o Worker.
-2. Coloque o índice local `resource.cfg` da build `PT_NarutoAlpha9.44Build300`, a árvore de recursos `cdn_full` e o runtime `NarutoOnline_Game` ao lado dos arquivos CMD. Mantenha os subdiretórios das versões de cada recurso.
-3. Execute `python offline-bootstrap\run.py --check`. O verificador confere o hash do índice, a entrada, os catálogos principais, o compilador e as dependências básicas. Recursos opcionais ainda podem faltar.
-4. Para criar um perfil e entrar online, dê dois cliques em **JOGAR-LUNA-ONLINE.cmd**. Informe um nome de até 24 caracteres. Para a presença, use letras latinas, números, espaços, ponto, hífen e sublinhado.
-5. Para começar offline com o mesmo kit, use **PREPARAR-LUNA.cmd**. Nas próximas vezes use **ABRIR-CLIENTE-LOCAL.cmd**. Feche a janela anterior antes de alternar.
+O runtime compatível requer CefSharp, libcef, CefSharp.BrowserSubprocess.exe, Plugins/pepflashplayer32.dll e Naruto Online.exe.config. Use uma cópia isolada e fontes de confiança. Mantenha os serviços de 127.0.0.1 restritos a este computador.
 
-```text
-luna/
-  ABRIR-CLIENTE-LOCAL.cmd
-  JOGAR-LUNA-ONLINE.cmd
-  PREPARAR-LUNA.cmd
-  offline-bootstrap/
-  cloudflare/
-  resource.cfg          (fornecido pelo jogador)
-  cdn_full/             (fornecido pelo jogador)
-  NarutoOnline_Game/    (fornecido pelo jogador)
-```
+## Conta, progresso e chat
 
-O host compila em x86 com o compilador do .NET Framework. O runtime compatível inclui CefSharp, libcef, CefSharp.BrowserSubprocess.exe, Plugins/pepflashplayer32.dll e Naruto Online.exe.config. Use apenas recursos confiáveis e uma cópia isolada. O host e o protocolo local usam 127.0.0.1. Não exponha essas portas à internet.
+O atalho online acessa `https://luna-s1.corporacaow1capital.workers.dev`. O cliente deriva as chaves da senha com scrypt e envia o material de autenticação por HTTPS. A sessão dura até 12 horas. O servidor armazena o progresso, inclusive personagem, coordenadas, equipe e inventário. O save tem assinatura e revisão para detectar alterações e gravações concorrentes. O serviço confere os saldos de lingotes e cupons no D1. Contas novas começam com zero nas duas moedas.
 
-## Perfil e progresso
+A sincronização verifica mudanças a cada minuto e ao fechar a janela. Depois de três falhas seguidas no envio, o processo de sincronização pausa e tenta gravar ao encerrar. Antes de reabrir após uma falha, preserve `offline-bootstrap/data/profiles`, onde fica a cópia SQLite de cada sessão. O último minuto pode não ter sido enviado se o programa foi interrompido. A próxima entrada recupera o save confirmado no servidor. Faça cópias de segurança com o jogo fechado. Mantenha toda a pasta `data` privada.
 
-A preparação cria um perfil no nível 1, classe 2, com três companheiros, equipamento inicial, comida, fragmentos e itens de treino. Para escolher outra classe antes da criação, use `python offline-bootstrap\prepare.py --name Luna --class-id 2` com um número de 1 a 5. A criação recusa substituir um perfil existente.
+Jogadores na mesma cena veem nome, classe, nível e posição. A presença é atualizada aproximadamente a cada 25 segundos de atividade e expira após 40 segundos. O limite interno de 8.000 atualizações de presença por dia UTC é compartilhado. Consultas de conta, chat e outras operações também usam a cota do provedor. A disponibilidade gratuita depende do uso.
 
-A rota local oferece seis entregas a NPCs e duas missões de exploração. Comece pelo Terceiro Hokage na cena 2015003, perto de (1057, 655). A ordem das entregas é 10001, 10006, 10016, 10026, 10036 e 10046. A rota segue para 12121 e 13501. As fases de combate intermediárias continuam fora do histórico. O servidor verifica a proximidade, contabiliza XP e ryos e registra cada entrega uma única vez. Missões já concluídas são preservadas.
+No chat do jogo, use **Mundo** para todo o S1 ou **Atual** para a sua cena. Envie texto simples de até 180 caracteres com dois segundos de intervalo. O cliente consulta o chat a cada oito segundos e mostra as mensagens quando há atividade do jogo. Ao entrar, podem aparecer até 20 mensagens dos últimos 15 minutos. A limpeza horária remove mensagens com mais de uma hora. Não publique dados pessoais.
 
-A classificação de nível usa os jogadores visíveis na mesma cena. A força e a quantidade de ninjas consideram apenas o personagem desta instalação. Os rankings de eventos sem resultados ficam sem classificação. Quando o cliente solicita a próxima fase do catálogo após uma entrega, o servidor aponta para a próxima missão disponível da rota local, sem atribuir vitória nem XP pela fase omitida.
+## Jogabilidade
 
-O servidor suporta formação, progressão com comida, estrelas, despertar a partir de três estrelas, treino de atributos e uma seleção de itens locais. A força, os bônus, custos e limites são regras locais. Os encontros comuns e a captura de invocações usam resolução rápida da equipe ativa. A captura exige o nível do catálogo e proximidade do NPC e permite até três tentativas por espécie e dez no total por dia UTC. A posse é persistente. A tela de batalha animada, equipar invocações, humor, eventos, campanha integral e parte dos sistemas de interface ainda estão incompletos.
+O perfil inicial tem nível 1, três companheiros e um kit local. A rota de introdução inclui seis entregas a NPCs e duas missões de exploração com XP e ryos. A primeira entrega começa no Terceiro Hokage. A formação, a comida, as estrelas, o treino e o despertar têm regras locais. Os catálogos do cliente determinam a aparência e as habilidades das variantes. O nível de quatro estrelas mantém a forma de três estrelas.
 
-Faça uma cópia de `offline-bootstrap/data` com o cliente fechado antes de administrar o perfil. O arquivo `account.sqlite3` contém o progresso e `luna.key` identifica a presença. Mantenha ambos privados. Para perfis antigos, os três comandos de ativação são opcionais e podem ser repetidos sem repor itens já usados.
-
-```powershell
-python offline-bootstrap\manage_roster.py list
-python offline-bootstrap\manage_roster.py starter-kit
-python offline-bootstrap\manage_roster.py training-kit
-python offline-bootstrap\manage_roster.py intro
-```
-
-## Presença online
-
-O atalho online envia nome, classe, nível, cena e coordenadas ao Worker do S1 Luna em `https://luna-s1.corporacaow1capital.workers.dev`. Outros jogadores na mesma cena podem ver esses dados. Cada instalação tem um identificador aleatório, e o banco mantém seu hash. Nomes não são exclusivos. Os dados informados pelo cliente não são verificados contra um servidor de combate.
-
-O envio ocorre aproximadamente a cada 25 segundos durante atividade. O servidor devolve até 24 jogadores na mesma cena, ignora posições antigas depois de 40 segundos e tem limpeza horária de registros com mais de uma hora. O desenho depende das mensagens de visualização e movimento do cliente. É uma presença periódica, sem combate em grupo ou controle remoto do personagem. Se três trocas falharem, o cliente pausa a conexão externa até a próxima abertura e preserva o jogo local.
-
-O Worker aceita no máximo 8.000 sincronizações válidas por dia UTC, compartilhadas por todo o servidor. Esse limite interno não garante disponibilidade nem equivale ao total de operações cobradas pela plataforma. Consultas, índices e limpeza também usam recursos. Para uma instalação própria, consulte [a configuração do D1](https://developers.cloudflare.com/d1/get-started/), [os limites do D1](https://developers.cloudflare.com/d1/platform/pricing/) e [os limites dos Workers](https://developers.cloudflare.com/workers/platform/limits/).
+O menu **Fases** do cliente recebe uma seleção de cinco fases de história e seis de elite. A luta nativa ainda não está disponível. Iniciar uma luta não concede recompensa ou conclusão automática. A campanha completa, as invocações em combate, o humor, lojas, medalhas, eventos e outros sistemas continuam incompletos.
 
 ## Diagnóstico e testes
 

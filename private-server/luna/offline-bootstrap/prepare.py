@@ -12,13 +12,14 @@ from local_protocol import LocalProtocol
 from run import BASE, check_installation
 
 
-def create_profile(target, name, category):
+def create_profile(target, name, category, resources=None):
     if target.exists():
         raise FileExistsError('Já existe uma conta local. Use ABRIR-CLIENTE-LOCAL.cmd para mantê-la.')
     target.parent.mkdir(exist_ok=True, parents=True)
     with TemporaryDirectory(dir=target.parent) as folder:
         db = Path(folder) / 'new.sqlite3'
         local = LocalProtocol(db)
+        local.world_data().resources = resources
         local.register({1:category, 2:name.encode('utf-8'), 3:1})
         for role in (11001941, 11000101, 11000301):
             local.grant_ninja(role)

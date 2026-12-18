@@ -16,3 +16,33 @@ CREATE TABLE IF NOT EXISTS daily (
   day INTEGER NOT NULL,
   used INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS profiles (
+  id INTEGER PRIMARY KEY,
+  login TEXT NOT NULL UNIQUE,
+  nickname TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  category INTEGER NOT NULL CHECK(category BETWEEN 1 AND 5),
+  salt TEXT NOT NULL,
+  verifier TEXT NOT NULL,
+  session TEXT UNIQUE,
+  expires INTEGER NOT NULL,
+  save TEXT,
+  rev INTEGER NOT NULL DEFAULT 0,
+  updated INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sender INTEGER NOT NULL,
+  channel INTEGER NOT NULL,
+  scene INTEGER NOT NULL,
+  body TEXT NOT NULL,
+  sent INTEGER NOT NULL,
+  FOREIGN KEY (sender) REFERENCES profiles(id)
+);
+CREATE INDEX IF NOT EXISTS message_age ON messages(sent);
+CREATE INDEX IF NOT EXISTS message_author ON messages(sender,sent);
+
+CREATE TABLE IF NOT EXISTS wallets (
+  profile_id INTEGER PRIMARY KEY REFERENCES profiles(id),
+  yuanbao INTEGER NOT NULL DEFAULT 0 CHECK(yuanbao>=0),
+  dianquan INTEGER NOT NULL DEFAULT 0 CHECK(dianquan>=0)
+);

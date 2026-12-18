@@ -51,13 +51,13 @@ POLICY_XML = (
 
 
 class GameServer:
-    def __init__(self, host: str = "127.0.0.1", port: int = 11002, log_path: Path | None = None, endpoint=None):
+    def __init__(self, host: str = "127.0.0.1", port: int = 11002, log_path: Path | None = None, endpoint=None, profile=None):
         if host != '127.0.0.1':
             raise ValueError('O protocolo de jogo aceita somente loopback.')
         self.host = host
         self.port = port
         self.log_path = log_path or (Path(__file__).resolve().parent / "game.log.jsonl")
-        self.protocol = LocalProtocol(self.log_path.parent / 'data' / 'account.sqlite3')
+        self.protocol = LocalProtocol(profile or self.log_path.parent / 'data' / 'account.sqlite3')
         self._stop = threading.Event()
         self._sock: socket.socket | None = None
         self._thread: threading.Thread | None = None
@@ -227,8 +227,9 @@ class GameServer:
                                 result['reason'] = info[2].decode('utf-8','replace')[:160]
                     except (ValueError, KeyError, TypeError):
                         self.diagnostics.issue('status_decode_error', **ref)
-                if 'training_result' in session:
-                    result['training'] = session.pop('training_result')
+                if session.pop('battle_opened', False):
+                    result['battle_opened'] = True
+                    result.pop('code', None)
                 self._log(result)
                 for notification in self.protocol.notifications(frame, session):
                     conn.sendall(notification)

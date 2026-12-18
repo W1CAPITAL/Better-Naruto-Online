@@ -16,6 +16,8 @@
   "yuanbao": 0,
   "dianquan": 0,
   "hud_open": [1, 2, 9],
+  "dungeon_catalog": "../cdn_full/PT_NarutoAlpha7.39Build301/config/dungeon/DungeonInfoCFG.xml",
+  "dungeon_binary": "../cdn_full/PT_NarutoAlpha8.05Build302/config/dungeon/DungeonInfoCFG.cfg",
   "summon_catalog": "../cdn_full/PT_NarutoAlpha9.31Build300/config/throughTheBeast/SummonMonsterCFG.xml",
   "task_catalog": "../cdn_full/PT_NarutoAlpha8.48Build300/config/task/TaskTransferCFG.xml",
   "task_binary": "../cdn_full/PT_NarutoAlpha8.49Build301/config/task/TaskTransferCFG.cfg",
