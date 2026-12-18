@@ -2,7 +2,11 @@
 
 Esta pasta e um ponto de extensao separado. O launcher principal, o PC Inspector, o Scraper e o PC Mod nao importam nem carregam nada daqui.
 
-## Estado atual
+## [S1 Luna](luna/README.md)
+
+O servidor local e o modo de presença online ficam em [luna/](luna/). Consulte o [guia de instalação](luna/README.md) para preparar seu próprio runtime e recursos compatíveis. Não é preciso mudar o launcher principal. O código do Luna não inclui arquivos do jogo ou contas.
+
+## Estado atual do adaptador legado
 
 - A estrutura esta criada, mas nenhum mod de conexao de servidor privado foi fornecido neste pacote.
 - Nenhum endpoint, protocolo, patch binario ou mecanismo de conexao foi inventado.
@@ -24,4 +28,4 @@ Depois, revise `config.example.json`, copie-o para `config.json` e preencha some
 4. Verifique que falhas de conexao encerram a tentativa; nao redirecione silenciosamente para outro servidor.
 5. Teste em uma copia separada da instalacao do jogo.
 
-Esta pasta e apenas o scaffold. Ainda nao conecta a um servidor privado e nao contem o mod que faria essa conexao.
+O diretorio adapter e apenas o scaffold. Ainda nao conecta a um servidor privado e nao contem o mod que faria essa conexao.

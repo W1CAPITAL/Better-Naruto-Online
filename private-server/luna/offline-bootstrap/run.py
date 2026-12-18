@@ -1,0 +1,298 @@
+"""Launch the downloaded Flash entry against an isolated local resource server."""
+
+import argparse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from resource_index import ReferenceReader
+import json
+import lzma
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import sys
+import threading
+from urllib.parse import unquote, urlsplit, urlencode
+import xml.etree.ElementTree as ET
+import zlib
+
+BASE = Path(__file__).resolve().parent
+ROOT = BASE.parent
+
+
+def normalize_swf(source):
+    """Convert the module header using BNO play/androidwork/PlayModule.java."""
+    if source[:8] != b'ZWS\x00\xff\xff\xff\xff':
+        return source
+    if not 29 <= len(source) <= 32 * 1024 * 1024:
+        raise ValueError('Tamanho de módulo legado inválido')
+    swf = bytearray(len(source) - 11)
+    for i in range(3):
+        swf[i] = (source[8 + 4 * i] & 15) | ((source[10 + 4 * i] & 15) << 4)
+    for i in range(5):
+        swf[3 + i] = source[9 + 2 * i]
+    swf[8:] = source[19:]
+    for i in range(9, min(136, len(swf)), 2):
+        swf[i] ^= 255
+    if swf[:3] != b'ZWS' or swf[3] < 13:
+        raise ValueError('Cabeçalho de módulo legado incompatível')
+    if int.from_bytes(swf[8:12], 'little') != len(swf) - 17:
+        raise ValueError('Comprimento compactado incompatível')
+    size = int.from_bytes(swf[4:8], 'little')
+    if not 8 <= size <= 64 * 1024 * 1024:
+        raise ValueError('Comprimento expandido fora do limite')
+    decoder = lzma.LZMADecompressor(format=lzma.FORMAT_ALONE, memlimit=128 * 1024 * 1024)
+    data = decoder.decompress(bytes(swf[12:17]) + b'\xff' * 8 + swf[17:], max_length=size - 7)
+    if len(data) != size - 8 or not decoder.eof or decoder.unused_data:
+        raise ValueError('Módulo LZMA truncado ou com bytes excedentes')
+    return b'FWS' + bytes(swf[3:8]) + data
+
+
+def localize_swf(source):
+    """Remove the observed zero-symbol external import from served SWFs.
+
+    RegisterUI's ImportAssets2 tag requests res.huoying.qq.com/empty.swf even
+    though its symbol count is zero. The Flash loader waits for that request
+    before completing. No imported symbol is removed by this transformation.
+    """
+    source = normalize_swf(source)
+    if source[:3] not in (b'FWS', b'CWS'):
+        return source
+    data = source[8:] if source[:3] == b'FWS' else zlib.decompress(source[8:])
+    if not data or len(data) + 8 != int.from_bytes(source[4:8], 'little'):
+        raise ValueError('Comprimento SWF inválido')
+    position = (5 + 4 * (data[0] >> 3) + 7) // 8 + 4
+    result = bytearray(data[:position])
+    changed = False
+    while position < len(data):
+        start = position
+        if len(data) - position < 2:
+            raise ValueError('Cabeçalho de tag SWF truncado')
+        tag_header = int.from_bytes(data[position:position + 2], 'little')
+        position += 2
+        tag, size = tag_header >> 6, tag_header & 63
+        if size == 63:
+            if len(data) - position < 4:
+                raise ValueError('Tamanho de tag SWF truncado')
+            size = int.from_bytes(data[position:position + 4], 'little')
+            position += 4
+        if size > len(data) - position:
+            raise ValueError('Conteúdo de tag SWF truncado')
+        payload = data[position:position + size]
+        position += size
+        remove = False
+        if tag in (57, 71) and b'\0' in payload:
+            end = payload.index(0)
+            count_position = end + 1 + (2 if tag == 71 else 0)
+            remove = (payload[:end] in (b'http://res.huoying.qq.com/empty.swf',
+                                       b'https://res.huoying.qq.com/empty.swf')
+                      and payload[count_position:] == b'\0\0')
+        if remove:
+            changed = True
+        else:
+            result.extend(data[start:position])
+    if not changed:
+        return source
+    return b'FWS' + source[3:4] + struct.pack('<I', len(result) + 8) + result
+
+
+def local_login_config(data, origin, game_port=11002):
+    document = ET.fromstring(zlib.decompress(data))
+    login = document.find('LoginInfo')
+    if login is not None:
+        login.attrib.update(id='1', uin='1', useLocalResources='1')
+    respath = document.find('localResPath')
+    if respath is not None:
+        respath.attrib.update(resPathCfg=origin, resPathAssets=origin)
+    for link in list(document.findall('LinkInfo')):
+        document.remove(link)
+    ET.SubElement(document, 'LinkInfo', id='1', name='S1 Luna', ip='127.0.0.1', res=origin, prot=str(game_port))
+    return zlib.compress(ET.tostring(document, encoding='utf-8'))
+
+
+def load_resources():
+    source = ROOT / 'resource.cfg'
+    resources = {}
+    for tag, name, *_ in ReferenceReader(source).entries():
+        path = ROOT / 'cdn_full' / tag / name
+        resources['/' + tag + '/' + name] = path
+        resources['/' + name] = path
+    # Same property taxonomy, requested under a legacy path by the crew window.
+    if '/flash/ninja/defConfig.xml' in resources:
+        resources.setdefault('/assets/user/ninja/propertyIcon/defConfig.xml', resources['/flash/ninja/defConfig.xml'])
+    resources['/resource.cfg'] = source
+    return resources
+
+
+def make_server(resources, port, game_port=11002, diagnostics=None):
+    lock = threading.Lock()
+    log_path = BASE / 'requests.jsonl'
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_):
+            pass
+
+        def do_GET(self):
+            path = unquote(urlsplit(self.path).path)
+            if path == '/status':
+                report = diagnostics.report() if diagnostics else {'error':'Monitor de sessão indisponível.'}
+                payload = json.dumps(report, ensure_ascii=False, indent=2).encode('utf-8')
+                self.send_response(200)
+                self.send_header('Content-Type','application/json; charset=utf-8')
+                self.send_header('Content-Length', str(len(payload)))
+                self.send_header('Cache-Control','no-store')
+                self.end_headers()
+                self.wfile.write(payload)
+                return
+            if path == '/':
+                origin = f'http://127.0.0.1:{self.server.server_port}/'
+                params = urlencode(dict(zone_id='1', ip='127.0.0.1', port=str(self.server.game_port),
+                                        host=origin, baseURL=origin, source='local', via='local'))
+                data = (b'<!doctype html><html><head><meta charset="utf-8"><title>BNO local bootstrap</title>'
+                        b'<style>html,body{margin:0;height:100%;background:#111}object{width:100%;height:100%}</style>'
+                        b'<script>function getUin(){return "1";}function oss_report(){}function debugInstall(){}'
+                        b'function reLoginGame(){window.setTimeout(function(){location.reload()},100);}'
+                        b'function clientReport(){console.log("clientReport "+JSON.stringify(Array.prototype.slice.call(arguments)));}'
+                        b'function getCookie(name){return (name==="skey" || name==="seperate_skey") ? '
+                        + json.dumps(getattr(self.server, 'local_token', '')).encode('ascii') + b' : "";}</script>'
+                        b'</head><body><object type="application/x-shockwave-flash" data="/entry.swf">'
+                        b'<param name="movie" value="/entry.swf"><param name="allowScriptAccess" value="sameDomain">'
+                        b'<param name="flashvars" value="' + params.encode('ascii') + b'">'
+                        b'<param name="allowFullScreen" value="true"><param name="wmode" value="direct">'
+                        b'<p>O plugin Flash deve estar disponivel no cliente local.</p></object></body></html>')
+                mime = 'text/html; charset=utf-8'
+            elif path == '/crossdomain.xml':
+                data = b'<cross-domain-policy><allow-access-from domain="127.0.0.1" /></cross-domain-policy>'
+                mime = 'text/xml'
+            else:
+                file = resources.get(path)
+                if file is None or not file.is_file():
+                    self.record(path, 404)
+                    self.send_error(404, 'Recurso ausente no catalogo local')
+                    return
+                data = file.read_bytes()
+                if file.suffix.lower() == '.swf':
+                    data = localize_swf(data)
+                if path.endswith('/flash/core/LoginConfig.xml'):
+                    data = local_login_config(data, f'http://127.0.0.1:{self.server.server_port}', self.server.game_port)
+                mime = 'application/x-shockwave-flash' if file.suffix.lower() == '.swf' else 'application/octet-stream'
+            self.send_response(200)
+            self.send_header('Content-Type', mime)
+            self.send_header('Content-Length', str(len(data)))
+            self.send_header('Cache-Control', 'no-store')
+            self.end_headers()
+            self.wfile.write(data)
+            self.record(path, 200)
+
+        def record(self, path, status):
+            if status >= 400 and diagnostics:
+                diagnostics.issue('asset_error', path=path[:240], status=status)
+            with lock:
+                with log_path.open('a', encoding='utf-8') as log:
+                    log.write(json.dumps({'path': path, 'status': status}, ensure_ascii=False) + '\n')
+            print(f'{status} {path}', flush=True)
+
+    server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    server.daemon_threads = True
+    server.game_port = game_port
+    return server
+
+
+def check_installation():
+    config = json.loads((BASE / 'local_world.json').read_text(encoding='utf-8'))
+    required = [BASE / value for value in config.values()
+                if isinstance(value, str) and value.startswith('../cdn_full/')]
+    required.extend(ROOT / 'NarutoOnline_Game' / filename for filename in (
+        'CefSharp.dll', 'CefSharp.Core.dll', 'CefSharp.WinForms.dll',
+        'CefSharp.BrowserSubprocess.exe', 'Plugins/pepflashplayer32.dll',
+        'Naruto Online.exe.config', 'libcef.dll'))
+    required.append(Path('C:/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe'))
+    try:
+        resources = load_resources()
+        required.append(resources['/entry.swf'])
+    except (KeyError, OSError, ValueError, lzma.LZMAError) as error:
+        print(f'Índice local incompatível. {error}', file=sys.stderr)
+        return 1
+    missing = [str(path) for path in required if not path.is_file()]
+    for filename in missing:
+        print(f'Ausente — {filename}', file=sys.stderr)
+    print(f'{config["build"]} — {len(required)-len(missing)}/{len(required)} dependências básicas disponíveis.', file=sys.stderr)
+    return int(bool(missing))
+
+
+def build_host():
+    game = ROOT / 'NarutoOnline_Game'
+    compiler = Path('C:/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe')
+    target = game / 'BnoOfflineBootstrap.exe'
+    source = BASE / 'OfflineClient.cs'
+    if not target.exists() or target.stat().st_mtime < source.stat().st_mtime:
+        subprocess.run([str(compiler), '/nologo', '/target:winexe', '/platform:x86',
+                        '/out:' + str(target), '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
+                        '/r:' + str(game / 'CefSharp.dll'), '/r:' + str(game / 'CefSharp.Core.dll'),
+                        '/r:' + str(game / 'CefSharp.WinForms.dll'), str(source)], check=True)
+        shutil.copyfile(game / 'Naruto Online.exe.config', game / 'BnoOfflineBootstrap.exe.config')
+    return target
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--port', type=int, default=8767)
+    parser.add_argument('--game-port', type=int, default=11002)
+    parser.add_argument('--serve-only', action='store_true', help='Servir recursos sem abrir o cliente Flash')
+    parser.add_argument('--diagnose', action='store_true', help='Capturar exceções da inicialização do Flash')
+    parser.add_argument('--monitor', action='store_true', help='Capturar erros do cliente e do protocolo sem traçar a interface')
+    parser.add_argument('--diagnose-loaders', action='store_true', help='Registrar módulos e erros nas cópias instrumentadas disponíveis em analysis')
+    parser.add_argument('--luna-url', metavar='HTTPS_ORIGIN', help='Compartilhar nome, classe, nível, cena e posição com este Worker de presença. Desativado por padrão.')
+    parser.add_argument('--check', action='store_true', help='Verificar catálogos e dependências do cliente, sem abrir o jogo.')
+    args = parser.parse_args()
+    if not (ROOT / 'resource.cfg').is_file():
+        parser.error('Falta resource.cfg ao lado da pasta cdn_full.')
+    if not (ROOT / 'cdn_full').is_dir():
+        parser.error('Falta a pasta cdn_full.')
+    if args.check:
+        return check_installation()
+    resources = load_resources()
+    if args.diagnose:
+        resources['/game-entry.swf'] = resources['/entry.swf']
+        resources['/entry.swf'] = BASE / 'analysis' / 'entry-wrapper.swf'
+    if args.diagnose_loaders or args.monitor:
+        for key in list(resources):
+            if key.endswith('/flash/core/naruto.core.swf'):
+                core = BASE / 'analysis' / 'core-diagnostic.swf'
+                if core.is_file():
+                    resources[key] = core
+            for module, diagnostic in [('flash/archives/item2.pkg', 'server-archive-diagnostic.pkg'),
+                                       ('flash/ninja/NinjaPlugin.swf', 'ninja-development.swf')]:
+                candidate = BASE / 'analysis' / diagnostic
+                if args.monitor and not args.diagnose_loaders and module.endswith('NinjaPlugin.swf'):
+                    continue
+                if key.endswith('/' + module) and candidate.is_file():
+                    resources[key] = candidate
+    host = None if args.serve_only else build_host()
+    try:
+        from game_server import GameServer
+        game = GameServer(host='127.0.0.1', port=args.game_port, log_path=BASE / 'game.log.jsonl', endpoint=args.luna_url)
+        game.protocol.preload()
+        game.start()
+    except Exception as e:
+        print(f'[game] não iniciou listener 127.0.0.1:{args.game_port}: {e}', flush=True)
+        return 1
+    with make_server(resources, args.port, game_port=args.game_port, diagnostics=game.diagnostics) as server:
+        server.local_token = game.protocol.token if game else ''
+        if host is None:
+            try:
+                server.serve_forever()
+            finally:
+                if game: game.stop()
+        else:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                return subprocess.call([str(host), f'http://127.0.0.1:{server.server_port}/'], cwd=host.parent)
+            finally:
+                server.shutdown()
+                thread.join(timeout=5)
+                if game: game.stop()
+
+
+if __name__ == '__main__':
+    sys.exit(main())

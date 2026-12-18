@@ -1,0 +1,185 @@
+"""Scene links from the downloaded SceneCFG.xml and PortalConfig.xml."""
+from pathlib import Path
+import xml.etree.ElementTree as ET
+import zlib
+
+from navigation import NavigationMap
+
+
+def xml_file(path):
+    data = Path(path).read_bytes()
+    if data[:1] != b'<':
+        data = zlib.decompress(data)
+    return ET.fromstring(data)
+
+
+class WorldData:
+    def __init__(self, base, config):
+        self.map_root = (base / config['map_root']).resolve()
+        self.scenes = {}
+        for row in xml_file(base / config['scene_catalog']):
+            if row.findtext('mapId'):
+                self.scenes[int(row.findtext('id'))] = int(row.findtext('mapId'))
+        self.portals = {}
+        for row in xml_file(base / config['portal_catalog']).findall('PortalDefine'):
+            if row.get('destination_type') != '1':
+                continue
+            portal = {key: int(row.get(key)) for key in
+                      ('id', 'scene_id', 'destination_scene_id', 'require_level',
+                       'location_x', 'location_y', 'point_x', 'point_y')}
+            key = (portal['scene_id'], portal['id'])
+            if key in self.portals:
+                raise ValueError('ID de portal duplicado no catálogo local.')
+            self.portals[key] = portal
+        self._navigation = {}
+        self._obstacles = {}
+        self._npcs = {}
+        self._enemies = {}
+        self._introductions = None
+        self._patrol = None
+        self.task_binary = base / config['task_binary']
+        self.task_catalog = base / config['task_catalog']
+
+    def npcs(self, scene):
+        if scene not in self._npcs:
+            files = list(self.map_root.glob(f'*/config/role/npc/scene/npccfg_scene{scene}.xml'))
+            if len(files) != 1:
+                raise ValueError('Catálogo de NPCs ausente ou ambíguo.')
+            self._npcs[scene] = [dict(e.attrib) for e in xml_file(files[0]).findall('NPC')]
+        return self._npcs[scene]
+
+    def enemies(self, scene):
+        if scene not in self._enemies:
+            enemies = {}
+            for row in self.npcs(scene):
+                # Passive common encounters only. Story/event spawns have their own conditions.
+                if (row.get('npcType') != '2' or row.get('battleNpcType') != '1'
+                        or row.get('defaultShow') != '1' or row.get('initiativeAttack') != '0'):
+                    continue
+                point = tuple(map(int, row['destPixelPoint'].split(',')))
+                try:
+                    self.navigation(scene).validate_route([point])
+                except ValueError:
+                    continue
+                enemies[int(row['id'])] = (int(row['listId']), point, int(row['level']), int(row['roleId']))
+            self._enemies[scene] = enemies
+        return self._enemies[scene]
+
+    def introductions(self):
+        if self._introductions is None:
+            rows = {int(r.findtext('id')): r for r in xml_file(self.task_catalog)}
+            compiled = zlib.decompress(self.task_binary.read_bytes())
+            visits = []
+            # Only active NPC hand-ins with no dungeon or other objective.
+            # The omitted battle stages remain absent from the completion log.
+            for task_id in (10001, 10006, 10016, 10026, 10036, 10046):
+                row = rows[task_id]
+                if (row.findtext('state') != '1' or row.findtext('name').encode() not in compiled
+                        or any(e.text for e in row if e.tag.startswith('conditionType'))):
+                    raise ValueError(f'Missão inicial incompatível. ID {task_id}.')
+                scene = int(row.findtext('commitNpcSceneId'))
+                target = row.findtext('commitNpcId')
+                matches = [r for r in self.npcs(scene)
+                           if r['npcType'] == '6' and r['listId'] == target]
+                if len(matches) != 1:
+                    raise ValueError(f'NPC de entrega ausente ou ambíguo. ID {task_id}.')
+                npc = matches[0]
+                point = tuple(map(int, npc['destPixelPoint'].split(',')))
+                self.navigation(scene).validate_route([point])
+                visits.append(dict(id=task_id, kind=int(row.findtext('type')), scene=scene,
+                                   npc=int(npc['id']), list_id=int(target), point=point, radius=280,
+                                   xp=int(row.findtext('rewardExp')), money=int(row.findtext('rewardMoney'))))
+            self._introductions = visits
+        return self._introductions
+
+    def patrol(self):
+        if self._patrol is None:
+            # TaskTransferCFG XML and the binary catalog actually loaded by Flash
+            # have different build labels. Match each objective in both.
+            compiled = zlib.decompress(self.task_binary.read_bytes())
+            rows = {int(r.findtext('id')): r for r in xml_file(self.task_catalog)}
+            missions = []
+            for task_id in (12121, 13501):
+                row = rows[task_id]
+                objective = row.findtext('conditionData1')
+                action, scene, list_id = objective.split(',')
+                if (action != 'goto' or row.findtext('conditionType1') != '6'
+                        or objective.encode() not in compiled or row.findtext('name').encode() not in compiled):
+                    raise ValueError(f'Objetivo local incompatível com o cliente para {task_id}.')
+                triggers = [e for e in self.npcs(int(scene))
+                            if e.get('listId') == list_id and e.get('npcType') == '4']
+                if len(triggers) != 1 or triggers[0].get('fight'):
+                    raise ValueError(f'Gatilho de missão inválido para {task_id}.')
+                trigger = triggers[0]
+                missions.append(dict(id=task_id, kind=int(row.findtext('type')), scene=int(scene),
+                                     trigger=int(trigger['id']), radius=int(trigger['radius']),
+                                     point=tuple(map(int,trigger['destPixelPoint'].split(','))),
+                                     xp=int(row.findtext('rewardExp')), money=int(row.findtext('rewardMoney'))))
+            self._patrol = missions
+        return self._patrol
+
+    def crossing(self, scene, npc_id, kind, origin, target):
+        # RopeNpc.getTargetPoint chooses the far endpoint of the scene's rope.
+        if kind != 7 or type(npc_id) is not int:
+            raise ValueError('Obstáculo ainda não disponível nesta cena local.')
+        if scene not in self._obstacles:
+            ropes = {}
+            for row in self.npcs(scene):
+                if row.get('npcType') != '7':
+                    continue
+                key = int(row['id'])
+                if key in ropes:
+                    raise ValueError('Cipó duplicado na cena.')
+                ropes[key] = tuple(tuple(map(int, row.get(k, '').split(',')))
+                                   for k in ('pointOne', 'pointTwo'))
+            self._obstacles[scene] = ropes
+        ends = self._obstacles[scene].get(npc_id)
+        if not ends or target not in ends or ends[0] == ends[1]:
+            raise ValueError('O destino não pertence a este cipó.')
+        nav = self.navigation(scene)
+        source = ends[1 - ends.index(target)]
+        # One tile of tolerance for the client's walk-to stop, not a free warp.
+        if sum((a - b)**2 for a, b in zip(source, origin)) > max(nav.tile_width, nav.tile_height)**2:
+            raise ValueError('Aproxime-se da outra ponta do cipó.')
+        nav.validate_route([target])
+        return target
+
+    def teleport(self, scene, level):
+        # Local rule: use a validated incoming portal landing in a world scene.
+        if type(scene) is not int or scene not in self.scenes:
+            raise ValueError('Cena de destino desconhecida.')
+        for portal in self.portals.values():
+            if (portal['destination_scene_id'] == scene and portal['require_level'] <= level
+                    and portal['scene_id'] in self.scenes):
+                point = portal['point_x'], portal['point_y']
+                try:
+                    self.navigation(scene).validate_route([point])
+                except ValueError:
+                    continue
+                return point
+        raise ValueError('Não há ponto de chegada liberado para este destino.')
+
+    def navigation(self, scene):
+        if scene not in self.scenes:
+            raise ValueError('Cena sem mapa no catálogo local.')
+        map_id = self.scenes[scene]
+        if map_id not in self._navigation:
+            matches = list(self.map_root.glob(f'*/assets/scene/map/{map_id}/MapInfo.map'))
+            if len(matches) != 1:
+                raise ValueError(f'MapInfo.map ausente ou ambíguo para o mapa {map_id}.')
+            self._navigation[map_id] = NavigationMap(matches[0])
+        return self._navigation[map_id]
+
+    def scene_portals(self, scene, level):
+        return [portal for portal in self.portals.values()
+                if portal['scene_id'] == scene and portal['require_level'] <= level
+                and portal['destination_scene_id'] in self.scenes]
+
+    def destination(self, portal_id, scene, level):
+        portal = self.portals.get((scene, portal_id))
+        if portal is None or portal not in self.scene_portals(scene, level):
+            raise ValueError('Portal indisponível para esta cena ou nível.')
+        target_scene = portal['destination_scene_id']
+        point = (portal['point_x'], portal['point_y'])
+        self.navigation(target_scene).validate_route([point])
+        return target_scene, point
