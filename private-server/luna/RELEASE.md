@@ -1,7 +1,7 @@
-S1 Luna 1.3.1 para Windows
+S1 Luna 1.3.2 para Windows
 
-Baixe Instalar-Luna.exe para abrir o assistente de instalação. O pacote vem embutido. Selecione a sua base compatível e mantenha Python 3.11 ou superior com Tcl/Tk no PATH. O instalador cria Jogar Luna.exe e pode criar S1 Luna.exe na Área de Trabalho. Para atualizar uma instalação que já tem perfil, use o ZIP e preserve a pasta data.
+Instalar-Luna.exe inclui o Luna e o instalador oficial do Python 3.14.11 x64. O assistente reaproveita um Python 3.11 ou posterior que tenha Tcl/Tk. Se precisar instalar o Python, usa o perfil do usuário e o caminho próprio do Luna.
 
-A sessão online do S1 compartilha contas, chat, presença e guildas na Cloudflare. As cenas e os combates são processados no computador de cada jogador. O Teste Shinobi em grupo simula aliados locais.
+Selecione a pasta da sua base compatível, com resource.cfg, cdn_full e NarutoOnline_Game. O assistente cria Jogar Luna.exe e oferece S1 Luna.exe na Área de Trabalho. Para atualizar um perfil existente, siga o README do ZIP e preserve data.
 
-A versão inclui as correções de combate da 1.3.0 e estabiliza a resposta HTTP do botão Limpar chat. O selo impede a esotérica. O controle impede ações. A queimadura tira vida na virada da rodada. Os efeitos cobrem as técnicas com regras implementadas no Luna.
+As contas, a presença, o chat e as guildas do servidor S1 estão na Cloudflare. Cada jogador executa cenas e combates no seu PC.

@@ -8,11 +8,20 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 internal static class LunaSetup
 {
     private const string Payload = "Luna-S1.zip";
     private const string ExpectedSha256 = "__LUNA_SHA256__";
+    private const string PythonPayload = "python-3.14.11-amd64.exe";
+    private const string PythonSha256 = "6151191bc5710e215e92edd214056313415330105e563c8028b78054539dabae";
+
+    private static string RuntimePath()
+    {
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                            "S1Luna", "Runtime", "Python314");
+    }
 
     private sealed class Python
     {
@@ -72,39 +81,99 @@ internal static class LunaSetup
         }
     }
 
-    private static Python FindPython()
+    private static bool CanRunPython(Python python)
     {
-        foreach (var python in PythonCandidates())
+        if (python == null || !File.Exists(python.Executable)) return false;
+        string ignored;
+        try
         {
-            string ignored;
-            try
-            {
-                if (Run(python.Executable, python.Prefix +
-                    "-I -c \"import sys, tkinter; sys.exit(sys.version_info < (3, 11))\"",
-                    Path.GetTempPath(), out ignored, 6000) == 0)
-                    return python;
-            }
-            catch (System.ComponentModel.Win32Exception) { }
+            return Run(python.Executable, python.Prefix +
+                "-I -c \"import sys, _tkinter, tkinter; sys.exit(sys.version_info < (3, 11))\"",
+                Path.GetTempPath(), out ignored, 10000) == 0;
         }
-        throw new InvalidOperationException("Instale Python 3.11 ou superior com Tcl/Tk e adicione-o ao PATH.");
+        catch (System.ComponentModel.Win32Exception) { return false; }
     }
 
-    private static Stream OpenPayload()
+    private static IEnumerable<Python> RegisteredPython()
     {
-        var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream(Payload);
+        foreach (var hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
+        {
+            foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
+            {
+                using (var root=RegistryKey.OpenBaseKey(hive,view))
+                using (var versions=root.OpenSubKey(@"Software\Python\PythonCore"))
+                {
+                    if (versions==null) continue;
+                    foreach (var tag in versions.GetSubKeyNames())
+                    {
+                        using (var location=versions.OpenSubKey(tag+@"\InstallPath"))
+                        {
+                            if (location==null) continue;
+                            var exe=location.GetValue("ExecutablePath") as string;
+                            var folder=location.GetValue(null) as string;
+                            if (String.IsNullOrEmpty(exe) && !String.IsNullOrEmpty(folder))
+                                exe=Path.Combine(folder,"python.exe");
+                            if (!String.IsNullOrEmpty(exe) && Path.IsPathRooted(exe))
+                                yield return new Python{Executable=exe,Prefix=""};
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static Python FindPython()
+    {
+        var managed=new Python{Executable=Path.Combine(RuntimePath(),"python.exe"),Prefix=""};
+        if (CanRunPython(managed)) return managed;
+        foreach (var python in RegisteredPython())
+            if (CanRunPython(python)) return python;
+        foreach (var python in PythonCandidates())
+            if (CanRunPython(python)) return python;
+        return null;
+    }
+
+    private static Stream OpenVerified(string name, string expected)
+    {
+        var resource = Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
         if (resource == null)
-            throw new InvalidDataException("Os arquivos de instalação estão ausentes.");
+            throw new InvalidDataException("Um componente do instalador está ausente.");
         using (var sha = SHA256.Create())
         {
             var actual = BitConverter.ToString(sha.ComputeHash(resource)).Replace("-", "").ToLowerInvariant();
-            if (actual != ExpectedSha256)
+            if (actual != expected)
             {
                 resource.Dispose();
-                throw new InvalidDataException("O pacote de instalação falhou na verificação de integridade.");
+                throw new InvalidDataException("Um componente do instalador falhou na verificação de integridade.");
             }
         }
         resource.Position = 0;
         return resource;
+    }
+
+    private static Python InstallPython(string stage)
+    {
+        if (!Environment.Is64BitOperatingSystem)
+            throw new InvalidOperationException("O Python incluído requer Windows de 64 bits.");
+        var directory=RuntimePath();
+        var installed=new Python{Executable=Path.Combine(directory,"python.exe"),Prefix=""};
+        if (CanRunPython(installed)) return installed;
+
+        string exe=Path.Combine(stage,PythonPayload);
+        using (var payload=OpenVerified(PythonPayload,PythonSha256))
+        using (var file=File.Create(exe)) payload.CopyTo(file);
+        string log=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                "S1Luna","instalacao-python.log");
+        Directory.CreateDirectory(Path.GetDirectoryName(log));
+        string details;
+        string options="/quiet InstallAllUsers=0 Include_launcher=0 AssociateFiles=0 " +
+                       "PrependPath=0 AppendPath=0 Shortcuts=0 Include_tcltk=1 Include_test=0 " +
+                       "Include_doc=0 Include_pip=0 Include_tools=0 TargetDir="+QuotePath(directory) +
+                       " /log " + QuotePath(log);
+        int result=Run(exe,options,stage,out details,240000);
+        if ((result==0 || result==3010) && CanRunPython(installed)) return installed;
+        throw new InvalidOperationException("O instalador do Python retornou "+result+
+                                            ". Consulte o registro em "+log+".");
     }
 
     private static string Install(string destination, bool desktop)
@@ -115,12 +184,12 @@ internal static class LunaSetup
             !Directory.Exists(Path.Combine(folder,"NarutoOnline_Game")))
             throw new InvalidOperationException("Selecione a pasta da base compatível com resource.cfg, cdn_full e NarutoOnline_Game.");
 
-        var python = FindPython();
         var stage = Path.Combine(Path.GetTempPath(), "LunaSetup-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stage);
         try
         {
-            using (var resource = OpenPayload())
+            var python=FindPython() ?? InstallPython(stage);
+            using (var resource = OpenVerified(Payload,ExpectedSha256))
             using (var zip = new ZipArchive(resource, ZipArchiveMode.Read))
             {
                 var fence = Path.GetFullPath(stage) + Path.DirectorySeparatorChar;
@@ -165,7 +234,16 @@ internal static class LunaSetup
             {
                 if (args.Length==1 && args[0]=="--check")
                 {
-                    using (OpenPayload()) FindPython();
+                    using (OpenVerified(Payload,ExpectedSha256))
+                    using (OpenVerified(PythonPayload,PythonSha256)) { }
+                    return 0;
+                }
+                if (args.Length==1 && args[0]=="--install-python")
+                {
+                    string stage=Path.Combine(Path.GetTempPath(),"LunaPython-"+Guid.NewGuid().ToString("N"));
+                    Directory.CreateDirectory(stage);
+                    try { InstallPython(stage); }
+                    finally { Directory.Delete(stage,true); }
                     return 0;
                 }
                 if (args.Length==2 && args[0]=="--install")
@@ -202,7 +280,7 @@ internal static class LunaSetup
             var browse = new Button {Text="Procurar…",Left=444,Top=121,Width=103,Height=31,ForeColor=Color.Black};
             var shortcut = new CheckBox {Text="Criar S1 Luna.exe na Área de Trabalho",Left=25,Top=161,
                 Width=500,Height=31,Checked=true};
-            var info = new Label {Text="Requer Python 3.11 ou superior com Tcl/Tk.",Left=25,Top=197,Width=520,Height=35};
+            var info = new Label {Text="O assistente instala o Python quando necessário.",Left=25,Top=197,Width=520,Height=35};
             var install = new Button {Text="Instalar",Left=432,Top=240,Width=115,Height=33,ForeColor=Color.Black};
             string launch = null;
             bool busy=false;
@@ -229,7 +307,7 @@ internal static class LunaSetup
                 bool copy=shortcut.Checked;
                 install.Enabled=browse.Enabled=path.Enabled=shortcut.Enabled=false;
                 busy=true;
-                info.Text="Instalando e verificando o executável…";
+                info.Text="Verificando o Python e instalando o Luna…";
                 try
                 {
                     launch=await Task.Run(()=>Install(target,copy));

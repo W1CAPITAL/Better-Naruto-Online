@@ -65,5 +65,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Compilação do instalador falhou' }
           $result = Start-Process -FilePath $installer -ArgumentList '--check' -PassThru -Wait -WindowStyle Hidden
           if ($result.ExitCode -ne 0) { throw 'Verificação do instalador falhou' }
+          $runtime = Start-Process -FilePath $installer -ArgumentList '--install-python' -PassThru -Wait -WindowStyle Hidden
+          if ($runtime.ExitCode -ne 0) {
+            $log = Join-Path $env:LOCALAPPDATA 'S1Luna/instalacao-python.log'
+            if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 20 }
+            throw 'A instalação do Python incluído falhou'
+          }
+          $pythonExe = Join-Path $env:LOCALAPPDATA 'S1Luna/Runtime/Python314/python.exe'
+          & $pythonExe -I -c 'import sys, _tkinter, tkinter; assert sys.version_info[:3] == (3, 14, 11)'
+          if ($LASTEXITCODE -ne 0) { throw 'Python ou Tcl/Tk indisponível após instalação' }
           gh release upload $tag $installer
           if ($LASTEXITCODE -ne 0) { throw 'Publicação do instalador falhou' }

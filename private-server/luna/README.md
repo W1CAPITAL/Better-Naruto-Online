@@ -4,7 +4,7 @@ O S1 Luna é uma versão de testes. Cada jogador executa o cliente e um servidor
 
 ## Instalação
 
-Para instalação nova no Windows, baixe **Instalar-Luna.exe** na release. O assistente vem com o Luna embutido. Selecione a pasta com `resource.cfg`, `cdn_full` e `NarutoOnline_Game`. Você pode criar **S1 Luna.exe** na Área de Trabalho ou abrir **Jogar Luna.exe** na pasta escolhida. É necessário Python 3.11 ou superior com Tcl/Tk no PATH e uma base compatível em cada PC. Use as instruções abaixo se preferir o ZIP ou precisar atualizar uma instalação anterior.
+Para instalação nova no Windows, baixe **Instalar-Luna.exe** na release. O assistente vem com o Luna embutido. Selecione a pasta com `resource.cfg`, `cdn_full` e `NarutoOnline_Game`. Você pode criar **S1 Luna.exe** na Área de Trabalho ou abrir **Jogar Luna.exe** na pasta escolhida. O assistente reaproveita Python 3.11 ou posterior com Tcl/Tk. Se não houver uma instalação compatível, usa o instalador oficial de Python 3.14.11 para Windows x64 embutido no pacote. Ele instala no perfil do usuário, em `%LOCALAPPDATA%/S1Luna/Runtime/Python314`. Cada PC precisa de uma base compatível. Use as instruções abaixo se preferir o ZIP ou precisar atualizar uma instalação anterior.
 
 O serviço S1 na Cloudflare independe do computador de qualquer jogador. Cada instalação executa localmente as cenas, batalhas e regras de progressão. Contas, presença, chat e guildas usam a mesma instância online. O Teste Shinobi em grupo usa adversários e aliados simulados localmente.
 
