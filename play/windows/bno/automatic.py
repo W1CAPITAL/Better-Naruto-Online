@@ -5,6 +5,8 @@ import json
 import re
 from datetime import datetime
 import sqlite3
+from contextlib import closing
+from time import sleep
 from . import __version__, cosmetics as fx
 from .cache_export import CACHE_FILES, cache_locations
 from .core import user_data_dir
@@ -34,7 +36,7 @@ def verify_edition(root):
         raise PreparationBlocked('Pacote R8.6 misturado ou incompleto. Extraia todas as partes na mesma pasta. Confira '+locals().get('name','Edicao85/pacote.json')) from exc
 
 
-def cache_stamp(installation,preferred=None):
+def cache_stamp(installation,preferred=None,art_root=None):
     """Check cheaply whether a successfully prepared local cache is unchanged."""
     entries = []
     try:
@@ -43,6 +45,14 @@ def cache_stamp(installation,preferred=None):
                 if CACHE_FILES.fullmatch(item.name):
                     info = item.lstat()
                     entries.append((str(item),info.st_size,info.st_mtime_ns))
+        if art_root is not None:
+            folders = [art_root/'Modelos']
+            folders.extend(art_root/'Natal'/name for name in fx.POSE_FOLDERS)
+            for folder in folders:
+                for item in folder.glob('*'):
+                    if item.suffix.lower()=='.zip':
+                        info = item.lstat()
+                        entries.append((str(item),info.st_size,info.st_mtime_ns))
         backup = user_data_dir()/'arte.sqlite3'
         if backup.exists():
             info = backup.stat()
@@ -103,10 +113,52 @@ def failure_summary(failures):
     return ' · '.join(f'{count}× {label}' for label,count in failures.items())
 
 
+def clear_visual_cache(backup):
+    """Retire the old replay payloads once. Never delete restore data or manual edits."""
+    if not backup.is_file():
+        return 0
+    with closing(sqlite3.connect(backup)) as db, db:
+        # Old replay caches are no longer used by the closed-game renderer.
+        if not db.execute("select 1 from sqlite_master where type='table' and name='replay85'").fetchone():
+            return 0
+        return db.execute("delete from replay85").rowcount
+
+
+def temporary_change(error):
+    return (isinstance(error,(fx.ProfileChanged,FileNotFoundError)) or
+            getattr(error,'winerror',None) in (32,33) or
+            (isinstance(error,ValueError) and str(error).startswith((
+                'O cache mudou','O cliente atualizou','O conteúdo do cache mudou'))))
+
+
+def prepare_profile(folder,rows,backup,pack,defaults,update):
+    # Only automatic preparation can discard an old preview. Manual edits
+    # must never migrate to a new list without user review.
+    delays=(0.4,1.2,2.4)
+    for attempt in range(len(delays)+1):
+        try:
+            if attempt:
+                update(0,0,f'Relendo o cache • tentativa {attempt+1}/4')
+                sleep(delays[attempt-1])
+                fx.ensure_idle()
+                fresh=fx.scan(folder,profile_only=True)
+                if len(fresh)!=1 or fresh[0][0]!=folder:
+                    raise fx.ProfileChanged('A lista mudou durante a atualização.')
+                rows=fresh[0][1]
+            options=dict(defaults,matching=Counter(),dyed=set(),atlas87=set(),costume_source={})
+            current,details=fx.apply(folder,rows,backup,pack,options,progress=update)
+            return rows,options,current,details,attempt
+        except (OSError,ValueError) as error:
+            if not rows or attempt==len(delays) or not temporary_change(error):
+                raise
+
+
 def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,strict=False):
     progress(0,0,'Buscando o cache do jogo')
     mains_only = not (art_root/'Natal').is_dir()
     fx.ensure_idle()
+    backup = user_data_dir()/'arte.sqlite3'
+    cleaned = clear_visual_cache(backup)
     roots = cache_locations(installation,preferred)
     if not roots:
         message = 'Cache ainda não encontrado'
@@ -117,7 +169,17 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     def failed(error):
         failures[cache_error(error)] += 1
 
-    profiles,_ = fx.scan_locations(roots,failed)
+    for attempt,delay in enumerate((0,0.4,1.2,2.4)):
+        if attempt:
+            progress(0,0,f'Aguardando o cache • tentativa {attempt+1}/4')
+            sleep(delay)
+            fx.ensure_idle()
+        errors=[]
+        profiles,_ = fx.scan_locations(roots,errors.append)
+        if not any(temporary_change(error) for error in errors):
+            break
+    for error in errors:
+        failed(error)
     if not profiles:
         message = ('Falha na leitura · '+failure_summary(failures) if failures else
                    'Sem recursos compatíveis no cache • aguardando modelos e mídias')
@@ -129,15 +191,24 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     verify_edition(art_root)
     pack = fx.Pack(art_root)
     stats = Counter()
-    options = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, consistent_maps=True, progressive_maps=True, continuous_maps=True,
+    defaults = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, consistent_maps=True,
+                   progressive_maps=True, continuous_maps=True, resident_art=True,
                    tracks={},
-                   adaptive=not mains_only,automatic=__version__+'-compat85',mains_only=mains_only)
-    backup = user_data_dir()/'arte.sqlite3'
+                   adaptive=not mains_only,automatic=__version__+'-winter885',mains_only=mains_only)
+    inventory_total = Counter()
     reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
+    reports.append('BNO R8.8.7 • Pastas de arte em uso')
+    reports.append(f'Arte/Modelos • {len(pack.models)} ZIPs')
+    for directory in fx.POSE_FOLDERS:
+        count = (len(pack.costumes) if directory=='Modelos' else
+                 sum(len(files) for (_,group),files in pack.actor_sources.items() if group==directory))
+        reports.append(f'Arte/Natal/{directory} • {count} ZIPs')
+    total = len(pack.models)+len(pack.costumes)+sum(len(g) for g in pack.actor_sources.values())
+    reports.append(f'{total} ZIPs de poses no catálogo. Cada arquivo de personagem usa uma única fonte compatível.')
+    if not total:
+        reports.append('Sem ZIPs de poses. Confira se Arte contém Modelos e Natal ao lado do executável. Mantenha os ZIPs internos fechados.')
+    reports.append(f'Cache visual antigo • {cleaned} mídias temporárias removidas • originais preservados')
     for i,(folder,rows) in enumerate(profiles,1):
-        options['matching'] = Counter()
-        options['dyed'] = set()
-        options['atlas87'] = set()
         def update(done,total,stage):
             if stage=='Gravando':
                 label='Gravando e conferindo'
@@ -147,29 +218,37 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
                 label='Preparando '+stage.lower()
             progress(done,total,f'{label} · perfil {i}/{len(profiles)}')
         try:
-            current,details = fx.apply(folder,rows,backup,pack,options,progress=update)
+            rows,options,current,details,attempts = prepare_profile(folder,rows,backup,pack,defaults,update)
+            if attempts:
+                reports.append(f'Perfil {i} • estabilizado após {attempts} nova(s) leitura(s)')
         except (OSError,ValueError,sqlite3.Error) as error:
             failed(error)
+            reports.append(f'Perfil {i} • preparo interrompido • {cache_error(error)}')
             continue
         stats.update(current)
         stats["Cenas presentes"]+=options["matching"]["Cena"]
         stats["Iguais"]+=sum(options["matching"].values())
         inventory = Counter(s.kind for s in rows)
+        inventory_total.update(inventory)
         reports.append(f'Perfil {i} • Gravados no cache / encontrados')
         reports.extend(f"{kind}   {current['Verificado · '+kind]}/{n}" for kind,n in sorted(inventory.items()))
         for kind,total in sorted(options['matching'].items()):
             reports.append(f'{kind} • {total} com conteúdo já igual ao pacote antes do preparo')
-        reports.extend(item for item in details if item.startswith('Mapa ') or 'ignorado (' in item or 'restaurado (' in item or 'sem modelo completo' in item or 'camada transparente' in item)
+        reports.extend(item for item in details if item.startswith(('Mapa ','Personagem ')) or 'ignorado (' in item or 'restaurado (' in item or 'sem modelo completo' in item or 'camada transparente' in item)
         reports.extend(line for line in details if any(' • '+v+' • ' in line for v in ('Atlas R8.7','Elenco','Variantes','Acabamento','Movimento','Costura','Tecido local','Prancha por sequência')))
         for kind in ('Provador','Cena','Luta','Missão','Efeito'):
             if not inventory[kind]:
                 reports.append(kind+' • sem arquivo próprio detectado neste perfil')
+    reports.append(f"Modelos • {stats['Aparência Atlas']+stats['Aparência Silhueta']} com silhueta nova • {stats['Aparência Acabamento']} com acabamento • {stats['Aparência Pacote']} já iguais ao ZIP de traje • {stats['Sem modelo completo']} sem troca completa")
+    reports.append('R8.8.7 • O relatório conta blocos de mapa gravados e verificados. O filtro de neve está desligado.')
+    if mains_only:
+        reports.append('Pasta Arte/Natal ausente. Use o pacote completo para incluir as mídias externas.')
     reports.append('Atlas R8.7 identifica quadros vinculados ao modelo BR. As poses podem se repetir entre ações.')
     reports.append('Cada URL usa a versão pedida pelo cliente. O catálogo Mobile serve para comparação de tamanho. A assinatura de cada animação determina a prancha compatível.')
     reports.append('Prancha por sequência vincula a arte aos eventos da animação. Tecido local indica a personalização das poses existentes. Costura usa poses validadas do mesmo personagem.')
     reports.append('Movimento identifica os ciclos disponíveis de repouso e corrida conferidos no arquivo. A alteração pode ser de desenho, tecido ou cor.')
     reports.append('Elenco substitui desenhos compatíveis. Variantes têm bordados. Acabamento preserva a roupa e trata a paleta.')
-    reports.append('Os panoramas entram pelo ID e pelas coordenadas do mapa. Os mapas revisados usam uma imagem contínua até a borda. A cobertura mede blocos presentes no cache.')
+    reports.append('Cada bloco disponível usa o recorte da sua posição no panorama. Novos downloads entram no próximo preparo com o jogo fechado. Edições manuais são preservadas.')
     reports.append('Os retratos de Boruto, Mitsuki e Sarada são visuais locais. Consulte as linhas Elenco para confirmar as poses aplicadas.')
     reports.append('Veste inclui ilustrações vinculadas pelo código exato e acabamento nas demais miniaturas. O modelo equipado é independente.')
     reports.append('Ícone inclui PNGs de eventos, avisos, títulos, itens, habilidades e atalhos. O estilo dos botões reconhecidos é desenhado na tela cheia com vídeo ativo.')
@@ -188,21 +267,32 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
             return f"0 aplicados · {stats['Manuais']} edições manuais preservadas"
         return ('0 aplicados · '
                 f"{stats['Ignorados']} incompatíveis · {stats['Sem modelo completo']} sem modelo completo · "
-                f"{stats['Mapas sem conjunto completo']} mapas em original")
+                f"{stats['Mapas sem conjunto completo']} mapas sem troca")
+    rubi = [kind.lower() for kind in ('Vila','Luta','Ficha') if stats['Rubi '+kind]]
+    garras = 'Garras Rubi em '+', '.join(rubi) if rubi else 'Rubi não confirmada'
     summary = (f"{stats['Gravações do tema']} aplicados · {stats['Em dia']} já ativos · "
-               f"{stats['Verificado · Luta']} modelos de luta · {stats['Verificado · Vila']} de vila · "
-               f"{stats['Verificado · Provador']} no provador · {stats['Verificado · Veste']} miniaturas · "
-               f"{stats['Verificado · Retrato']} retratos · "
-               f"{stats['Verificado · Ícone']} PNGs avulsos · {stats['Mapas completos']} mapas completos · "
-               f"{stats['Mapas por trechos']} por trechos · {stats['Mapas com luz local']} com luz local · {stats['Verificado · Música']} músicas")
-    summary += f" · {stats['Verificado · Efeito']} efeitos · {stats['Verificado · Cena']} cenas gravadas"
+               f"{garras} · {stats['Aparência Atlas']+stats['Aparência Silhueta']} modelos com nova silhueta · "
+               f"{stats['Aparência Acabamento']} com acabamento · "
+               f"{stats['Blocos aplicados']}/{stats['Blocos presentes']} blocos disponíveis com arte · "
+               f"{stats['Mapas completos']} mapas completos · {stats['Mapas por trechos']} {'parcial' if stats['Mapas por trechos']==1 else 'parciais'} · "
+               f"{stats['Verificado · Música']} músicas")
+    summary += f" · {stats['Verificado · Efeito']} efeitos"
+    for kind,label in (('Veste','miniaturas'),('Cena','cenas'),('Evento','painéis e carregamentos')):
+        if inventory_total[kind]:
+            summary += f" · {stats['Verificado · '+kind]}/{inventory_total[kind]} {label}"
+    if mains_only:
+        summary += ' · pacote compacto, falta Arte/Natal'
+    if stats['Aparência Pacote']:
+        summary += f" · trajes iguais ao ZIP {stats['Aparência Pacote']}"
     if stats['Cenas presentes']:
         summary += f" · {stats['Cenas presentes']} cenas já iguais"
     if stats['Iguais']:
         summary += f" · {stats['Iguais']} arquivos já iguais ao pacote"
     incomplete = stats['Mapas sem conjunto completo']
+    if cleaned:
+        summary += f' · {cleaned} mídias antigas removidas do cache visual'
     if incomplete:
-        summary += f' · {incomplete} mapas em original'
+        summary += f' · {incomplete} mapas sem troca'
     if stats['Restaurados pela preparação']:
         summary += f" · {stats['Restaurados pela preparação']} restaurados"
     if stats['Ignorados']:

@@ -43,19 +43,27 @@ def clear_profile(folder):
     staging.rmdir()
 
 
-def clear(installation):
+def clear(installation,preferred=None):
     cosmetics.ensure_idle()
-    roots = cache_locations(installation)
+    known = cache_locations(installation)
+    roots = cache_locations(installation,preferred) if preferred else known
     if not roots:
         return 'Nenhum cache do jogo encontrado'
-    cleared, failed = 0, 0
+    cleared, failed, skipped = 0, 0, 0
     for folder in roots:
         try:
+            # A manually selected parent can contain unrelated browsers.
+            # Only include additional caches with recognised BR game media.
+            if folder not in known and not cosmetics.scan(folder,profile_only=True):
+                skipped += 1
+                continue
             clear_profile(folder)
         except (OSError,ValueError):
             failed += 1
         else:
             cleared += 1
     if failed:
-        return f'Limpeza do cache · {cleared} concluídos · {failed} indisponíveis'
-    return f'Cache limpo · {cleared} perfil(is) · o jogo vai baixar os recursos novamente'
+        return f'Limpeza do cache · {cleared} concluídos · {failed} indisponíveis · feche o jogo e tente novamente'
+    if not cleared and skipped:
+        return 'Nenhum cache com mídias do jogo identificado na pasta escolhida'
+    return f'Cache limpo · {cleared} perfil(is) · abra o jogo, visite a área e feche pelo BNO para preparar a arte'

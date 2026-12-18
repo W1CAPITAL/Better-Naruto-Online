@@ -42,9 +42,8 @@ def exercise_fullscreen(app):
             assert u.GetWindowRect(client,ctypes.byref(rect))
             assert (w,h)==(rect.right-rect.left,rect.bottom-rect.top)
             assert (w,h)==(root.winfo_screenwidth(),root.winfo_screenheight())
-        app.view._bar(True)
-        root.update()
-        assert app.view.bar.winfo_reqwidth() <= w, app.view.bar.winfo_reqwidth()
+        assert not hasattr(app.view, "_bar") and not app.view.show_hud
+        assert not app.visual_panel.winfo_ismapped()
         if not _:
             from unittest.mock import patch
             with patch.object(app.view, 'start') as start:
@@ -84,9 +83,21 @@ def exercise_fullscreen(app):
         root.update()
         assert root.state() == "zoomed"
     print(f"PASS • host {old} -> {w} x {h} -> {old}")
-    app.view.settings()
+    app.show_page("settings")
     root.update()
-    app.view.dialog.destroy()
+    assert "studio" not in app.nav_buttons and "studio" not in PAGE_TITLES
+    assert app.game_host.winfo_ismapped()
+    if os.name == "nt":
+        assert app.embedder.is_attached()
+    app._show_art_report()
+    root.update()
+    report = next(w for w in root.winfo_children()
+                  if isinstance(w,tk.Toplevel) and w.title()=="Relatório de aplicação")
+    report.destroy()
+    app.show_page("game")
+    root.update()
+    assert app.game_host.winfo_ismapped() and app.game_window_hwnd==client
+    print("PASS • automatic display, no toolbar, live host across pages, report in settings")
     if os.name == "nt":
         app.embedder.detach()
         assert u.GetParent(client) is None
@@ -157,6 +168,7 @@ def exercise_replay():
     # The helper owns a test HWND. No game, desktop or account is captured.
     import subprocess
     exe = Path(__file__).resolve().parents[1] / "assets/video/BnoDisplay.exe"
+    subprocess.run([exe, "--focus-test"], check=True, timeout=25)
     with subprocess.Popen([exe, "--playback-test"], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, text=True) as helper:
         states = []
@@ -268,4 +280,4 @@ with tempfile.TemporaryDirectory() as profile:
     assert "BNO Play" in root.clipboard_get()
     app.close()
     assert not errors,errors
-    print("PASS • all seven views, local index and clipboard")
+    print("PASS • all launcher views, local index and clipboard")

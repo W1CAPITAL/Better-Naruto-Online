@@ -106,13 +106,7 @@ def layouts(folder,panoramas,index_stream=None):
             return bool(match and match[2] in panoramas)
 
     by_prefix = {}
-    with inputs(folder) as (names,read):
-        def get(name,limit):
-            if index_stream is not None and name==folder.name+'/index':
-                index_stream.seek(0)
-                return index_stream.read(limit+1)
-            return read(name,limit)
-
+    with inputs(folder,profile_only=index_stream is not None,index_stream=index_stream) as (names,get):
         for group in cache_groups(names):
             # A CEF cache may live below an account/profile directory (for
             # example profile/Cache/index). The caller already scopes this
@@ -136,6 +130,9 @@ REVIEWED = {
     '10055': (2700,3300), '300302': (3500,2500), '300401': (2600,2100),
     '300140': (2600,2200), '30101': (1000,700),
     '10012': (3000,2200), '10015': (3000,3000), '30073': (3000,3000), '300169': (2500,3000),
+    '10002': (3000,3000), '30007': (3000,3000), '30008': (2000,1500),
+    '30016': (2500,3000), '30021': (2500,3000), '30023': (3000,1500),
+    '30037': (700,900), '30100': (1000,700),
     '10013': (3000,1000), '30074': (1500,1200),
 }
 
@@ -209,6 +206,20 @@ def relight(raw):
     curve = [round(x+.035*x*(1.-x/255.)) for x in range(256)]*3
     image.info.pop('comment',None)
     return jpeg(image.convert('RGB').point(curve),len(raw),minimum=12)
+
+
+def expand_grid(prefix, record):
+    """Decode the reviewed BR export in row-major order, including edge tiles."""
+    match = LAYOUT.fullmatch(prefix + 'MapInfo.map')
+    w,h,ids = record
+    if not match or (w,h) != REVIEWED.get(match[2]):
+        raise ValueError('Grade BR de outra edição')
+    positions = ((x,y) for y in range(0,h,256) for x in range(0,w,256))
+    grid = {'ImgItem/'+name+'.jpg':[x,y,min(x+256,w),min(y+256,h),w,h]
+            for name,(x,y) in zip(ids,positions,strict=True)}
+    if len(grid)!=len(ids) or not local_grid(prefix,match[2],grid,{prefix+n for n in grid}):
+        raise ValueError('Grade BR incompleta')
+    return grid
 
 
 def local_grid(prefix,key,grid,names):

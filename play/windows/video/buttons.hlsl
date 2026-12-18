@@ -44,6 +44,36 @@ float statusError(int2 c,uint id) {
     }
     return score;
 }
+// A modal dialogue dims the existing controls. Only an already located
+// control can use this path. Require the same pattern at a single exposure,
+// so a menu covering the control cannot inherit a bright or stale badge.
+float exposureUI(int2 c,uint id) {
+    if(id<32u) {
+        if(stillVisible(c,id)) return 1.;
+    } else if(statusError(c,id)<13500.) return 1.;
+    float energy=0.,crossTerm=0.,observed=0.;
+    [loop] for(uint i=0u;i<12u;i++) {
+        int2 offset;
+        float3 reference;
+        if(id<32u) {
+            offset=deltaUI[i];
+            reference=sampleUI(id,i);
+        } else {
+            uint n=(id-32u)*12u+i;
+            uint v=statusColor[n];
+            offset=statusOffset[n];
+            reference=float3(v>>16,(v>>8)&255u,v&255u);
+        }
+        float3 pixel=measureUI(c+offset);
+        energy+=dot(reference,reference);
+        observed+=dot(pixel,pixel);
+        crossTerm+=dot(reference,pixel);
+    }
+    float gain=crossTerm/max(1.,energy);
+    float residual=max(0.,observed-gain*crossTerm);
+    if(gain<.15 || gain>1.03 || residual>min(.024*observed,13500.*gain*gain+64.)) return 0.;
+    return saturate(gain);
+}
 #ifdef SEARCH_UI
 Buffer<uint> priorUI : register(t1);
 RWBuffer<uint> resultsUI : register(u0);
@@ -51,12 +81,12 @@ RWBuffer<uint> resultsUI : register(u0);
 void locateUI(uint3 dispatchID : SV_DispatchThreadID) {
     // Seed a search with confirmed positions from the preceding pass.
     // A fresh match always wins against a retained position.
-    if(dispatchID.y==0u && dispatchID.x<32u) {
+    if(dispatchID.y==0u && dispatchID.x<36u) {
         uint id=dispatchID.x;
         uint prior=priorUI[id];
         if(prior!=0xffffffffu) {
             int2 old=int2(prior&4095u,(prior>>12)&4095u);
-            if(stillVisible(old,id))
+            if(exposureUI(old,id)>0.)
                 InterlockedMin(resultsUI[id],(prior&0xffffffu)|0xff000000u);
         }
     }
@@ -98,24 +128,27 @@ struct Button {
     float4 pos:SV_Position;
     float2 local:TEXCOORD0;
     nointerpolation uint style:TEXCOORD1;
+    nointerpolation float exposure:TEXCOORD2;
 };
 Button buttonVS(uint v:SV_VertexID,uint id:SV_InstanceID) {
     Button r;
     r.style=id;
+    r.exposure=0.;
     r.local=0.;
     r.pos=float4(-3,-3,0,1);
     uint best=centersUI[id];
     if(best==0xffffffffu) return r;
     int2 c=int2(best&4095u,(best>>12)&4095u);
+    r.exposure=exposureUI(c,id);
+    if(r.exposure<=0.) return r;
     if(id>=32u) {
-        if(statusError(c,id)>=13500.) return r;
         // Verify the spacing of two different glyphs before painting the wallet.
         if(id<35u) {
             uint mate=id==33u?32u:33u;
             uint hit=centersUI[mate];
             int2 anchor=int2(hit&4095u,(hit>>12)&4095u);
             int2 expected=id==32u?int2(74,27):(id==33u?int2(-74,-27):int2(-83,0));
-            if(hit==0xffffffffu || any(abs(anchor-c-expected)>3) || statusError(anchor,mate)>=13500.) return r;
+            if(hit==0xffffffffu || any(abs(anchor-c-expected)>3) || exposureUI(anchor,mate)<=0.) return r;
         }
         float2 dir=float2(v==1||v==4||v==5?1:-1,v==2||v==3||v==5?1:-1);
         r.local=dir;
@@ -131,7 +164,7 @@ Button buttonVS(uint v:SV_VertexID,uint id:SV_InstanceID) {
         int2 offset=abs(c-int2(other&4095u,(other>>12)&4095u));
         if(other!=0xffffffffu && offset.y<=5 && offset.x>=48 && offset.x<310) {paired=true;break;}
     }
-    if(!paired || !stillVisible(c,id)) return r;
+    if(!paired) return r;
     float radius=id<23?24.:21.;
     float2 corner=float2(v==1||v==4||v==5?1:-1,v==2||v==3||v==5?1:-1);
     r.local=corner*radius;
@@ -153,7 +186,7 @@ float4 buttonPS(Button s):SV_Target {
         clip(1.-edge);
         float4 icon=emblem(tile,uv*.5+.5);
         float3 bg=edge>.88?float3(1.,.77,.36):float3(.055,.085,.15);
-        return float4(lerp(bg,icon.rgb,abs(uv.x)<1.?icon.a:0.),1.);
+        return float4(s.exposure*lerp(bg,icon.rgb,abs(uv.x)<1.?icon.a:0.),1.);
     }
     float2 q=s.local;
     float2 u=abs(q);
@@ -175,6 +208,6 @@ float4 buttonPS(Button s):SV_Target {
     float jewel=u.x+abs(q.y+radius-3.);
     float3 result=lerp(rim,art,smoothstep(3.65,4.35,gap));
     if(jewel<3.6) result=jewel>2.6?obsidian:(jewel>1.5?metal:float3(1.,.98,.87));
-    return float4(result,1.);
+    return float4(s.exposure*result,1.);
 }
 #endif
