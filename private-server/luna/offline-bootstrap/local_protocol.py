@@ -38,6 +38,7 @@ GET_TASKS = 197377
 TASK_TRIGGER = 196656
 STORY_BEGIN = 198913
 STORY_END = 198914
+RECEIVE_TASK = 197380
 CLAIM_TASK = 197381
 TASK_UPDATE = 197384
 UPDATE_SELF = 198146
@@ -1420,6 +1421,14 @@ class LocalProtocol:
             state = self.world()
             task = self.active_task(state)
             body = status() + (blob(2, self.task_info(task,state)) if task else b'') + blob(3, b'')
+        elif command == RECEIVE_TASK:
+            # The route already owns the next task. A retry must never award it twice.
+            state = self.world()
+            task = self.active_task(state)
+            if task is not None and request.get(1) == task['id']:
+                body = status() + blob(2,self.task_info(task,state))
+            else:
+                body = status(-1,'Esta missão está fora da rota local ativa.')
         elif command == TASK_HISTORY:
             body = status() + b''.join(number(2,i) for i in self.world().get('task_history', []))
         elif command in (TASK_TRIGGER, STORY_BEGIN, STORY_END, CLAIM_TASK):

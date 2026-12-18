@@ -271,6 +271,7 @@ def main():
     try:
         from game_server import GameServer
         game = GameServer(host='127.0.0.1', port=args.game_port, log_path=BASE / 'game.log.jsonl', endpoint=args.luna_url)
+        game.protocol.world_data().resources = resources
         game.protocol.preload()
         game.start()
     except Exception as e:

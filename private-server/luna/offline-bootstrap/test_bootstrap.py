@@ -11,6 +11,20 @@ from run import ROOT, load_resources, local_login_config, localize_swf, make_ser
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_world_reuses_validated_resources_without_directory_scan(self):
+        import tempfile
+        from unittest.mock import patch
+        from local_protocol import LocalProtocol
+        with tempfile.TemporaryDirectory() as tmp:
+            game = LocalProtocol(Path(tmp) / 'test.sqlite3')
+            world = game.world_data()
+            world.resources = load_resources()
+            with patch.object(Path,'glob',side_effect=AssertionError('unexpected directory scan')):
+                self.assertEqual([q['id'] for q in world.introductions()][:2],[10001,10006])
+                self.assertEqual(len(world.patrol()),2)
+                self.assertEqual(world.destination(111,2009001,60),(1009001,(265,1020)))
+                self.assertIn(132,world.enemies(2009001))
+
     def test_external_imports_with_symbols_or_other_urls_are_preserved(self):
         for url, count, symbols in [
                 (b'http://res.huoying.qq.com/empty.swf', 1, b'\x01\0RequiredClass\0'),

@@ -203,6 +203,22 @@ class GameplayTests(unittest.TestCase):
         history = self.g.reply(request(TASK_HISTORY), self.session)
         self.assertEqual(fields(history[38:],repeated=(2,))[2],[12121,13501])
 
+    def test_accept_active_mission_again_after_login(self):
+        from local_protocol import RECEIVE_TASK, CLAIM_TASK
+        self.g.grant_supplies()
+        self.g.enable_intro()
+        with self.g.update_world() as (state,_):
+            state.update(scene=2015003,x=998,y=733)
+        self.send(CLAIM_TASK,number(1,10001))
+        before = self.g.world()
+        self.g = LocalProtocol(self.path)
+        for _ in range(2):
+            received = self.send(RECEIVE_TASK,number(1,10006)+number(2,0))
+            self.assertEqual(fields(received[2])[1],10006)
+        self.send(RECEIVE_TASK,number(1,10001),False)
+        self.send(RECEIVE_TASK,number(1,10011),False)
+        self.assertEqual(before,self.g.world())
+
     def test_intro_targets_and_xp_without_fabricated_dungeons(self):
         from local_protocol import CLAIM_TASK, GET_TASKS, GET_NPC_LOCATION
         self.g.grant_supplies()

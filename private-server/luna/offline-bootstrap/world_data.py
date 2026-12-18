@@ -34,18 +34,30 @@ class WorldData:
         self._navigation = {}
         self._obstacles = {}
         self._npcs = {}
+        self.resources = None
         self._enemies = {}
         self._introductions = None
         self._patrol = None
         self.task_binary = base / config['task_binary']
         self.task_catalog = base / config['task_catalog']
 
+    def asset(self, name):
+        # At runtime the HTTP server already validated the build's resource index.
+        # CLI tools that do not load it can still resolve an unambiguous local file.
+        if self.resources is not None:
+            path = self.resources.get('/' + name)
+            if path is None or not path.is_file():
+                raise ValueError(f'Recurso ausente no catálogo local. {name}')
+            return path
+        paths = list(self.map_root.glob('*/' + name))
+        if len(paths) != 1:
+            raise ValueError(f'Recurso ausente ou ambíguo. {name}')
+        return paths[0]
+
     def npcs(self, scene):
         if scene not in self._npcs:
-            files = list(self.map_root.glob(f'*/config/role/npc/scene/npccfg_scene{scene}.xml'))
-            if len(files) != 1:
-                raise ValueError('Catálogo de NPCs ausente ou ambíguo.')
-            self._npcs[scene] = [dict(e.attrib) for e in xml_file(files[0]).findall('NPC')]
+            file = self.asset(f'config/role/npc/scene/npccfg_scene{scene}.xml')
+            self._npcs[scene] = [dict(e.attrib) for e in xml_file(file).findall('NPC')]
         return self._npcs[scene]
 
     def enemies(self, scene):
@@ -164,10 +176,8 @@ class WorldData:
             raise ValueError('Cena sem mapa no catálogo local.')
         map_id = self.scenes[scene]
         if map_id not in self._navigation:
-            matches = list(self.map_root.glob(f'*/assets/scene/map/{map_id}/MapInfo.map'))
-            if len(matches) != 1:
-                raise ValueError(f'MapInfo.map ausente ou ambíguo para o mapa {map_id}.')
-            self._navigation[map_id] = NavigationMap(matches[0])
+            path = self.asset(f'assets/scene/map/{map_id}/MapInfo.map')
+            self._navigation[map_id] = NavigationMap(path)
         return self._navigation[map_id]
 
     def scene_portals(self, scene, level):
