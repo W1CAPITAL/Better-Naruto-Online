@@ -226,15 +226,24 @@ def process(game,session):
 def post(handler,game):
     # A per-launch secret, not the player's token. Never accept browser requests.
     headers=handler.headers
+    try:
+        size=int(headers.get('Content-Length','0'))
+        if not 1<=size<=300:
+            raise ValueError('Tamanho inválido.')
+        # Consume the bounded request before replying. Closing a Windows
+        # socket with unread bytes can reset an otherwise valid 403 response.
+        raw=handler.rfile.read(size)
+        if len(raw)!=size:
+            raise ValueError('Pedido incompleto.')
+    except (ValueError,OSError):
+        handler.send_error(400)
+        return
     if (not game or handler.path!='/desktop' or headers.get('Origin') or not getattr(handler.server,'menu_key','')
         or not secrets.compare_digest(headers.get('X-Luna-Desktop','').encode(),handler.server.menu_key.encode())):
         handler.send_error(403)
         return
     try:
-        size=int(headers.get('Content-Length','0'))
-        if not 1<=size<=300:
-            raise ValueError('Tamanho inválido.')
-        message=handler.rfile.read(size).decode('utf8').strip()
+        message=raw.decode('utf8').strip()
         if message!='/limpar':
             raise ValueError('Ação inválida.')
         game.protocol.menu_requests.put_nowait(message)

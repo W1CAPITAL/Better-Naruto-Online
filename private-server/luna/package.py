@@ -76,7 +76,9 @@ FILES = [
     "cloudflare/live.mjs",
     "cloudflare/guild.mjs",
     "cloudflare/guild-migration.sql",
-    "offline-bootstrap/luna_menu.py"
+    "offline-bootstrap/luna_menu.py",
+    "LunaSetup.cs",
+    "build_setup.py"
 ]
 BASE = Path(__file__).resolve().parent
 

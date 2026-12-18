@@ -37,3 +37,33 @@ jobs:
           python3 package.py
           sha256sum Luna-S1.zip > SHA256SUMS.txt
           gh release create "luna-s1-v$version" Luna-S1.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "S1 Luna $version" --notes-file RELEASE.md --latest=false
+
+  installer:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compilar o assistente do Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = 'luna-s1-v' + (Get-Content -LiteralPath private-server/luna/VERSION -Raw).Trim()
+          $scratch = Join-Path $env:RUNNER_TEMP 'luna-setup'
+          New-Item -ItemType Directory -Path $scratch | Out-Null
+          gh release download $tag --pattern Luna-S1.zip --dir $scratch
+          if ($LASTEXITCODE -ne 0) { throw 'ZIP indisponível' }
+          $archive = Join-Path $scratch 'Luna-S1.zip'
+          $installer = Join-Path $scratch 'Instalar-Luna.exe'
+          python -B private-server/luna/build_setup.py $archive $installer
+          if ($LASTEXITCODE -ne 0) { throw 'Compilação do instalador falhou' }
+          $result = Start-Process -FilePath $installer -ArgumentList '--check' -PassThru -Wait -WindowStyle Hidden
+          if ($result.ExitCode -ne 0) { throw 'Verificação do instalador falhou' }
+          gh release upload $tag $installer
+          if ($LASTEXITCODE -ne 0) { throw 'Publicação do instalador falhou' }
