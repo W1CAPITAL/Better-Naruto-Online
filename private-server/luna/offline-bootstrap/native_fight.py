@@ -2,6 +2,9 @@
 from dataclasses import dataclass
 import secrets
 import time
+import json
+from functools import lru_cache
+from pathlib import Path
 from local_protocol import blob, number, signed_number, status, STAT_NAMES
 from supplies import decode
 import chapter
@@ -47,6 +50,31 @@ def nearest(nav,anchor):
     return dest
 
 
+# Custom attacks have a logic ID (donor) and a motion ID (main). The native
+# animation player looks up frames by (role, SkillCFG.resId). A donor's motion
+# can have no frames at all for the main and never emit a TINY acknowledgement.
+@lru_cache(maxsize=1)
+def main_moves():
+    root=Path(__file__).parent
+    cfg=json.loads((root/'local_world.json').read_text('utf8'))
+    moves={}
+    for row in xml_file(root/cfg['talent_catalog']):
+        rid=int(row.findtext('ninjaId'))
+        moves[rid]=tuple(int(row.findtext(tag)) for tag in ('specialSkill','normalSkill','skill'))
+    return moves
+
+
+ACK_TIMEOUT=45
+
+
+def check_pending(game,session):
+    match=session.get('pve')
+    if match and match.wait and time.monotonic()-match.sent_at>=ACK_TIMEOUT:
+        print('[battle] ack_timeout',match.wait,match.last_action,flush=True)
+        # Never replay a damaging action or infer victory from a missing ACK.
+        settle(game,session,match,False)
+
+
 @dataclass
 class Fighter:
     pos:int
@@ -61,12 +89,16 @@ class Fighter:
     delay:int=0
     cooldown:int=0
     chase:int=0
+    motions:tuple=()
+
+    def displayed(self):
+        return self.motions or self.skills
 
     def wire(self,energy):
-        state=(number(1,0)+number(2,self.skills[0])+number(3,int(energy>=self.cost and self.hp>0 and not self.delay))
+        state=(number(1,0)+number(2,self.displayed()[0])+number(3,int(energy>=self.cost and self.hp>0 and not self.delay))
                +number(6,self.delay)+number(7,self.cost))
         return (number(1,self.pos)+number(2,self.role)+number(3,self.hp)+number(4,self.stats[0])
-                +b''.join(number(5,s) for s in self.skills)+number(6,0)+blob(9,state)
+                +b''.join(number(5,s) for s in self.displayed())+number(6,0)+blob(9,state)
                 +number(10,1)+number(11,self.key)+signed_number(12,self.key)
                 +signed_number(13,self.level)+number(20,100-self.key))
 
@@ -79,6 +111,8 @@ class Battle:
         self.capture=capture
         self.scene=state['scene']
         self.started=time.monotonic()
+        self.sent_at=self.started
+        self.last_action=None
         self.turn=0
         self.tiny=0
         self.wait=None
@@ -107,6 +141,7 @@ class Battle:
                     unit.cooldown=setup[0]['cd']
                     unit.delay=setup[0]['entry']
                     unit.chase=next((s['id'] for s in setup if s['kind']=='chase'),0)
+                    unit.motions=main_moves()[role][:3 if unit.chase else 2]
         self.follow_up=None
         for i,(role,level) in enumerate(opponents):
             info=game.ninja_definition(role)
@@ -159,6 +194,8 @@ class Battle:
                 u.delay=max(0,u.delay-1)
         self.tiny=0
         self.wait=(self.turn,self.turn,None)
+        self.sent_at=time.monotonic()
+        self.last_action=None
         self.order=[unit.pos for unit in sorted(self.units.values(),key=lambda unit:(unit.key,unit.pos))]
         self.energy=min(100,self.energy+(20 if self.turn>1 else 0))
         data=b''
@@ -169,7 +206,7 @@ class Battle:
         return ROUND,data+number(3,0)+number(4,self.turn)+number(5,self.turn)
 
     def choose(self,request):
-        src=self.units.get(request.get(1))
+        src=self.units.get(request.get(1,0))
         dest=self.units.get(request.get(2))
         if (not self.living(1) or not self.turn or not src or src.pos>=100 or not src.hp or src.delay or self.energy<src.cost or
                 self.special or decode(request.get(3,0))!=0):
@@ -193,7 +230,11 @@ class Battle:
         dest.hp-=damage
         if special and src.chase and dest.hp:
             self.follow_up=(src.pos,dest.pos)
-        skill=signed_number(1,src.skills[idx])+signed_number(2,idx)
+        motion=src.displayed()[idx]
+        self.last_action=dict(role=src.role,pos=src.pos,skill=src.skills[idx],motion=motion,
+                              target=dest.pos,turn=self.turn,tiny=self.tiny+1)
+        self.sent_at=time.monotonic()
+        skill=signed_number(1,motion)+signed_number(2,idx)
         attacker=number(1,src.pos)+blob(2,skill)+number(4,1)+number(6,1)
         victim=number(1,dest.pos)+number(3,0)+number(4,0)+number(5,0)+number(11,1)
         change=(signed_number(1,dest.pos)+signed_number(2,dest.hp)
@@ -209,6 +250,7 @@ class Battle:
     def advance(self,request):
         received=(request.get(1),request.get(2),request.get(3))
         if self.wait!=received:
+            print('[battle] unexpected_ack',received,'expected',self.wait,flush=True)
             return []
         self.wait=None
         if not self.living(0) or not self.living(1):
@@ -347,7 +389,7 @@ def settle(game,session,match,won):
     amount=0
     events=session.setdefault('native_events',[])
     if won:
-        with game.update_world() as (state,_):
+        with game.update_world() as (state,db):
             if state['scene']!=match.scene:
                 raise ValueError('O mapa mudou durante o combate.')
             if match.trial:
@@ -377,7 +419,7 @@ def settle(game,session,match,won):
             if match.target in chapter.ROUTES:
                 chapter.victory(game,state,session,match,amount,runes)
             elif match.target:
-                chapter.complete(game,state,match.target)
+                chapter.complete(game,state,match.target,db,session)
             elif match.capture:
                 state['last_stage_win']=int(time.time())
         session.update(changed_player=True,task_updated=True)

@@ -175,10 +175,10 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                 mime = 'text/xml'
             else:
                 file = resources.get(path)
-                if (file is None or not file.is_file()) and '/assets/battle/role/head_110_100/' in path:
+                if (file is None or not file.is_file()) and any('/assets/battle/role/'+k+'/' in path for k in ('head_110_100','head_45_45')):
                     # Some NPCs ship only a widescreen portrait. Preserve the actor ID.
                     name=path.rsplit('/',1)[-1]
-                    for size in ('head_176_68','head_45_45'):
+                    for size in ('head_110_100','head_45_45','head_176_68'):
                         alternate=resources.get('/assets/battle/role/'+size+'/'+name)
                         if alternate and alternate.is_file():
                             file=alternate
@@ -337,6 +337,7 @@ def main():
             game.protocol.account = account
             game.protocol.presence.key = account.token
         game.protocol.creator_enabled = not args.serve_only
+        game.protocol.patrol_enabled = bool(account)
         game.protocol.world_data().resources = resources
         game.protocol.preload()
         game.start()

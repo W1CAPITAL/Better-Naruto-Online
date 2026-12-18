@@ -40,12 +40,17 @@ class GameplayTests(unittest.TestCase):
         for name,options in catalog.items():
             skills=[]
             for slot in clan.SLOTS:
-                skill=next(s for s in options.values() if s['kind']==slot and s['id'] not in skills)
+                skill=next((s for s in options.values() if s['kind']==slot and s['id'] not in skills
+                            and (len(skills)!=4 or not clan.overlaps(s,options[skills[3]]))),None)
+                if not skill:
+                    self.assertEqual(len(skills),4)
+                    skills.append(0)
+                    continue
                 self.assertIn(skill['card'],allowed)
                 self.assertIn(self.g.ninja_definition(skill['role'])['name'],clan.MEMBERS[name])
                 skills.append(skill['id'])
             clan.configure(self.g,2,dict(clan=name,skills=skills))
-            self.assertEqual(self.g.current_skills(MAIN_IDS[1],True),skills)
+            self.assertEqual(self.g.current_skills(MAIN_IDS[1],True),[k for k in skills if k])
         profile=self.g.world()
         bad=dict(clan='Nara',skills=skills)
         with self.assertRaises(ValueError):
@@ -56,11 +61,11 @@ class GameplayTests(unittest.TestCase):
             clan.configure(self.g,2,dict(clan=name,skills=[skills[1],skills[0],*skills[2:]]))
         self.assertEqual(profile,self.g.world())
         self.g=LocalProtocol(self.path)
-        self.assertEqual(self.g.current_skills(MAIN_IDS[1],True),skills)
+        self.assertEqual(self.g.current_skills(MAIN_IDS[1],True),[k for k in skills if k])
         self.send(CHANGE_CLASS,number(1,0))
         self.assertNotEqual(self.g.current_skills(MAIN_IDS[0],True),skills)
         self.send(CHANGE_CLASS,number(1,1))
-        self.assertEqual(self.g.current_skills(MAIN_IDS[1],True),skills)
+        self.assertEqual(self.g.current_skills(MAIN_IDS[1],True),[k for k in skills if k])
         self.g.creator_enabled=True
         with patch('creator_dialog.setup') as editor:
             self.send(GET_CLASSES)
@@ -70,6 +75,107 @@ class GameplayTests(unittest.TestCase):
         collect(self.g,self.session)
         self.assertEqual(self.g.current_skills(MAIN_IDS[1],True),original)
         self.assertEqual(self.session['changed_ninja'],0)
+
+    def test_custom_battle_frames_and_recorded_loadout(self):
+        import clan
+        from native_fight import Battle, main_moves, TINY
+        from local_protocol import MAIN_IDS
+        from world_data import xml_file
+        from pathlib import Path
+        import json
+        from test_roster_protocol import sint
+        cfg=json.loads(Path(__file__).with_name('local_world.json').read_text('utf8'))
+        ids=set(MAIN_IDS)|{11008501}
+        frames={rid:set() for rid in ids}
+        for row in xml_file(self.g.world_data().asset('config/battleFrameData/skill_frame.xml')):
+            rid=int(row.findtext('NinjaId') or 0)
+            if rid in frames:
+                frames[rid].update(int(x.text) for x in row.findall('FrameInfoList/SkillId') if x.text)
+        art={int(r.findtext('id')):int(r.findtext('resId') or 0)
+             for r in xml_file(Path(__file__).parent/cfg['skill_catalog'])}
+        for role in MAIN_IDS:
+            for move in main_moves()[role]:
+                self.assertIn(art[move],frames[role])
+        self.assertNotIn(art[21008503],frames[10000201])
+        self.assertIn(art[21008503],frames[11008501])
+        kit=[21008507,21008503,21008504,21003106,21000254]
+        self.g.set_player_level(60)
+        clan.configure(self.g,2,dict(clan='Uchiha',skills=kit))
+        battle=Battle(self.g,47,self.g.world(),[(11000201,60)],'Teste')
+        hero=battle.living(0)[0]
+        self.assertEqual(hero.skills,kit)
+        wire=fields(hero.wire(20),repeated=(5,))
+        self.assertEqual(wire[5],list(main_moves()[hero.role]))
+        self.assertEqual(fields(wire[9])[2],wire[5][0])
+        battle.sync()
+        rival=battle.living(1)[0]
+        rival.hp=1000000
+        def check(ack,index):
+            cmd,payload=battle.advance(ack)[0]
+            self.assertEqual(cmd,TINY)
+            action=fields(fields(payload)[1])
+            skill=fields(fields(fields(action[2])[2])[2])
+            self.assertEqual((sint(skill[1]),sint(skill[2])),(wire[5][index],index))
+            self.assertEqual(battle.last_action['skill'],kit[index])
+        check({1:1,2:1},1)
+        battle.choose({1:hero.pos,2:rival.pos})
+        check({1:1,2:1,3:1},0)
+        check({1:1,2:1,3:2},2)
+        self.assertEqual(battle.energy,0)
+        self.assertEqual(self.g.current_skills(hero.role,True),kit)
+
+    def test_stalled_turn_never_grants_survival_credit(self):
+        from native_fight import ACK_TIMEOUT,START,LOADED,OVER
+        from local_protocol import PING
+        from survival import SELECT
+        import struct
+        self.g.set_player_level(60)
+        self.send(SELECT,number(1,1))
+        self.send(START,number(1,47)+signed_number(14,1))
+        frame=request(LOADED)
+        self.g.reply(frame,self.session)
+        self.g.notifications(frame,self.session)
+        match=self.session['pve']
+        wallet=self.g.world()
+        match.sent_at-=ACK_TIMEOUT+1
+        frames=self.g.notifications(request(PING),self.session)
+        self.assertIn(OVER,[struct.unpack_from('>I',p,6)[0] for p in frames])
+        self.assertEqual(wallet,self.g.world())
+        self.assertNotIn('pve',self.session)
+        self.send(START,number(1,47)+signed_number(14,1))
+
+    def test_creator_visual_persistence_and_passive_variants(self):
+        import clan
+        from local_protocol import MAIN_IDS
+        self.g.set_player_level(60)
+        ids=[21008507,21008503,21008504,21003106,21000254]
+        build=dict(clan='Uchiha',skills=ids)
+        look=next(iter(self.g.benefits.wardrobe(self.g)))
+        selection=dict(build=build,look=look,body=3,reset=False)
+        with self.assertRaises(ValueError):
+            clan.configure(self.g,2,selection)
+        with self.g.update_world() as (w,_):
+            w.update(wardrobe_all=True,appearance_until=9999999999,appearance=11000201)
+        clan.configure(self.g,2,selection)
+        self.g=LocalProtocol(self.path)
+        info=fields(self.g.player_info())
+        self.assertEqual((info[4],info[16],info[24]),(MAIN_IDS[1],2,MAIN_IDS[2]))
+        self.assertEqual(info[29],self.g.benefits.wardrobe(self.g)[look][2])
+        before=self.g.world()
+        for change in (dict(body=True),dict(body=6),dict(look=-1),dict(reset=True)):
+            with self.assertRaises(ValueError):
+                clan.configure(self.g,2,{**selection,**change})
+        options=clan.options(self.g)['Uchiha']
+        variant=next(s for s in options.values() if s['id']!=ids[3] and s['kind']=='passive'
+                     and clan.overlaps(s,options[ids[3]]))
+        dup=dict(clan='Uchiha',skills=ids[:4]+[variant['id']])
+        with self.assertRaises(ValueError):
+            clan.configure(self.g,2,dict(selection,build=dup))
+        self.assertEqual(before,self.g.world())
+        self.assertIsNone(clan.validate(self.g,dup,restore=True)[4])
+        clan.configure(self.g,2,dict(build=None,body=3,look=0,reset=True))
+        info=fields(self.g.player_info())
+        self.assertEqual((info[24],info[29]),(MAIN_IDS[1],0))
 
     def test_main_skill_unlock_and_real_chakra(self):
         import clan
@@ -151,7 +257,11 @@ class GameplayTests(unittest.TestCase):
         self.send(ENTER,number(1,2031))
         self.send(STORY_BEGIN,number(1,117),False)
         for trigger,battle in ((108,30114001),(116,30114002)):
-            self.send(STORY_BEGIN,number(1,trigger))
+            from local_protocol import TASK_TRIGGER
+            self.send(TASK_TRIGGER,number(1,trigger))
+            self.assertNotIn(2,self.send(STORY_BEGIN,number(1,trigger)))
+            self.g=LocalProtocol(self.path)
+            self.assertEqual(self.send(STORY_BEGIN,number(1,trigger))[2],battle)
             self.send(STORY_END,number(1,trigger),False)
             self.send(START,number(1,6)+signed_number(4,battle))
             self.finish_match()
@@ -165,6 +275,46 @@ class GameplayTests(unittest.TestCase):
         self.assertEqual(self.g.world()['cleared'],{'2031':1})
         self.assertIn(10021,self.g.world()['task_history'])
         self.assertNotIn('dungeon',self.g.world())
+
+    def test_gear_materials_balance_and_socket_survive_transfer(self):
+        import equipment
+        from world_data import xml_file
+        from local_protocol import BUY_ITEM,GET_SHOP,GET_BAG,RYO_SHOP
+        self.load_team()
+        self.g.grant_supplies()
+        gems=xml_file(self.g.world_data().asset('config/bag/conf/GemItemCFG.xml'))
+        for row in gems:
+            key=int(row.findtext('id'))
+            if key in equipment.GEMS:
+                self.assertEqual(tuple(int(row.findtext('val'+str(i))) for i in range(1,6)),equipment.GEMS[key])
+        with self.g.update_world() as (w,_): w.update(money=2400)
+        old=self.g.attributes(self.g.roster()[0])[0]
+        listed=fields(self.g.reply(request(GET_SHOP),self.session)[38:],repeated=(2,))
+        prices={fields(v)[1]:fields(v)[3] for v in listed[2]}
+        for item in [40701101,12300008,12300006,12300007]:
+            self.assertEqual(prices[item],RYO_SHOP[item])
+            self.send(BUY_ITEM,number(1,item)+number(2,1))
+        self.assertEqual(self.g.world()['money'],1500)
+        self.send(BUY_ITEM,number(1,40701101)+number(2,6),False)
+        self.send(198663,number(4,1))
+        self.assertEqual(self.send(198662,number(1,1))[5],1)
+        self.send(198666,number(1,1)+number(2,1))
+        gem=number(1,0)+number(2,1)+blob(3,number(2,40701101))
+        self.send(198660,gem)
+        after=self.g.world()
+        self.send(198660,gem,False)
+        self.send(198666,number(1,1),False)
+        self.assertEqual(after,self.g.world())
+        self.assertEqual(after['polish']['1'],[0,1,1,1,1])
+        self.assertEqual(self.g.attributes(self.g.roster()[0])[0][0],old[0]+16)
+        self.send(198658,number(1,1)+number(2,0)+number(3,1))
+        self.g=LocalProtocol(self.path)
+        info=fields(self.send(GET_BAG)[2])[4]
+        self.assertEqual(fields(fields(info)[4])[1],40701101)
+        self.send(198658,number(1,0)+number(2,1)+number(3,1))
+        self.send(198660,number(1,1)+number(2,1)+number(4,0))
+        self.assertEqual(self.g.world()['items']['40701101'],1)
+        self.assertFalse(self.g.world()['inlays']['1'])
 
     def test_remove_transfer_and_strengthen_keeps_identity(self):
         from local_protocol import GET_BAG
@@ -201,11 +351,42 @@ class GameplayTests(unittest.TestCase):
         self.send(250626,number(1,2))
         self.assertEqual(fields(self.g.player_info())[24],self.g.roster()[0][1])
 
+    def test_recruit_from_draw_and_chapter_only_once(self):
+        import packs,chapter,encounters
+        from local_protocol import NINJA_CHANGED
+        from unittest.mock import patch
+        import struct
+        self.g.set_player_level(60)
+        pool=packs.recruits(self.g)
+        eligible=packs.catalog(self.g)[0][10002][1]
+        index,item=next(x for x in eligible if x[1] in pool)
+        with patch('packs.secrets.choice',return_value=(index,item)),patch('packs.secrets.randbelow',return_value=0):
+            self.send(packs.DRAW,number(1,10002)+number(2,1))
+        self.assertEqual(self.g.world()['fragments'][str(item)],1)
+        self.assertEqual(self.g.roster()[-1][1],pool[item])
+        self.assertIsNone(self.g.roster()[-1][3])
+        notes=self.g.notifications(request(packs.DRAW),self.session)
+        self.assertIn(NINJA_CHANGED,[struct.unpack_from('>I',p,6)[0] for p in notes])
+        for group,label in [(encounters.STORY,'story1'),(encounters.ELITE,'elite1')]:
+            before=len(self.g.roster())
+            for i in group:
+                with self.g.update_world() as (w,db):
+                    chapter.complete(self.g,w,i,db,self.session)
+            self.assertIn(label,self.g.world()['chapter_rewards'])
+            with self.g.update_world() as (w,db):
+                chapter.complete(self.g,w,i,db,self.session)
+            self.assertEqual(len(self.g.roster()),before+1)
+        self.g=LocalProtocol(self.path)
+        self.g.preload()
+        self.g.ninja_package()
+
     def test_card_package_cost_and_native_indexes(self):
         from local_protocol import BUY_ITEM
-        from packs import catalog,DRAW,FILTER
+        from packs import catalog,DRAW,FILTER,LIST
         self.g.set_player_level(60)
         self.g.grant_supplies()
+        with self.g.update_world() as (w,_): w.update(money=9000)
+        self.assertIn(2,fields(self.g.reply(request(LIST),self.session)[38:],repeated=(2,)))
         for key,scroll,n in [(10004,10830001,10),(10002,10800005,1)]:
             if n==1:
                 self.send(DRAW,number(1,key)+number(2,n))

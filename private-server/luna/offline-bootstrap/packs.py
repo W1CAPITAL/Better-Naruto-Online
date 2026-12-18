@@ -33,6 +33,40 @@ def catalog(game):
     return game.draw_catalog
 
 
+def recruits(game):
+    """Map a fragment to one supported base form. Do not roll a separate card."""
+    if not hasattr(game,'recruit_pool'):
+        from local_protocol import catalog as definitions,STAT_NAMES
+        cfg=json.loads(Path(__file__).with_name('local_world.json').read_text('utf8'))
+        roles=definitions(cfg,'ninja_catalog')
+        choices={}
+        for rid,row in sorted(roles.items()):
+            card=row.get('risingStarTatter')
+            if (not (card or '').startswith('204') or not row.get('name')
+                    or row.get('starLevel') not in ('1','2','3','4','5')
+                    or any(not (row.get(prefix+k) or '').isdecimal() for prefix in ('base','growth') for k in STAT_NAMES)):
+                continue
+            if int(card) in choices:
+                continue
+            try:
+                game.current_skills(rid)
+            except ValueError:
+                continue
+            choices[int(card)]=rid
+        game.recruit_pool=choices
+    return game.recruit_pool
+
+
+def reserve(db,role):
+    if not role:
+        return None
+    size,seq=db.execute('SELECT COUNT(*),COALESCE(MAX(sequence),0)+1 FROM owned_ninja').fetchone()
+    if size>=128 or db.execute('SELECT 1 FROM owned_ninja WHERE ninja_id=?',(role,)).fetchone():
+        return None
+    db.execute('INSERT INTO owned_ninja VALUES (?,?,1,NULL)',(seq,role))
+    return seq
+
+
 def info(row,state):
     remaining=max(0,state.get('next_draw',{}).get(row['id'],0)-int(time.time()))
     return (number(1,int(row['id']))+number(2,1)+number(3,0)+number(4,int(row['type']))
@@ -54,7 +88,10 @@ def handle(game,cmd,req,session):
             if state['level']>=int(row['openLevel']) and (cmd==LIST or req.get(1)==int(row['type'])):
                 answer+=blob(2,info(row,state))
         if cmd==LIST:
-            answer+=blob(3,pay(state))+number(5,state.get('draw_count',0))+number(6,int(not remaining))+number(7,remaining)
+            now=int(time.time())
+            remaining=min((max(0,state.get('next_draw',{}).get(r['id'],0)-now)
+                           for r,_ in packs.values() if state['level']>=int(r['openLevel'])),default=None)
+            answer+=blob(3,pay(state))+number(5,state.get('draw_count',0))+number(6,int(remaining==0))+number(7,remaining or 0)
         return answer
     key,count=req.get(1),req.get(2)
     if key not in packs or count not in (1,10):
@@ -62,7 +99,8 @@ def handle(game,cmd,req,session):
     row,choices=packs[key]
     scroll=row['methods']
     cost=int(row['prices10' if count==10 else 'prices'])
-    with game.update_world() as (state,_):
+    additions=[]
+    with game.update_world() as (state,db):
         if state['level']<int(row['openLevel']):
             raise ValueError('O nível necessário para este baú ainda não foi atingido.')
         items=state.setdefault('items',{})
@@ -87,6 +125,13 @@ def handle(game,cmd,req,session):
             if cards.get(str(item),0)>=999:
                 raise ValueError('Limite de fragmentos. Sorteio cancelado sem gastar pergaminhos.')
             cards[str(item)]=cards.get(str(item),0)+1
+            if key!=10004 and secrets.randbelow(20)==0:
+                seq=reserve(db,recruits(game).get(item))
+                if seq:
+                    additions.append(seq)
             answer+=blob(3,number(1,index)+number(2,1)+number(3,1)+number(4,0))
-        session['changed_bag']=True
-        return answer+blob(4,pay(state))
+        result=answer+blob(4,pay(state))
+    session['changed_bag']=True
+    if additions:
+        session.setdefault('recruits',[]).extend(additions)
+    return result

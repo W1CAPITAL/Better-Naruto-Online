@@ -51,7 +51,7 @@ def refresh(game,state,before,session):
         session.setdefault('native_events',[]).append((NPC_UPDATE,payload))
 
 
-def complete(game,state,stage):
+def complete(game,state,stage,db,session):
     inst=state.get('dungeon')
     if inst:
         if inst['id']!=stage or inst.get('won'):
@@ -63,6 +63,23 @@ def complete(game,state,stage):
     import time
     state['last_stage_win']=int(time.time())
     reconcile(game,state)
+    from encounters import STORY,ELITE
+    from packs import reserve,recruits
+    for label,group in (('story1',STORY),('elite1',ELITE)):
+        if stage not in group or not all(cleared.get(str(i)) for i in group):
+            continue
+        awards=state.setdefault('chapter_rewards',{})
+        if label in awards:
+            continue
+        for i in group:
+            rid=game.battles.catalog()[i]['role']
+            card=game.ninja_definition(rid).get('risingStarTatter')
+            role=recruits(game).get(int(card)) if (card or '').isdecimal() else None
+            seq=reserve(db,role)
+            if seq:
+                awards[label]=role
+                session.setdefault('recruits',[]).append(seq)
+                break
 
 
 def reconcile(game,state):
@@ -95,12 +112,24 @@ def resume(game):
 
 def trigger(game,cmd,req,session):
     ident=req.get(1)
-    with game.update_world() as (state,_):
+    with game.update_world() as (state,db):
         inst=state['dungeon']
         before=visible(inst)
         if ident not in (INTRO,ENDING,108,116,117) or ident not in before:
             raise ValueError('Conclua a etapa atual antes de abrir este diálogo.')
-        if cmd in (TASK_TRIGGER,STORY_BEGIN):
+        if cmd==TASK_TRIGGER:
+            return status()
+        if cmd==STORY_BEGIN:
+            # First opening plays the complete dialog. On a repeated opening the
+            # downloaded client accepts battleId as a direct recovery path.
+            if inst.get('plot')==ident and ident in (108,116) and not session.get('pve'):
+                won=inst.get('opening_won' if ident==108 else 'team_won')
+                if not won:
+                    plot=xml_file(game.world_data().asset('config/newplot/'+('10108' if ident==108 else '10109')+'.xml'))
+                    battle=next((n.get('battleId') for n in plot.iter('plotUnit') if n.get('battleId') not in (None,'','0')),None)
+                    if battle!=('30114001' if ident==108 else '30114002'):
+                        raise ValueError('Encontro incompatível com o roteiro da escola.')
+                    return status()+number(2,int(battle))
             inst['plot']=ident
             return status()
         if cmd!=STORY_END or inst.get('plot')!=ident:
@@ -115,7 +144,7 @@ def trigger(game,cmd,req,session):
             # In that case the first encounter remains available on the map.
             inst['introduced']=True
         else:
-            complete(game,state,inst['id'])
+            complete(game,state,inst['id'],db,session)
             session.update(task_updated=True,changed_player=True,replace_mission=True)
             session['income']=(inst['id'],inst.get('xp',0),inst.get('runes',0))
             session['show_finish']=True

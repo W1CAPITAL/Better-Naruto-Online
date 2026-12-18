@@ -234,7 +234,11 @@ class GameServer:
                 for notification in self.protocol.notifications(frame, session):
                     conn.sendall(notification)
                     command = struct.unpack_from('>I', notification, 6)[0]
-                    self._log({'t': 'notify', 'cmd': command, 'bytes': len(notification)})
+                    entry={'t':'notify','cmd':command,'bytes':len(notification)}
+                    match=session.get('pve')
+                    if match and command==self.protocol.native.TINY:
+                        entry['action']=match.last_action
+                    self._log(entry)
             else:
                 # explicit marker for missing handler (helps diagnostics)
                 self._log({'t': 'no_reply', 'cmd': parsed['cmd'], 'name': parsed.get('name','?'), 'index': parsed.get('index'), 'len': parsed.get('len')})

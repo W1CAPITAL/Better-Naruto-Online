@@ -17,7 +17,7 @@ def month(now):
 
 
 def handle(game,cmd,req,session):
-    if cmd in (198657,198658,198659,198662,198665):
+    if cmd in (198657,198658,198659,198660,198662,198663,198665,198666):
         import equipment
         return equipment.handle(game,cmd,req,session)
     if cmd==197649:

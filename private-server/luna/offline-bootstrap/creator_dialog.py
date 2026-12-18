@@ -1,23 +1,78 @@
-"""Local character editor. The child receives only catalog text and a main's build."""
+"""Visual creator. The UI receives local image paths and public catalog data only."""
 from pathlib import Path
 import json
 import subprocess
-import sys
+
+from login_window import FRAMEWORK, ROOT
+from world_data import xml_file
 
 
-def choose(game):
+def model(game):
     import clan
+    from run import load_resources
     name,category,_=game.character()
     state=game.world()
-    config=json.loads(Path(__file__).with_name('local_world.json').read_text('utf8'))
-    skills=clan.options(game)
-    saved=state.get('main_builds',{}).get(str(clan.MAIN_IDS[category-1]))
-    data=dict(name=name,job=clan.JOBS[category-1],level=state['level'],current=saved,
-              levels=[1,1,*config['local_talent_unlock_levels']['passive']],
-              options={key:list(rows.values()) for key,rows in skills.items()})
-    result=subprocess.run([sys.executable,'-B',str(Path(__file__).resolve())],
-        input=json.dumps(data).encode(),stdout=subprocess.PIPE,check=True,
-        creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    cfg=json.loads((ROOT/'local_world.json').read_text('utf8'))
+    world=game.world_data()
+    resources=world.resources or load_resources()
+    def asset(path):
+        return str(resources.get(path,''))
+    def head(role):
+        return asset(f'/assets/battle/role/head_110_100/{role}.png') or asset(f'/assets/battle/role/head_45_45/{role}.png')
+    catalog=clan.options(game)
+    from collections import Counter
+    versions=Counter()
+    def card(skill):
+        key=(skill['role'],skill['kind'],skill['family'])
+        versions[key]+=1
+        version=('V'+str(versions[key])+'  ·  ') if versions[key]>1 else ('◆  ' if skill['variant'] else '')
+        icon=asset(f"/assets/skill/40/{skill['icon_id']}.png")
+        effect={
+            'normal':'Ataque comum da classe',
+            'special':f"{skill['cost']} chakra  ·  Recarga de {skill['cd']} rodada(s)  ·  Entrada em {skill['entry']}",
+            'chase':'Persegue o alvo se ele sobreviver à esotérica',
+            'passive':'Soma 10% dos cinco atributos básicos do ninja de origem'
+        }[skill['kind']]
+        return dict(skill,version=version,icon=icon,face=head(skill['role']),effect='Luna   /   '+effect)
+    faces=[dict(id=i,title=game.ninja_definition(role)['title'].strip('[]'),
+                gender='Feminino' if i in (1,3) else 'Masculino',icon=head(role),
+                portrait=asset(f'/assets/user/ninja/ninjaBigImg/trim/{role}.png')
+                    or asset(f'/assets/user/ninja/ninjaBigImg/{role}.png'))
+           for i,role in enumerate(clan.MAIN_IDS,1)]
+    clothes=[]
+    if state.get('wardrobe_all'):
+        for row in xml_file(world.asset('config/tabard/FashionConfigCFG.xml')):
+            icons=[asset(f'/assets/fashion/{c.text}.png') for c in row.findall('swfname') if c.text and c.text.isdecimal()]
+            if len(icons)>=5:
+                clothes.append(dict(id=int(row.findtext('id')),title=row.findtext('name'),icons=icons))
+    current=state.get('main_builds',{}).get(str(clan.MAIN_IDS[category-1]))
+    if current:
+        restored=clan.validate(game,current,restore=True)
+        current=dict(clan=current['clan'],skills=[s['id'] if s else 0 for s in restored])
+    selected=state.get('current_look',0) if state.get('show_look',True) else 0
+    return dict(name=name,job=clan.JOBS[category-1],level=state['level'],current=current,
+            levels=[1,1,*cfg['local_talent_unlock_levels']['passive']],
+            options={key:[card(s) for s in rows.values()] for key,rows in catalog.items()},
+            body=state.get('visual_body',category),look=selected if any(x['id']==selected for x in clothes) else 0,
+            scene=asset('/assets/login/background.jpg'),faces=faces,clothes=clothes)
+
+
+def choose(game,preview=None):
+    category=game.character()[1]
+    data=model(game)
+    source=ROOT/'Creator.cs'
+    exe=ROOT/'data'/'LunaCreator.exe'
+    exe.parent.mkdir(exist_ok=True,parents=True)
+    if not exe.exists() or exe.stat().st_mtime_ns<source.stat().st_mtime_ns:
+        references=[FRAMEWORK/'WPF'/(name+'.dll') for name in ('PresentationCore','PresentationFramework','WindowsBase')]
+        references.extend([FRAMEWORK/'System.Xaml.dll',FRAMEWORK/'System.Web.Extensions.dll'])
+        subprocess.run([str(FRAMEWORK/'csc.exe'),'/nologo','/target:exe','/codepage:65001','/nowarn:0649',
+            '/out:'+str(exe),*('/reference:'+str(f) for f in references),str(source)],check=True)
+    args=[str(exe),str(ROOT/'Creator.xaml')]
+    if preview:
+        args.append(str(preview))
+    result=subprocess.run(args,input=json.dumps(data).encode('ascii'),stdout=subprocess.PIPE,
+        check=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     if not result.stdout.strip():
         return None
     return category,json.loads(result.stdout)
@@ -53,122 +108,3 @@ def collect(game,session):
             print('[creator]',error,flush=True)
         else:
             session.update(changed_player=True,changed_ninja=0)
-
-
-def render(data,smoke=False):
-    import tkinter as tk
-    from tkinter import ttk
-    root=tk.Tk()
-    root.withdraw()
-    root.title('Luna   /   Criador de personagem')
-    root.configure(bg='#101924')
-    bg,panel,ink,muted,accent='#101924','#19273a','#f4f7fb','#adc1d5','#ffc46b'
-    root.option_add('*Font','{Segoe UI} 10')
-    root.option_add('*TCombobox*Listbox.background','#20344a')
-    root.option_add('*TCombobox*Listbox.foreground',ink)
-    style=ttk.Style(root)
-    style.theme_use('clam')
-    style.configure('TCombobox',fieldbackground='#24384f',foreground=ink,background='#314861',
-                    bordercolor='#344d67',arrowcolor=accent,padding=6,selectbackground='#24384f',selectforeground=ink)
-    style.map('TCombobox',fieldbackground=[('readonly','#24384f')],foreground=[('readonly',ink)])
-    def text(parent,value,size=10,fg=ink,bold=False,**kw):
-        return tk.Label(parent,text=value,bg=parent['bg'],fg=fg,anchor='w',
-                        font=('Segoe UI',size,'bold' if bold else 'normal'),**kw)
-    def button(parent,value,action,primary=False):
-        return tk.Button(parent,text=value,command=action,bg=accent if primary else '#283b51',
-                         fg=bg if primary else ink,relief='flat',bd=0,activebackground='#f8d99e',
-                         cursor='hand2',font=('Segoe UI',10,'bold'),padx=16,pady=8)
-    ok=[]
-    frame=tk.Frame(root,bg=bg,padx=24,pady=18)
-    frame.pack(fill='both',expand=True)
-    bar=tk.Frame(frame,bg=bg)
-    bar.pack(fill='x')
-    text(bar,'S1   /   LUNA      •      PERSONAGEM',9,accent,True).pack(side='left')
-    text(bar,data['name']+'    /    '+data['job']+'    /    Nível '+str(data['level']),10,muted,True).pack(side='right')
-    text(frame,'Monte seu conjunto',19,ink,True).pack(fill='x',pady=(8,2))
-    text(frame,'Cada técnica vem de um ninja com fragmentos em um baú do Luna.',10,muted).pack(fill='x',pady=(0,12))
-    entry=tk.Frame(frame,bg=panel,padx=16,pady=12)
-    entry.pack(fill='x')
-    entry.columnconfigure(1,weight=1)
-    names=['Clã','Esotérica','Ataque comum','Perseguição','Passiva I','Passiva II']
-    kinds=['special','normal','chase','passive','passive']
-    boxes=[]
-    for i,label in enumerate(names):
-        text(entry,label,10,accent if i==0 else ink,True).grid(row=i,column=0,sticky='w',padx=(0,14))
-        box=ttk.Combobox(entry,state='readonly',width=57,height=10)
-        box.grid(row=i,column=1,pady=5,sticky='ew')
-        boxes.append(box)
-        if i:
-            lv=data['levels'][i-1]
-            text(entry,'Nv. '+str(lv),9,muted if data['level']>=lv else accent,True).grid(row=i,column=2,padx=(10,0))
-    help_text=text(frame,'',9,muted,wraplength=640,justify='left',height=3)
-    help_text.pack(fill='x',pady=(6,8))
-    footer=tk.Frame(frame,bg=bg)
-    footer.pack(fill='x')
-    choices=[]
-    def chosen():
-        return [row[box.current()] for row,box in zip(choices,boxes[1:])]
-    def describe(event=None):
-        selected=chosen()
-        if selected[-1] and selected[-1]==selected[-2]:
-            help_text.configure(text='Escolha duas passivas diferentes ou deixe a segunda vazia.',fg='#ffac9a')
-            return False
-        special=selected[0]
-        caption='Esotérica de '+special['source']+'   •   '+str(special['cost'])+' chakra   •   Recarga de '+str(special['cd'])+' rodadas'
-        help_text.configure(text=caption+'\nAs técnicas de níveis futuros ficam salvas. O Luna usa efeitos próprios no combate.',fg=muted)
-        return True
-    def rebuild(event=None):
-        choices.clear()
-        clan=boxes[0].get()
-        saved=data.get('current') or {}
-        for i,kind in enumerate(kinds):
-            pool=[v for v in data['options'][clan] if v['kind']==kind]
-            pool.sort(key=lambda v:(v['source'],v['title'],v['id']))
-            if i>=2:
-                pool=[None]+pool
-            choices.append(pool)
-            values=[(v['title']+'  ·  '+v['source']+'  #'+str(v['id'])) if v else 'Nenhuma' for v in pool]
-            boxes[i+1]['values']=values
-            pref=(saved['skills'][i] if clan==saved.get('clan') else -1)
-            default=min(2 if i==4 else 1,len(pool)-1) if i>=2 else 0
-            boxes[i+1].current(next((j for j,v in enumerate(pool) if (v['id'] if v else 0)==pref),default))
-        describe()
-    def apply():
-        if describe():
-            ok.append(dict(clan=boxes[0].get(),skills=[v['id'] if v else 0 for v in chosen()]))
-            root.destroy()
-    def restore():
-        ok.append(None)
-        root.destroy()
-    boxes[0]['values']=list(data['options'])
-    boxes[0].set((data.get('current') or {}).get('clan','Senju'))
-    boxes[0].bind('<<ComboboxSelected>>',rebuild)
-    for box in boxes[1:]:
-        box.bind('<<ComboboxSelected>>',describe)
-    rebuild()
-    button(footer,'Usar classe padrão',restore).pack(side='left')
-    button(footer,'Salvar conjunto',apply,True).pack(side='right')
-    button(footer,'Cancelar',root.destroy).pack(side='right',padx=9)
-    root.bind('<Escape>',lambda event:root.destroy())
-    root.update_idletasks()
-    width,height=root.winfo_reqwidth(),root.winfo_reqheight()
-    root.geometry('+%d+%d'%(max(0,(root.winfo_screenwidth()-width)//2),max(0,(root.winfo_screenheight()-height)//2)))
-    root.resizable(False,False)
-    if smoke:
-        for name in data['options']:
-            boxes[0].set(name)
-            rebuild()
-            assert describe()
-        apply()
-    else:
-        root.deiconify()
-        root.lift()
-        root.attributes('-topmost',True)
-        root.after(600,lambda:root.attributes('-topmost',False))
-        root.mainloop()
-    if ok:
-        print(json.dumps(ok[0]),flush=True)
-
-
-if __name__=='__main__':
-    render(json.load(sys.stdin.buffer),'--smoke' in sys.argv)

@@ -54,7 +54,9 @@ FILES = [
     "offline-bootstrap/equipment.py",
     "offline-bootstrap/chapter.py",
     "offline-bootstrap/clan.py",
-    "offline-bootstrap/creator_dialog.py"
+    "offline-bootstrap/creator_dialog.py",
+    "offline-bootstrap/Creator.cs",
+    "offline-bootstrap/Creator.xaml"
 ]
 BASE = Path(__file__).resolve().parent
 

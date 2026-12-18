@@ -29,6 +29,26 @@ class PresenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 GameServer(log_path=self.log, endpoint=invalid)
 
+    def test_patrol_stays_local_walkable_and_out_of_dungeons(self):
+        from presence import patrol,valid_peer
+        g=GameServer(log_path=self.log,endpoint='https://luna.invalid').protocol
+        g.register({1:2,2:b'Local',3:1})
+        before=g.world()
+        scene=before['scene']
+        first=patrol(g,self.session,scene,0)
+        self.assertTrue(first)
+        second=patrol(g,self.session,scene,6)
+        self.assertNotEqual(first,second)
+        for uid,bot in first.items():
+            self.assertTrue(valid_peer(bot,scene))
+            self.assertTrue(bot['name'].startswith('Bot '))
+            g.world_data().navigation(scene).validate_route([(r['x'],r['y']) for r in (bot,second[uid])])
+        self.assertEqual(g.world(),before)
+        self.assertEqual(g.presence.peers,{})
+        with g.update_world() as (w,_):
+            w.update(scene=2031001,dungeon=dict(id=2031))
+        self.assertEqual(patrol(g,self.session,2031001,12),{})
+
     @patch('presence.build_opener')
     def test_exchange_view_and_departure(self, opener):
         game = GameServer(log_path=self.log, endpoint='https://luna.invalid')

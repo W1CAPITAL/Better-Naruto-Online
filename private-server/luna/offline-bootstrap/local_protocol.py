@@ -118,7 +118,11 @@ NINJA_CHANGED = 201217
 CHAT = 198401
 # ItemIdDef and CommonItemCFG descriptions in the local Portuguese catalog.
 FOODS = {10800036: 50000, 10800037: 100000, 10800038: 500000}
-SHOP_ITEMS = (*FOODS, 10800001, 10840001, 10600009, 10800003, 10800005, 10830001)
+# Local prices in ryos. Original supplies remain available in the starter shop.
+RYO_SHOP={12300006:300,12300007:200,12300008:100,12300009:250,12300010:500,
+          40701101:300,40702101:300,40703101:300,40704101:300,40705101:300,
+          10800003:500,10800005:800,10830001:500,10600009:100}
+SHOP_ITEMS = (*FOODS,10800001,10840001,*RYO_SHOP)
 STARTER_GEAR = (30501101, 30502101, 30503101, 30504101, 30505101)
 # NinjaInfoCFG.starIdArr on 11000101, with the fifth tier replaced by the requested Kurama mod.
 NARUTO_FORMS = (11000111,11000101,11000141,11000141,11000181)
@@ -401,7 +405,9 @@ class LocalProtocol:
                   17: state['strength'], 18: 300, 19: 300, 20: 0, 21: 0,
                   22: 0, 23: 0, 24: ninja, 25: 0, 27: 0, 28: 0, 29: 0}
         values[21],values[22],values[23]=self.benefits.current(state)
-        values[29]=self.benefits.costume(self,state,category)
+        body=state.get('visual_body',category)
+        values[24]=MAIN_IDS[body-1]
+        values[29]=self.benefits.costume(self,state,body)
         if state.get('appearance_until',0)>time.time():
             values[24]=state.get('appearance',ninja)
         return (blob(1, key) + blob(3, name) + blob(5, point) + blob(26, b'')
@@ -676,8 +682,10 @@ class LocalProtocol:
         # Explicit one-time grant. Reopening, retries and class changes never refill it.
         config = json.loads(Path(__file__).with_name('local_world.json').read_text(encoding='utf-8'))
         common = xml_file(Path(__file__).parent / config['item_catalog'])
+        gems = xml_file(self.world_data().asset('config/bag/conf/GemItemCFG.xml'))
+        needed = {str(i) for i in SHOP_ITEMS}
         limits = {int(r.findtext('id')): int(r.findtext('tile'))
-                  for r in common if r.findtext('id') in {str(i) for i in SHOP_ITEMS}}
+                  for rows in (common,gems) for r in rows if r.findtext('id') in needed}
         if any(limits.get(i, 0) < 999 for i in SHOP_ITEMS):
             raise ValueError('Limite de pilha incompatível com o catálogo de itens.')
         self.gear_catalog()
@@ -709,11 +717,13 @@ class LocalProtocol:
 
     @staticmethod
     def bag(state):
+        from equipment import GEMS,jade
         bag = number(1, 60)
         for i, (item, count) in enumerate(sorted(state.get('items', {}).items())):
             if count:
                 common = number(1, int(item)) + number(2, count)
-                bag += blob(2, blob(1, common) + number(3, i))
+                payload=blob(2,jade(int(item),count)) if int(item) in GEMS else blob(1,common)
+                bag += blob(2,payload+number(3,i))
         for i,(piece,count) in enumerate(sorted(state.get('fragments',{}).items())):
             if count:
                 bag += blob(5, number(1,int(piece)) + number(2,count) + number(4,i) + number(5,3))
@@ -742,6 +752,12 @@ class LocalProtocol:
             total = items.get(str(item), 0) + count
             if total > 999:
                 raise ValueError('Esta compra ultrapassaria 999 unidades.')
+            price=RYO_SHOP.get(item,0)*count
+            if price>state['money']:
+                raise ValueError(f'São necessários {price} ryos para esta compra.')
+            if (not items.get(str(item)) and len(state.get('gear_bag',{}))+sum(bool(v) for v in items.values())>=60):
+                raise ValueError('Mochila cheia.')
+            state['money']-=price
             items[str(item)] = total
             return status() + blob(2, number(1, item) + number(2, count))
 
@@ -818,10 +834,10 @@ class LocalProtocol:
         stats = [int(data['base' + name]) + (level - 1) * int(data['growth' + name]) // 10
                  for name in STAT_NAMES]
         state = self.world() if state is None else state
-        from equipment import equipped_items
+        from equipment import equipped_items,bonus as piece_bonus
         for index,item,uid in equipped_items(state,seq):
             rank=state.get('gear_levels',{}).get(str(uid),1)
-            stats=[base+bonus*rank for base,bonus in zip(stats,self.gear_catalog()[item])]
+            stats=[base+value*rank+extra for base,value,extra in zip(stats,self.gear_catalog()[item],piece_bonus(state,uid))]
         if seq >= 0:
             extra = self.star_index(record,state) - (int(self.ninja_definition(ninja)['starLevel'] or 1) - 1)
             bonus = 5 * extra + 2 * state.get('awaken',{}).get(str(seq),0)
@@ -1258,6 +1274,8 @@ class LocalProtocol:
         if session.get('creator_queue') and not session.get('pve'):
             from creator_dialog import collect
             collect(self,session)
+        if command in (PING,HELLO) and session.get('pve'):
+            self.native.check_pending(self,session)
         events = session.pop("native_events",[])
         if self.account and session.get('in_world') and command in (PING,HELLO,MOVE,CHAT):
             events.extend((198402,item) for item in self.account.inbox(self.world()['scene']))
@@ -1266,6 +1284,11 @@ class LocalProtocol:
             session.update(battle_revision=revision,changed_player=True,task_updated=True)
         if session.pop('changed_bag', False):
             events.append((BAG_CHANGED, blob(1, self.bag(self.world())) + number(2, 1)))
+        new=set(session.pop('recruits',[]))
+        if new:
+            for row in self.roster():
+                if row[0] in new:
+                    events.append((NINJA_CHANGED,blob(1,self.ninja_info(row))))
         seq = session.pop('changed_ninja', None)
         if seq is not None:
             record = next(r for r in self.roster() if r[0] == seq)
@@ -1332,7 +1355,7 @@ class LocalProtocol:
         elif command == GET_HUD:
             kind = request.get(1, 0)
             body = status() + blob(2, number(1, kind) + number(2, 0 if kind in self.hud_types() else 2) + number(3, 1))
-        elif command in (LIMIT_EVENTS, MONTHLY_EVENT,1057049,1057050,198657,198658,198659,198662,198665,250626,197649):
+        elif command in (LIMIT_EVENTS, MONTHLY_EVENT,1057049,1057050,198657,198658,198659,198660,198662,198663,198665,198666,250626,197649):
             from village import handle
             try:
                 body=handle(self,command,request,session)
@@ -1353,6 +1376,8 @@ class LocalProtocol:
         elif command in (GET_EAT_EXP_INFO, GET_EAT_COST, EAT_EXP, BUY_ITEM):
             try:
                 body = self.buy(request) if command == BUY_ITEM else self.feeding(command, request)
+                if command==BUY_ITEM and request.get(1) in RYO_SHOP:
+                    session['changed_player']=True
                 if command in (EAT_EXP, BUY_ITEM):
                     session['changed_bag'] = True
                     if command == EAT_EXP:
@@ -1372,7 +1397,7 @@ class LocalProtocol:
         elif command == GET_SHOP:
             body = status()
             for i, item in enumerate(SHOP_ITEMS, 1):
-                body += blob(2, number(1, item) + number(2, 0) + number(3, 0)
+                body += blob(2, number(1, item) + number(2, 0) + number(3, RYO_SHOP.get(item,0))
                              + number(4, 0) + number(5, 1) + number(6, i))
         elif command == CHAT:
             try:

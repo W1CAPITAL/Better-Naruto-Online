@@ -34,6 +34,37 @@ def show(p, kind=1):
             + blob(10,b'') + number(12,ninja))
 
 
+def patrol(game,session,scene,now):
+    """Scene-only actors. Never upload synthetic identities or count them as players."""
+    if session.get('bot_scene')!=scene:
+        state=game.world()
+        session.update(bot_scene=scene,bot_routes=[])
+        if state.get('dungeon') or state['scene']!=scene:
+            return {}
+        nav=game.world_data().navigation(scene)
+        x,y=state['x'],state['y']
+        # Both endpoints and the full path must be on the walkable grid.
+        for dx,dy in ((1,0),(-1,0),(0,1),(0,-1),(1,1),(-1,-1),(1,-1),(-1,1)):
+            for dist in (225,160,96):
+                route=[(x+dx*step,y+dy*step//2) for step in range(dist-48,dist+49,24)]
+                try:
+                    nav.validate_route(route)
+                except ValueError:
+                    continue
+                session['bot_routes'].append(route+route[-2:0:-1])
+                break
+            if len(session['bot_routes'])==3:
+                break
+    actors={}
+    for index,route in enumerate(session['bot_routes']):
+        at=(int(now//6)+index*2)%len(route)
+        x,y=route[at]
+        uid=2147483647-index
+        actors[uid]=dict(id=uid,category=(3,4,1)[index],name=('Bot Lua','Bot Vale','Bot Sol')[index],
+                         level=(23,35,28)[index],x=x,y=y,scene=scene)
+    return actors
+
+
 class Presence:
     def __init__(self, protocol, endpoint, diagnostics):
         url = urlsplit(endpoint)
@@ -117,6 +148,14 @@ class Presence:
     def update(self, session, scene, initial=False):
         self.last_play = time.monotonic()
         current = self.visible(scene)
+        if getattr(self.game,'patrol_enabled',False) and len(current)<3:
+            try:
+                for uid,actor in patrol(self.game,session,scene,self.last_play).items():
+                    if len(current)>=3:
+                        break
+                    current.setdefault(uid,actor)
+            except (OSError,ValueError):
+                session.update(bot_scene=scene,bot_routes=[])
         old = {} if initial or session.get('luna_scene') != scene else session.get('luna_seen',{})
         session.update(luna_seen=current,luna_scene=scene)
         changes = [show(old[k],2) for k in old.keys()-current.keys()]
