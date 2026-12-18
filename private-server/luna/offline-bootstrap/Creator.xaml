@@ -48,29 +48,37 @@
       </LinearGradientBrush></Rectangle.Fill></Rectangle>
       <Ellipse Width="267" Height="267" Stroke="#86EDC788" StrokeThickness="1.5" Margin="0,10,0,0"/>
       <Ellipse Width="248" Height="248" Stroke="#59EDC788" StrokeDashArray="2 6" StrokeThickness="2"/>
-      <Image Name="Hero" Margin="8,38,8,0" Stretch="Uniform" VerticalAlignment="Bottom"/>
+      <Image Name="Hero" RenderOptions.BitmapScalingMode="HighQuality" Margin="8,38,8,0" Stretch="Uniform" VerticalAlignment="Bottom"/>
       <TextBlock Text="PRÉVIA  /  APARÊNCIA" Foreground="#FFE2AB" FontWeight="Bold" FontSize="12" Margin="16,14" VerticalAlignment="Top"/>
       <Border Name="OutfitBox" Width="72" Height="84" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,12,8" Background="#D40B1623" BorderBrush="#D6AE69" BorderThickness="1" CornerRadius="8"><Image Name="Outfit" Margin="4"/></Border>
      </Grid>
      <StackPanel Grid.Row="1" Margin="16,4,16,0">
       <TextBlock Name="LookName" FontSize="20" FontWeight="Bold" Foreground="#FFE3AD"/>
-      <TextBlock Name="Gender" FontSize="13" Foreground="#A8C4D6" Margin="0,3,0,12"/>
-      <StackPanel Name="Faces" Orientation="Horizontal" Height="57"/>
-      <TextBlock Name="Worn" FontSize="14" FontWeight="SemiBold" Margin="0,14,0,2" TextTrimming="CharacterEllipsis"/>
-      <TextBlock Text="A aparência muda o visual no mapa. A classe de combate continua a mesma." FontSize="13" Foreground="#A5BCCE" TextWrapping="Wrap"/>
+      <TextBlock Name="Gender" FontSize="13" Foreground="#A8C4D6" Margin="0,3,0,7"/>
+      <StackPanel Name="Faces" Orientation="Horizontal" Height="52"/>
+      <TextBlock Name="Worn" FontSize="14" FontWeight="SemiBold" Margin="0,2,0,10" TextTrimming="CharacterEllipsis"/>
+      <StackPanel Orientation="Horizontal">
+       <ComboBox Name="Variants" Width="238" Height="38" FontSize="16" VerticalContentAlignment="Center" Padding="10,0" ToolTip="Personagens desta classe"/>
+       <Button Name="Plus" Content="+" Foreground="#132134" Background="#FFBE58" Height="38" Width="54" Margin="10,0,0,0" FontSize="24" ToolTip="Criar personagem"/>
+      </StackPanel>
      </StackPanel>
     </Grid>
    </Border>
    <Grid Grid.Column="2">
     <Grid.RowDefinitions><RowDefinition Height="50"/><RowDefinition/></Grid.RowDefinitions>
     <StackPanel Orientation="Horizontal">
-     <Button Name="Tech" Content="Habilidades" Width="147" Height="42" VerticalAlignment="Top"/>
-     <Button Name="Wardrobe" Content="Vestes" Width="117" Height="42" VerticalAlignment="Top" Margin="8,0,0,0"/>
+     <Button Name="Tech" Content="Habilidades" Width="124" Height="42" VerticalAlignment="Top"/>
+     <Button Name="StyleTab" Content="Aparência" Width="124" Height="42" VerticalAlignment="Top" Margin="8,0,0,0"/>
+     <Button Name="Squad" Content="Equipe" Width="93" Height="42" VerticalAlignment="Top" Margin="8,0,0,0"/>
+     <Button Name="Wardrobe" Content="Vestes" Width="89" Height="42" VerticalAlignment="Top" Margin="8,0,0,0"/>
     </StackPanel>
     <StackPanel Name="ClanBar" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Height="42">
      <TextBlock Text="CLÃ" Foreground="#A8C4D6" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/>
      <ComboBox Name="Clan" Width="190" FontSize="16" Height="38" VerticalContentAlignment="Center" Padding="11,0" MaxDropDownHeight="450"/>
     </StackPanel>
+    <Grid Grid.Row="1" Name="Salon" Visibility="Collapsed">
+     <StackPanel Name="Edits" VerticalAlignment="Center" Margin="16,0,0,0"/>
+    </Grid>
     <Grid Grid.Row="1" Name="TechPanel">
      <Grid.RowDefinitions><RowDefinition Height="112"/><RowDefinition Height="44"/><RowDefinition/><RowDefinition Height="127"/></Grid.RowDefinitions>
      <UniformGrid Name="Slots" Rows="1" Columns="5" Margin="0,5,-8,1"/>

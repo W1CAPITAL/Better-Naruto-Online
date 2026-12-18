@@ -1,3 +1,4 @@
+import {LiveChat} from './live.mjs';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -131,31 +132,85 @@ test('separate accounts, bad password, session invalidation, save and replay pro
   assert.equal((await post('logout',{},c.token))[0],200);
   assert.equal((await post('save',{...save,rev:1},c.token))[0],409);
 });
-test('world chat, local chat, throttling and private channel rejection',async t=>{
-  const DB=database(t);
-  async function post(route,args,token=''){
-    const body=JSON.stringify(args);
-    const req=new Request('https://luna.invalid/v1/'+route,{method:'POST',body,headers:{
+function social(t) {
+  const DB=database(t),sockets=[];
+  const ctx={getWebSockets:id=>sockets.filter(s=>!s.closed && (!id||s.data.id===Number(id)))};
+  const room=new LiveChat(ctx,{DB});
+  const env={DB,CHAT:{getByName:()=>room}};
+  for(const [i,key] of ['a','b','c'].entries()){
+    sockets.push({data:{id:i+1,session:createHash('sha256').update(key.repeat(64)).digest('hex'),scene:i===2?2:1,next:0},
+      inbox:[],send(text){this.inbox.push(JSON.parse(text));},close(){this.closed=true;},
+      deserializeAttachment(){return this.data;},serializeAttachment(d){this.data=d;}});
+  }
+  async function send(key,route,fields) {
+    const body=JSON.stringify(fields);
+    const r=await worker.fetch(new Request('https://luna.invalid/v1/'+route,{method:'POST',body,headers:{
       'Content-Type':'application/json','Content-Length':String(Buffer.byteLength(body)),
-      'Authorization':'Bearer '+token
-    }});
-    const r=await worker.fetch(req,{DB});
+      'Authorization':'Bearer '+key.repeat(64)}}),env);
     return {status:r.status,...await r.json()};
   }
-  const a=await post('register',{login:'alice',secret:'1'.repeat(64),salt:'a'.repeat(32),name:'Alice',category:1});
-  const b=await post('register',{login:'bento',secret:'2'.repeat(64),salt:'b'.repeat(32),name:'Bento',category:2});
-  assert.equal((await post('chat',{scene:1,body:'privado',channel:6},a.token)).status,400);
-  assert.equal((await post('chat',{scene:1,body:'<tag>',channel:2},a.token)).status,400);
-  assert.equal((await post('chat',{scene:1,body:'Olá',channel:2},a.token)).status,200);
-  assert.equal((await post('chat',{scene:1,body:'Olá',channel:2},a.token)).status,429);
-  assert.equal((await post('chat',{scene:2,body:'Aqui',channel:9},b.token)).status,200);
-  const view=await post('inbox',{scene:1,cursor:0},a.token);
-  assert.equal(view.messages.length,1);
-  const all=await post('inbox',{scene:2,cursor:0},b.token);
-  assert.equal(all.messages[0].nickname,'Alice');
-  assert.equal(all.messages[1].body,'Aqui');
-  assert.equal((await post('inbox',{scene:2,cursor:2},b.token)).messages.length,0);
-  assert.equal((await post('inbox',{scene:2,cursor:0})).status,401);
+  const act=(key,op,fields={})=>send(key,'guild',{op,...fields});
+  return {DB,send,sockets,act};
+}
+
+test('ephemeral fanout, whisper, scene, guild isolation and session revocation',async t=>{
+  const {DB,sockets,send,act}=social(t);
+  const chat=(channel,to,body='Olá')=>send('a','chat',{channel,scene:1,body,to});
+  const counts=()=>sockets.map(s=>s.inbox.length);
+  assert.equal((await chat(6)).status,400);
+  assert.equal((await chat(2,null,'<html>')).status,400);
+  assert.equal((await chat(2)).status,200);
+  assert.deepEqual(counts(),[1,1,1]);
+  assert.equal((await chat(2)).status,429);
+  sockets[0].data.next=0;
+  assert.equal((await chat(6,'C')).status,200);
+  assert.deepEqual(counts(),[2,1,2]);
+  sockets[0].data.next=0;
+  assert.equal((await chat(9)).status,200);
+  assert.deepEqual(counts(),[3,2,2]);
+  const g=await act('a','create',{name:'Aurora'});
+  assert.equal(g.me.rank,4);
+  assert.equal((await act('b','join',{target:g.me.guild})).status,200);
+  sockets[0].data.next=0;
+  assert.equal((await chat(4)).status,200);
+  assert.deepEqual(counts(),[4,3,2]);
+  await act('b','leave');
+  sockets[0].data.next=0;
+  await chat(4);
+  assert.deepEqual(counts(),[5,3,2]);
+  DB.sqlite.exec('UPDATE profiles SET session=NULL WHERE id=3');
+  sockets[0].data.next=0;
+  assert.equal((await chat(6,4)).status,404);
+  assert.deepEqual((await send('a','inbox',{})).messages,[]);
+  assert.equal(DB.sqlite.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name='messages'").get().n,0);
+});
+
+test('executive permissions, progress, trips, single claim and single robbery',async t=>{
+  const {DB,act}=social(t);
+  const a=await act('a','create',{name:'Orvalho'});
+  const b=await act('b','create',{name:'Nuvens'});
+  assert.equal((await act('c','join',{target:a.group.id})).me.rank,0);
+  assert.equal((await act('c','upgrade',{kind:0})).status,403);
+  assert.equal((await act('a','upgrade',{kind:0})).group.level,2);
+  assert.equal((await act('a','upgrade',{kind:0})).status,409);
+  assert.equal((await act('a','donate',{amount:250})).group.funds,250);
+  assert.equal((await act('a','upgrade',{kind:1})).group.wheel,2);
+  assert.equal((await act('a','learn',{kind:1})).me.points,240);
+  assert.ok((await act('c','spin')).prize>0);
+  const trip=(await act('a','escort')).trip;
+  assert.ok(trip.id);
+  assert.equal((await act('a','escort')).trip.id,trip.id);
+  assert.equal((await act('c','raid',{target:trip.id})).status,409);
+  assert.equal((await act('b','routes')).routes[0].id,trip.id);
+  assert.equal((await act('b','raid',{target:trip.id})).me.points,30);
+  assert.equal((await act('b','raid',{target:trip.id})).status,409);
+  DB.sqlite.exec('UPDATE luna_routes SET due=0');
+  assert.equal((await act('a','escort')).trip,null);
+  assert.equal((await act('a','view')).me.points,290);
+  assert.equal((await act('a','transfer',{target:3})).me.rank,0);
+  assert.equal((await act('a','leave')).me,null);
+  assert.equal((await act('c','view')).me.rank,4);
+  assert.equal(b.me.guild!==a.me.guild,true);
 });
 
 test('one free Genin and Chunin, priced renewals, and atomic Jounin purchase',async t=>{
@@ -190,4 +245,35 @@ test('one free Genin and Chunin, priced renewals, and atomic Jounin purchase',as
   assert.equal(other.balance.wardrobe,0);
   assert.equal(other.balance.dianquan,0);
   assert.equal((await buy(2,1,'b')).status,409);
+});
+
+test('shop receipts, independent currencies and daily encounter limits',async t=>{
+  const DB=database(t);
+  const s=DB.sqlite;
+  s.prepare('INSERT INTO wallets VALUES (1,50,100)').run();
+  const store=(seq=0,family=0)=>s.prepare('UPDATE profiles SET save=? WHERE id=1').run(
+      JSON.stringify({payload:JSON.stringify({state:{market_seq:seq,last_drop:{family,day:Math.floor(Date.now()/86400000)}}})}));
+  const post=async(seq,currency,item,qty,reward=0)=>{
+    const body=JSON.stringify({seq,rev:0,item,qty,currency,reward});
+    const res=await worker.fetch(new Request('https://luna.invalid/v1/market',{method:'POST',body,headers:{
+      Authorization:'Bearer '+'a'.repeat(64),'Content-Type':'application/json','Content-Length':String(body.length)}}),{DB});
+    return res.ok?(await res.json()).balance:res.status;
+  };
+  store();
+  let r=await post(0,'dianquan',40701101,2);
+  assert.equal(r.dianquan,90);assert.equal(r.yuanbao,50);assert.equal(r.qty,2);
+  assert.equal(await post(0,'dianquan',40701101,2),409);
+  assert.equal(await post(1,'yuanbao',40701101,2),409);
+  store(1);
+  assert.equal(await post(1,'yuanbao',40701101,20),409);
+  r=await post(1,'yuanbao',40701101,2);
+  assert.equal(r.yuanbao,40);assert.equal(r.dianquan,90);
+  store(2);
+  assert.equal(await post(2,'drop',0,0,2),409);
+  store(2,2);
+  r=await post(2,'drop',0,0,2);
+  assert.equal(r.yuanbao,45);assert.equal(r.dianquan,115);
+  store(3,2);
+  assert.equal(await post(3,'drop',0,0,2),409);
+  assert.equal(await post(3,'drop',0,0,9),400);
 });

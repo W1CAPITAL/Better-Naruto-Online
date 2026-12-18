@@ -56,7 +56,27 @@ FILES = [
     "offline-bootstrap/clan.py",
     "offline-bootstrap/creator_dialog.py",
     "offline-bootstrap/Creator.cs",
-    "offline-bootstrap/Creator.xaml"
+    "offline-bootstrap/Creator.xaml",
+    "offline-bootstrap/HeroArt.cs",
+    "offline-bootstrap/exam.py",
+    "offline-bootstrap/market.py",
+    "offline-bootstrap/wild.py",
+    "offline-bootstrap/pilots.py",
+    "offline-bootstrap/Launcher.cs",
+    "offline-bootstrap/build_launcher.py",
+    "offline-bootstrap/avatars.py",
+    "offline-bootstrap/ZeroFour.png",
+    "offline-bootstrap/ZeroFight.png",
+    "offline-bootstrap/ZeroWorld.png",
+    "offline-bootstrap/zero_four.py",
+    "offline-bootstrap/LunaStream.cs",
+    "offline-bootstrap/live_chat.py",
+    "offline-bootstrap/guild.py",
+    "offline-bootstrap/test_profiles.py",
+    "cloudflare/live.mjs",
+    "cloudflare/guild.mjs",
+    "cloudflare/guild-migration.sql",
+    "offline-bootstrap/luna_menu.py"
 ]
 BASE = Path(__file__).resolve().parent
 

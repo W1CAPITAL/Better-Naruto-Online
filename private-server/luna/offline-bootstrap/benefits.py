@@ -27,6 +27,8 @@ def apply(game,balance):
         if type(balance.get(name)) is not int or balance[name]<0:
             raise ValueError('Saldo de medalhas inválido.')
     with game.update_world() as (state,db):
+        import market
+        market.apply(state,balance)
         state.update(yuanbao=balance['yuanbao'],dianquan=balance['dianquan'],
                      wardrobe_all=bool(balance.get('wardrobe',0)),
                      medals={k:balance[k] for k in (*TIER_KEYS,*UNTIL)})
@@ -101,7 +103,15 @@ def wardrobe(game):
     return game.looks
 
 
+def has_own_outfit(game,state):
+    from local_protocol import MAIN_IDS
+    category=game.character()[1]
+    return state.get('avatar_slot',{}).get(str(MAIN_IDS[category-1]))=='Zero Four'
+
+
 def costume(game,state,category):
+    if has_own_outfit(game,state):
+        return 0
     selected=state.get('current_look',0)
     if not selected or not state.get('show_look',True) or not state.get('wardrobe_all'):
         return 0
@@ -130,7 +140,8 @@ def handle(game,cmd,request,session):
                 raise ValueError('Opção de exibição inválida.')
         session.update(changed_player=True)
     state=game.world()
-    data=status()+number(2,int(state.get('show_look',True)))+number(3,state.get('current_look',0))
+    visible=state.get('show_look',True) and not has_own_outfit(game,state)
+    data=status()+number(2,int(visible))+number(3,state.get('current_look',0) if visible else 0)
     for item in outfits:
         data+=blob(4,number(1,item)+number(2,1)+number(3,-1))
     return data+blob(5,b''.join(number(i,0) for i in range(1,11)))

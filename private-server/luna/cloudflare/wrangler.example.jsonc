@@ -4,10 +4,41 @@
   "compatibility_date": "2026-01-01",
   "workers_dev": true,
   "d1_databases": [
-    { "binding": "DB", "database_name": "luna-s1", "database_id": "SUBSTITUA_PELO_ID_DO_D1" }
+    {
+      "binding": "DB",
+      "database_name": "luna-s1",
+      "database_id": "SUBSTITUA_PELO_ID_DO_D1"
+    }
   ],
   "ratelimits": [
-    {"name":"AUTH_LIMIT","namespace_id":"8172401","simple":{"limit":30,"period":60}}
+    {
+      "name": "AUTH_LIMIT",
+      "namespace_id": "8172401",
+      "simple": {
+        "limit": 30,
+        "period": 60
+      }
+    }
   ],
-  "triggers": { "crons": ["13 * * * *"] }
+  "triggers": {
+    "crons": [
+      "13 * * * *"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CHAT",
+        "class_name": "LiveChat"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "luna-live-v1",
+      "new_sqlite_classes": [
+        "LiveChat"
+      ]
+    }
+  ]
 }

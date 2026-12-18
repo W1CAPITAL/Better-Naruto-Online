@@ -112,7 +112,16 @@ def available(cards,signatures):
         if not {'normal','special','passive'}<={o['kind'] for o in opts.values()}:
             continue
         # Prefer two different passives as the initial pair, before variants.
-        ordered=sorted(opts.values(),key=lambda s:s['variant'])
+        for skill in opts.values():
+            # Local progression. Setup cost, cooldown and upgrades increase the tier.
+            text=skill['desc'].lower()
+            effects=sum(token in text for token in ('confusão','imobil','veneno','paralis','escudo','cura','chamas','repelimento','combo','queda','imun','todos','equipe','crítico','alvos'))
+            score=skill['cost']//20+skill['entry']+skill['cd']+effects+int(skill['variant'])*3
+            skill['weight']=score
+            skill['unlock']=(1,10,25,40,55)[min(4,score//2)]
+        for kind in set(x['kind'] for x in opts.values()):
+            min((x for x in opts.values() if x['kind']==kind),key=lambda x:x['weight'])['unlock']=1
+        ordered=sorted(opts.values(),key=lambda s:(s['weight'],s['variant'],s['id']))
         first=next(o for o in ordered if o['kind']=='passive')
         independent=next((o for o in ordered if o['kind']=='passive' and not overlaps(o,first)),None)
         if independent:
@@ -147,6 +156,10 @@ def validate(game,choice,*,restore=False):
         if not sid and i>=2:
             result.append(None)
             continue
+        if i==4 and sid in allowed and allowed[sid]['kind']=='chase':
+            kind='chase'
+            if result[2] and overlaps(result[2],allowed[sid]):
+                raise ValueError('Essa perseguição já está equipada.')
         if i==4 and result[3] and sid in allowed and allowed[sid]['kind']=='passive' and overlaps(result[3],allowed[sid]):
             if restore:  # Older versions allowed two IDs of the same passive.
                 result.append(None)
@@ -159,18 +172,36 @@ def validate(game,choice,*,restore=False):
     return result
 
 
+def valid_style(value):
+    limits=(4,4,3,7,5,6,6)
+    return isinstance(value,list) and len(value)==len(limits) and all(
+        type(n) is int and 0<=n<high for n,high in zip(value,limits))
+
+
 def configure(game,category,choice):
     if type(category) is not int or not 1<=category<=len(MAIN_IDS):
         raise ValueError('Classe inválida.')
+    import avatars
+    avatar=None
     visual=isinstance(choice,dict) and 'body' in choice
     if visual:
-        if set(choice)!={'body','look','build','reset'} or type(choice['reset']) is not bool:
+        avatar=choice.get('avatar')
+        if set(choice)-{'style','donors','gear','pets','avatar'}!={'body','look','build','reset'} or type(choice['reset']) is not bool:
             raise ValueError('Seleção de personagem inválida.')
         body,look,reset=choice['body'],choice['look'],choice['reset']
         if type(body) is not int or not 1<=body<=len(MAIN_IDS) or type(look) is not int:
             raise ValueError('Aparência inválida.')
+        donor=choice.get('donors')
+        if donor is not None and (type(donor) is not int or donor not in range(6)):
+            raise ValueError('Modelo de cabeça inválido.')
+        transfers=choice.get('gear',[])
+        pets=choice.get('pets')
+        update_style='style' in choice
+        style=choice.get('style')
+        if style is not None and (not valid_style(style) or reset):
+            raise ValueError('Retrato inválido.')
         choice=choice['build']
-        if reset!=(choice is None) or (reset and look):
+        if (reset and (choice is not None or look)) or (not reset and choice is None and avatar is None):
             raise ValueError('Conjunto inválido.')
     if choice is not None:
         validate(game,choice)
@@ -178,22 +209,53 @@ def configure(game,category,choice):
         actual=db.execute('SELECT category FROM character WHERE id=1').fetchone()[0]
         if actual!=category:
             raise ValueError('A classe mudou. Abra novamente o criador.')
+        slot=str(MAIN_IDS[category-1])
         if visual:
+            if avatar is not None:
+                if not update_style or (reset and avatar!=avatars.BASE):
+                    raise ValueError('Perfil inválido.')
+                avatars.switch(state,slot,category,avatar,body,style,donor)
             if look and (not state.get('wardrobe_all') or len(game.benefits.wardrobe(game).get(look,()))<body):
                 raise ValueError('Veste indisponível para este personagem.')
             if reset:
                 state.pop('visual_body',None)
+                state.pop('portrait_style',None)
             else:
                 state['visual_body']=body
+                if update_style:
+                    if style is None:
+                        state.pop('portrait_style',None)
+                    else:
+                        state['portrait_style']=style
+            if reset or donor is not None:
+                state['head_model']=0 if reset else donor
+            if transfers:
+                import equipment
+                team=game.formation(state,game.roster())
+                if transfers==[[-1,0]]:
+                    state['manual_gear']={}
+                    equipment.distribute(game,state,team)
+                else:
+                    equipment.apply_drag(state,team,transfers)
+            if pets is not None:
+                if (not isinstance(pets,list) or len(pets)!=2 or any(type(p) is not int or
+                        (p!=0 and str(p) not in state.get('summons',{})) for p in pets)):
+                    raise ValueError('Invocação indisponível.')
+                if pets[0] and not game.supplies.table('SummonMonster')[pets[0]].findtext('majorKathaSkill'):
+                    raise ValueError('Escolha uma invocação com esotérica.')
+                state.setdefault('talents',{}).setdefault(str(MAIN_IDS[category-1]),{}).update(pets=pets)
             state.update(current_look=look,show_look=True)
             state.pop('appearance_until',None)
             state.pop('appearance',None)
-        slot=str(MAIN_IDS[category-1])
+        state.get('talent_grids',{}).pop(slot,None)
         saved=state.setdefault('main_builds',{})
         if choice is None:
             saved.pop(slot,None)
         else:
             saved[slot]=choice
+        state['skill_order']=2
+        if avatar is not None:
+            state['avatars'][slot][avatar]=avatars.snapshot(state,slot,category)
 
 
 def active(game,state,ninja):
@@ -203,7 +265,78 @@ def active(game,state,ninja):
     skills=validate(game,choice,restore=True)
     cfg=json.loads((ROOT/'local_world.json').read_text('utf8'))
     levels=[1,1,*cfg['local_talent_unlock_levels']['passive']]
-    return [(skill,lv) for skill,lv in zip(skills,levels)]
+    pool=options(game)[choice['clan']]
+    result=[]
+    for i,(skill,lv) in enumerate(zip(skills,levels)):
+        if skill and skill['unlock']>state['level'] and i<2:
+            skill=next(x for x in pool.values() if x['kind']==SLOTS[i] and x['unlock']==1)
+        result.append((skill,max(lv,skill['unlock'] if skill else 1)))
+    return result
+
+
+def talent_grid(game,state,role):
+    """Keep the indices stable when the native window submits several changes."""
+    key=str(role)
+    build=state.get('main_builds',{}).get(key)
+    if not build:
+        return None
+    chosen=validate(game,build,restore=True)
+    pool=options(game)[build['clan']]
+    previous=state.get('talent_grids',{}).get(key,[]) if state.get('skill_order')==2 else []
+    result=[]
+    second_chase=chosen[4] and chosen[4]['kind']=='chase'
+    for i,kind in enumerate(SLOTS):
+        skill=chosen[i]
+        if i==4 and second_chase:
+            kind='chase'
+        if len(previous)==5 and all(sid in pool and pool[sid]['kind']==kind for sid in previous[i]):
+            if not skill or skill['id'] in previous[i]:
+                result.append(previous[i])
+                continue
+        other=(chosen[6-i] if i in (2,4) else None) if second_chase else (chosen[7-i] if i>=3 else None)
+        rows=[s for s in pool.values() if s['kind']==kind and (not other or not overlaps(s,other))]
+        # Distinct names first. Give the two passive rows different starting points.
+        rows.sort(key=lambda x:(x['weight'],x['id']))
+        # Preserve equipped choices, and keep the lowest tier available.
+        if i==4 and len(rows)>4:
+            rows=rows[:1]+rows[3:]+rows[1:3]
+        items=[skill] if skill else []
+        for variants in (False,True):
+            for candidate in rows:
+                if len(items)>=4:
+                    break
+                if candidate in items or (not variants and any(overlaps(candidate,x) for x in items)):
+                    continue
+                items.append(candidate)
+        items.sort(key=lambda item:(item['unlock'],item['weight'],item['id']))
+        result.append([s['id'] for s in items])
+    return result
+
+
+def choose_in_grid(game,state,role,selected,supplied):
+    key=str(role)
+    rows=talent_grid(game,state,role)
+    cfg=json.loads((ROOT/'local_world.json').read_text('utf8'))
+    levels=[1,1,*cfg['local_talent_unlock_levels']['passive']]
+    build=state['main_builds'][key]
+    previous=validate(game,build,restore=True)
+    ids=[s['id'] if s else 0 for s in previous]
+    for i,col in enumerate(selected):
+        if i>=2 and i-2 not in supplied or not rows[i] or state['level']<levels[i]:
+            continue
+        if type(col) is not int or not 0<=col<len(rows[i]):
+            raise ValueError('Coluna de talento indisponível para o clã.')
+        pick=options(game)[build['clan']][rows[i][col]]
+        if pick['unlock']>state['level'] and pick['id']!=ids[i]:
+            raise ValueError(f"Este talento requer nível {pick['unlock']}.")
+        ids[i]=pick['id']
+    new=dict(clan=build['clan'],skills=ids)
+    validate(game,new)
+    if state.get('skill_order')!=2:
+        state['talent_grids']={}
+    state['skill_order']=2
+    state.setdefault('talent_grids',{})[key]=rows
+    state['main_builds'][key]=new
 
 
 def combat(game,state,ninja):

@@ -36,8 +36,9 @@ class LunaTests(unittest.TestCase):
             dict(id=1,channel=2,scene=scene+1,body='Olá',sender=8,nickname='Lua'),
             dict(id=2,channel=9,scene=scene,body='Oi',sender=9,nickname='Sol'),
             dict(id=3,channel=9,scene=scene+1,body='Outra cena',sender=10,nickname='Terra')]}
-        self.account.poll_chat()
-        self.account.poll_chat()
+        import live_chat
+        for event in remote.return_value['messages']:
+            live_chat.receive(self.account,event)
         events=self.game.notifications(request(PING),session)
         self.assertEqual(len(events),2)
         for packet in events:

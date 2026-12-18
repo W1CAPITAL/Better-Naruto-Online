@@ -16,6 +16,20 @@ def month(now):
     return int(start.timestamp()),int(end.timestamp())-1,start.month
 
 
+def monthly_win(state):
+    now=int(time.time())
+    start,_,_=month(now)
+    event=state.get('monthly',{})
+    if event.get('start')!=start:
+        event=state['monthly']=dict(start=start)
+    today=now//86400
+    if event.get('day')!=today:
+        event.update(day=today,daily_wins=0)
+    if event['daily_wins']<3:
+        event['daily_wins']+=1
+        event['wins']=event.get('wins',0)+1
+
+
 def handle(game,cmd,req,session):
     if cmd in (198657,198658,198659,198660,198662,198663,198665,198666):
         import equipment
@@ -40,35 +54,43 @@ def handle(game,cmd,req,session):
         raise ValueError('Ative o kit para participar do evento local.')
     start,end,m=month(now)
     title='Desafio da Folha'
-    desc='Vença uma fase ou captura no mês para receber runas de treino.'
+    desc='Vença três desafios do Luna para trocar pontos por Pergaminhos de Selamento.'
     if cmd==LIMIT_EVENTS:
-        return status()+blob(2,number(1,1)+blob(2,title)+number(3,start)+number(4,end)
-            +number(5,1)+number(6,0)+number(7,0)+blob(8,b'')+blob(9,'openui,1,2030')
-            +blob(10,title)+blob(11,desc)+number(12,now)+number(13,1)+number(14,0)+number(15,0))
-    reward=number(1,10600009)+number(2,10)
+        def entry(identifier,name,details,link):
+            return blob(2,number(1,identifier)+blob(2,name)+number(3,start)+number(4,end)
+                +number(5,1)+number(6,0)+number(7,0)+blob(8,b'')+blob(9,link)
+                +blob(10,name)+blob(11,details)+number(12,now)+number(13,1)+number(14,0)+number(15,0))
+        return (status()+entry(1,title,desc,'openui,1,2030')
+                +entry(2,'Trilha da Sobrevivência',
+                       'Abra os baús de 3 e 6 pontos para ganhar Pergaminhos de Selamento.','openui,26'))
+    task_reward=number(1,10600009)+number(2,10)
+    shop_reward=number(1,10800005)+number(2,2)
     with game.update_world() as (state,_):
         if state.get('monthly',{}).get('start')!=start:
             state['monthly']=dict(start=start)
         event=state['monthly']
-        earned=int(start<=state.get('last_stage_win',0)<=end)
+        earned=int(event.get('wins',0)>=3 or start<=state.get('last_stage_win',0)<=end)
         taken=int(bool(event.get('taken')))
         trade=int(bool(event.get('trade')))
         if cmd==MONTHLY_EVENT:
-            gift=number(1,1)+number(2,trade)+number(3,0)+number(4,10)+number(5,1)+number(6,0)+blob(7,reward)
+            gift=number(1,1)+number(2,trade)+number(3,0)+number(4,10)+number(5,1)+number(6,0)+blob(7,shop_reward)
             task=(number(1,1)+number(2,earned)+number(3,state.get('last_stage_win',0))+blob(4,desc)
-                  +number(5,1)+number(6,1)+number(7,taken)+blob(8,reward)+number(9,10))
+                  +number(5,1)+number(6,1)+number(7,taken)+blob(8,task_reward)+number(9,10))
             day=(now-start)//86400+1
             return (status()+number(2,start)+number(3,end)+number(4,m)+number(5,(taken-trade)*10)
                     +blob(6,gift)+blob(7,number(1,(day-1)//7+1)+blob(2,task))+number(8,day))
         if req.get(1)!=1 or (cmd==1057050 and (taken or not earned)) or (cmd==1057049 and (trade or not taken)):
             raise ValueError('Recompensa indisponível ou já retirada.')
         items=state.setdefault('items',{})
-        if items.get('10600009',0)>989:
-            raise ValueError('Libere espaço para 10 runas de treino.')
-        items['10600009']=items.get('10600009',0)+10
+        item,count=('10600009',10) if cmd==1057050 else ('10800005',2)
+        total=items.get(item,0)+count
+        if (total>999 or (not items.get(item) and
+                len(state.get('gear_bag',{}))+sum(bool(n) for n in items.values())>=60)):
+            raise ValueError('Libere espaço na mochila para retirar o prêmio.')
+        items[item]=total
         session['changed_bag']=True
         if cmd==1057050:
             event['taken']=now
-            return status()+number(2,10)+blob(3,reward)
+            return status()+number(2,10)+blob(3,task_reward)
         event['trade']=now
-        return status()+number(2,start)+number(3,end)+blob(4,reward)
+        return status()+number(2,start)+number(3,end)+blob(4,shop_reward)

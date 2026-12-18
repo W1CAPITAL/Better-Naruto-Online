@@ -50,7 +50,13 @@ def install(folder):
                 raise
     elif check(folder):
         raise ValueError('Confira as dependências acima.')
-    print('Para entrar no S1, abra',folder/'JOGAR-LUNA-ONLINE.cmd')
+    try:
+        subprocess.run([sys.executable, '-B', str(folder/'offline-bootstrap'/'build_launcher.py')],
+                       cwd=folder, check=True)
+        print('Para entrar no S1, abra',folder/'Jogar Luna.exe')
+    except (OSError,subprocess.CalledProcessError) as error:
+        print('Não consegui compilar o executável.',error,file=sys.stderr)
+        print('Para entrar no S1, abra',folder/'JOGAR-LUNA-ONLINE.cmd')
 
 
 def main():

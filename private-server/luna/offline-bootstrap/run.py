@@ -1,6 +1,9 @@
 """Launch the downloaded Flash entry against an isolated local resource server."""
 
 import argparse
+import queue
+import secrets
+import os
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from resource_index import ReferenceReader
@@ -141,6 +144,10 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
             super().setup()
             self.connection.settimeout(20)
 
+        def do_POST(self):
+            from luna_menu import post
+            post(self,game)
+
         def do_GET(self):
             path = unquote(urlsplit(self.path).path)
             if path == '/status':
@@ -175,6 +182,14 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                 mime = 'text/xml'
             else:
                 file = resources.get(path)
+                head=game is not None and '/10000' in path and path.endswith('.png')
+                custom=None
+                if head:
+                    from creator_dialog import portrait_for
+                    try:
+                        custom=portrait_for(game.protocol,path)
+                    except (ValueError, OSError, subprocess.SubprocessError) as error:
+                        print('[creator] retrato original',type(error).__name__,flush=True)
                 if (file is None or not file.is_file()) and any('/assets/battle/role/'+k+'/' in path for k in ('head_110_100','head_45_45')):
                     # Some NPCs ship only a widescreen portrait. Preserve the actor ID.
                     name=path.rsplit('/',1)[-1]
@@ -183,12 +198,23 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                         if alternate and alternate.is_file():
                             file=alternate
                             break
-                if file is None or not file.is_file():
+                if not custom and (file is None or not file.is_file()):
                     self.record(path, 404)
                     self.send_error(404, 'Recurso ausente no catalogo local')
                     return
-                if file.suffix.lower() == '.swf':
+                if custom:
+                    data=custom
+                elif file.suffix.lower() == '.swf':
                     data = small_module(file) if file.stat().st_size < 524288 else localize_swf(file.read_bytes())
+                    if game is not None and '/10000' in path:
+                        from zero_four import render
+                        try:
+                            data=render(game.protocol,path,data)
+                        except (ValueError,IndexError,KeyError,OSError,StopIteration,ET.ParseError,
+                                struct.error,zlib.error,subprocess.SubprocessError) as error:
+                            if diagnostics:
+                                diagnostics.issue('avatar_error',path=path[:240],error=type(error).__name__)
+                            print('[creator] animação original',path,type(error).__name__,flush=True)
                     if path.endswith('/flash/vip/VIPPlugin.swf'):
                         from benefits import reward_art
                         sprite=resources.get('/assets/user/ninja/ninjaBigImg/11000251.png')
@@ -196,14 +222,20 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                             data=reward_art(data,sprite.read_bytes())
                 else:
                     data = file.read_bytes()
+                if path.endswith('/config/role/npc/scene/npccfg_scene2015007.xml'):
+                    from world_data import perimeter_xml
+                    data=perimeter_xml(data)
+                if path.endswith('/flash/task/openuiConfig.xml'):
+                    from luna_menu import merchant_links
+                    data=merchant_links(data)
                 if path.endswith('/flash/core/LoginConfig.xml'):
                     data = local_login_config(data, f'http://127.0.0.1:{self.server.server_port}', self.server.game_port)
-                mime = 'application/x-shockwave-flash' if file.suffix.lower() == '.swf' else 'application/octet-stream'
+                mime = 'application/x-shockwave-flash' if path.endswith('.swf') else ('image/png' if path.endswith('.png') else 'application/octet-stream')
             self.send_response(200)
             self.send_header('Content-Type', mime)
             self.send_header('Content-Length', str(len(data)))
             static = path not in ('/', '/crossdomain.xml') and not path.endswith('LoginConfig.xml')
-            self.send_header('Cache-Control','private, max-age=600' if static and not path.endswith('.swf') else 'no-store')
+            self.send_header('Cache-Control','private, max-age=600' if static and not head and not path.endswith('.swf') else 'no-store')
             self.end_headers()
             try:
                 self.wfile.write(data)
@@ -225,6 +257,9 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
         request_queue_size = 96
     server = ResourceServer(('127.0.0.1', port), Handler)
     server.daemon_threads = True
+    server.menu_key=secrets.token_hex(32)
+    if game:
+        game.protocol.menu_requests=queue.Queue(maxsize=5)
     server.game_port = game_port
     return server
 
@@ -254,14 +289,14 @@ def check_installation():
 def build_host():
     game = ROOT / 'NarutoOnline_Game'
     compiler = Path('C:/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe')
-    target = game / 'BnoOfflineBootstrap.exe'
+    target = game / 'LunaS1Client.exe'
     source = BASE / 'OfflineClient.cs'
     if not target.exists() or target.stat().st_mtime < source.stat().st_mtime:
-        subprocess.run([str(compiler), '/nologo', '/target:winexe', '/platform:x86',
+        subprocess.run([str(compiler), '/nologo', '/target:winexe', '/codepage:65001', '/platform:x86',
                         '/out:' + str(target), '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
                         '/r:' + str(game / 'CefSharp.dll'), '/r:' + str(game / 'CefSharp.Core.dll'),
                         '/r:' + str(game / 'CefSharp.WinForms.dll'), str(source)], check=True)
-        shutil.copyfile(game / 'Naruto Online.exe.config', game / 'BnoOfflineBootstrap.exe.config')
+        shutil.copyfile(game / 'Naruto Online.exe.config', game / 'LunaS1Client.exe.config')
     return target
 
 
@@ -358,7 +393,7 @@ def main():
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                return subprocess.call([str(host), f'http://127.0.0.1:{server.server_port}/'], cwd=host.parent)
+                return subprocess.call([str(host), f'http://127.0.0.1:{server.server_port}/'], cwd=host.parent, env=dict(os.environ,LUNA_MENU_KEY=server.menu_key))
             finally:
                 server.shutdown()
                 thread.join(timeout=5)

@@ -37,6 +37,12 @@ def remote(origin, route, data, token=None):
         reason={401:'Usuário ou senha inválidos.',429:'Limite de acesso. Aguarde um minuto.',
                 409:'Usuário ou personagem já existe.' if route=='register' else
                     'Sessão ou versão do save mudou. O perfil local foi preservado.'}
+        if route=='chat':
+            reason.update({404:'O destinatário não está online.',409:'Reconectando o chat. Aguarde alguns segundos.',
+                           403:'Entre em uma guilda primeiro.',429:'Aguarde dois segundos antes de enviar.'})
+        if route=='guild':
+            reason.update({409:'Confira o nome, os limites, o saldo e o estado da guilda.',
+                           403:'Você não tem permissão para esta ação da guilda.'})
         raise ValueError(reason.get(e.code,f'Falha do Luna (HTTP {e.code}).')) from None
 
 
@@ -79,12 +85,20 @@ class Account:
         self.token=row['token']
         self.rev=row['rev']
         self.last=None
-        self.lock=threading.Lock()
+        self.lock=threading.RLock()
+        self.pending_award=threading.Event()
+        self.wallet_changed=threading.Event()
         self.stop=threading.Event()
         self.worker=None
         self.error=None
-        self.cursor=0
-        self.last_poll=0
+        self.guild={}
+        self.guild_lock=threading.Lock()
+        self.guild_time=0
+        self.guild_changed=False
+        self.chat_lock=threading.Lock()
+        self.stream_lock=threading.Lock()
+        self.stream=self.reader=self.scene=None
+        self.history=[]
         self.messages=[]
         if not re.fullmatch('[a-f0-9]{64}',self.token) or type(row['id'])!=int or row['id']<1:
             raise ValueError('Resposta de conta inválida.')
@@ -97,6 +111,8 @@ class Account:
         # Always use a new session file. An interrupted session remains recoverable.
         ident=hashlib.sha256((self.origin+'#'+str(self.row['id'])).encode()).hexdigest()[:24]
         directory=Path(base)/'profiles'/ident
+        local=Path(os.environ.get('LOCALAPPDATA') or Path.home()/'.local')
+        self.chat_file=local/'S1Luna'/'Chat'/ident/'chat-cache.json'
         directory.mkdir(parents=True,exist_ok=True)
         self.path=directory/(secrets.token_hex(12)+'.sqlite3')
         save=self.row['save']
@@ -151,57 +167,76 @@ class Account:
             self.error=None
 
     def send_text(self,request,scene):
-        if request.get(1) not in (2,9) or request.get(2)!=1 or not isinstance(request.get(3),bytes):
-            raise ValueError('Use texto nos canais Mundo ou Atual.')
+        from local_protocol import fields
+        if request.get(1) not in (2,4,6,9) or request.get(2)!=1 or not isinstance(request.get(3),bytes):
+            raise ValueError('Use Mundo, Atual, Guilda ou Privado.')
         msg=request[3].decode('utf8').strip()
         if not 1<=len(msg)<=180 or re.search(r'[<>\x00-\x1f]',msg):
             raise ValueError('Envie de 1 a 180 caracteres de texto simples.')
-        remote(self.origin,'chat',dict(channel=request[1],body=msg,scene=scene),self.token)
-        self.last_poll=0
+        data=dict(channel=request[1],body=msg,scene=scene)
+        if request[1]==6:
+            target=request.get(4,b'').decode('utf8').strip() if isinstance(request.get(4,b''),bytes) else ''
+            uid=fields(request[5]).get(1) if isinstance(request.get(5),bytes) else None
+            if not target and (type(uid) is not int or uid<2):
+                raise ValueError('Escolha um destinatário online.')
+            data['to']=target or uid
+        remote(self.origin,'chat',data,self.token)
 
     def inbox(self,scene):
         # Read only the buffered messages on the game thread.
         from local_protocol import number,blob
+        import live_chat
+        live_chat.move(self,scene)
         with self.chat_lock:
             queued,self.messages=self.messages,[]
         result=[]
         for m in queued:
-            if m['channel']==9 and m['scene']!=scene:
+            if not live_chat.valid(m,self) or m['channel']==9 and m['scene']!=scene:
                 continue
             pid=1 if m['sender']==self.row['id']+1 else m['sender']
             key=number(1,pid)+number(2,1)+number(3,1)
+            extra=b''
+            if m['channel']==6:
+                to=1 if m['to']==self.row['id']+1 else m['to']
+                extra=blob(6,m['listener'])+blob(7,number(1,to)+number(2,1)+number(3,1))+blob(10,b'')+number(11,0)
             result.append(number(1,m['channel'])+number(2,1)+blob(3,m['body'])+
-                          blob(4,m['nickname'])+blob(5,key)+blob(8,b'')+number(9,0)+number(12,0))
+                          blob(4,m['nickname'])+blob(5,key)+extra+blob(8,b'')+number(9,0)+number(12,0))
         return result
 
-    def poll_chat(self):
-        scene=LocalProtocol(self.path).world()['scene']
-        events=remote(self.origin,'inbox',dict(cursor=self.cursor,scene=scene),self.token)['messages']
-        with self.chat_lock:
-            for m in events[:20]:
-                if m['id']<=self.cursor or m['channel'] not in (2,9):
-                    continue
-                self.cursor=m['id']
-                self.messages.append(m)
-            self.messages=self.messages[-40:]
+    def pay_encounter(self):
+        if not self.pending_award.is_set():
+            return
+        self.pending_award.clear()
+        import market
+        game=LocalProtocol(self.path)
+        game.account=self
+        battle=game.world().get('last_drop',{})
+        if battle:
+            market.settle(game,reward=battle['family'])
+            self.wallet_changed.set()
 
     def start(self,diagnostics):
         import time
-        self.chat_lock=threading.Lock()
+        import live_chat
         self.diag=diagnostics
+        live_chat.start(self)
         def run():
             errors=0
             next_save=time.monotonic()+60
             while not self.stop.wait(1):
-                if time.monotonic()-self.last_poll>=8:
-                    self.last_poll=time.monotonic()
+                if self.pending_award.is_set():
                     try:
-                        self.poll_chat()
-                    except Exception as error:
-                        diagnostics.issue('chat_sync',reason=type(error).__name__)
+                        self.pay_encounter()
+                    except (OSError,ValueError) as error:
+                        diagnostics.issue('award_sync',reason=type(error).__name__)
                 if time.monotonic()<next_save:
                     continue
                 next_save=time.monotonic()+60
+                try:
+                    import guild
+                    guild.query(self)
+                except (ValueError,OSError) as error:
+                    diagnostics.issue('guild_sync',reason=type(error).__name__)
                 try:
                     self.flush()
                     errors=0
@@ -216,9 +251,15 @@ class Account:
 
     def finish(self):
         self.stop.set()
+        import live_chat
+        live_chat.finish(self)
         if self.worker:
             self.worker.join(12)
         try:
+            try:
+                self.pay_encounter()
+            except (OSError,ValueError):
+                pass
             self.flush()
             remote(self.origin,'logout',{},self.token)
         except Exception as error:

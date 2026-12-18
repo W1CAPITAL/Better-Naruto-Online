@@ -1,3 +1,5 @@
+import {chatRoute} from "./live.mjs";
+export {LiveChat} from "./live.mjs";
 import {accounts} from "./accounts.mjs";
 // Luna S1. Authenticated sessions share short-lived positions within a scene.
 const reply = (json, status = 200) => Response.json(json, {
@@ -16,7 +18,8 @@ function valid(p) {
 export default {
   async fetch(request, env) {
     const path=new URL(request.url).pathname;
-    if (["/v1/medal","/v1/chat","/v1/inbox","/v1/claim","/v1/register","/v1/login","/v1/salt","/v1/save","/v1/logout"].includes(path))
+    if (["/v1/live","/v1/chat","/v1/inbox"].includes(path))return chatRoute(request,env,path);
+    if (["/v1/market","/v1/medal","/v1/guild","/v1/claim","/v1/register","/v1/login","/v1/salt","/v1/save","/v1/logout"].includes(path))
       return accounts(request,env,path);
     if (path !== "/v1/presence") return reply({error:"route"},404);
     if (request.method !== "POST") return reply({error:"method"},405);
@@ -67,7 +70,7 @@ export default {
   },
   async scheduled(event, env) {
     const expiry = Math.floor(event.scheduledTime / 1000) - 3600;
-    await env.DB.prepare("DELETE FROM messages WHERE sent < ?").bind(expiry).run();
+    await env.DB.prepare("DELETE FROM luna_routes WHERE claimed=1 AND due<?").bind(expiry).run();
     await env.DB.prepare("DELETE FROM presence WHERE seen < ?").bind(expiry).run();
   }
 };

@@ -1,9 +1,12 @@
 """Contracts, beast training and supply shops for the local Luna ruleset."""
+import time
+
 from local_protocol import blob, fields, number, signed_number, status
 from world_data import xml_file
 
 # ProtocolCmdDef.as, PT_NarutoAlpha9.44Build300
 STORE, BUY, REFRESH = 213505, 213506, 213507
+SUMMON_STORE=5
 PACKS, LIMIT_BUTTON = 204804, 237574
 CONTRACTS, CARRY, RUNE = 214274, 214275, 214278
 PRACTICE, UNLOCK, SHOW, READY = 214281, 214282, 214284, 214289
@@ -193,16 +196,30 @@ class Supplies:
             bag[free]=equipped.pop(idx)
         return status()
 
-    def store(self,state,request,buy):
+    def store(self,state,request,buy,quote=None):
         kind=request.get(1)
         if type(kind) is not int or not 0<=kind<=255:
             raise ValueError('Tipo de loja desconhecido.')
         goods=(*GOODS,72701011)
+        hour=int(time.time())//3600
+        if kind==SUMMON_STORE:
+            runes=tuple(sorted(self.table('Runes')))
+            start=(hour*7)%len(runes)
+            goods=tuple(runes[(start+i)%len(runes)] for i in range(8))
+        def cost(item):
+            return 500*int(self.table('Runes')[item].findtext('color') or 1) if kind==SUMMON_STORE else 0
         if buy:
             index,count=request.get(2),request.get(4,1)
             if type(index) is not int or not 1<=index<=len(goods) or type(count) is not int or not 1<=count<=999:
                 raise ValueError('Verifique o item e a quantidade.')
             item=goods[index-1]
+            if kind==SUMMON_STORE:
+                if quote!=hour:
+                    raise ValueError('O catálogo de runas mudou. Reabra a loja.')
+                price=cost(item)*count
+                if state['money']<price:
+                    raise ValueError('Ryos insuficientes.')
+                state['money']-=price
             if item in GOODS:
                 bag=state.setdefault('items',{})
                 total=bag.get(str(item),0)+count
@@ -221,11 +238,15 @@ class Supplies:
                             break
         shop=number(1,kind)+b''.join(number(i,0) for i in (2,3,4,5,6,7,8,10,11))
         for i,item in enumerate(goods,1):
-            shop+=blob(9,number(1,i)+number(2,item)+number(3,1)+number(4,0)+number(5,0)
+            shop+=blob(9,number(1,i)+number(2,item)+number(3,1)+number(4,cost(item))+number(5,0)
                        +number(6,1)+number(7,11000001)+number(9,0)+number(10,100))
         return status()+blob(2,shop)
 
     def handle(self,cmd,request,session):
+        if cmd in (STORE,BUY,REFRESH):
+            from luna_menu import VENDOR,TRADER,ranking_store
+            if request.get(1) in (VENDOR,TRADER):
+                return ranking_store(self.game,session,cmd,request)
         if cmd in (204801,204802,PACKS):
             from packs import handle
             return handle(self.game,cmd,request,session)
@@ -234,7 +255,10 @@ class Supplies:
         if cmd in (STORE,REFRESH,CONTRACTS,PRACTICE,READY):
             state=self.game.world()
             if cmd in (STORE,REFRESH):
-                return self.store(state,request,False)
+                result=self.store(state,request,False)
+                if request.get(1)==SUMMON_STORE:
+                    session['rune_store_hour']=int(time.time())//3600
+                return result
             if cmd==CONTRACTS:
                 return self.contracts(state,False)
             if cmd==READY:
@@ -247,7 +271,7 @@ class Supplies:
             return self.practice(state,request.get(1,0),cmd,request)
         with self.game.update_world() as (state,_):
             if cmd==BUY:
-                result=self.store(state,request,True)
+                result=self.store(state,request,True,session.get('rune_store_hour'))
             elif cmd==CARRY:
                 result=self.carry(state,request)
             elif cmd==RUNE:

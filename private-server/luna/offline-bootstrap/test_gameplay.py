@@ -26,6 +26,196 @@ class GameplayTests(unittest.TestCase):
         return r
 
 
+    def test_editor_native_talents_and_aid_reopen(self):
+        import clan
+        from local_protocol import GET_AID,SET_TALENTS,MAIN_IDS
+        self.g.set_player_level(60)
+        role=MAIN_IDS[1]
+        kit=[21008507,21011703,21030256,21031706,21030254]
+        data=dict(body=3,look=0,reset=False,build=dict(clan='Uchiha',skills=kit),style=[3,2,1,4,2,1,5])
+        clan.configure(self.g,2,data)
+        for bad in ([2,1], [0,1,2,7,0,0,1], [0,1,True,1,0,0,1]):
+            with self.assertRaises(ValueError):
+                clan.configure(self.g,2,dict(data,style=bad))
+        page=fields(self.g.talent_page(role),repeated=(5,))
+        grid=[]
+        for row in [page[3],page[4]]+page[5]:
+            cells=[fields(cell) for cell in fields(row,repeated=(1,))[1]]
+            self.assertEqual(len(cells),4)
+            self.assertEqual(sum(x[2] for x in cells),1)
+            self.assertTrue(all(x[1] in clan.options(self.g)['Uchiha'] for x in cells))
+            grid.append([x[1] for x in cells])
+        select=number(1,0)+number(3,1)+number(4,3)
+        self.send(SET_TALENTS,blob(1,select))
+        self.send(SET_TALENTS,blob(1,number(1,0)+number(3,5)),False)
+        self.g=LocalProtocol(self.path)
+        self.assertEqual(self.g.world()['portrait_style'],data['style'])
+        self.assertEqual(self.g.current_skills(role,True),[grid[0][1],grid[1][3],*kit[2:]])
+        self.assertEqual(grid,clan.talent_grid(self.g,self.g.world(),role))
+        aidlist=fields(self.g.reply(request(GET_AID),self.session)[38:],repeated=(2,))[2]
+        self.assertEqual(len(aidlist),55)
+        for entry in aidlist:
+            aid=sint(fields(entry)[1])
+            self.assertEqual(fields(entry)[2],1)
+            self.send(197169,signed_number(1,1)+signed_number(2,aid))
+            self.assertTrue(self.g.aid_bonus(self.g.world()))
+            self.assertEqual(sint(fields(self.g.talent_page(role))[8]),aid)
+        self.send(197169,signed_number(1,1)+signed_number(2,999),False)
+        self.send(197169,signed_number(1,1)+signed_number(2,0))
+        self.assertEqual(self.g.aid_bonus(self.g.world()),{})
+        clan.configure(self.g,2,dict(body=3,look=0,build=None,reset=True))
+        self.assertNotIn('portrait_style',self.g.world())
+
+    def test_market_currency_and_duplicate_receipt(self):
+        import market
+        from local_protocol import GET_SHOP,BUY_ITEM
+        rows=fields(self.g.reply(request(GET_SHOP),self.session)[38:],repeated=(2,))[2]
+        self.assertEqual(len(rows),len(market.PRICES))
+        for raw in rows:
+            row=fields(raw)
+            self.assertEqual(row[2],market.PRICES[row[1]])
+            self.assertEqual(row[2],row[3])
+        with self.g.update_world() as (w,_):
+            w.update(dianquan=100,yuanbao=90)
+        item=10800038
+        for cash in (1,0):
+            self.send(BUY_ITEM,number(1,item)+number(2,2)+number(3,cash))
+        w=self.g.world()
+        self.assertEqual((w['dianquan'],w['yuanbao']),(90,80))
+        self.send(BUY_ITEM,number(1,item)+number(2,999),False)
+        self.send(BUY_ITEM,number(1,0)+number(2,1),False)
+        self.assertEqual(self.g.world(),w)
+        receipt=dict(seq=1,item=item,qty=2)
+        before=w['items'][str(item)]
+        for _ in range(2):
+            market.apply(w,receipt)
+        self.assertEqual(w['items'][str(item)],before+2)
+
+    def test_exam_floors_and_boss_loot(self):
+        import exam,wild,native_fight,market
+        from unittest.mock import patch
+        self.load_team()
+        self.g.grant_supplies()
+        rows=exam.levels(self.g.world_data().asset('config/exam/conf/ExamConfCFG.xml'))
+        self.assertEqual(len(rows),540)
+        self.assertEqual(fields(self.send(exam.INFO)[2])[2],1)
+        self.send(native_fight.START,number(1,5)+signed_number(5,rows[2]['battle']),False)
+        self.send(native_fight.START,number(1,5)+signed_number(5,rows[1]['battle']))
+        self.finish_match()
+        self.assertEqual(self.g.world()['exam']['stage'],2)
+        self.assertIn(str(exam.prize(1)),self.g.world()['items'])
+        for i,boss in enumerate(wild.BOSSES,1):
+            floor=i*5
+            with self.g.update_world() as (state,_):
+                exam.state_of(state)['stage']=floor
+            self.send(native_fight.START,number(1,5)+signed_number(5,rows[floor]['battle']))
+            fight=self.session['pve']
+            self.assertEqual(fight.boss,boss)
+            self.assertEqual(len(fight.living(1)),4)
+            before=self.g.world()
+            with patch('wild.secrets.randbelow',return_value=0):
+                with self.assertRaises(ValueError):
+                    native_fight.settle(self.g,self.session,fight,True)
+                for rival in fight.living(1):
+                    rival.hp=0
+                native_fight.settle(self.g,self.session,fight,True)
+            market.settle(self.g,reward=1+i)
+            after=self.g.world()
+            self.assertEqual(after['dianquan']-before['dianquan'],25)
+            self.assertEqual(after['yuanbao']-before['yuanbao'],5)
+            fragment=self.g.ninja_definition(boss)['risingStarTatter']
+            self.assertGreaterEqual(after['fragments'][fragment],3)
+            self.assertEqual(after['exam']['stage'],floor+1)
+        self.send(exam.RESET)
+        self.send(exam.RESET,ok=False)
+
+    def test_patrol_earns_progress_on_private_profile(self):
+        import pilots
+        folder=self.path.parent/'other'
+        before=self.g.world()
+        r=pilots.create(folder,1,None)
+        self.assertTrue(pilots.play(r,1))
+        pilots.play(r,1)
+        r=pilots.create(folder,1,None)
+        self.assertEqual(r.world()['runs'],2)
+        self.assertEqual(r.world()['exam']['best'],1)
+        self.assertEqual(self.g.world(),before)
+
+    def test_redistribute_drag_and_reserve(self):
+        from equipment import equipped_items,apply_drag
+        from local_protocol import GET_FORMATION
+        self.load_team()
+        self.g.grant_supplies()
+        with self.g.update_world() as (w,db):
+            w['gear_levels']={'6':30}
+            w['forge']={'6':4}
+            w['inlays']={'6':[40701101]}
+        self.send(NINJA_OPERATE_FORMATION,number(1,1)+number(2,1)+number(3,0))
+        w=self.g.world()
+        self.assertFalse(list(equipped_items(w,1)))
+        self.assertEqual(w['gear_ids']['0'][0],6)
+        self.assertEqual(len(w['gear_bag']),5)
+        self.send(NINJA_OPERATE_FORMATION,number(1,0)+number(2,1)+number(3,0)+signed_number(4,1))
+        self.send(198658,number(1,0)+number(2,3)+number(3,6))
+        self.assertEqual(self.g.world()['gear_ids']['3'][0],6)
+        self.send(SWAP_HOTKEY,number(1,0)+number(2,0)+number(3,1))
+        self.assertEqual(self.g.world()['gear_ids']['3'][0],6)
+        with self.g.update_world() as (w,_):
+            apply_drag(w,self.g.formation(w,self.g.roster()),[[2,6]])
+        w=LocalProtocol(self.path).world()
+        self.assertEqual(w['gear_ids']['2'][0],6)
+        self.assertEqual(w['inlays']['6'],[40701101])
+        self.assertEqual(w['forge']['6'],4)
+        self.assertEqual(sorted(n for ids in w['gear_ids'].values() for n in ids),list(range(1,21)))
+
+    def test_summon_and_reload(self):
+        from local_protocol import SET_TALENTS,MAIN_IDS
+        with self.g.update_world() as (state,_):
+            state.update(summons={'20000013':1,'20000010':2})
+        data=number(1,0)+number(3,0)+number(4,0)
+        self.send(SET_TALENTS,blob(1,data+signed_number(6,20000013)+signed_number(7,20000010)))
+        self.send(SET_TALENTS,blob(1,data))
+        page=fields(LocalProtocol(self.path).talent_page(MAIN_IDS[1]))
+        self.assertEqual(sint(page[6]),20002223)
+        self.assertEqual(sint(page[7]),20000720)
+        info=fields(self.g.summon_info(self.g.world(),20000013))
+        self.assertEqual((info[8],sint(info[9])),(3,20002223))
+
+    def test_local_rival_auto_and_contacts(self):
+        import native_fight,presence,pilots
+        from unittest.mock import patch
+        from local_protocol import GET_RANK
+        from types import SimpleNamespace
+        from collections import deque
+        self.load_team()
+        self.g.patrol_enabled=True
+        scene=self.g.world()['scene']
+        rivals=presence.patrol(self.g,self.session,scene,0)
+        uid=2147483647
+        key=number(1,uid)+number(2,1)+number(3,1)
+        self.session.update(local_actors=set(rivals),luna_scene=scene,luna_seen=rivals)
+        self.g.presence=SimpleNamespace(game=self.g,next_party=0,parties={},sheets={},bulletins=deque())
+        pilots.tick(self.g.presence)
+        self.assertIn(0,self.g.presence.sheets)
+        data=fields(self.g.reply(request(GET_RANK,number(1,1)),self.session)[38:],repeated=(2,))
+        self.assertEqual(len(data[2]),2)
+        self.assertIn(8,self.send(217090,blob(1,key)+number(2,2)))
+        self.send(458755,blob(1,key))
+        self.assertIn(2,self.send(458753))
+        self.send(458759,blob(1,key))
+        self.assertNotIn(2,self.send(458753))
+        self.send(native_fight.START,number(1,3)+blob(2,key))
+        battle=self.session['pve']
+        self.assertEqual(len(battle.living(1)),4)
+        self.assertEqual(sint(self.send(native_fight.AUTO)[2]),1)
+        battle.sync()
+        battle.energy=100
+        for unit in battle.living(0):
+            unit.delay=0
+        battle.advance({1:1,2:1})
+        self.assertEqual(battle.last_action['skill'],battle.living(0)[0].skills[0])
+        self.assertEqual(sint(self.send(native_fight.AUTO)[2]),0)
+
     def test_clans_only_offer_cards_in_chests_and_persist_by_main(self):
         import clan,packs
         from local_protocol import GET_CLASSES,CHANGE_CLASS,MAIN_IDS
@@ -105,7 +295,7 @@ class GameplayTests(unittest.TestCase):
         hero=battle.living(0)[0]
         self.assertEqual(hero.skills,kit)
         wire=fields(hero.wire(20),repeated=(5,))
-        self.assertEqual(wire[5],list(main_moves()[hero.role]))
+        self.assertEqual(wire[5],kit)
         self.assertEqual(fields(wire[9])[2],wire[5][0])
         battle.sync()
         rival=battle.living(1)[0]
@@ -115,7 +305,7 @@ class GameplayTests(unittest.TestCase):
             self.assertEqual(cmd,TINY)
             action=fields(fields(payload)[1])
             skill=fields(fields(fields(action[2])[2])[2])
-            self.assertEqual((sint(skill[1]),sint(skill[2])),(wire[5][index],index))
+            self.assertEqual((sint(skill[1]),sint(skill[2])),(main_moves()[hero.role][index],index))
             self.assertEqual(battle.last_action['skill'],kit[index])
         check({1:1,2:1},1)
         battle.choose({1:hero.pos,2:rival.pos})
@@ -223,7 +413,7 @@ class GameplayTests(unittest.TestCase):
         self.fail('Encontro sem fim')
 
     def test_survival_daily_claim_after_fight(self):
-        from survival import OPEN,SELECT,TAKE,REFRESH,RECORD
+        from survival import OPEN,SELECT,TAKE,REFRESH,RECORD,box_rewards
         from native_fight import START
         self.load_team()
         self.g.set_player_level(60)
@@ -242,7 +432,7 @@ class GameplayTests(unittest.TestCase):
         self.send(TAKE,claim)
         self.g=LocalProtocol(self.path)
         self.send(TAKE,claim,False)
-        self.assertEqual(self.g.world()['items']['10600009'],before+10)
+        self.assertEqual(self.g.world()['items']['10600009'],before+dict(box_rewards(60,1,1))[10600009])
         self.assertNotIn('cleared',self.g.world())
 
     def test_school_order_and_dialogues(self):
@@ -279,7 +469,7 @@ class GameplayTests(unittest.TestCase):
     def test_gear_materials_balance_and_socket_survive_transfer(self):
         import equipment
         from world_data import xml_file
-        from local_protocol import BUY_ITEM,GET_SHOP,GET_BAG,RYO_SHOP
+        from local_protocol import BUY_ITEM,GET_SHOP,GET_BAG,SHOP_PRICES
         self.load_team()
         self.g.grant_supplies()
         gems=xml_file(self.g.world_data().asset('config/bag/conf/GemItemCFG.xml'))
@@ -287,14 +477,16 @@ class GameplayTests(unittest.TestCase):
             key=int(row.findtext('id'))
             if key in equipment.GEMS:
                 self.assertEqual(tuple(int(row.findtext('val'+str(i))) for i in range(1,6)),equipment.GEMS[key])
-        with self.g.update_world() as (w,_): w.update(money=2400)
+        with self.g.update_world() as (w,_): w.update(dianquan=24,yuanbao=40)
         old=self.g.attributes(self.g.roster()[0])[0]
         listed=fields(self.g.reply(request(GET_SHOP),self.session)[38:],repeated=(2,))
         prices={fields(v)[1]:fields(v)[3] for v in listed[2]}
         for item in [40701101,12300008,12300006,12300007]:
-            self.assertEqual(prices[item],RYO_SHOP[item])
+            self.assertEqual(prices[item],SHOP_PRICES[item])
             self.send(BUY_ITEM,number(1,item)+number(2,1))
-        self.assertEqual(self.g.world()['money'],1500)
+        self.assertEqual(self.g.world()['dianquan'],6)
+        self.send(BUY_ITEM,number(1,12300007)+number(2,1)+number(3,0))
+        self.assertEqual(self.g.world()['yuanbao'],36)
         self.send(BUY_ITEM,number(1,40701101)+number(2,6),False)
         self.send(198663,number(4,1))
         self.assertEqual(self.send(198662,number(1,1))[5],1)
@@ -310,7 +502,9 @@ class GameplayTests(unittest.TestCase):
         self.send(198658,number(1,1)+number(2,0)+number(3,1))
         self.g=LocalProtocol(self.path)
         info=fields(self.send(GET_BAG)[2])[4]
-        self.assertEqual(fields(fields(info)[4])[1],40701101)
+        slots=fields(info,repeated=(4,))[4]
+        self.assertEqual(len(slots),5)
+        self.assertEqual(fields(slots[0])[1],40701101)
         self.send(198658,number(1,0)+number(2,1)+number(3,1))
         self.send(198660,number(1,1)+number(2,1)+number(4,0))
         self.assertEqual(self.g.world()['items']['40701101'],1)
@@ -385,7 +579,7 @@ class GameplayTests(unittest.TestCase):
         from packs import catalog,DRAW,FILTER,LIST
         self.g.set_player_level(60)
         self.g.grant_supplies()
-        with self.g.update_world() as (w,_): w.update(money=9000)
+        with self.g.update_world() as (w,_): w.update(dianquan=9000)
         self.assertIn(2,fields(self.g.reply(request(LIST),self.session)[38:],repeated=(2,)))
         for key,scroll,n in [(10004,10830001,10),(10002,10800005,1)]:
             if n==1:
@@ -735,6 +929,7 @@ class GameplayTests(unittest.TestCase):
         self.assertEqual(self.g.world()['items'][str(food)],98)
         self.assertFalse(self.g.grant_supplies())
         self.assertIn(2,self.send(GET_SHOP))
+        with self.g.update_world() as (w,_): w.update(dianquan=5000)
         self.send(BUY_ITEM,number(1,food)+number(2,901))
         self.send(BUY_ITEM,number(1,food)+number(2,1),False)
         self.assertEqual(self.g.world()['items'][str(food)],999)

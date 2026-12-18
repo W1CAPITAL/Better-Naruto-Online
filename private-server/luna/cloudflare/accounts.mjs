@@ -1,3 +1,4 @@
+import {guild} from "./guild.mjs";
 const response = (body,status=200) => Response.json(body,{status, headers:{"Cache-Control":"no-store"}});
 const hex = bytes => Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
 const digest = async value => hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
@@ -26,9 +27,45 @@ export async function accounts(request, env, path) {
   async function balance(id) {
     await one(`INSERT OR IGNORE INTO jonin_credit(profile_id)
       SELECT profile_id FROM medals WHERE tier=3 AND profile_id=? RETURNING profile_id`,id);
-    return one("SELECT * FROM s1_balance WHERE id=?",id);
+    return one("SELECT * FROM luna_wallet WHERE id=?",id);
   }
   try {
+    if (path==="/v1/market") {
+      const auth=request.headers.get("Authorization") || "";
+      if (!/^Bearer [a-f0-9]{64}$/.test(auth)) return fail("session",401);
+      const {seq,rev,item,qty,currency,reward}=data;
+      if (![seq,rev,item,qty,reward].every(x=>Number.isSafeInteger(x)&&x>=0)) return fail('order',400);
+      const prices={"10600009":2,"10800001":2,"10800003":8,"10800005":12,"10800036":1,"10800037":2,"10800038":5,"10830001":10,"10840001":5,"12300006":6,"12300007":4,"12300008":3,"12300009":6,"12300010":12,"40701101":5,"40702101":5,"40703101":5,"40704101":5,"40705101":5};
+      const day=Math.floor(now/86400);
+      let gold=0,coupons=0,bit=0;
+      if (reward) {
+        if (reward>8 || item || qty || currency!=="drop") return fail('order',400);
+        // One grant per encounter family per UTC day. PvE runs locally.
+        bit=1<<(reward-1);
+        gold=reward===1?0:5;
+        coupons=reward===1?5:25;
+      } else {
+        if (!prices[item] || !qty || qty>999 || !["yuanbao","dianquan"].includes(currency)) return fail('order',400);
+        const amount=qty*prices[item];
+        if (currency==="yuanbao") gold=-amount; else coupons=-amount;
+      }
+      const session=await digest(auth.slice(7));
+      // Keep the latest receipt until the signed profile acknowledges it.
+      const applied=await one(`INSERT INTO s1_ledger(profile_id,seq,gold_delta,coupon_delta,item,qty,day,claimed)
+        SELECT p.id,b.seq+1,?,?,?,?,?,(CASE WHEN b.day=? THEN b.claimed ELSE 0 END)|?
+        FROM profiles p JOIN luna_wallet b ON p.id=b.id WHERE p.session=? AND p.expires>?
+        AND p.rev=? AND b.seq=? AND b.yuanbao+?>=0 AND b.dianquan+?>=0
+        AND coalesce(json_extract(json_extract(p.save,'$.payload'),'$.state.market_seq'),0)=b.seq
+        AND (?=0 OR ((b.day<>? OR (b.claimed&?)=0)
+          AND json_extract(json_extract(p.save,'$.payload'),'$.state.last_drop.family')=?
+          AND json_extract(json_extract(p.save,'$.payload'),'$.state.last_drop.day')=?))
+        ON CONFLICT(profile_id) DO UPDATE SET seq=excluded.seq,gold_delta=s1_ledger.gold_delta+excluded.gold_delta,
+          coupon_delta=s1_ledger.coupon_delta+excluded.coupon_delta,item=excluded.item,qty=excluded.qty,
+          day=excluded.day,claimed=excluded.claimed RETURNING profile_id`,
+        gold,coupons,item,qty,day,day,bit,session,now,rev,seq,gold,coupons,reward,day,bit,reward,day);
+      if (!applied) return fail('balance_or_revision',409);
+      return response({balance:await balance(applied.profile_id)});
+    }
     if (path==="/v1/medal") {
       const auth=request.headers.get("Authorization") || "";
       if (!/^Bearer [a-f0-9]{64}$/.test(auth)) return fail("session",401);
@@ -39,7 +76,7 @@ export async function accounts(request, env, path) {
       const session=await digest(auth.slice(7));
       // Compare the activation count and debit through the balance view atomically.
       const applied=await one(`INSERT INTO medals(profile_id,tier,activations,expires)
-        SELECT p.id,?,1,? FROM profiles p JOIN s1_balance b ON b.id=p.id
+        SELECT p.id,?,1,? FROM profiles p JOIN luna_wallet b ON b.id=p.id
         WHERE p.session=? AND p.expires>? AND (CASE ? WHEN 1 THEN b.g WHEN 2 THEN b.c ELSE b.j END)=?
           AND (CASE ? WHEN 1 THEN b.genin WHEN 2 THEN b.chunin ELSE b.jonin END)<=?
           AND b.yuanbao>=? AND b.dianquan>=?
@@ -49,27 +86,12 @@ export async function accounts(request, env, path) {
       if (!applied) return fail("balance_or_revision",409);
       return response({balance:await balance(applied.profile_id)});
     }
-    if (path === "/v1/chat" || path === "/v1/inbox") {
-      const auth=request.headers.get("Authorization") || "";
-      if (!/^Bearer [a-f0-9]{64}$/.test(auth)) return fail("session",401);
+    if (path==="/v1/guild") {
+      const auth=request.headers.get("Authorization")||"";
+      if(!/^Bearer [a-f0-9]{64}$/.test(auth)) return fail("session",401);
       const user=await one("SELECT id FROM profiles WHERE session=? AND expires>?",await digest(auth.slice(7)),now);
-      if (!user) return fail("session",401);
-      const {scene,channel,body,cursor}=data;
-      if (!Number.isSafeInteger(scene) || scene<=0) return fail("scene",400);
-      if (path==="/v1/chat") {
-        if (![2,9].includes(channel) || typeof body!=="string" || !body.trim() || body.length>180 ||
-          /[<>\x00-\x1f\x7f]/.test(body)) return fail("message",400);
-        const saved=await one(`INSERT INTO messages(sender,channel,scene,body,sent)
-          SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM messages WHERE sender=? AND sent>?)
-          RETURNING id`,user.id,channel,scene,body.trim(),now,user.id,now-2);
-        return saved?response({ok:true}):fail("wait",429);
-      }
-      if (!Number.isSafeInteger(cursor) || cursor<0) return fail("cursor",400);
-      const rows=(await env.DB.prepare(`SELECT m.id,m.sender+1 AS sender,m.channel,m.scene,m.body,p.nickname
-        FROM messages m JOIN profiles p ON p.id=m.sender
-        WHERE m.id>? AND m.sent>=? AND (m.channel=2 OR m.scene=?)
-        ORDER BY m.id DESC LIMIT 20`).bind(cursor,now-900,scene).all()).results;
-      return response({messages:rows.reverse()});
+      if(!user)return fail('session',401);
+      return await guild(env.DB,user.id,data,now);
     }
     if (path === "/v1/save" || path === "/v1/logout") {
       const auth=request.headers.get("Authorization")||"";
@@ -94,10 +116,11 @@ export async function accounts(request, env, path) {
       const updated = await one(
         `UPDATE profiles SET save=?,rev=rev+1,updated=? WHERE session=? AND expires>? AND rev=?
         AND nickname=? COLLATE BINARY
-        AND COALESCE((SELECT yuanbao FROM s1_balance WHERE id=profiles.id),0)=?
-        AND COALESCE((SELECT dianquan FROM s1_balance WHERE id=profiles.id),0)=?
+        AND (SELECT seq FROM luna_wallet WHERE id=profiles.id)=?
+        AND COALESCE((SELECT yuanbao FROM luna_wallet WHERE id=profiles.id),0)=?
+        AND COALESCE((SELECT dianquan FROM luna_wallet WHERE id=profiles.id),0)=?
         RETURNING rev`,
-        JSON.stringify(data.save),now,session,now,data.rev,profile.character[0],state.yuanbao,state.dianquan);
+        JSON.stringify(data.save),now,session,now,data.rev,profile.character[0],state.market_seq??0,state.yuanbao,state.dianquan);
       return updated ? response(updated) : fail("conflict",409);
     }
     const {login,secret,salt,name,category}=data;

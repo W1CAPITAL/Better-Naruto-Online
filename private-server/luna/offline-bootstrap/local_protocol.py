@@ -66,6 +66,8 @@ GET_MAIL_LIST = 589825
 CMD_ZONE_GET_LIMIT_HOT_POINT = 199458
 CMD_ACTIVITY_MONTH_QUERY = 1057048
 CMD_ZONE_SECONDARY_PASSWORD = 217104
+# ProtoSecondaryPasswordInfo for Luna accounts. Authentication is handled by
+# the launcher and the per-launch loopback session.
 SERVER_CMD_NOTIFY = 198155  # observado no cliente; sem proto mapeado aqui
 HUD_NOTIFY = 198149  # CMD_ZONE_HUD_OPEN, ProtoHudNotify
 GET_HUD = 198156
@@ -76,6 +78,7 @@ CHANGE_SCENE = 196638
 GO_HOME = 217089
 GET_NINJA_PACKAGE = 196608
 GET_NINJA_STORAGE = 196662
+CARRY_NINJA, TAKE_BACK_NINJA = 201479, 201480
 GET_NINJA_INFO = 201474  # ProtocolCmdDef.NINJA_GET_NINJA_INFO, observed payload 08 00.
 GET_EAT_EXP_INFO = 217093
 GET_TACTICS = 217600
@@ -118,11 +121,8 @@ NINJA_CHANGED = 201217
 CHAT = 198401
 # ItemIdDef and CommonItemCFG descriptions in the local Portuguese catalog.
 FOODS = {10800036: 50000, 10800037: 100000, 10800038: 500000}
-# Local prices in ryos. Original supplies remain available in the starter shop.
-RYO_SHOP={12300006:300,12300007:200,12300008:100,12300009:250,12300010:500,
-          40701101:300,40702101:300,40703101:300,40704101:300,40705101:300,
-          10800003:500,10800005:800,10830001:500,10600009:100}
-SHOP_ITEMS = (*FOODS,10800001,10840001,*RYO_SHOP)
+from market import PRICES as SHOP_PRICES
+SHOP_ITEMS=tuple(SHOP_PRICES)
 STARTER_GEAR = (30501101, 30502101, 30503101, 30504101, 30505101)
 # NinjaInfoCFG.starIdArr on 11000101, with the fifth tier replaced by the requested Kurama mod.
 NARUTO_FORMS = (11000111,11000101,11000141,11000141,11000181)
@@ -159,6 +159,10 @@ def signed_number(field, value):
     if not -(1 << 31) <= value < 1 << 31:
         raise ValueError('SINT32 fora do intervalo.')
     return number(field, (value << 1) ^ (value >> 31))
+
+
+def secondary_password_info():
+    return number(1,1)+number(2,0)+number(3,3)
 
 
 def fields(data, repeated=()):
@@ -216,7 +220,7 @@ def compact_catalog(path, stamp, kind):
                                                for e in row.findall(key) if e.text) for row in root}
     if kind == 'skill_catalog':
         return frozenset(int(row.findtext('id')) for row in root if row.findtext('showIcon') == '1')
-    used = {'id', 'name', 'title', 'levelType', 'starLevel', 'risingStarTatter'}
+    used = {'id', 'name', 'title', 'artisticId', 'levelType', 'starLevel', 'risingStarTatter'}
     used.update(prefix + name for name in STAT_NAMES for prefix in ('base','growth'))
     return {int(row.findtext('id')): {e.tag: e.text for e in row if e.tag in used} for row in root}
 
@@ -234,7 +238,8 @@ class LocalProtocol:
         self.path = path
         from encounters import Encounters
         self.battles = Encounters(self)
-        import native_fight
+        import native_fight,exam
+        self.exam=exam
         self.native=native_fight
         import benefits
         self.benefits=benefits
@@ -255,7 +260,8 @@ class LocalProtocol:
         self._gear = None
         self._aid = None
         exists = path.exists()
-        with closing(sqlite3.connect(path)) as db:
+        with closing(sqlite3.connect(path, timeout=10)) as db:
+            db.execute('PRAGMA busy_timeout=10000')
             if exists and db.execute('PRAGMA application_id').fetchone()[0] != APP_ID:
                 raise ValueError('Foreign account database')
             db.execute(f'PRAGMA application_id={APP_ID}')
@@ -269,7 +275,8 @@ class LocalProtocol:
             db.commit()
 
     def character(self):
-        with closing(sqlite3.connect(self.path)) as db:
+        with closing(sqlite3.connect(self.path, timeout=10)) as db:
+            db.execute('PRAGMA busy_timeout=10000')
             return db.execute('SELECT name,category,portrait FROM character WHERE id=1').fetchone()
 
     def register(self, request):
@@ -281,7 +288,8 @@ class LocalProtocol:
             raise ValueError('Categoria de personagem inválida.')
         if type(portrait) is not int or not 0 <= portrait <= 0x7fffffff:
             raise ValueError('Retrato inválido.')
-        with closing(sqlite3.connect(self.path)) as db:
+        with closing(sqlite3.connect(self.path, timeout=10)) as db:
+            db.execute('PRAGMA busy_timeout=10000')
             existing = db.execute('SELECT name,category,portrait FROM character WHERE id=1').fetchone()
             if existing and existing != (name, category, portrait):
                 raise ValueError('Este perfil local já possui personagem.')
@@ -289,7 +297,8 @@ class LocalProtocol:
             db.commit()
 
     def world(self):
-        with closing(sqlite3.connect(self.path)) as db:
+        with closing(sqlite3.connect(self.path, timeout=10)) as db:
+            db.execute('PRAGMA busy_timeout=10000')
             row = db.execute('SELECT state FROM world WHERE id=1').fetchone()
             if row:
                 return json.loads(row[0])
@@ -304,7 +313,8 @@ class LocalProtocol:
         if not self.character():
             raise ValueError('Crie o personagem primeiro.')
         self.world()
-        with closing(sqlite3.connect(self.path)) as db, db:
+        with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
+            db.execute('PRAGMA busy_timeout=10000')
             db.execute('BEGIN IMMEDIATE')
             state = json.loads(db.execute('SELECT state FROM world WHERE id=1').fetchone()[0])
             yield state, db
@@ -353,18 +363,28 @@ class LocalProtocol:
             if set(point) != {1, 2}:
                 raise ValueError('Ponto de movimento incompleto.')
             points.append((point[1], point[2]))
-        self.world()
-        with closing(sqlite3.connect(self.path)) as db:
-            db.execute('BEGIN IMMEDIATE')
-            state = json.loads(db.execute('SELECT state FROM world WHERE id=1').fetchone()[0])
-            self.world_data().navigation(state['scene']).validate_route(points)
-            # Store the accepted destination, not an unverified screen position.
-            # Authoritative interpolation while a route is running is not implemented.
-            state.update(x=points[-1][0], y=points[-1][1])
-            visited = self.visit_target(state)
-            db.execute('UPDATE world SET state=? WHERE id=1', (json.dumps(state),))
-            db.commit()
-            return visited
+        # Resolve the map and validate geometry without holding SQLite's writer lock.
+        # Re-read the latest profile after taking the lock. Never save a stale copy.
+        snapshot=self.world()
+        self.world_data().navigation(snapshot['scene']).validate_route(points)
+        self.active_task(snapshot)
+        for attempt in range(3):
+            try:
+                with closing(sqlite3.connect(self.path,timeout=.12)) as db,db:
+                    db.execute('BEGIN IMMEDIATE')
+                    state=json.loads(db.execute('SELECT state FROM world WHERE id=1').fetchone()[0])
+                    if state['scene']!=snapshot['scene']:
+                        raise ValueError('O mapa mudou durante o movimento.')
+                    state.update(x=points[-1][0],y=points[-1][1])
+                    visited=self.visit_target(state)
+                    db.execute('UPDATE world SET state=? WHERE id=1',(json.dumps(state),))
+                return visited
+            except sqlite3.OperationalError as error:
+                if getattr(error,'sqlite_errorcode',0)&255 not in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED):
+                    raise
+                if attempt==2:
+                    raise ValueError('Perfil em gravação. Repita o movimento.') from error
+                time.sleep(.025*(attempt+1))
 
     def world_data(self):
         if self._world_data is None:
@@ -374,7 +394,8 @@ class LocalProtocol:
 
     def relocate(self, portal_id=None):
         self.world()
-        with closing(sqlite3.connect(self.path)) as db:
+        with closing(sqlite3.connect(self.path, timeout=10)) as db:
+            db.execute('PRAGMA busy_timeout=10000')
             db.execute('BEGIN IMMEDIATE')
             state = json.loads(db.execute('SELECT state FROM world WHERE id=1').fetchone()[0])
             if portal_id is not None:
@@ -408,6 +429,8 @@ class LocalProtocol:
         body=state.get('visual_body',category)
         values[24]=MAIN_IDS[body-1]
         values[29]=self.benefits.costume(self,state,body)
+        if self.benefits.has_own_outfit(self,state):
+            values[24]=ninja
         if state.get('appearance_until',0)>time.time():
             values[24]=state.get('appearance',ninja)
         return (blob(1, key) + blob(3, name) + blob(5, point) + blob(26, b'')
@@ -428,12 +451,19 @@ class LocalProtocol:
                     or type(first) is not int or type(count) is not int):
                 return status(-1,'Filtro de classificação inválido.')
             rows = [(me[10],1,category,name,key)]
+            powers={1:me[14]}
+            if self.presence and getattr(self,'patrol_enabled',False):
+                for peer in self.presence.sheets.copy().values():
+                    uid=peer['id']
+                    who=number(1,uid)+number(2,1)+number(3,1)
+                    rows.append((peer['level'],uid,peer['category'],peer['name'],who))
+                    powers[uid]=peer['power']
             if mode == 2 and self.presence:
                 for peer in self.presence.visible(state['scene']).values():
                     who = number(1,peer['id']) + number(2,1) + number(3,1)
                     rows.append((peer['level'],peer['id'],peer['category'],peer['name'],who))
             rows = sorted((r for r in rows if not category_filter or r[2] == category_filter),
-                          key=lambda r:(-r[0],r[1]))
+                          key=lambda r:(-(powers.get(r[1],0) if mode==1 else r[0]),r[1]))
             start = max(0,first-1)
             result = status()
             own = None
@@ -444,6 +474,8 @@ class LocalProtocol:
                 if pid == 1:
                     entry += number(6,me[14]) + number(7,me[15])
                     own = entry
+                elif pid in powers:
+                    entry+=number(6,powers[pid])+number(7,0)
                 if start <= index < start+min(100,count or 100):
                     result += blob(2,entry)
             if own:
@@ -481,7 +513,8 @@ class LocalProtocol:
             raise ValueError('Crie o personagem antes de alterar seu nível.')
         self.level_definition(level)
         self.world()
-        with closing(sqlite3.connect(self.path)) as db:
+        with closing(sqlite3.connect(self.path, timeout=10)) as db:
+            db.execute('PRAGMA busy_timeout=10000')
             db.execute('BEGIN IMMEDIATE')
             state = json.loads(db.execute('SELECT state FROM world WHERE id=1').fetchone()[0])
             state.update(level=level, exp=0)
@@ -492,8 +525,11 @@ class LocalProtocol:
     def hud_types(self):
         config = json.loads(Path(__file__).with_name('local_world.json').read_text(encoding='utf-8'))
         opened = list(config.get('hud_open', []))
+        opened.append(11)  # PROTO_HUD_TYPE_EXAM
+        if self.account:
+            opened.extend((5,67))  # GUILD and ESCORT_TASK
         if self.world().get('starter_kit'):
-            opened.extend((3,7,8,33,36,82))
+            opened.extend((3,7,8,13,19,20,21,31,33,35,36,82,136,211))
         if self.world()['level'] >= config['local_talent_unlock_levels']['passive'][0]:
             opened.append(10)  # ProtoHudType.PROTO_HUD_TYPE_TALENT
         if self.world()["level"] >= 53:
@@ -524,11 +560,11 @@ class LocalProtocol:
         if state['level'] >= 53:
             self.summon_definitions()
 
-    def current_skills(self, ninja_id, main=False):
+    def current_skills(self, ninja_id, main=False, state=None):
         config = json.loads(Path(__file__).with_name('local_world.json').read_text(encoding='utf-8'))
         if main:
             # The main role's active set is selected by the local talent page.
-            page = fields(self.talent_page(), repeated=(5,))
+            page = fields(self.talent_page(ninja_id,state), repeated=(5,))
             result = []
             for group in [page[3], page[4]] + page.get(5, []):
                 for encoded in fields(group, repeated=(1,)).get(1, []):
@@ -567,7 +603,8 @@ class LocalProtocol:
                 raise ValueError(f'Campo {key} inválido para o ninja {ninja_id}.')
         self.current_skills(ninja_id)  # Validate this build's skill syntax before mutating ownership.
         config = json.loads(Path(__file__).with_name('local_world.json').read_text(encoding='utf-8'))
-        with closing(sqlite3.connect(self.path)) as db:
+        with closing(sqlite3.connect(self.path, timeout=10)) as db:
+            db.execute('PRAGMA busy_timeout=10000')
             db.execute('BEGIN IMMEDIATE')
             existing = db.execute('SELECT sequence FROM owned_ninja WHERE ninja_id=?', (ninja_id,)).fetchone()
             if existing:
@@ -586,7 +623,8 @@ class LocalProtocol:
         state = self.world()
         config = json.loads(Path(__file__).with_name('local_world.json').read_text(encoding='utf-8'))
         result = [(0, int(self.ninja_definition()['id']), state['level'], config['main_formation_slot'])]
-        with closing(sqlite3.connect(self.path)) as db:
+        with closing(sqlite3.connect(self.path, timeout=10)) as db:
+            db.execute('PRAGMA busy_timeout=10000')
             result.extend(db.execute('SELECT sequence,ninja_id,level,formation_slot FROM owned_ninja ORDER BY sequence'))
         return result
 
@@ -595,9 +633,51 @@ class LocalProtocol:
             return NARUTO_FORMS[self.star_index(record,state)]
         return record[1]
 
-    def ninja_package(self):
+    def ninja_package(self, storage=False, request=None):
+        state=self.world()
         roster=self.roster()
-        return b''.join(blob(1, self.ninja_info(record)) for record in roster) + number(2, max(4,len(roster))) + number(3, 0)
+        reserved=set(state.get('reserve',[]))
+        rows=[r for r in roster if (r[0] in reserved)==storage]
+        if storage and request:
+            start,count=request.get(2,0),request.get(3,0)
+            if type(start) is not int or type(count) is not int or max(start,count)>2**31-1:
+                raise ValueError('Página de ninjas inválida.')
+            rows=rows[start:start+count if count else None]
+        return (b''.join(blob(1,self.ninja_info(r,state)) for r in rows)
+                +(b'' if storage else number(2,max(4,len(roster)))+number(3,0)))
+
+    def move_reserve(self,command,request):
+        from equipment import distribute
+        seq=request.get(1)
+        replace=request.get(2,0)
+        roster=self.roster()
+        valid={r[0] for r in roster if r[0]}
+        with self.update_world() as (state,_):
+            team=self.formation(state,roster)
+            slots,keys=team['slots'],team['keys']
+            reserve=set(state.get('reserve',[]))
+            if seq not in valid:
+                raise ValueError('Escolha um acompanhante.')
+            if command==TAKE_BACK_NINJA:
+                reserve.add(seq)
+                if str(seq) in slots:
+                    del slots[str(seq)]
+                    keys.remove(seq)
+            else:
+                if replace and (replace not in valid or replace==seq or replace in reserve):
+                    raise ValueError('A substituição não está disponível.')
+                reserve.discard(seq)
+                if replace:
+                    reserve.add(replace)
+                    if str(replace) in slots:
+                        if str(seq) in slots:
+                            raise ValueError('Ninja já está na formação.')
+                        slots[str(seq)]=slots.pop(str(replace))
+                        keys[keys.index(replace)]=seq
+            state['reserve']=sorted(reserve)
+            state.setdefault('teams',{})[str(state.get('active_team',0))]=team
+            distribute(self,state,team)
+            return status()+(blob(2,self.formation_info(0,state,roster)) if command==TAKE_BACK_NINJA else b'')
 
     def star_index(self, record, state):
         seq, ninja, _, _ = record
@@ -659,15 +739,38 @@ class LocalProtocol:
                 return status()
             return status() + blob(2,self.ninja_info(record,state)) + number(3,0)
 
-    def aid_info(self):
+    def aid_catalog(self):
         if self._aid is None:
-            cfg = json.loads(Path(__file__).with_name('local_world.json').read_text(encoding='utf-8'))
-            # NinjaAidModel uses the three digits at positions 1..3 as the aid key.
-            data = xml_file(Path(__file__).parent / cfg['aid_skills'])
-            ids = sorted({int(row.findtext('id')[1:4]) for row in data if row.findtext('level') == '1'})
-            self._aid = b''.join(blob(2,signed_number(1,i)+number(2,0)+number(3,0)
-                                      +blob(4,signed_number(1,0))+blob(5,signed_number(1,1))) for i in ids)
-        return status() + self._aid + blob(3,b'') + number(4,1)
+            cfg=json.loads(Path(__file__).with_name('local_world.json').read_text('utf8'))
+            data=xml_file(Path(__file__).parent/cfg['aid_skills'])
+            self._aid={int(row.findtext('id')[1:4]):row for row in data if row.findtext('level')=='1'}
+        return self._aid
+
+    def aid_info(self):
+        selected=self.world().get('aid',0)
+        result=status()
+        for i,row in sorted(self.aid_catalog().items()):
+            skill=signed_number(1,1)+signed_number(2,int(row.findtext('skillId')))
+            result+=blob(2,signed_number(1,i)+number(2,1)+number(3,int(selected==i))
+                         +blob(4,signed_number(1,1))+blob(5,skill))
+        return result+blob(3,b'')+number(4,1)
+
+    def choose_aid(self,req):
+        from supplies import decode
+        action,aid=decode(req.get(1,0)),decode(req.get(2,0))
+        if action!=1 or (aid not in (0,-1) and aid not in self.aid_catalog()):
+            raise ValueError('Selecione um ninja de ajuda disponível.')
+        with self.update_world() as (state,_):
+            state['aid']=max(0,aid)
+        return status()
+
+    def aid_bonus(self,state):
+        data=self.aid_catalog().get(state['aid']) if state.get('aid') else None
+        if data is None:
+            return {}
+        kinds=data.findtext('addClass').split(';')
+        values=data.findtext('curIncrement').split(';')
+        return {int(k):float(v.rstrip('%')) for k,v in zip(kinds,values)}
 
     def visit_target(self, state):
         task = self.active_task(state)
@@ -745,21 +848,14 @@ class LocalProtocol:
 
     def buy(self, request):
         item, count = request.get(1), request.get(2)
-        if item not in SHOP_ITEMS or type(count) is not int or not 1 <= count <= 999:
-            raise ValueError('Item ou quantidade indisponível na loja local.')
-        with self.update_world() as (state, db):
-            items = state.setdefault('items', {})
-            total = items.get(str(item), 0) + count
-            if total > 999:
-                raise ValueError('Esta compra ultrapassaria 999 unidades.')
-            price=RYO_SHOP.get(item,0)*count
-            if price>state['money']:
-                raise ValueError(f'São necessários {price} ryos para esta compra.')
-            if (not items.get(str(item)) and len(state.get('gear_bag',{}))+sum(bool(v) for v in items.values())>=60):
-                raise ValueError('Mochila cheia.')
-            state['money']-=price
-            items[str(item)] = total
-            return status() + blob(2, number(1, item) + number(2, count))
+        from market import settle
+        if type(item) is not int or item not in SHOP_PRICES:
+            raise ValueError('Item indisponível na loja.')
+        cash=request.get(3,1)
+        if cash not in (0,1):
+            raise ValueError('Escolha cupons ou lingotes.')
+        settle(self,item,count,'dianquan' if cash else 'yuanbao')
+        return status()+blob(2,number(1,item)+number(2,count))
 
     def feeding(self, cmd, request):
         seq = request.get(3 if cmd == EAT_EXP else 1)
@@ -844,6 +940,10 @@ class LocalProtocol:
             practice = state.get('practice',{}).get(str(seq),[0]*5)
             stats = [v * (100 + bonus) // 100 + rank * scale
                      for v,rank,scale in zip(stats,practice,(5,2,2,2,2))]
+        if self.account:
+            skills=json.loads((getattr(self.account,'guild',{}).get('me') or {}).get('skills','{}'))
+            for idx,level in skills.items():
+                stats[int(idx)%len(stats)]+=5*level
         if seq==0 and state.get('main_builds'):
             import clan
             stats=[x+y for x,y in zip(stats,clan.bonus(self,state,ninja))]
@@ -852,6 +952,11 @@ class LocalProtocol:
             stats=[val+medal*bonus for val,bonus in zip(stats,(100,20,15,20,15))]
         if seq==0 and state.get('contracts'):
             stats=[a+b for a,b in zip(stats,self.supplies.bonus(state))]
+        if str(seq) in state.get('moods',{}):
+            from luna_menu import traits
+            changes=traits(self)[state['moods'][str(seq)]]
+            rank=state.get('mood_rank',{}).get(str(seq),1)
+            stats=[max(1,v*(100+delta+(rank-1 if delta>0 else 0))//100) for v,delta in zip(stats,changes)]
         return stats, stats[0] // 5 + sum(stats[1:])
 
     def ninja_info(self, record=None, state=None):
@@ -887,11 +992,11 @@ class LocalProtocol:
                      + number(5,(rank+1)*scale) + number(6,rank+1) + number(7,level-rank))
             training += blob(i,entry)
         skills = b''.join(blob(11, number(4, skill_id) + number(5, 0))
-                          for skill_id in self.current_skills(ninja_id, main=sequence == 0))
+                          for skill_id in self.current_skills(ninja_id, main=sequence == 0,state=state))
         return (number(1, sequence) + number(2, int(data['id'])) + number(3, level)
-                + number(4, 2) + blob(5, detail) + self.equipped(sequence, state) + number(7, awake) + blob(8,b'')  # NinjaInfo.isPackage tests state == 2.
+                + number(4, 1 if sequence in state.get('reserve',[]) else 2) + blob(5, detail) + self.equipped(sequence, state) + number(7, awake) + blob(8,b'')  # NinjaInfo.isPackage tests state == 2.
                 + number(9, state['exp'] if sequence == 0 else state.get('companion_xp', {}).get(str(sequence), 0)) + number(10, full_exp)
-                + number(11, power) + number(12, 0) + signed_number(13, 0)
+                + number(11, power) + number(12, state.get('moods',{}).get(str(sequence),0)) + signed_number(13, 0)
                 + signed_number(14, 0) + signed_number(15, stars) + blob(16, star_info) + number(17, 3*(awake+1))
                 + number(19,count) + number(20,STAR_COSTS[stars]) + number(21,0) + blob(22,training)
                 + blob(29, skills))
@@ -951,6 +1056,7 @@ class LocalProtocol:
                 + number(7, 4) + number(8, 4) + signed_number(9, power))
 
     def change_formation(self, command, request):
+        from equipment import distribute
         with self.update_world() as (state, db):
             roster = self.roster()
             if command == SWITCH_TEAM:
@@ -958,7 +1064,9 @@ class LocalProtocol:
                 if type(index) is not int or not 0 <= index < 8:
                     raise ValueError('Equipe local inválida.')
                 state['active_team'] = index
-                self.formation(state, roster)
+                target=self.formation(state,roster)
+                state['reserve']=[n for n in state.get('reserve',[]) if n not in target['keys']]
+                distribute(self,state,target)
                 return status()
             team = self.formation(state, roster)
             slots, keys = team['slots'], team['keys']
@@ -969,6 +1077,7 @@ class LocalProtocol:
                                               for k in (source, dest))):
                     raise ValueError('Escolha dois atalhos de ninjas ativos.')
                 keys[source], keys[dest] = keys[dest], keys[source]
+                distribute(self,state,team)
                 return status() + blob(2, self.hotkeys(team))
             op, seq, kind = request.get(1), request.get(2), request.get(3)
             if kind != 0 or op not in (0, 1) or seq not in {r[0] for r in roster}:
@@ -993,9 +1102,13 @@ class LocalProtocol:
                         keys[keys.index(int(occupant))] = seq
                     else:
                         raise ValueError('O ninja principal não pode sair da equipe.')
+                if seq not in keys and len(keys)>=4:
+                    raise ValueError('Escolha uma das quatro posições ocupadas para substituir.')
+                state['reserve']=[n for n in state.get('reserve',[]) if n!=seq]
                 slots[key] = loc
                 if seq not in keys:
                     keys.append(seq)
+            distribute(self,state,team)
             updated = self.formation_info(kind, state, roster)
             return status() + blob(2, updated) + signed_number(3, 0) + signed_number(4, 0)
 
@@ -1026,7 +1139,9 @@ class LocalProtocol:
         if page.get(1) != 0:
             raise ValueError('Selecione a página de talentos local.')
         from supplies import decode
-        pets=[decode(page.get(i,0)) for i in (6,7)]
+        existing=self.world().get('talents',{}).get(str(MAIN_IDS[self.character()[1]-1]),{})
+        prev=existing.get('pets',[0,0])
+        pets=[max(0,decode(page[i])) if i in page else prev[i-6] for i in (6,7)]
         owned=self.world().get('summons',{})
         if any(p>0 and str(p) not in owned for p in pets):
             raise ValueError('Selecione uma invocação adquirida.')
@@ -1047,7 +1162,7 @@ class LocalProtocol:
         with self.update_world() as (state, db):
             category = db.execute('SELECT category FROM character WHERE id=1').fetchone()[0]
             ninja = MAIN_IDS[category - 1]
-            raw = page.get(8,0)
+            raw = page.get(8,existing.get('mask',0)*2)
             if type(raw) is not int or raw % 2 or raw > 40:
                 raise ValueError('Seleção de máscara inválida.')
             mask = raw // 2
@@ -1057,8 +1172,8 @@ class LocalProtocol:
                 if not any(r.findtext('id') == str(mask) and r.findtext('ninjaId') == str(ninja) for r in masks):
                     raise ValueError('A máscara não pertence à classe atual.')
             if str(ninja) in state.get('main_builds',{}):
-                if any(selected):
-                    raise ValueError('Edite as habilidades de clã em Personagem → Trocar classe.')
+                from clan import choose_in_grid
+                choose_in_grid(self,state,ninja,selected,supplied)
                 entry=state.setdefault('talents',{}).setdefault(str(ninja),{})
                 entry.update(mask=mask,pets=pets)
                 return status()
@@ -1087,14 +1202,15 @@ class LocalProtocol:
         custom=None
         if ninja_id in state.get('main_builds',{}):
             import clan
-            custom=iter(clan.active(self,state,ninja_id))
+            custom=iter(zip(clan.active(self,state,ninja_id),clan.talent_grid(self,state,ninja_id)))
         def group(skills, levels):
             selected = next(choices)
             if custom is not None:
-                skill,unlock=next(custom)
-                if not skill:
-                    return blob(1,number(1,int(skills[0]))+number(2,0)+number(3,999))
-                return blob(1,number(1,skill['id'])+number(2,int(level>=unlock))+number(3,unlock))
+                (skill,unlock),row_ids=next(custom)
+                book=clan.options(self)[state['main_builds'][ninja_id]['clan']]
+                base=levels[0] if len(set(levels))==1 else 1
+                return b''.join(blob(1,number(1,sid)+number(2,int(bool(skill) and skill['id']==sid and level>=unlock))
+                                      +number(3,max(base,book[sid]['unlock']))) for sid in row_ids)
             if level < levels[selected]:
                 selected = 0
             if len(skills) != len(levels):
@@ -1120,10 +1236,13 @@ class LocalProtocol:
             if pet>0:
                 row=self.supplies.table('SummonMonster')[pet]
                 values=row.findall('majorSkill')
-                value=row.findtext('majorKathaSkill') if j==0 else (values[self.character()[1]-1].text if len(values)>=self.character()[1] else None)
+                if j==0:
+                    values=row.findall('majorKathaSkill')
+                category=self.character()[1]
+                value=values[category-1].text if len(values)>=category else None
                 if value and value.isdecimal():
                     page+=signed_number(j+6,int(value))
-        return page + signed_number(9,saved.get('mask',0))
+        return page + signed_number(8,state.get('aid',0)) + signed_number(9,saved.get('mask',0))
 
     def active_task(self, state):
         if not state.get('patrol_started'):
@@ -1240,10 +1359,13 @@ class LocalProtocol:
             raise ValueError('Invocação ausente no catálogo.')
         index = state.get('summons',{}).get(str(monster),0)
         stats = b''.join(signed_number(i,v) for i,v in enumerate(info['stats'],1))
+        entry=self.supplies.table('SummonMonster').get(monster)
+        values=entry.findall('majorKathaSkill') if index and entry is not None else []
+        special=int(values[self.character()[1]-1].text or 0) if len(values)>=5 else 0
         return (signed_number(1,monster) + signed_number(2,int(index != 0)) + signed_number(3,index)
                 + signed_number(4,self.capture_budget(state,monster)[1]) + blob(5,stats)
                 + signed_number(6,int(monster in state.get('contracts',{}).values()))
-                + signed_number(7,0) + number(8,1) + signed_number(9,0))
+                + signed_number(7,0) + number(8,3 if special else 1) + signed_number(9,special))
 
     def capture_target(self, state, monster):
         definition = self.summon_definitions().get(monster)
@@ -1276,7 +1398,14 @@ class LocalProtocol:
             collect(self,session)
         if command in (PING,HELLO) and session.get('pve'):
             self.native.check_pending(self,session)
+        if session.get('in_world') and getattr(self,'menu_requests',None) and not self.menu_requests.empty():
+            from luna_menu import process
+            process(self,session)
         events = session.pop("native_events",[])
+        if self.account and session.get('in_world') and getattr(self.account,'guild_changed',False):
+            from guild import notify
+            self.account.guild_changed=False
+            events.append(notify(self.account.guild))
         if self.account and session.get('in_world') and command in (PING,HELLO,MOVE,CHAT):
             events.extend((198402,item) for item in self.account.inbox(self.world()['scene']))
         revision = self.battles.reward_revision
@@ -1289,10 +1418,19 @@ class LocalProtocol:
             for row in self.roster():
                 if row[0] in new:
                     events.append((NINJA_CHANGED,blob(1,self.ninja_info(row))))
+        refreshed=session.pop('refresh_gear',None)
+        if refreshed:
+            state=self.world()
+            for row in self.roster():
+                if row[0] in refreshed:
+                    events.append((NINJA_CHANGED,blob(1,self.ninja_info(row,state))))
         seq = session.pop('changed_ninja', None)
         if seq is not None:
             record = next(r for r in self.roster() if r[0] == seq)
             events.append((NINJA_CHANGED, blob(1, self.ninja_info(record))))
+        if self.account and getattr(self.account,'wallet_changed',None) and self.account.wallet_changed.is_set():
+            self.account.wallet_changed.clear()
+            session['changed_player']=True
         if session.pop('changed_player', False):
             info = fields(self.player_info())
             payload = (number(3, info[14]) + number(4,info[12]) + number(5,info[11])
@@ -1317,6 +1455,9 @@ class LocalProtocol:
         if self.presence and session.get('in_world') and command in (PING, HELLO, MOVE):
             scene = self.world()['scene']
             changes = self.presence.update(session, scene)
+            if getattr(self.presence,'bulletins',None):
+                from presence import messages
+                events.extend((198402,item) for item in messages(self.presence))
             if changes:
                 events.append((196612, b''.join(blob(1, p) for p in changes) + number(3, scene)))
         if session.pop('show_finish',False) and session.get('income'):
@@ -1329,6 +1470,7 @@ class LocalProtocol:
         return packets
 
     def reply(self, frame, session):
+        import guild
         command, index = struct.unpack_from('>II', frame, 6)
         uid = struct.unpack_from('>I', frame, 26)[0]
         request = {} if command == MOVE else fields(frame[38:])
@@ -1376,15 +1518,15 @@ class LocalProtocol:
         elif command in (GET_EAT_EXP_INFO, GET_EAT_COST, EAT_EXP, BUY_ITEM):
             try:
                 body = self.buy(request) if command == BUY_ITEM else self.feeding(command, request)
-                if command==BUY_ITEM and request.get(1) in RYO_SHOP:
+                if command==BUY_ITEM and request.get(1) in SHOP_PRICES:
                     session['changed_player']=True
                 if command in (EAT_EXP, BUY_ITEM):
                     session['changed_bag'] = True
                     if command == EAT_EXP:
                         session['changed_ninja'] = request[3]
                         session['changed_player'] = True
-            except ValueError as error:
-                body = status(-1, str(error))
+            except (ValueError,OSError) as error:
+                body = status(-1, str(error)[:140])
         elif command in (AWAKEN_NINJA, UPGRADE_NINJA_STAR, STRENGTHEN_NINJA):
             try:
                 body = self.develop(command,request)
@@ -1394,16 +1536,28 @@ class LocalProtocol:
                     session['changed_bag'] = True
             except ValueError as error:
                 body = status(-1,str(error))
+        elif command in (262128,262129):
+            from luna_menu import store
+            try:
+                body=store(self,session,command,request)
+            except (ValueError,OSError) as error:
+                body=status(-1,str(error)[:120])
         elif command == GET_SHOP:
             body = status()
             for i, item in enumerate(SHOP_ITEMS, 1):
-                body += blob(2, number(1, item) + number(2, 0) + number(3, RYO_SHOP.get(item,0))
+                body += blob(2, number(1, item) + number(2, SHOP_PRICES[item]) + number(3, SHOP_PRICES[item])
                              + number(4, 0) + number(5, 1) + number(6, i))
+        elif command in guild.COMMANDS:
+            try:
+                body=guild.handle(self,command,request,session)
+            except (OSError,ValueError,TypeError) as error:
+                body=status(-1,str(error)[:120])
         elif command == CHAT:
             try:
                 if not self.account:
                     raise ValueError('O chat requer uma conta online do Luna.')
-                self.account.send_text(request,self.world()['scene'])
+                if not guild.slash(self,request,session):
+                    self.account.send_text(request,self.world()['scene'])
                 body = status()
             except (ValueError,OSError,UnicodeError) as error:
                 body = status(-1,str(error)[:100])
@@ -1412,7 +1566,10 @@ class LocalProtocol:
             # This profile owns no strategies yet; no active index is selected.
             body = status() + signed_number(2, -1)
         elif command == GET_NINJA_STORAGE:
-            body = status() + blob(2, b'')
+            try:
+                body=status()+blob(2,self.ninja_package(True,request))
+            except ValueError as error:
+                body=status(-1,str(error))
         elif command in (GET_CLASSES, CHANGE_CLASS, SET_TALENTS):
             try:
                 if command==GET_CLASSES and self.creator_enabled and not session.get('pve'):
@@ -1436,7 +1593,7 @@ class LocalProtocol:
         elif command == GET_NINJA_TROOP:
             # NinjaSystemWindow waits for this command before rendering its tabs.
             package = self.ninja_package()
-            body = (status() + blob(2, package) + blob(3, b'')
+            body = (status() + blob(2, package) + blob(3, self.ninja_package(True))
                     + blob(4, self.formation_info(0))
                     + signed_number(5, 0) + signed_number(7, 0) + signed_number(8, 0))
         elif command == GET_FORMATION:
@@ -1445,14 +1602,32 @@ class LocalProtocol:
             name = 'Local' if active == 0 else f'Equipe {active + 1}'
             body = (status() + blob(2, self.formation_info(request.get(1, 0), state))
                     + number(3, active) + blob(4, name))
-        elif command in (NINJA_OPERATE_FORMATION, SWAP_HOTKEY, SWITCH_TEAM):
+        elif command in (NINJA_OPERATE_FORMATION, SWAP_HOTKEY, SWITCH_TEAM, CARRY_NINJA, TAKE_BACK_NINJA):
             try:
-                body = self.change_formation(command, request)
+                before=self.world()
+                if session.get('pve'):
+                    raise ValueError('Termine o combate antes de mudar a equipe.')
+                body = (self.move_reserve(command,request) if command in (CARRY_NINJA,TAKE_BACK_NINJA)
+                        else self.change_formation(command,request))
+                after=self.world()
                 session['changed_player'] = True
+                if before.get('gear_bag',{})!=after.get('gear_bag',{}):
+                    session['changed_bag']=True
+                if before.get('reserve')!=after.get('reserve'):
+                    session.setdefault('refresh_gear',set()).update(set(before.get('reserve',[]))^set(after.get('reserve',[])))
+                for key in after.get('gear',{}):
+                    if any(before.get(field,{}).get(key)!=after.get(field,{}).get(key) for field in ('gear','gear_ids')):
+                        session.setdefault('refresh_gear',set()).add(int(key))
             except ValueError as error:
                 body = status(-1, str(error))
         elif command == CMD_NINJA_PROPS_GET_PROPS_LIST:
             body = status() + blob(2, number(1,1))*10
+        elif command == 197169:
+            try:
+                body=self.choose_aid(request)
+                session.update(changed_player=True,changed_ninja=0)
+            except (ValueError,TypeError) as error:
+                body=status(-1,str(error))
         elif command == GET_AID:
             body = self.aid_info()
         elif command == SPRING_TALK:
@@ -1517,6 +1692,12 @@ class LocalProtocol:
             body = status(-8037)
         elif command == GET_USER_INFO:
             body = status() + blob(2, self.player_info()) if self.character() else status(-14001)
+        elif command == 217090:
+            from presence import inspect_actor
+            try:
+                body=inspect_actor(self,session,request)
+            except (ValueError,TypeError,KeyError) as error:
+                body=status(-1,str(error)[:100])
         elif command == GET_PLAYER_VIEW:
             scene = self.world()['scene']
             body = status()
@@ -1554,9 +1735,15 @@ class LocalProtocol:
             if not all(type(k) is int and 1 <= k <= 17 for k in kinds):
                 body = status(-1, 'Tipo de mochila inválido.')
             else:
+                if 2 in kinds and 10 not in kinds:
+                    kinds.append(10)
                 body = status() + blob(2, self.bag(self.world())) + b''.join(number(3,k) for k in kinds)
-        elif command == GET_FRIENDS:
-            body = status() + number(3, 0)
+        elif command in (GET_FRIENDS,458755,458759):
+            from presence import contacts
+            try:
+                body=contacts(self,command,request,session)
+            except (ValueError,TypeError) as error:
+                body=status(-1,str(error))
         elif command == GET_TASKS:
             state = self.world()
             task = self.active_task(state)
@@ -1618,6 +1805,11 @@ class LocalProtocol:
                     body = status() + blob(2,owned)
             except ValueError as error:
                 body = status(-1,str(error))
+        elif command in self.exam.COMMANDS:
+            try:
+                body=self.exam.handle(self,command,request,session)
+            except (ValueError,KeyError,TypeError,OSError) as error:
+                body=status(-1,str(error)[:140])
         elif command in self.native.COMMANDS:
             try:
                 body=self.native.handle(self,command,request,session)
@@ -1657,7 +1849,10 @@ class LocalProtocol:
         elif command == SKEY_RELIVE:
             body = status()
         elif command == CMD_ZONE_SECONDARY_PASSWORD:
-            body = status() + number(2, 0)
+            if request.get(1)==1:
+                body=status()+blob(2,secondary_password_info())
+            else:
+                body=status(-1,'O S1 usa a senha da conta Luna, gerenciada no lançador.')
         elif command == SERVER_CMD_NOTIFY:
             body = status()
         elif command == GET_BLACK_LIST:
@@ -1667,15 +1862,20 @@ class LocalProtocol:
                 body = self.cross_obstacle(request)
             except ValueError as error:
                 body = status(-1, str(error))
-        elif command == CREW_MOOD_GET_UPDATE_INFO:
-            state = self.world()
-            mood = number(7, state['dianquan']) + number(9, state['yuanbao']) + number(60, 0)
-            body = status() + blob(2, mood)
+        elif command==201476:
+            state=self.world()
+            body=status()+blob(2,b''.join(blob(1,self.ninja_info(rec,state)) for rec in self.roster()
+                                         if self.star_index(rec,state)>=2))
+        elif command in (CREW_MOOD_GET_UPDATE_INFO,197122,197123,197124,197125,197375):
+            from luna_menu import mood
+            try:
+                body=mood(self,command,request,session)
+            except (ValueError,OSError) as error:
+                body=status(-1,str(error))
         elif command == LOGIN:
             if self.character():
-                password = number(1, 1) + number(2, 0) + number(3, 3)
                 body = (status() + number(3, 1) + number(4, self.world()['scene'])
-                        + blob(5, self.player_info()) + number(6, 0) + blob(7, password)
+                        + blob(5, self.player_info()) + number(6, 0) + blob(7, secondary_password_info())
                         + number(10, 1) + number(16, 1) + number(61, -10800))
             else:
                 body = status(-14001, 'Crie o personagem local primeiro.')

@@ -1,5 +1,6 @@
 """Scene links from the downloaded SceneCFG.xml and PortalConfig.xml."""
 from pathlib import Path
+from functools import lru_cache
 import xml.etree.ElementTree as ET
 import zlib
 
@@ -11,6 +12,32 @@ def xml_file(path):
     if data[:1] != b'<':
         data = zlib.decompress(data)
     return ET.fromstring(data)
+
+
+OROCHIMARU_PERIMETER=2015007
+# Keep the walkable locations and client IDs of two passive encounters.
+PERIMETER_BOSSES={116:(11002161,'Orochimaru [Grande Guerra Ninja]',78),
+                  118:(11002031,'Kabuto [Modo Sennin]',80)}
+
+
+def populate_perimeter(root):
+    for row in root.findall('NPC'):
+        npc=row.get('id')
+        if not npc or not npc.isdecimal() or int(npc) not in PERIMETER_BOSSES:
+            continue
+        role,name,level=PERIMETER_BOSSES[int(npc)]
+        row.attrib.update(roleId=str(role),name=f'{name} · Nv. {level}',level=str(level),
+                          res=f'assets/role/npc/scene/npcres/{role}_outdoor.swf',
+                          idleActionName='idle_0',title='Chefe de campo')
+    return root
+
+
+@lru_cache(maxsize=2)
+def perimeter_xml(data):
+    compressed=not data.startswith(b'<')
+    tree=populate_perimeter(ET.fromstring(zlib.decompress(data) if compressed else data))
+    result=ET.tostring(tree,encoding='utf-8',xml_declaration=True)
+    return zlib.compress(result) if compressed else result
 
 
 class WorldData:
@@ -57,7 +84,10 @@ class WorldData:
     def npcs(self, scene):
         if scene not in self._npcs:
             file = self.asset(f'config/role/npc/scene/npccfg_scene{scene}.xml')
-            self._npcs[scene] = [dict(e.attrib) for e in xml_file(file).findall('NPC')]
+            tree=xml_file(file)
+            if scene==OROCHIMARU_PERIMETER:
+                tree=populate_perimeter(tree)
+            self._npcs[scene] = [dict(e.attrib) for e in tree.findall('NPC')]
         return self._npcs[scene]
 
     def enemies(self, scene):

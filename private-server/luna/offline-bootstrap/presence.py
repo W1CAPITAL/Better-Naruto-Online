@@ -1,5 +1,6 @@
 """Opt-in HTTPS presence for Luna. Never transfers the save, inventory or login."""
 import json
+from collections import deque
 from pathlib import Path
 import re
 import secrets
@@ -8,7 +9,7 @@ import time
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
-from local_protocol import MAIN_IDS, blob, number
+from local_protocol import MAIN_IDS, blob, number, fields, status
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -25,48 +26,228 @@ def valid_peer(p, scene):
             and all(type(p.get(k)) is int and a<=p[k]<=b for k,(a,b) in limits.items()))
 
 
-def show(p, kind=1):
+def show(p, kind=1, trail=None):
     key = number(1,p['id']) + number(2,1) + number(3,1)
     ninja = MAIN_IDS[p['category'] - 1]
-    point = number(1,p['x']) + number(2,p['y'])
-    return (blob(1,key) + number(2,ninja) + number(3,kind) + blob(4,point)
+    points = b''.join(blob(4,number(1,x)+number(2,y)) for x,y in (trail or [(p['x'],p['y'])]))
+    return (blob(1,key) + number(2,ninja) + number(3,kind) + points
             + blob(5,p['name']) + number(6,0) + number(7,0) + number(8,p['level'])
             + blob(10,b'') + number(12,ninja))
 
 
-def patrol(game,session,scene,now):
-    """Scene-only actors. Never upload synthetic identities or count them as players."""
-    if session.get('bot_scene')!=scene:
-        state=game.world()
-        session.update(bot_scene=scene,bot_routes=[])
-        if state.get('dungeon') or state['scene']!=scene:
-            return {}
-        nav=game.world_data().navigation(scene)
-        x,y=state['x'],state['y']
-        # Both endpoints and the full path must be on the walkable grid.
-        for dx,dy in ((1,0),(-1,0),(0,1),(0,-1),(1,1),(-1,-1),(1,-1),(-1,1)):
-            for dist in (225,160,96):
-                route=[(x+dx*step,y+dy*step//2) for step in range(dist-48,dist+49,24)]
+def patrol_stops(world,scene,nav):
+    # Group variants of the same NPC. Approach on a walkable tile, never on top.
+    import math
+    out={}
+    for npc in world.npcs(scene):
+        name=npc.get('name','').strip()
+        if not name or npc.get('npcType')!='6' or name in out:
+            continue
+        try:
+            x,y=map(int,npc['destPixelPoint'].split(','))
+            a,b=map(math.floor,nav.grid((x,y)))
+        except (KeyError,ValueError):
+            continue
+        for radius in (2,1,3,4,5,6):
+            cell=next(((a+i,b+j) for i,j in ((radius,0),(0,radius),(-radius,0),(0,-radius))
+                       if (a+i,b+j) in nav.walkable),None)
+            if cell:
+                out[name]=cell
+                break
+    return out
+
+
+def itinerary(nav,start,stops,seed):
+    """Visit distinct objectives. Bound search even on a disconnected map."""
+    from heapq import heappop,heappush
+    import random
+    rng=random.Random(seed)
+    def center(cell):
+        a,b=cell
+        return (round((nav.width+(a-b)*nav.tile_width)/2),
+                round((a+b+1-nav.width/nav.tile_width)*nav.tile_height/2))
+    def distance(p,q):
+        return abs(p[0]-q[0])+abs(p[1]-q[1])
+    def path(origin,goal):
+        heap=[(0,0,origin)]
+        cost={origin:0}
+        prev={}
+        while heap and len(cost)<3200:
+            _,d,current=heappop(heap)
+            if current==goal:
+                route=[center(current)]
+                while current in prev:
+                    current=prev[current]
+                    route.append(center(current))
+                return list(reversed(route))
+            if d!=cost[current]:
+                continue
+            a,b=current
+            for cell in ((a+1,b),(a-1,b),(a,b+1),(a,b-1)):
+                if cell in nav.walkable and d+1<cost.get(cell,10**9):
+                    prev[cell]=current
+                    cost[cell]=d+1
+                    heappush(heap,(d+1+distance(cell,goal),d+1,cell))
+        return []
+    legs=[(center(start),'')]
+    here=start
+    remaining=list(stops.items())
+    for _ in range(10):
+        choices=sorted((distance(here,c),n,c) for n,c in remaining if distance(here,c)>=10)
+        if not choices:
+            break
+        _,name,dest=rng.choice(choices[:6])
+        remaining.remove((name,dest))
+        points=path(here,dest)
+        if not points:
+            continue
+        i=0
+        while i<len(points)-1:
+            for j in range(min(len(points)-1,i+24),i,-1):
+                if distance(points[i],points[j])>650:
+                    continue
                 try:
-                    nav.validate_route(route)
+                    nav.validate_route([points[i],points[j]])
                 except ValueError:
                     continue
-                session['bot_routes'].append(route+route[-2:0:-1])
+                legs.append((points[j],name if j==len(points)-1 else ''))
+                i=j
                 break
-            if len(session['bot_routes'])==3:
-                break
+            else:
+                return legs
+        here=dest
+        if sum(bool(job) for _,job in legs)>=4:
+            break
+    return legs
+
+
+def patrol(game,session,scene,now):
+    from pilots import PARTIES
+    if session.get('bot_scene')!=scene:
+        w=game.world()
+        cache=session.setdefault('bot_regions',{})
+        session.update(bot_scene=scene,bot_routes=[],bot_clock=[],bot_trips=[],bot_indices=[])
+        if w.get('dungeon') or w['scene']!=scene:
+            return {}
+        if scene in cache:
+            session.update(cache[scene])
+        else:
+            world=game.world_data()
+            # Each party keeps its own circuit. An observer crossing a portal
+            # does not move that party to the observer's new scene.
+            regions=(2015001,2015002,2015003,2015007,2015011)
+            indices=[i for i in range(len(PARTIES)) if scene==regions[i]]
+            if not indices:
+                return {}
+            nav=world.navigation(scene)
+            cells=sorted(nav.walkable)
+            if not cells:
+                return {}
+            goals=patrol_stops(world,scene,nav)
+            if len(goals)<10:
+                goals.update({f'Patrulha {i}':cells[(scene+i*7919)%len(cells)] for i in range(32)})
+            session['bot_goals']=goals
+            routes=session['bot_routes']
+            for i in range(45):
+                start=cells[(scene+i*7919)%len(cells)]
+                a,b=start
+                x,y=(nav.width+(a-b)*nav.tile_width)/2,(a+b+1-nav.width/nav.tile_width)*nav.tile_height/2
+                if any((x-r[0][0][0])**2+(y-r[0][0][1])**2<350**2 for r in routes):
+                    continue
+                route=itinerary(nav,start,goals,scene+i)
+                if len(route)>1:
+                    session['bot_indices'].append(indices[len(routes)])
+                    routes.append(route)
+                    session['bot_clock'].append(now+1+len(routes)*0.5)
+                    session['bot_trips'].append(0)
+                if len(routes)==len(indices):
+                    break
+            cache[scene]={key:session[key] for key in (
+                'bot_indices','bot_goals','bot_routes','bot_clock','bot_trips')}
     actors={}
-    for index,route in enumerate(session['bot_routes']):
-        at=(int(now//6)+index*2)%len(route)
-        x,y=route[at]
+    for route_index,route in enumerate(session['bot_routes']):
+        index=session['bot_indices'][route_index]
+        name,category,level,_,_=PARTIES[index]
+        if now>=session['bot_clock'][route_index]:
+            (x,y),job=route[0]
+            if job and hasattr(getattr(game,'presence',None),'arrivals'):
+                game.presence.arrivals[index]=(scene,x,y,job)
+            if len(route)==1:
+                import math
+                nav=game.world_data().navigation(scene)
+                start=tuple(map(math.floor,nav.grid((x,y))))
+                session['bot_trips'][route_index]+=1
+                route[:]=itinerary(nav,start,session['bot_goals'],scene+index*71+session['bot_trips'][route_index])
+            if len(route)>1:
+                route.pop(0)
+            (nx,ny),stop=route[0]
+            travel=((x-nx)**2+(y-ny)**2)**0.5/180
+            session['bot_clock'][route_index]=now+max(0.6,travel)+(3+index%3 if stop else 0)
+        (x,y),_=route[0]
         uid=2147483647-index
-        actors[uid]=dict(id=uid,category=(3,4,1)[index],name=('Bot Lua','Bot Vale','Bot Sol')[index],
-                         level=(23,35,28)[index],x=x,y=y,scene=scene)
+        sheet=getattr(getattr(game,'presence',None),'sheets',{}).get(index,{})
+        actors[uid]=dict(id=uid,category=category,name=name,level=sheet.get('level',level),x=x,y=y,scene=scene)
     return actors
+
+
+def inspect_actor(game,session,request):
+    raw=request.get(1)
+    if not isinstance(raw,bytes):
+        raise ValueError('Escolha um personagem do mapa.')
+    key=fields(raw)
+    uid=key.get(1)
+    peer=session.get('luna_seen',{}).get(uid)
+    local=uid in session.get('local_actors',set())
+    if not peer and type(uid) is int and game.presence:
+        scene=game.world()['scene']
+        peer=game.presence.visible(scene).get(uid)
+        sheet=game.presence.sheets.get(2147483647-uid)
+        if sheet and not peer and getattr(game,'patrol_enabled',False):
+            peer=dict(sheet,scene=scene)
+            local=True
+    if (not peer or not valid_peer(peer,game.world()['scene']) or
+            key!={1:uid,2:1,3:1} or peer['id']!=uid):
+        raise ValueError('Personagem fora desta cena.')
+    body=(status()+blob(2,raw)+blob(3,peer['name'])+number(7,peer['level'])
+          +number(15,peer['category'])+number(16,0)+blob(18,b''))
+    if not local:
+        return body
+    # Generate the bot's own sheet. Never include the viewer's talents or inventory.
+    pilot=getattr(game.presence,'parties',{}).get(2147483647-uid)
+    if pilot:
+        state=pilot.world()
+        team=pilot.roster()
+        row=team[0]
+        hp=pilot.attributes(row,state)[0][0]
+        power=sum(pilot.attributes(r,state)[1] for r in team)
+        skills=pilot.current_skills(row[1],True,state)
+        return (body+number(4,hp)+number(5,hp)+number(6,20)+
+                b''.join(blob(8,pilot.ninja_info(r,state)) for r in team)+
+                blob(9,pilot.formation_info(1,state,team))+number(10,skills[0])+number(11,skills[1])+
+                b''.join(number(12,n) for n in skills[2:])+number(13,power)+number(14,0))
+    role=MAIN_IDS[peer['category']-1]
+    state=dict(level=peer['level'],exp=0)
+    row=(0,role,peer['level'],0)
+    stats,power=game.attributes(row,state)
+    skills=game.current_skills(role,True,state)
+    return (body+number(4,stats[0])+number(5,stats[0])+number(6,20)
+            +blob(8,game.ninja_info(row,state))+blob(9,game.formation_info(1,state,[row]))
+            +number(10,skills[0])+number(11,skills[1])+b''.join(number(12,s) for s in skills[2:])
+            +number(13,power)+number(14,0))
+
+
+def messages(service):
+    from pilots import PARTIES
+    while service.bulletins:
+        index,text=service.bulletins.popleft()
+        key=number(1,2147483647-index)+number(2,1)+number(3,1)
+        yield number(1,9)+number(2,1)+blob(3,'[Patrulha] '+text)+blob(4,PARTIES[index][0])+blob(5,key)+blob(8,b'')+number(9,0)+number(12,0)
 
 
 class Presence:
     def __init__(self, protocol, endpoint, diagnostics):
+        self.sheets={}
+        self.bulletins=deque(maxlen=12)
         url = urlsplit(endpoint)
         if (url.scheme != 'https' or not url.hostname or url.username or url.password
                 or url.path not in ('','/') or url.query or url.fragment or url.port not in (None,443)):
@@ -79,6 +260,9 @@ class Presence:
         self.announced = False
         self.received = None
         self.peers = {}
+        self.parties={}
+        self.next_party=0
+        self.arrivals={}
         path = protocol.path.with_name('luna.key')
         if not path.exists():
             with path.open('x',encoding='ascii') as f:
@@ -136,8 +320,34 @@ class Presence:
                 if errors >= 3:
                     self.diag.issue('luna_offline',reason='Conexão pausada até reabrir o cliente.')
                     return
+            if getattr(self.game,'patrol_enabled',False):
+                try:
+                    from pilots import tick
+                    tick(self)
+                except Exception as error:
+                    self.diag.issue('patrol_error',reason=type(error).__name__)
             if self.closed.wait(24 if not errors else 15*errors):
                 return
+
+    def walk(self,session):
+        scene=session.get('luna_scene')
+        if not scene or session.get('bot_scene')!=scene:
+            return None
+        previous=session.get('luna_seen',{})
+        changes=[]
+        for uid,peer in patrol(self.game,session,scene,time.monotonic()).items():
+            if uid not in session.get('local_actors',()) or uid not in previous:
+                continue
+            old=previous[uid]
+            if old!=peer:
+                changes.append(self.step(session,old,peer))
+                previous[uid]=peer
+        if changes:
+            return b''.join(blob(1,p) for p in changes)+number(3,scene)
+
+    @staticmethod
+    def step(session,old,peer):
+        return show(peer,3,[(old['x'],old['y']),(peer['x'],peer['y'])])
 
     def visible(self, scene):
         with self.lock:
@@ -148,12 +358,15 @@ class Presence:
     def update(self, session, scene, initial=False):
         self.last_play = time.monotonic()
         current = self.visible(scene)
-        if getattr(self.game,'patrol_enabled',False) and len(current)<3:
+        session['local_actors']=set()
+        if getattr(self.game,'patrol_enabled',False) and len(current)<5:
             try:
                 for uid,actor in patrol(self.game,session,scene,self.last_play).items():
-                    if len(current)>=3:
+                    if len(current)>=5:
                         break
-                    current.setdefault(uid,actor)
+                    if uid not in current:
+                        current[uid]=actor
+                        session['local_actors'].add(uid)
             except (OSError,ValueError):
                 session.update(bot_scene=scene,bot_routes=[])
         old = {} if initial or session.get('luna_scene') != scene else session.get('luna_seen',{})
@@ -163,6 +376,53 @@ class Presence:
             if key not in old:
                 changes.append(show(peer))
             elif old[key] != peer:
-                changes.append(show(peer,4))
+                if key in session['local_actors']:
+                    changes.append(self.step(session,old[key],peer))
+                else:
+                    changes.append(show(peer,4))
         return changes
 
+
+
+def party_index(raw,session,scene):
+    if isinstance(raw,bytes):
+        key=fields(raw)
+        uid=key.get(1)
+        if (type(uid) is int and uid in session.get('local_actors',set())
+                and key=={1:uid,2:1,3:1} and session.get('luna_scene')==scene):
+            from pilots import PARTIES
+            index=2147483647-uid
+            if 0<=index<len(PARTIES):
+                return index
+    raise ValueError('Escolha um patrulheiro presente neste mapa.')
+
+
+def contacts(game,cmd,req,session):
+    from pilots import PARTIES
+    if cmd==458753:
+        data=status()+number(3,0)
+        for i in game.world().get('rivals_known',[]):
+            name,category,level,_,_=PARTIES[i]
+            uid=2147483647-i
+            key=number(1,uid)+number(2,1)+number(3,1)
+            info=blob(1,key)+blob(2,name)+number(3,level)+number(4,category)
+            data+=blob(2,info+number(5,1 if uid in session.get('local_actors',()) else 2)+number(7,1)+blob(11,b''))
+        return data
+    raw=req.get(1)
+    with game.update_world() as (w,_):
+        known=w.setdefault('rivals_known',[])
+        if cmd==458755:
+            i=party_index(raw,session,w['scene'])
+            if i not in known:
+                known.append(i)
+                session.setdefault('native_events',[]).append((458756,blob(1,raw)))
+        else:
+            key=fields(raw) if isinstance(raw,bytes) else {}
+            for i in known:
+                if key=={1:2147483647-i,2:1,3:1}:
+                    known.remove(i)
+                    session.setdefault('native_events',[]).append((458760,blob(1,raw)))
+                    break
+            else:
+                raise ValueError('Patrulheiro ausente da lista local.')
+    return status()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import socket
+import sqlite3
 import struct
 import threading
 import time
@@ -133,7 +134,20 @@ class GameServer:
                 try:
                     chunk = conn.recv(65536)
                 except socket.timeout:
-                    # keep waiting; client may be slow
+                    # Dispatch motion on the socket owner, never from the cloud thread.
+                    pending=getattr(self.protocol,'menu_requests',None)
+                    if (pending and not pending.empty() and session.get('in_world')
+                            and not buf and session.get('view_header')):
+                        for outgoing in self.protocol.notifications(session['view_header'],session):
+                            conn.sendall(outgoing)
+                    service=self.protocol.presence
+                    if (service and session.get('in_world') and not session.get('pve')
+                            and session.get('bot_routes') and not buf and session.get('view_header')):
+                        moves=service.walk(session)
+                        if moves:
+                            packet=bytearray(session['view_header'])
+                            struct.pack_into('>IIII',packet,2,len(moves),196612,0,3)
+                            conn.sendall(bytes(packet)+moves)
                     continue
                 if not chunk:
                     break
@@ -231,13 +245,25 @@ class GameServer:
                     result['battle_opened'] = True
                     result.pop('code', None)
                 self._log(result)
-                for notification in self.protocol.notifications(frame, session):
+                if session.get('authenticated'):
+                    session['view_header']=frame[:38]
+                try:
+                    pending_packets=self.protocol.notifications(frame,session)
+                except sqlite3.OperationalError as error:
+                    if getattr(error,'sqlite_errorcode',0)&255 not in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED):
+                        raise
+                    self._log(dict(t='profile_busy',**ref))
+                    session.update(changed_player=True,changed_bag=True)
+                    continue
+                for notification in pending_packets:
                     conn.sendall(notification)
                     command = struct.unpack_from('>I', notification, 6)[0]
                     entry={'t':'notify','cmd':command,'bytes':len(notification)}
                     match=session.get('pve')
                     if match and command==self.protocol.native.TINY:
                         entry['action']=match.last_action
+                    if match and command==self.protocol.native.ROUND:
+                        entry.update(turn=match.turn,chakra=match.energy)
                     self._log(entry)
             else:
                 # explicit marker for missing handler (helps diagnostics)

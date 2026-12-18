@@ -6,6 +6,37 @@ using CefSharp;
 using CefSharp.Handler;
 using CefSharp.WinForms;
 
+static class LunaMenu
+{
+    static readonly System.Drawing.Color Ink=System.Drawing.Color.FromArgb(14,31,48);
+    static readonly System.Drawing.Color Gold=System.Drawing.Color.FromArgb(255,207,119);
+    static string key;
+    static Uri url;
+
+    static string Send(string command) {
+        using(var client=new System.Net.WebClient()) {
+            client.Proxy=null;
+            client.Headers.Add("X-Luna-Desktop",key);
+            client.Encoding=System.Text.Encoding.UTF8;
+            return client.UploadString(url,command);
+        }
+    }
+    static void Queue(string command) {
+        try { Send(command); }
+        catch(Exception) { MessageBox.Show("Verifique a conexão com o Luna antes de tentar outra vez.","S1 Luna"); }
+    }
+    public static MenuStrip Build(Form owner,Uri origin) {
+        url=new Uri(origin,"desktop");key=Environment.GetEnvironmentVariable("LUNA_MENU_KEY");
+        Environment.SetEnvironmentVariable("LUNA_MENU_KEY",null);
+        MenuStrip bar=new MenuStrip{BackColor=Ink,ForeColor=Gold,Renderer=new ToolStripProfessionalRenderer()};
+        bar.Font=new System.Drawing.Font("Segoe UI",9,System.Drawing.FontStyle.Bold);
+        bar.Items.Add("Limpar chat",null,delegate {
+            if(MessageBox.Show("Apagar o histórico desta conta neste computador?","S1 Luna",MessageBoxButtons.YesNo)==DialogResult.Yes)Queue("/limpar");
+        });
+        return bar;
+    }
+}
+
 sealed class LunaForm : Form
 {
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -111,6 +142,8 @@ static class OfflineClient
                     browser.ConsoleMessage += (sender, e) =>
                         File.AppendAllText(Path.Combine(logs, "console.log"), e.Level + " " + e.Message + Environment.NewLine);
                     form.Controls.Add(browser);
+                    form.MainMenuStrip = LunaMenu.Build(form,address);
+                    form.Controls.Add(form.MainMenuStrip);
                     Application.Run(form);
                 }
             }

@@ -49,7 +49,7 @@ class WorldProtocolTests(unittest.TestCase):
         self.assertEqual(struct.unpack_from('>III', notifications[0], 6), (HUD_NOTIFY, 0, 3))
         body = fields(notifications[0][38:], repeated=(2,))
         self.assertEqual(body[1], 1)
-        self.assertEqual([fields(item)[1] for item in body[2]], [1, 2, 9])
+        self.assertEqual([fields(item)[1] for item in body[2]], [1, 2, 9, 11])
         self.assertEqual(self.protocol.notifications(frame, self.session), [])
         self.assertEqual(self.protocol.notifications(frame, {}), [])
 

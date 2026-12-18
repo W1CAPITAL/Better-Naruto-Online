@@ -41,7 +41,7 @@ class PresenceTests(unittest.TestCase):
         self.assertNotEqual(first,second)
         for uid,bot in first.items():
             self.assertTrue(valid_peer(bot,scene))
-            self.assertTrue(bot['name'].startswith('Bot '))
+            self.assertNotIn('Bot',bot['name'])
             g.world_data().navigation(scene).validate_route([(r['x'],r['y']) for r in (bot,second[uid])])
         self.assertEqual(g.world(),before)
         self.assertEqual(g.presence.peers,{})
