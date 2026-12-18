@@ -1,0 +1,39 @@
+name: Publicar Luna S1
+on:
+  push:
+    branches: [main]
+    paths:
+      - private-server/luna/VERSION
+      - .github/workflows/luna-s1-release.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: luna-s1-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Conferir fontes e testes portáteis
+        run: |
+          python3 -m compileall -q private-server/luna/ 2>/dev/null || exit 1
+          node --test private-server/luna/cloudflare/test-worker.mjs
+      - name: Publicar somente os arquivos da lista
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd private-server/luna
+          version=$(cat VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          python3 package.py
+          sha256sum Luna-S1.zip > SHA256SUMS.txt
+          gh release create "luna-s1-v$version" Luna-S1.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "S1 Luna $version" --notes-file RELEASE.md --latest=false
