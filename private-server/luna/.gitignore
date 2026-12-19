@@ -16,6 +16,8 @@
 *.pkg
 *.cfg
 *.zip
+*.pack
+offline-bootstrap/creator-images/
 *.bak
 *.part
 cdn_full/

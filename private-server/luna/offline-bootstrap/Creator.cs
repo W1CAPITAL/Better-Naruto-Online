@@ -502,6 +502,9 @@ static class LunaCreator {
             if(args[1].Contains("original")) menu.SelectedItem=Base;
             if(args[1].Contains("salon")) {Plus();portraitStyle=new[]{2,1,1,0,1,1,2};Portrait();EditStyle();}
             if(args[1].Contains("wardrobe")) Show(true);
+            if(args[1].Contains("senju")) {
+                select.SelectedItem="Senju";slot=2;Slots();Cards(true);
+            }
             if(args[1].Contains("passive")) {
                 select.SelectedItem="Uchiha";slot=4;Slots();Cards(true);
             }

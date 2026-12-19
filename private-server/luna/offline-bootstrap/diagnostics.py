@@ -107,14 +107,14 @@ class Diagnostics:
             tmp = dest.with_suffix(f'.{os.getpid()}.tmp')
             tmp.write_text(data, encoding='utf-8')
             # File sync tools and viewers can briefly hold the previous snapshot.
-            for attempt in range(3):
+            for attempt in range(6):
                 try:
                     tmp.replace(dest)
                     break
                 except PermissionError:
-                    if attempt==2:
+                    if attempt==5:
                         raise
-                    time.sleep(0.05*(attempt+1))
+                    time.sleep(0.05 * 2**attempt)
             self.last_saved = data
 
     def run(self):

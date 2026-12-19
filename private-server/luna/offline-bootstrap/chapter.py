@@ -62,6 +62,8 @@ def complete(game,state,stage,db,session):
     cleared[key]=cleared.get(key,0)+1
     import time
     state['last_stage_win']=int(time.time())
+    from hall import progress
+    progress(state,'quests')
     reconcile(game,state)
     from encounters import STORY,ELITE
     from packs import reserve,recruits

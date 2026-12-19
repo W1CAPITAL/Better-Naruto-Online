@@ -4,9 +4,95 @@ import json
 import subprocess
 from functools import lru_cache
 from threading import Lock
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from tempfile import NamedTemporaryFile
 
 from login_window import FRAMEWORK, ROOT
 from world_data import xml_file
+
+
+def creator_keys(catalog, clothes):
+    keys = set()
+    for rows in catalog.values():
+        for skill in rows.values():
+            keys.add(f"/assets/skill/40/{skill['icon_id']}.png")
+            keys.add(f"/assets/battle/role/head_110_100/{skill['role']}.png")
+    for row in clothes:
+        keys.update(f'/assets/fashion/{c.text}.png' for c in row.findall('swfname')
+                    if c.text and c.text.isdecimal())
+    return keys
+
+
+def image_paths(resources, keys, cache=None):
+    # WPF needs real files. Extract only the requested images, keeping the
+    # original CDN cache intact and invalidating old art when its CRC changes.
+    from bno_media import Media, PNG
+    from zipfile import BadZipFile
+    import zlib
+    cache = cache or ROOT/'creator-images'
+    cache.mkdir(exist_ok=True)
+    paths = {}
+    missing = set(keys)
+    try:
+        with closing(Media()) as media:
+            for key in sorted(keys):
+                info = media.archive.NameToInfo.get(key)
+                if not info or not key.endswith('.png'):
+                    continue
+                path = cache/f'{info.CRC:08x}-{Path(key).name}'
+                if not (path.is_file() and path.stat().st_size==info.file_size
+                        and zlib.crc32(path.read_bytes())==info.CRC):
+                    raw = media.asset(key)
+                    if not raw or not raw.startswith(PNG):
+                        continue
+                    with NamedTemporaryFile(dir=cache,delete=False) as tmp:
+                        tmp.write(raw)
+                    partial = Path(tmp.name)
+                    try:
+                        partial.replace(path)
+                    finally:
+                        partial.unlink(missing_ok=True)
+                paths[key] = str(path)
+                missing.remove(key)
+    except (BadZipFile,OSError) as error:
+        print('[creator] biblioteca local:',type(error).__name__,flush=True)
+
+    pending = []
+    for key in sorted(missing):
+        path = resources.get(key)
+        if path and path.is_file() and path.stat().st_size:
+            paths[key] = str(path)
+        elif path and hasattr(resources,'fetch'):
+            pending.append(key)
+    if pending:
+        from threading import Event
+        unavailable = Event()
+        def resolve(key):
+            if not unavailable.is_set():
+                try:
+                    path = resources.fetch(key)
+                    if path and path.is_file():
+                        return key,str(path)
+                except (OSError,ValueError) as exc:
+                    if isinstance(exc,OSError) or not str(exc).startswith(('HTTP 404:', 'HTTP 403:')):
+                        unavailable.set()
+            return key,''
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            paths.update(pool.map(resolve,pending))
+    return paths
+
+
+def warm_images():
+    from types import SimpleNamespace
+    import clan
+    from world_data import installed_resources
+    resources = installed_resources()
+    world = SimpleNamespace(asset=lambda key:resources['/'+key])
+    catalog = clan.options(SimpleNamespace(world_data=lambda:world))
+    keys = creator_keys(catalog, xml_file(world.asset('config/tabard/FashionConfigCFG.xml')))
+    paths = image_paths(resources,keys)
+    print(f'Imagens do criador: {sum(bool(p) for p in paths.values())}/{len(keys)}',flush=True)
 
 
 def model(game):
@@ -17,11 +103,25 @@ def model(game):
     cfg=json.loads((ROOT/'local_world.json').read_text('utf8'))
     world=game.world_data()
     resources=world.resources or load_resources()
+    catalog=clan.options(game)
+    wardrobe=xml_file(world.asset('config/tabard/FashionConfigCFG.xml')) if state.get('wardrobe_all') else []
+    keys=creator_keys(catalog,wardrobe)
+    roster=game.roster()
+    team=game.formation(state,roster)
+    for seq in team['keys']:
+        row=next(r for r in roster if r[0]==seq)
+        keys.add(f'/assets/battle/role/head_110_100/{game.effective_role(row,state)}.png')
+    for role in clan.MAIN_IDS:
+        keys.add(f'/assets/battle/role/head_110_100/{role}.png')
+        keys.add(f'/assets/user/ninja/ninjaBigImg/trim/{role}.png')
+    images=image_paths(resources,keys)
     def asset(path):
-        return str(resources.get(path,''))
+        if images.get(path):
+            return images[path]
+        local=resources.get(path)
+        return str(local) if local and local.is_file() else ''
     def head(role):
         return asset(f'/assets/battle/role/head_110_100/{role}.png') or asset(f'/assets/battle/role/head_45_45/{role}.png')
-    catalog=clan.options(game)
     from collections import Counter
     versions=Counter()
     def card(skill):
@@ -42,18 +142,15 @@ def model(game):
                     or asset(f'/assets/user/ninja/ninjaBigImg/{role}.png'))
            for i,role in enumerate(clan.MAIN_IDS,1)]
     clothes=[]
-    if state.get('wardrobe_all'):
-        for row in xml_file(world.asset('config/tabard/FashionConfigCFG.xml')):
-            icons=[asset(f'/assets/fashion/{c.text}.png') for c in row.findall('swfname') if c.text and c.text.isdecimal()]
-            if len(icons)>=5:
-                clothes.append(dict(id=int(row.findtext('id')),title=row.findtext('name'),icons=icons))
+    for row in wardrobe:
+        icons=[asset(f'/assets/fashion/{c.text}.png') for c in row.findall('swfname') if c.text and c.text.isdecimal()]
+        if len(icons)>=5:
+            clothes.append(dict(id=int(row.findtext('id')),title=row.findtext('name'),icons=icons))
     current=state.get('main_builds',{}).get(str(clan.MAIN_IDS[category-1]))
     if current:
         restored=clan.validate(game,current,restore=True)
         current=dict(clan=current['clan'],skills=[s['id'] if s else 0 for s in restored])
     import equipment,market
-    roster=game.roster()
-    team=game.formation(state,roster)
     members=[]
     for seq in team['keys']:
         row=next(r for r in roster if r[0]==seq)

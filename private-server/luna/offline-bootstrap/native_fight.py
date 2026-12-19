@@ -145,6 +145,28 @@ class Fighter:
                 +signed_number(13,self.level)+number(20,100-self.key))
 
 
+def arena(world,scene,kind,stage=None):
+    # Use a single stable setting per encounter, including retries.
+    by_stage={2030:30004,2031:30104,2026:10035,2027:30067,2023:10034,
+              4061:30013,4062:300312,4063:30054,4064:30038,4065:10029,4066:30059}
+    modes={3:10050,5:300143,65:300168,66:300192,47:300313,22:30124}
+    village={2015001:30013,2015002:300312,2015003:10032,2015004:30055,2015007:300160}
+    preferred=by_stage.get(stage,modes.get(kind,village.get(scene,300313)))
+    rows=xml_file(world.asset('config/battle/ScenePicture.xml'))
+    for row in sorted(rows,key=lambda r:r.get('id')!=str(preferred)):
+        if not row.get('id','').isdigit():
+            continue
+        name=row.get('resname')
+        if getattr(world,'resources',None) and '/'+name in world.resources:
+            return int(row.get('id'))
+        try:
+            world.asset(name)
+        except (ValueError,OSError):
+            continue
+        return int(row.get('id'))
+    raise ValueError('Fundo de batalha ausente.')
+
+
 class Battle:
     """A round advances only for the matching client acknowledgement."""
     def __init__(self,game,kind,state,opponents,title,target=None,capture=None):
@@ -218,19 +240,8 @@ class Battle:
             self.units[slot]=Fighter(slot,role,level,moves,stats,i,stats[0])
         if not self.living(0) or not self.living(1) or any(not u.skills for u in self.units.values()):
             raise ValueError('Formação ou habilidades incompatíveis com a luta.')
-        # ScenePicture.xml is paired with actual background assets from this build.
         world=game.world_data()
-        for row in xml_file(world.asset('config/battle/ScenePicture.xml')):
-            if not row.get('id','').isdigit():
-                continue
-            try:
-                world.asset(row.get('resname'))
-            except ValueError:
-                continue
-            self.background=int(row.get('id'))
-            break
-        else:
-            raise ValueError('Fundo de batalha ausente.')
+        self.background=arena(world,self.scene,kind,target)
 
     def living(self,side):
         return [u for u in self.units.values() if u.hp>0 and int(u.pos>=100)==side]
@@ -690,6 +701,10 @@ def settle(game,session,match,won):
             if state['scene']!=match.scene:
                 raise ValueError('O mapa mudou durante o combate.')
             from village import monthly_win
+            from hall import progress
+            progress(state,'wins')
+            if match.field:
+                progress(state,'field')
             if match.trial or match.floor or match.target or match.field or match.capture:
                 monthly_win(state)
             if match.field or match.boss:

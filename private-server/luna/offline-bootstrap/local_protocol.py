@@ -1311,6 +1311,8 @@ class LocalProtocol:
                 elif state.get('task_ready') != task['id']:
                     raise ValueError('Missão pendente ou recompensa já recebida.')
                 state.setdefault('task_history', []).append(task['id'])
+                from hall import progress
+                progress(state,'quests')
                 state.pop('task_ready', None)
                 state.pop('story_started', None)
                 self.earn(state, task['xp'], task['money'])

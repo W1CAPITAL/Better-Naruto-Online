@@ -96,13 +96,17 @@ def store(game,session,cmd,req):
         purchase(game,session,req.get(1),req.get(2,1))
         return status()
     result=status()
+    hour=int(time.time())//3600
+    state=game.world()
     for group,(currency,_) in enumerate(GROUPS,1):
         ident,label=CURRENCY[currency]
         shop=number(1,group)+blob(2,'Mercado · '+label)+number(3,1)+number(4,1)+number(5,ident)
-        for idx,(bucket,_,item,price) in enumerate(stock(),1):
+        for idx,(bucket,_,item,price) in enumerate(stock(hour),1):
             if bucket==group:
-                shop+=blob(6,number(1,item)+number(2,item)+number(3,999)+number(4,999)
-                           +number(5,0)+number(6,price)+number(7,1)+number(8,(int(time.time())//3600+1)*3600)
+                limit=hourly_limit(item)
+                remaining=max(0,limit-purchased(state,hour,item))
+                shop+=blob(6,number(1,item)+number(2,item)+number(3,remaining)+number(4,limit)
+                           +number(5,limit)+number(6,price)+number(7,1)+number(8,(hour+1)*3600)
                            +number(9,3600)+number(10,idx))
         result+=blob(2,shop)
     return result
@@ -215,6 +219,16 @@ def process(game,session):
         message=game.menu_requests.get_nowait()
     except Empty:
         return
+    if isinstance(message,tuple):
+        command,expires,reply=message
+        if time.monotonic()>expires:
+            return
+        from hall import handle
+        try:
+            reply.put_nowait(handle(game,session,command))
+        except (OSError,ValueError,TypeError,KeyError) as exc:
+            reply.put_nowait(dict(error=str(exc)[:140]))
+        return
     try:
         if session.get('pve'):
             raise ValueError('Encerre a batalha antes de usar o menu.')
@@ -244,10 +258,21 @@ def post(handler,game):
         return
     try:
         message=raw.decode('utf8').strip()
-        if message!='/limpar':
+        import re
+        if re.fullmatch(r'hall(?: (?:launcher|login|win|quest|patrol|event) \d{1,6})?|loja(?: \d{1,9})?',message):
+            from queue import Queue,Empty
+            ticket=Queue(maxsize=1)
+            game.protocol.menu_requests.put_nowait((message,time.monotonic()+7,ticket))
+            try:
+                answer=ticket.get(timeout=38)
+            except Empty:
+                answer=dict(error='Não houve confirmação. Reabra o painel para conferir o saldo.')
+            payload=json.dumps(answer,ensure_ascii=False).encode('utf8')
+        elif message=='/limpar':
+            game.protocol.menu_requests.put_nowait(message)
+            payload=b'OK'
+        else:
             raise ValueError('Ação inválida.')
-        game.protocol.menu_requests.put_nowait(message)
-        payload=b'OK'
     except (ValueError,OSError):
         handler.send_error(400)
         return

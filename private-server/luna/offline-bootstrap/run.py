@@ -7,6 +7,7 @@ import os
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from resource_index import ReferenceReader
+from luna_resources import IndexedResources
 import json
 import lzma
 from pathlib import Path
@@ -115,7 +116,7 @@ def local_login_config(data, origin, game_port=11002):
 
 def load_resources():
     source = ROOT / 'resource.cfg'
-    resources = {}
+    resources = IndexedResources(ROOT)
     for tag, name, *_ in ReferenceReader(source).entries():
         path = ROOT / 'cdn_full' / tag / name
         resources['/' + tag + '/' + name] = path
@@ -127,10 +128,15 @@ def load_resources():
     return resources
 
 
-def make_server(resources, port, game_port=11002, diagnostics=None, game=None, account=None):
+def make_server(resources, port, game_port=11002, diagnostics=None, game=None, account=None, media=None):
     @lru_cache(maxsize=32)
     def small_module(file):
         return localize_swf(file.read_bytes())
+
+    @lru_cache(maxsize=8)
+    def actor(path, file):
+        data = small_module(file) if file.stat().st_size < 524288 else localize_swf(file.read_bytes())
+        return media.sprites(path,data)
     lock = threading.Lock()
     log_path = BASE / 'requests.jsonl'
 
@@ -165,7 +171,7 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                 params = urlencode(dict(zone_id='1', ip='127.0.0.1', port=str(self.server.game_port),
                                         host=origin, baseURL=origin, source='local', via='local'))
                 data = (b'<!doctype html><html><head><meta charset="utf-8"><title>BNO local bootstrap</title>'
-                        b'<style>html,body{margin:0;height:100%;background:#111}object{width:100%;height:100%}</style>'
+                        b'<style>html,body{margin:0;height:100%;overflow:hidden;background:#111}object{display:block;width:100%;height:100%}</style>'
                         b'<script>function getUin(){return "1";}function oss_report(){}function debugInstall(){}'
                         b'function reLoginGame(){window.setTimeout(function(){location.reload()},100);}'
                         b'function clientReport(){console.log("clientReport "+JSON.stringify(Array.prototype.slice.call(arguments)));}'
@@ -190,11 +196,22 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                         custom=portrait_for(game.protocol,path)
                     except (ValueError, OSError, subprocess.SubprocessError) as error:
                         print('[creator] retrato original',type(error).__name__,flush=True)
-                if (file is None or not file.is_file()) and any('/assets/battle/role/'+k+'/' in path for k in ('head_110_100','head_45_45')):
+                if not custom and media:
+                    custom=media.asset(path)
+                if not custom and isinstance(resources, IndexedResources):
+                    try:
+                        resources.fetch(path)
+                    except (ValueError, OSError) as exc:
+                        print('[cdn]', exc, flush=True)
+                if not custom and (file is None or not file.is_file()) and any('/assets/battle/role/'+k+'/' in path for k in ('head_110_100','head_45_45')):
                     # Some NPCs ship only a widescreen portrait. Preserve the actor ID.
                     name=path.rsplit('/',1)[-1]
                     for size in ('head_110_100','head_45_45','head_176_68'):
-                        alternate=resources.get('/assets/battle/role/'+size+'/'+name)
+                        key='/assets/battle/role/'+size+'/'+name
+                        try:
+                            alternate=resources.fetch(key) if isinstance(resources, IndexedResources) else resources.get(key)
+                        except (OSError, ValueError):
+                            continue
                         if alternate and alternate.is_file():
                             file=alternate
                             break
@@ -205,7 +222,10 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                 if custom:
                     data=custom
                 elif file.suffix.lower() == '.swf':
-                    data = small_module(file) if file.stat().st_size < 524288 else localize_swf(file.read_bytes())
+                    if media and '/assets/' in path:
+                        data = actor(path,file)
+                    else:
+                        data = small_module(file) if file.stat().st_size < 524288 else localize_swf(file.read_bytes())
                     if game is not None and '/10000' in path:
                         from zero_four import render
                         try:
@@ -230,11 +250,14 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                     data=merchant_links(data)
                 if path.endswith('/flash/core/LoginConfig.xml'):
                     data = local_login_config(data, f'http://127.0.0.1:{self.server.server_port}', self.server.game_port)
-                mime = 'application/x-shockwave-flash' if path.endswith('.swf') else ('image/png' if path.endswith('.png') else 'application/octet-stream')
+                mime = {'.swf':'application/x-shockwave-flash','.mp3':'audio/mpeg','.flv':'video/x-flv',
+                        '.f4v':'video/mp4'}.get(Path(path).suffix,'application/octet-stream')
+                if path.endswith(('.jpg','.png')):
+                    mime = 'image/png' if data.startswith(b'\x89PNG') else 'image/jpeg'
             self.send_response(200)
             self.send_header('Content-Type', mime)
             self.send_header('Content-Length', str(len(data)))
-            static = path not in ('/', '/crossdomain.xml') and not path.endswith('LoginConfig.xml')
+            static = path not in ('/', '/crossdomain.xml') and not path.endswith('LoginConfig.xml') and '/assets/scene/map/' not in path
             self.send_header('Cache-Control','private, max-age=600' if static and not head and not path.endswith('.swf') else 'no-store')
             self.end_headers()
             try:
@@ -265,6 +288,17 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
 
 
 def check_installation():
+    from bno_media import Media, BadZipFile
+    try:
+        media = Media()
+        try:
+            if not media.actors or not media.asset('/assets/sound/scene/SE/rpg00.mp3'):
+                raise ValueError('Faltam sprites ou áudio')
+        finally:
+            media.close()
+    except (OSError, ValueError, BadZipFile) as error:
+        print(f'Biblioteca BNO ausente ou incompleta: {error}',file=sys.stderr)
+        return 1
     config = json.loads((BASE / 'local_world.json').read_text(encoding='utf-8'))
     required = [BASE / value for value in config.values()
                 if isinstance(value, str) and value.startswith('../cdn_full/')]
@@ -291,11 +325,13 @@ def build_host():
     compiler = Path('C:/Windows/Microsoft.NET/Framework/v4.0.30319/csc.exe')
     target = game / 'LunaS1Client.exe'
     source = BASE / 'OfflineClient.cs'
-    if not target.exists() or target.stat().st_mtime < source.stat().st_mtime:
+    hall = BASE / 'Hall.cs'
+    if not target.exists() or target.stat().st_mtime < max(source.stat().st_mtime,hall.stat().st_mtime):
         subprocess.run([str(compiler), '/nologo', '/target:winexe', '/codepage:65001', '/platform:x86',
                         '/out:' + str(target), '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
                         '/r:' + str(game / 'CefSharp.dll'), '/r:' + str(game / 'CefSharp.Core.dll'),
-                        '/r:' + str(game / 'CefSharp.WinForms.dll'), str(source)], check=True)
+                        '/r:' + str(game / 'CefSharp.WinForms.dll'), '/r:System.Web.Extensions.dll',
+                        '/nowarn:0649', str(source), str(hall)], check=True)
         shutil.copyfile(game / 'Naruto Online.exe.config', game / 'LunaS1Client.exe.config')
     return target
 
@@ -317,6 +353,10 @@ def main():
         parser.error('Falta a pasta cdn_full.')
     if args.check:
         return check_installation()
+    if args.luna_url and not args.serve_only and not os.environ.get('LUNA_RESTARTED'):
+        import updater
+        if args.luna_url == updater.ORIGIN and updater.check():
+            return subprocess.call([sys.executable,'-B','-u',*sys.argv],env=dict(os.environ,LUNA_RESTARTED='1'))
     resources = load_resources()
     if args.diagnose:
         resources['/game-entry.swf'] = resources['/entry.swf']
@@ -364,6 +404,9 @@ def main():
                     account.flush()
             except (ValueError,OSError,subprocess.SubprocessError) as error:
                 print('[creator] Reabra por Trocar classe.',type(error).__name__,flush=True)
+    from bno_media import Media
+    from contextlib import closing
+    library = Media()
     host = None if args.serve_only else build_host()
     try:
         from game_server import GameServer
@@ -379,9 +422,10 @@ def main():
         if account:
             account.start(game.diagnostics)
     except Exception as e:
+        library.close()
         print(f'[game] não iniciou listener 127.0.0.1:{args.game_port}: {e}', flush=True)
         return 1
-    with make_server(resources, args.port, game_port=args.game_port, diagnostics=game.diagnostics, game=game, account=account) as server:
+    with closing(library) as media, make_server(resources, args.port, game_port=args.game_port, diagnostics=game.diagnostics, game=game, account=account, media=media) as server:
         server.local_token = game.protocol.token if game else ''
         if host is None:
             try:

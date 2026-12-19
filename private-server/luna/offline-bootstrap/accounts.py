@@ -43,6 +43,9 @@ def remote(origin, route, data, token=None):
         if route=='guild':
             reason.update({409:'Confira o nome, os limites, o saldo e o estado da guilda.',
                            403:'Você não tem permissão para esta ação da guilda.'})
+        if route=='hall':
+            reason.update({404:'Salão indisponível nesta versão do servidor.',
+                           409:'Reabra o salão e confira a meta e o dia da recompensa.'})
         raise ValueError(reason.get(e.code,f'Falha do Luna (HTTP {e.code}).')) from None
 
 

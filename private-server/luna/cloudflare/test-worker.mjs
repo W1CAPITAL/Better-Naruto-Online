@@ -5,11 +5,28 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from './worker.mjs';
+import {catalog} from './updates.mjs';
+
+test('catálogo ignora rascunhos, versões incompletas e arquivos externos',()=>{
+  function release(v){
+    const tag_name='luna-s1-v'+v;
+    return {tag_name,assets:['Luna-S1.zip','Instalar-Luna-S1-BNO.exe'].map(name=>({
+      name,state:'uploaded',size:123,digest:'sha256:'+'c'.repeat(64),
+      browser_download_url:'https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/'+tag_name+'/'+name
+    }))};
+  }
+  const bad=release('1.13.0');
+  bad.assets[0].browser_download_url='https://example.org/Luna-S1.zip';
+  const list=[bad,{...release('1.14.0'),draft:true},{...release('1.15.0'),assets:[]}];
+  assert.equal(catalog(list).latest,null);
+  assert.equal(catalog([...list,release('1.9.0'),release('1.10.0')]).latest.version,'1.10.0');
+});
 
 function database(t) {
   const sqlite = new DatabaseSync(':memory:');
   t.after(() => sqlite.close());
   sqlite.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('./hall.sql',import.meta.url),'utf8'));
   for(const [key,name] of [['a','Lúcia'],['b','B'],['c','C']]) {
     const hash=createHash('sha256').update(key.repeat(64)).digest('hex');
     sqlite.prepare('INSERT INTO profiles(login,nickname,category,salt,verifier,session,expires) VALUES(?,?,1,?,?,?,?)')
@@ -36,6 +53,38 @@ function database(t) {
 }
 
 const defaults = {category:2,level:60,x:500,y:400,name:'Lúcia',scene:2015001};
+test('Salão: uma entrega por conta, sete dias e metas com progresso', async t=>{
+  const DB=database(t);
+  const day=Math.floor(Date.now()/86400000);
+  const progress={day,wins:3,field:2,quests:1};
+  DB.sqlite.prepare('UPDATE profiles SET save=? WHERE id=1').run(JSON.stringify({payload:JSON.stringify({state:{hall_today:progress}})}));
+  async function get(claim,rev=0) {
+    const body=JSON.stringify({claim,rev,day});
+    return worker.fetch(new Request('https://luna.invalid/v1/hall',{method:'POST',body,headers:{
+      'Content-Type':'application/json','Content-Length':String(Buffer.byteLength(body)),
+      'Authorization':'Bearer '+'a'.repeat(64)
+    }}),{DB});
+  }
+  assert.equal((await get('win',7)).status,409);
+  assert.equal((await get('unknown')).status,409);
+  await Promise.all([get('launcher'),get('launcher')]);
+  assert.equal((await (await get('launcher')).json()).balance.dianquan,150);
+  for(let i=1;i<=6;i++)DB.sqlite.prepare("INSERT INTO luna_hall VALUES(1,'login',?,10)").run(day-i);
+  const pay=await (await get('login')).json();
+  assert.equal(pay.slot,6);
+  assert.equal(pay.credited,75);
+  assert.equal((await (await get('login')).json()).balance.dianquan,285);
+  for(const id of ['win','quest','patrol','event']) assert.equal((await get(id)).status,200);
+  assert.equal((await (await get('event')).json()).balance.dianquan,365);
+  const {hall}=await import('./hall.mjs');
+  const one=async(sql,...v)=>DB.sqlite.prepare(sql).get(...v);
+  const later=(day+1)*86400+1;
+  DB.sqlite.prepare('UPDATE profiles SET expires=? WHERE id=1').run(later+30);
+  const next=await hall(one,createHash('sha256').update('a'.repeat(64)).digest('hex'),{},later,()=>({}),data=>data);
+  assert.equal(next.slot,0);
+  assert.equal(next.rows[0].taken,true);
+  assert.equal(next.rows[2].count,0);
+});
 function send(DB, key, values={}) {
   const body=JSON.stringify({...defaults,name:({a:'Lúcia',b:'B',c:'C'})[key]||defaults.name,...values});
   const request = new Request('https://luna.invalid/v1/presence', {

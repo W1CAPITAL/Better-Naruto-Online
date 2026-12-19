@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from urllib.request import urlopen
 from threading import Thread
 import socket
@@ -28,6 +29,22 @@ def receive_frame(connection):
 
 
 class DiagnosticsTests(unittest.TestCase):
+    def test_snapshot_retries_while_reader_has_file_open(self):
+        with TemporaryDirectory() as tmp:
+            d = Diagnostics(tmp)
+            d.save()
+            d.issue('test')
+            replace = Path.replace
+            retries = [PermissionError()] * 4
+            def locked(source, dest):
+                if retries:
+                    raise retries.pop()
+                return replace(source, dest)
+            with patch.object(Path, 'replace', locked), patch('diagnostics.time.sleep'):
+                d.save()
+            self.assertEqual(json.loads((Path(tmp)/'diagnostico.json').read_text())['counts'], {'test':1})
+            self.assertFalse(list(Path(tmp).glob('*.tmp')))
+
     def test_report_is_per_request_and_redacts_payloads(self):
         with TemporaryDirectory() as tmp:
             d = Diagnostics(tmp)

@@ -4,17 +4,39 @@ O S1 Luna é uma versão de testes. Cada jogador executa o cliente e um servidor
 
 ## Instalação
 
-Para instalação nova no Windows, baixe **Instalar-Luna.exe** na release. O assistente vem com o Luna embutido. Selecione a pasta com `resource.cfg`, `cdn_full` e `NarutoOnline_Game`. Você pode criar **S1 Luna.exe** na Área de Trabalho ou abrir **Jogar Luna.exe** na pasta escolhida. O assistente reaproveita Python 3.11 ou posterior com Tcl/Tk. Se não houver uma instalação compatível, usa o instalador oficial de Python 3.14.11 para Windows x64 embutido no pacote. Ele instala no perfil do usuário, em `%LOCALAPPDATA%/S1Luna/Runtime/Python314`. Cada PC precisa de uma base compatível. Use as instruções abaixo se preferir o ZIP ou precisar atualizar uma instalação anterior.
+Para uma instalação nova de **S1 Luna 1.4.0 com BNO R8.8 e Kaguya 1.06**, abra **Instalar-Luna-S1-BNO.exe**, confirme a pasta do cliente BR e clique em **Instalar**. O destino padrão é `%LOCALAPPDATA%/S1Luna/Jogo`. Use **S1 Luna.exe** na Área de Trabalho ou **Jogar Luna.exe** na pasta escolhida. O assistente reaproveita Python 3.11 ou posterior com Tcl/Tk, ou instala a cópia de Python 3.14.11 x64 incluída no perfil do usuário.
+
+O pacote inclui o índice `resource.cfg` verificado. O assistente copia somente os arquivos de execução necessários do cliente BR, nunca os dados de conta. Usa HTTPS para baixar os catálogos iniciais de cdnnaruto-pt.oasgames.com. Com `.luna-downloads` presente, outros recursos do índice são baixados durante o jogo e guardados em `cdn_full`. A primeira visita a uma cena pode demorar. É preciso internet e a disponibilidade dos serviços externos. Não é uma cópia offline do acervo. O mesmo S1 agora inclui benefícios e catálogo de versões.
 
 O serviço S1 na Cloudflare independe do computador de qualquer jogador. Cada instalação executa localmente as cenas, batalhas e regras de progressão. Contas, presença, chat e guildas usam a mesma instância online. O Teste Shinobi em grupo usa adversários e aliados simulados localmente.
 
 1. Instale Python 3.11 ou posterior com Tcl/Tk e o comando `python` no PATH. O host usa o compilador x86 do .NET Framework 4. Os testes foram feitos no Windows com Python 3.14 e Node 24 para o Worker.
-2. Prepare uma pasta gravável e separada da instalação original, com uma cópia dos recursos compatíveis que você tem autorização para usar. Coloque nela `resource.cfg` da build `PT_NarutoAlpha9.44Build300`, `cdn_full` com suas subpastas de versões e `NarutoOnline_Game`. O pacote do Luna inclui código, instruções e a arte de Zero Four. Cada jogador fornece seus próprios arquivos do cliente.
-3. Extraia o ZIP, abra a pasta `luna` e execute **INSTALAR-LUNA.cmd**. Selecione a pasta que contém os três itens. A instalação verifica o índice, a entrada e as dependências principais. Ela recusa substituir uma instalação existente. Para verificar um Luna já instalado, execute `python offline-bootstrap\\run.py --check` na pasta dele.
+2. Use o cliente BR e recursos que você tem autorização para usar. Escolha uma pasta gravável e separada da instalação original.
+3. Extraia o ZIP, abra a pasta `luna` e execute **INSTALAR-LUNA.cmd**. A instalação verifica o índice, a entrada e as dependências principais. Ela recusa substituir outra instalação. Para verificar um Luna já instalado, execute `python offline-bootstrap\\run.py --check` na pasta dele.
 4. Na pasta instalada, execute **Jogar Luna.exe** (ou **JOGAR-LUNA-ONLINE.cmd** se a compilação falhar), escolha **Criar conta**, preencha usuário, senha, confirmação, personagem e classe. Use uma senha exclusiva de 12 a 128 caracteres. Para voltar ao mesmo personagem, escolha **Entrar**. Uma nova sessão substitui a anterior. Feche o cliente antes de mudar de computador. Não há recuperação de senha nesta versão.
 5. Para jogar localmente com outro perfil, use **PREPARAR-LUNA.cmd** na primeira vez e **ABRIR-CLIENTE-LOCAL.cmd** nas próximas. Feche a janela anterior antes de alternar.
 
 O runtime compatível requer CefSharp, libcef, CefSharp.BrowserSubprocess.exe, Plugins/pepflashplayer32.dll e Naruto Online.exe.config. Use uma cópia isolada e fontes de confiança. Mantenha os serviços de 127.0.0.1 restritos a este computador.
+
+## Imagem no Windows
+
+O jogo abre em tela cheia, sem captura nem ampliador externo. **Esc** volta à janela e **F11** alterna os modos sem reiniciar a sessão. O cliente usa a resolução em vigor no Windows, inclusive 3840 × 2160 quando configurada. Isso não acrescenta detalhes a sprites de resolução menor. A frequência do monitor não é a taxa do motor: a entrada e o núcleo do Flash indicam 24 FPS. O cliente não acelera o relógio de animação nem interpola quadros.
+
+A biblioteca `offline-bootstrap/BNO.pack` vem no instalador. As imagens, músicas e poses compatíveis são carregadas diretamente, sem o executável do BNO. Os demais recursos vêm do índice do Luna. A biblioteca não concede vestes ou personagens à conta, nem altera o histórico de missões. Um visual personalizado já selecionado tem prioridade. Se uma animação não tiver sequência e dimensões compatíveis, o cliente preserva a animação correspondente do S1.
+
+A configuração de terreno, minimapa e colisões é a do S1. Não são ampliadas miniaturas do mapa. Nos SWFs de personagens, o servidor local troca imagens incorporadas compatíveis mantendo a sequência de ações e os tamanhos. A biblioteca contém 673 conjuntos de poses, 58 faixas e 30 vídeos. Isso não significa que toda cena de vídeo já tenha um gatilho no jogo.
+
+Para compilar no Windows, coloque o índice verificado na raiz do projeto ou na pasta desta documentação e use `python -B bno_pack.py "BNO-Windows-R8.8-Completo.zip" "C:\Acervos\Naruto Online Morningstar Kaguya v1.06"` com o [arquivo de origem R8.8](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/tag/windows-r8.8) e o diretório de mídia autorizado. Somente imagens, áudio e vídeo mapeados em `kaguya_pack.py` entram do segundo acervo. Depois execute `python package.py` e `python build_setup.py Luna-S1.zip Instalar-Luna-S1-BNO.exe`. Os avisos de licença do BNO estão em `notices/` na biblioteca.
+
+## Salão de benefícios e loja
+
+No mapa, fora de combate, **F9** abre o salão do S1 online. O jogador pode resgatar 150 cupons do launcher uma vez por perfil. O calendário repete a cada sete dias resgatados (10, 15, 20, 25, 30, 40 e 75 cupons). O contador avança por resgate, não por dia consecutivo. A virada diária ocorre às 00:00 UTC. As tarefas são vencer PvE, concluir fase ou missão, vencer dois inimigos de campo e completar o desafio de três vitórias. Os objetivos são informados pelo progresso salvo localmente; não há simulação antifraude dos combates na nuvem.
+
+**F10** abre a loja do S1 e pede confirmação antes de comprar. Os painéis são controles do launcher e não dependem das janelas Flash de Eventos e Loja. Nem todas as telas Flash foram validadas. A loja e o calendário não dependem de um servidor separado.
+
+Antes de publicar um Worker novo sobre um S1 existente, aplique `cloudflare/hall.sql` ao D1 após o esquema principal e as migrações existentes. Não reinicialize as contas. O Worker usa `POST /v1/hall` autenticado e `GET /v1/updates` público, com cache de até cinco minutos. Execute os testes com `node --test cloudflare/test-worker.mjs` no Node 24.
+
+A partir da 1.4.0, o launcher online consulta a Cloudflare e usa o GitHub Releases como segunda fonte se o catálogo falhar. Somente releases estáveis `luna-s1-vX.Y.Z` com `Luna-S1.zip` e `Instalar-Luna-S1-BNO.exe` são oferecidas. O usuário confirma a atualização. O launcher valida o tamanho e o SHA-256 do ZIP no GitHub, troca os arquivos de jogo e preserva os perfis, o runtime e o cache. O atualizador não modifica o executável da Área de Trabalho ou o próprio Python. Versões anteriores não consultam o catálogo: siga a migração manual abaixo.
 
 ## Conta, progresso e chat
 
@@ -45,7 +67,7 @@ O limite é de três transportes e três saques bem-sucedidos por dia UTC. As ro
 
 ## Atualizar uma instalação anterior
 
-Feche o jogo e aguarde a sincronização. Faça uma cópia de segurança da pasta instalada. Extraia o ZIP em outra pasta. Copie os arquivos de código e as três imagens de `luna/offline-bootstrap` para `offline-bootstrap` da instalação, substituindo somente arquivos com o mesmo nome. Faça o mesmo com os três atalhos de jogo e preparação na raiz. Preserve a pasta `data` inteira, os recursos e o runtime. Na pasta do jogo execute `python offline-bootstrap/run.py --check` e depois `python offline-bootstrap/build_launcher.py`. Abra **Jogar Luna.exe**. Para compilar **S1 Luna.exe** diretamente na Área de Trabalho, execute `python offline-bootstrap/build_launcher.py --desktop`. O executável aponta para a instalação atual.
+Feche o jogo e aguarde a sincronização. Faça uma cópia de segurança da pasta instalada. Extraia o ZIP em outra pasta. Copie o arquivo `BNO.pack`, os arquivos de código (inclusive novos) e as três imagens de `luna/offline-bootstrap` para `offline-bootstrap` da instalação, substituindo somente arquivos com o mesmo nome. Faça o mesmo com os três atalhos de jogo e preparação na raiz. Preserve a pasta `data` inteira, os recursos e o runtime. Na pasta do jogo execute `python offline-bootstrap/run.py --check` e depois `python offline-bootstrap/build_launcher.py`. Abra **Jogar Luna.exe**. Para compilar **S1 Luna.exe** diretamente na Área de Trabalho, execute `python offline-bootstrap/build_launcher.py --desktop`. O executável aponta para a instalação atual.
 
 ## Criador por clã
 
