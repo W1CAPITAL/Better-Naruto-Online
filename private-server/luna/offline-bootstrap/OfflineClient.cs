@@ -32,6 +32,7 @@ static class LunaMenu
     }
     public static void OpenGarden(LunaForm owner) {
         if(!owner.Enabled)return;
+        if(owner.Retreat!=null && owner.Retreat())return;
         using(var garden=new Garden(Send)) {garden.Icon=owner.Icon;garden.ShowDialog(owner);}
     }
     public static MenuStrip Build(LunaForm owner,Uri origin) {
@@ -64,6 +65,7 @@ sealed class LunaForm : Form
     private FormWindowState savedState;
     public Action ReloadClient;
     public Func<bool,bool> Panel;
+    public Func<bool> Retreat;
 
     public void ToggleFullscreen() {
         if (fullscreen) { RestoreWindow(); return; }
@@ -216,7 +218,7 @@ static class OfflineClient
             string root = Application.StartupPath;
             string logs = Path.GetFullPath(Path.Combine(root, "..", "offline-bootstrap"));
             var settings = new CefSettings();
-            settings.CachePath = Path.Combine(logs, "profile", "cache-luna141");
+            settings.CachePath = Path.Combine(logs, "profile", "cache-luna142");
             settings.CefCommandLineArgs.Add("force-device-scale-factor", "1");
             settings.UserDataPath = Path.Combine(logs, "profile", "data");
             settings.BrowserSubprocessPath = Path.Combine(root, "CefSharp.BrowserSubprocess.exe");
@@ -232,6 +234,11 @@ static class OfflineClient
                 using (var browser = new ChromiumWebBrowser(address.AbsoluteUri))
                 {
                     form.Text = "S1 Luna";
+                    form.Retreat = delegate {
+                        if(!browser.IsBrowserInitialized || !browser.CanExecuteJavascriptInMainFrame)return false;
+                        browser.ExecuteScriptAsync("window.lunaGarden()");
+                        return true;
+                    };
                     form.Panel = delegate(bool store) {
                         if(!browser.IsBrowserInitialized || !browser.CanExecuteJavascriptInMainFrame)return false;
                         browser.ExecuteScriptAsync(store?"window.lunaMarket()":"window.lunaHall()");

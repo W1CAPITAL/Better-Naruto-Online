@@ -1461,6 +1461,8 @@ class LocalProtocol:
                 body += blob(2, number(1,kind) + number(2,0) + number(3,1))
             events.append((HUD_NOTIFY, body))
             session['hud_sent'] = True
+        if session.get('authenticated') and session.get('hud_sent'):
+            self.map_controls=not session.get('pve')
         if self.presence and session.get('in_world') and command in (PING, HELLO, MOVE):
             scene = self.world()['scene']
             changes = self.presence.update(session, scene)

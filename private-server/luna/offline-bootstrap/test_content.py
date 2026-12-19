@@ -29,6 +29,25 @@ class RealmTests(unittest.TestCase):
         menu={r.get('menuId'):r for r in root.iter('menuData')}
         self.assertEqual(menu['29'].get('sort'),'999')
         self.assertEqual(menu['33'].get('label'),'Loja da guilda')
+        raw=r.fetch('/flash/archives/item1.pkg').read_bytes()
+        def files(data):
+            data=zlib.decompress(data)
+            pos=0
+            result={}
+            while pos<len(data):
+                n=int.from_bytes(data[pos:pos+2],'big')
+                name=data[pos+2:pos+2+n]
+                pos+=2+n
+                size=int.from_bytes(data[pos:pos+4],'big')
+                result[name]=data[pos+4:pos+4+size]
+                pos+=4+size
+            self.assertEqual(pos,len(data))
+            return result
+        old=files(raw)
+        new=files(luna_hud.archive(raw))
+        self.assertEqual(new.pop(b'flash/hud/menusCfg.xml'),ET.tostring(root,encoding='utf-8',xml_declaration=True))
+        old.pop(b'flash/hud/menusCfg.xml')
+        self.assertEqual(old,new)
         self.g.account=object()
         self.g.content={'hud':[40,26,34]}
         self.assertTrue({40,26,34}<=set(self.g.hud_types()))

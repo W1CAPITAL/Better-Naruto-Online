@@ -1,4 +1,4 @@
-"""Only adapt the two menu actions in the supplied 9.43 HUD. Keep hitboxes and layout."""
+"""Adapt the Luna menu actions in the supplied 9.43 HUD. Keep hitboxes and layout."""
 from functools import lru_cache
 from hashlib import sha256
 from xml.etree import ElementTree as ET
@@ -56,3 +56,23 @@ def menus(data):
             row.set('hideNewOpen','1')
     body=ET.tostring(root,encoding='utf-8',xml_declaration=True)
     return zlib.compress(body) if packed else body
+
+
+@lru_cache(maxsize=1)
+def archive(data):
+    # Flash prefers its startup bundle over individual XML requests.
+    raw=zlib.decompress(data)
+    p=0
+    while p+6<=len(raw):
+        n=int.from_bytes(raw[p:p+2],'big')
+        key=raw[p+2:p+2+n]
+        p+=2+n
+        size=int.from_bytes(raw[p:p+4],'big')
+        end=p+4+size
+        if end>len(raw):
+            return data
+        if key==b'flash/hud/menusCfg.xml':
+            menu=menus(raw[p+4:end])
+            return zlib.compress(raw[:p]+len(menu).to_bytes(4,'big')+menu+raw[end:],9)
+        p=end
+    return data

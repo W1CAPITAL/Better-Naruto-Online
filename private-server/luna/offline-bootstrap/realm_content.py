@@ -24,7 +24,7 @@ ERRORS=(OSError,ValueError,TypeError,KeyError,AttributeError,IndexError,BadZipFi
 def download(url,limit):
     from http.client import HTTPException
     try:
-        with urlopen(Request(url,headers={'User-Agent':'Luna-S1/1.4.1'}),timeout=12) as stream:
+        with urlopen(Request(url,headers={'User-Agent':'Luna-S1/1.4.2'}),timeout=12) as stream:
             raw=stream.read(limit+1)
     except HTTPException as error:
         raise ValueError('Conteúdo interrompido') from error

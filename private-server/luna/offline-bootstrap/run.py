@@ -175,7 +175,6 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                         b'<style>html,body{margin:0;height:100%;overflow:hidden;background:#111}object{display:block;width:100%;height:100%}</style>'
                         b'<script>function getUin(){return "1";}function oss_report(){}function debugInstall(){}'
                         b'function reLoginGame(){window.setTimeout(function(){location.reload()},100);}'
-                        b'function lunaGarden(){CefSharp.PostMessage("luna:garden");return true;}'
                         b'function clientReport(){console.log("clientReport "+JSON.stringify(Array.prototype.slice.call(arguments)));}'
                         b'function getCookie(name){return (name==="skey" || name==="seperate_skey") ? '
                         + json.dumps(getattr(self.server, 'local_token', '')).encode('ascii') + b' : "";}</script>'
@@ -189,13 +188,15 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                     body=render(self.server.panel_key,getattr(game.protocol,'content',{}))
                     data=data.replace(b'</body>',body+b'</body>')
                 mime = 'text/html; charset=utf-8'
-            elif path in ('/luna/garden.jpg','/luna/moon.png'):
-                data=(BASE/('Garden.jpg' if path.endswith('.jpg') else 'Luna.png')).read_bytes()
+            elif path in ('/luna/garden.jpg','/luna/moon.png','/luna/onsen.jpg','/luna/resort.png'):
+                data=(BASE/({'garden.jpg':'Garden.jpg','moon.png':'Luna.png','onsen.jpg':'Onsen.jpg',
+                             'resort.png':'ZeroResort.png'}[path.split('/')[-1]])).read_bytes()
                 mime='image/jpeg' if path.endswith('.jpg') else 'image/png'
             elif path=='/luna/notice' and game:
                 import time
                 notice=getattr(game.protocol,'action_notice',None)
-                data=json.dumps(notice if notice and time.monotonic()-notice[0]<1.3 else None).encode()
+                data=json.dumps(dict(map=getattr(game.protocol,'map_controls',False),
+                    action=notice if notice and time.monotonic()-notice[0]<1.3 else None)).encode()
                 mime='application/json'
             elif path == '/crossdomain.xml':
                 data = b'<cross-domain-policy><allow-access-from domain="127.0.0.1" /></cross-domain-policy>'
@@ -266,6 +267,9 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                 if game is not None and path.endswith('/flash/hud/menusCfg.xml'):
                     from luna_hud import menus
                     data=menus(data)
+                if game is not None and path.endswith('/flash/archives/item1.pkg'):
+                    from luna_hud import archive
+                    data=archive(data)
                 if path.endswith('/config/role/npc/scene/npccfg_scene2015007.xml'):
                     from world_data import perimeter_xml
                     data=perimeter_xml(data)
@@ -281,7 +285,7 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
             self.send_response(200)
             self.send_header('Content-Type', mime)
             self.send_header('Content-Length', str(len(data)))
-            static = path not in ('/', '/crossdomain.xml','/luna/notice') and not path.endswith(('LoginConfig.xml','menusCfg.xml','HudPlugin.swf')) and '/assets/scene/map/' not in path
+            static = path not in ('/', '/crossdomain.xml','/luna/notice') and not path.endswith(('LoginConfig.xml','menusCfg.xml','HudPlugin.swf','/flash/archives/item1.pkg')) and '/assets/scene/map/' not in path
             self.send_header('Cache-Control','private, max-age=600' if static and not head and not path.endswith('.swf') else 'no-store')
             self.end_headers()
             try:

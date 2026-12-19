@@ -4,7 +4,7 @@ O S1 Luna é uma versão de testes. Cada jogador executa o cliente e um servidor
 
 ## Instalação
 
-Para uma instalação nova de **S1 Luna 1.4.1 com BNO R8.8 e Kaguya 1.06**, abra **Instalar-Luna-S1-BNO.exe**, confirme a pasta do cliente BR e clique em **Instalar**. O destino padrão é `%LOCALAPPDATA%/S1Luna/Jogo`. Use **S1 Luna.exe** na Área de Trabalho ou **Jogar Luna.exe** na pasta escolhida. O assistente reaproveita Python 3.11 ou posterior com Tcl/Tk, ou instala a cópia de Python 3.14.11 x64 incluída no perfil do usuário.
+Para uma instalação nova de **S1 Luna 1.4.2 com BNO R8.8 e Kaguya 1.06**, abra **Instalar-Luna-S1-BNO.exe**, confirme a pasta do cliente BR e clique em **Instalar**. O destino padrão é `%LOCALAPPDATA%/S1Luna/Jogo`. Use **S1 Luna.exe** na Área de Trabalho ou **Jogar Luna.exe** na pasta escolhida. O assistente reaproveita Python 3.11 ou posterior com Tcl/Tk, ou instala a cópia de Python 3.14.11 x64 incluída no perfil do usuário.
 
 O pacote inclui o índice `resource.cfg` verificado. O assistente copia somente os arquivos de execução necessários do cliente BR, nunca os dados de conta. Usa HTTPS para baixar os catálogos iniciais de cdnnaruto-pt.oasgames.com. Com `.luna-downloads` presente, outros recursos do índice são baixados durante o jogo e guardados em `cdn_full`. A primeira visita a uma cena pode demorar. É preciso internet e a disponibilidade dos serviços externos. Não é uma cópia offline do acervo. O mesmo S1 agora inclui benefícios e catálogo de versões.
 
@@ -30,13 +30,15 @@ Para compilar no Windows, coloque o índice verificado na raiz do projeto ou na 
 
 ## Salão de benefícios e loja
 
+No mapa, há atalhos recolhíveis sob o retrato para Benefícios, Loja da guilda, Técnicas e Jardim. Eles desaparecem durante o combate. O menu nativo também é atualizado no arquivo de inicialização `flash/archives/item1.pkg`. Todos esses ajustes são feitos nos dados entregues à janela do jogo, preservando o pacote original em disco.
+
 No mapa, fora de combate, **F9** abre o salão do S1 online. O jogador pode resgatar 150 cupons do launcher uma vez por perfil. O calendário repete a cada sete dias resgatados (10, 15, 20, 25, 30, 40 e 75 cupons). O contador avança por resgate, não por dia consecutivo. A virada diária ocorre às 00:00 UTC. As tarefas são vencer PvE, concluir fase ou missão, vencer dois inimigos de campo e completar o desafio de três vitórias. Os objetivos são informados pelo progresso salvo localmente; não há simulação antifraude dos combates na nuvem.
 
 Os botões do HUD de benefícios e de loja da guilda chamam o mesmo painel dentro da janela do jogo. **F9** abre Benefícios e **F10** abre Mercado. A aba Guilda tem 15 itens por cupons, com quantidade, preço total e confirmação. O servidor verifica filiação, preço e saldo na aplicação do recibo. Limite de 99 unidades na guilda, respeitando espaço e saldo. A aba Técnicas equipa os cinco espaços do main ou da Zero Four fora da batalha. **F7** abre Jardim e onsen.
 
 Antes de publicar um Worker novo sobre um S1 existente, aplique `cloudflare/hall.sql` ao D1 após o esquema principal e as migrações existentes. Não reinicialize as contas. O Worker usa `POST /v1/hall` autenticado e `GET /v1/updates` público, com cache de até cinco minutos. Execute os testes com `node --test cloudflare/test-worker.mjs` no Node 24.
 
-O cliente 1.4.1 consulta `GET /v1/content` no login para obter as grades, diálogos, menus, preços e parâmetros de combate. Os arquivos de terreno vêm de uma revisão fixa do GitHub. O catálogo não injeta código arbitrário. Clientes sem esse protocolo precisam de uma primeira migração, inclusive o rascunho 1.4.0 que não aceita ICO e JPG. O launcher online consulta a Cloudflare e usa o GitHub Releases como segunda fonte se o catálogo falhar. Somente releases estáveis `luna-s1-vX.Y.Z` com `Luna-S1.zip` e `Instalar-Luna-S1-BNO.exe` são oferecidas. O usuário confirma a atualização. O launcher valida o tamanho e o SHA-256 do ZIP no GitHub, troca os arquivos de jogo e preserva os perfis, o runtime e o cache. O atualizador não modifica o executável da Área de Trabalho ou o próprio Python. Versões anteriores não consultam o catálogo: siga a migração manual abaixo.
+O cliente 1.4.2 consulta `GET /v1/content` no login para obter as grades, diálogos, menus, preços e parâmetros de combate. Os arquivos de terreno vêm de uma revisão fixa do GitHub. O catálogo não injeta código arbitrário. Clientes sem esse protocolo precisam de uma primeira migração, inclusive o rascunho 1.4.0 que não aceita ICO e JPG. O launcher online consulta a Cloudflare e usa o GitHub Releases como segunda fonte se o catálogo falhar. Somente releases estáveis `luna-s1-vX.Y.Z` com `Luna-S1.zip` e `Instalar-Luna-S1-BNO.exe` são oferecidas. O usuário confirma a atualização. O launcher valida o tamanho e o SHA-256 do ZIP no GitHub, troca os arquivos de jogo e preserva os perfis, o runtime e o cache. O atualizador não modifica o executável da Área de Trabalho ou o próprio Python. Versões anteriores não consultam o catálogo: siga a migração manual abaixo.
 
 ## Conta, progresso e chat
 
