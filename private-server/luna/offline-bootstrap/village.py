@@ -16,7 +16,7 @@ def month(now):
     return int(start.timestamp()),int(end.timestamp())-1,start.month
 
 
-def monthly_win(state):
+def monthly_win(state,free=False):
     now=int(time.time())
     start,_,_=month(now)
     event=state.get('monthly',{})
@@ -25,7 +25,11 @@ def monthly_win(state):
     today=now//86400
     if event.get('day')!=today:
         event.update(day=today,daily_wins=0)
-    if event['daily_wins']<3:
+    if free and event.get('trade'):
+        event.update(daily_wins=0,wins=0,cycle=True)
+        event.pop('taken',None)
+        event.pop('trade',None)
+    if free or event['daily_wins']<3:
         event['daily_wins']+=1
         event['wins']=event.get('wins',0)+1
 
@@ -50,7 +54,7 @@ def handle(game,cmd,req,session):
                 raise ValueError('Transformação desconhecida.')
         session['changed_player']=True
         return transformation(state)
-    if not game.world().get('starter_kit'):
+    if not game.world().get('starter_kit') and not game.content.get('freePlay'):
         raise ValueError('Ative o kit para participar do evento local.')
     start,end,m=month(now)
     title='Desafio da Folha'
@@ -69,7 +73,7 @@ def handle(game,cmd,req,session):
         if state.get('monthly',{}).get('start')!=start:
             state['monthly']=dict(start=start)
         event=state['monthly']
-        earned=int(event.get('wins',0)>=3 or start<=state.get('last_stage_win',0)<=end)
+        earned=int(event.get('wins',0)>=3 or (not event.get('cycle') and start<=state.get('last_stage_win',0)<=end))
         taken=int(bool(event.get('taken')))
         trade=int(bool(event.get('trade')))
         if cmd==MONTHLY_EVENT:

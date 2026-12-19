@@ -102,6 +102,7 @@ def available(cards,signatures):
             label=(ninja['name']+' '+(ninja['title'] or '')).strip()
             options.setdefault(sid,dict(id=sid,kind=kind,role=rid,source=label,card=int(ninja['risingStarTatter']),
                 title=row.findtext('name'),icon_id=row.findtext('iconId'),base=base,
+                buffs=re.findall(r'\b4[0-9]{7}\b',row.findtext('buffIds') or ''),
                 family=family(row.findtext('name')),variant=sid!=base,
                 desc=unescape(re.sub(r'<[^>]*>', '',row.findtext('desc') or '')).strip(),
                 element=int(row.findtext('ninJutsuTypeList') or 0) if (row.findtext('ninJutsuTypeList') or '').isdigit() else 0,
@@ -215,7 +216,10 @@ def configure(game,category,choice):
                 if not update_style or (reset and avatar!=avatars.BASE):
                     raise ValueError('Perfil inválido.')
                 avatars.switch(state,slot,category,avatar,body,style,donor)
-            if look and (not state.get('wardrobe_all') or len(game.benefits.wardrobe(game).get(look,()))<body):
+            zero=state.get('avatar_slot',{}).get(slot)==avatars.ZERO
+            if zero and (body!=3 or (look!=0 and look not in avatars.RESORT)):
+                raise ValueError('A Zero Four usa apenas o traje padrão, o de banho ou o de verão.')
+            if not zero and look and (not state.get('wardrobe_all') or len(game.benefits.wardrobe(game).get(look,()))<body):
                 raise ValueError('Veste indisponível para este personagem.')
             if reset:
                 state.pop('visual_body',None)

@@ -29,7 +29,7 @@
  <Viewbox Stretch="Uniform"><Grid Name="Art" Width="1160" Height="752" Background="#0B1523">
   <Grid.RowDefinitions><RowDefinition Height="72"/><RowDefinition/><RowDefinition Height="74"/></Grid.RowDefinitions>
   <Grid Margin="28,0"><StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-    <Path Fill="#FFBE58" Data="M21,0 A18,18 0 1,0 35,24 A15,15 0 1,1 21,0Z" Stretch="Uniform" Height="32" Width="32"/>
+    <Image Name="LunaMark" Height="32" Width="32" RenderOptions.BitmapScalingMode="HighQuality"/>
     <TextBlock Text="LUNA" FontSize="24" FontWeight="Bold" Margin="10,0,0,0"/>
     <TextBlock Text=" / " Foreground="#516C86" FontSize="20" Margin="14,2"/>
     <TextBlock Text="Criador de personagem" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>

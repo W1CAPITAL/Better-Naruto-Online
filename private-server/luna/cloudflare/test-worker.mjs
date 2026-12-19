@@ -5,6 +5,16 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from './worker.mjs';
+
+test('catálogo de conteúdo independente do instalador',async()=>{
+  const r=await worker.fetch(new Request('https://s1.test/v1/content'),{});
+  const data=await r.json();
+  assert.deepEqual(data.hud,[40,26,34]);
+  assert.equal(data.freePlay,true);
+  assert.equal(Object.values(data.maps).reduce((sum,v)=>sum+v[2],0),1359);
+  assert.match(data.revision,/^[0-9a-f]{40}$/);
+  assert.equal((await worker.fetch(new Request('https://s1.test/v1/content',{method:'POST'}),{})).status,405);
+});
 import {catalog} from './updates.mjs';
 
 test('catálogo ignora rascunhos, versões incompletas e arquivos externos',()=>{
@@ -325,4 +335,23 @@ test('shop receipts, independent currencies and daily encounter limits',async t=
   store(3,2);
   assert.equal(await post(3,'drop',0,0,2),409);
   assert.equal(await post(3,'drop',0,0,9),400);
+});
+
+test('guild shop: verified member, batch price, stale quote and replay', async t=>{
+  const DB=database(t), s=DB.sqlite;
+  s.prepare('INSERT INTO wallets VALUES (1,20,100)').run();
+  s.prepare('UPDATE profiles SET save=? WHERE id=1').run(JSON.stringify({payload:JSON.stringify({state:{market_seq:0}})}));
+  const buy=async(qty,price=3)=>{
+    const body=JSON.stringify({seq:0,rev:0,item:40701101,currency:'guild',price,qty,reward:0});
+    return worker.fetch(new Request('https://s1.test/v1/market',{method:'POST',body,headers:{
+      Authorization:'Bearer '+'a'.repeat(64),'Content-Type':'application/json','Content-Length':String(body.length)}}),{DB});
+  };
+  assert.equal((await buy(4)).status,409);
+  s.prepare("INSERT INTO luna_guilds(name,chief) VALUES ('Luna',1)").run();
+  assert.equal((await buy(4,1)).status,400);
+  assert.equal((await buy(100)).status,400);
+  assert.equal((await buy(40)).status,409);
+  const {balance}=await (await buy(4)).json();
+  assert.deepEqual([balance.dianquan,balance.yuanbao,balance.qty],[88,20,4]);
+  assert.equal((await buy(4)).status,409);
 });

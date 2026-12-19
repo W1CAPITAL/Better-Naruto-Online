@@ -27,8 +27,8 @@ def state_of(w):
     return w.setdefault('exam',dict(stage=1,best=0,xp=0,money=0,loot={},reset=-1))
 
 
-def info(r):
-    available=r['reset']!=int(time.time())//86400
+def info(r,free=False):
+    available=free or r['reset']!=int(time.time())//86400
     return (number(1,r['best'])+number(2,r['stage'])+number(3,r['xp'])+
             number(4,int(available))+number(5,0)+number(6,0)+number(7,r['money']))
 
@@ -56,7 +56,7 @@ def handle(game,cmd,req,session):
     r=state_of(state)
     if cmd==INFO:
         n=r['stage']
-        result=status()+blob(2,info(r))+number(5,0)
+        result=status()+blob(2,info(r,game.content.get('freePlay')))+number(5,0)
         if n in levels(game.world_data().asset('config/exam/conf/ExamConfCFG.xml')):
             result+=blob(3,reward(n))
         if n>1:
@@ -70,10 +70,10 @@ def handle(game,cmd,req,session):
         with game.update_world() as (w,_):
             r=state_of(w)
             today=int(time.time())//86400
-            if r['reset']==today or r['stage']==1:
+            if (r['reset']==today and not game.content.get('freePlay')) or r['stage']==1:
                 raise ValueError('Reinício indisponível.')
-            r.update(stage=1,reset=today,loot={},xp=0,money=0)
-            return status()+blob(2,info(r))
+            r.update(stage=1,reset=-1 if game.content.get('freePlay') else today,loot={},xp=0,money=0)
+            return status()+blob(2,info(r,game.content.get('freePlay')))
     if cmd==TEAM:
         return status()+blob(2,group_info(game,state,req.get(1,1)))+number(3,1)
     if cmd==221460:

@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
-VERSION = '1.4.0'
+VERSION = '1.4.1'
 ORIGIN = 'https://luna-s1.corporacaow1capital.workers.dev'
 PROJECT = 'W1CAPITAL/Better-Naruto-Online'
 BASE = Path(__file__).resolve().parent
@@ -74,7 +74,7 @@ def stage(archive, folder, v):
                 continue
             name=info.filename[len(PREFIX):]
             size+=info.file_size
-            if (not re.fullmatch(r'(?:[a-zA-Z0-9_]+\.(?:cs|py|png|xaml)|BNO\.pack|local_world\.json)',name)
+            if (not re.fullmatch(r'(?:[a-zA-Z0-9_]+\.(?:cs|py|png|xaml)|(?:Garden|Onsen)\.jpg|Luna\.ico|BNO\.pack|local_world\.json)',name)
                     or Path(name).is_reserved() or name.lower() in seen or size>LIMIT
                     or (info.external_attr>>16)&0o170000 not in (0,0o100000)):
                 raise ValueError('Arquivo inválido: '+name)

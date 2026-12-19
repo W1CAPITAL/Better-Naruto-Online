@@ -126,12 +126,16 @@ def handle(game,cmd,request,session):
         return buy(game,request.get(1),session)
     if cmd==REWARD:
         return status(-1,'O Sasuke [Susano’o] é entregue uma única vez, na ativação.')
-    outfits=wardrobe(game) if game.world().get('wardrobe_all') else {}
+    import avatars
+    def choices(state):
+        if has_own_outfit(game,state):
+            return avatars.RESORT
+        return wardrobe(game) if state.get('wardrobe_all') else {}
     if cmd!=LOOKS:
         value=request.get(1)
         with game.update_world() as (state,_):
             if cmd==SET_LOOK:
-                if value!=0 and value not in outfits:
+                if type(value) is not int or (value!=0 and value not in choices(state)):
                     raise ValueError('Veste não disponível nesta conta.')
                 state.update(current_look=value,show_look=True)
             elif value in (0,1):
@@ -140,8 +144,12 @@ def handle(game,cmd,request,session):
                 raise ValueError('Opção de exibição inválida.')
         session.update(changed_player=True)
     state=game.world()
-    visible=state.get('show_look',True) and not has_own_outfit(game,state)
-    data=status()+number(2,int(visible))+number(3,state.get('current_look',0) if visible else 0)
+    outfits=choices(state)
+    visible=state.get('show_look',True)
+    look=state.get('current_look',0)
+    if has_own_outfit(game,state) and look and look not in outfits:
+        visible=False
+    data=status()+number(2,int(visible))+number(3,look if visible and look in outfits else 0)
     for item in outfits:
         data+=blob(4,number(1,item)+number(2,1)+number(3,-1))
     return data+blob(5,b''.join(number(i,0) for i in range(1,11)))

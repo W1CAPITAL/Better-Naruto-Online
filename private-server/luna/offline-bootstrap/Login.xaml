@@ -36,7 +36,7 @@
    <Border Height="4" VerticalAlignment="Top" Background="#FBC572" HorizontalAlignment="Left" Width="446"/>
    <StackPanel Margin="50,32,0,0" VerticalAlignment="Top" HorizontalAlignment="Left" Width="315">
     <StackPanel Orientation="Horizontal">
-     <Path Data="M37,0 A24,24 0 1 0 51,34 A22,22 0 1 1 37,0Z" Fill="#FFC56B" Width="48" Height="48" Stretch="Uniform"/>
+     <Image Name="LunaMark" Width="48" Height="48" RenderOptions.BitmapScalingMode="HighQuality"/>
      <TextBlock Text="LUNA" FontFamily="Segoe UI Black" FontSize="41" FontStyle="Italic" Margin="12,-5,0,0"/>
      <Border Margin="14,12,0,11" Padding="8,3" BorderThickness="1" BorderBrush="#A57941">
       <TextBlock Text="S1" Foreground="#FFCC7D" FontWeight="Bold" FontSize="14"/>

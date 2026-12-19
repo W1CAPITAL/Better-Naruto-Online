@@ -26,7 +26,13 @@ static class LunaMenu
         catch(Exception) { MessageBox.Show("Verifique a conexão com o Luna antes de tentar outra vez.","S1 Luna"); }
     }
     public static void OpenHall(LunaForm owner,bool store) {
-        using(var hall=new Hall(Send,store)) hall.ShowDialog(owner);
+        if(!owner.Enabled)return;
+        if(owner.Panel!=null && owner.Panel(store))return;
+        using(var hall=new Hall(Send,store)) {hall.Icon=owner.Icon;hall.ShowDialog(owner);}
+    }
+    public static void OpenGarden(LunaForm owner) {
+        if(!owner.Enabled)return;
+        using(var garden=new Garden(Send)) {garden.Icon=owner.Icon;garden.ShowDialog(owner);}
     }
     public static MenuStrip Build(LunaForm owner,Uri origin) {
         url=new Uri(origin,"desktop");key=Environment.GetEnvironmentVariable("LUNA_MENU_KEY");
@@ -38,8 +44,6 @@ static class LunaMenu
             delegate { owner.ToggleFullscreen(); }) { ShortcutKeyDisplayString = "F11" });
         video.DropDownItems.Add("Restaurar janela",null,delegate { owner.RestoreWindow(); });
         bar.Items.Add(video);
-        bar.Items.Add("Benefícios  F9",null,delegate { OpenHall(owner,false); });
-        bar.Items.Add("Loja  F10",null,delegate { OpenHall(owner,true); });
         bar.Items.Add("Limpar chat",null,delegate {
             if(MessageBox.Show("Apagar o histórico desta conta neste computador?","S1 Luna",MessageBoxButtons.YesNo)==DialogResult.Yes)Queue("/limpar");
         });
@@ -59,6 +63,7 @@ sealed class LunaForm : Form
     private System.Drawing.Rectangle savedBounds;
     private FormWindowState savedState;
     public Action ReloadClient;
+    public Func<bool,bool> Panel;
 
     public void ToggleFullscreen() {
         if (fullscreen) { RestoreWindow(); return; }
@@ -98,6 +103,7 @@ sealed class LunaForm : Form
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys key) {
+        if (key==Keys.F7) { LunaMenu.OpenGarden(this); return true; }
         if (key==Keys.F9 || key==Keys.F10) { LunaMenu.OpenHall(this,key==Keys.F10); return true; }
         if (key==Keys.F11) { ToggleFullscreen(); return true; }
         if (key==Keys.Escape && fullscreen) { RestoreWindow(); return true; }
@@ -114,6 +120,7 @@ sealed class LunaForm : Form
     }
     protected override void OnActivated(EventArgs e) {
         base.OnActivated(e);
+        BindKey(Keys.F7);
         BindKey(Keys.F8);
         BindKey(Keys.F9);
         BindKey(Keys.F10);
@@ -129,6 +136,10 @@ sealed class LunaForm : Form
         base.OnHandleDestroyed(e);
     }
     protected override void WndProc(ref Message m) {
+        if (m.Msg==0x0312 && m.WParam.ToInt32()==(int)Keys.F7) {
+            LunaMenu.OpenGarden(this);
+            return;
+        }
         if (m.Msg==0x0312 && (m.WParam.ToInt32()==(int)Keys.F9 || m.WParam.ToInt32()==(int)Keys.F10)) {
             LunaMenu.OpenHall(this,m.WParam.ToInt32()==(int)Keys.F10);
             return;
@@ -205,7 +216,7 @@ static class OfflineClient
             string root = Application.StartupPath;
             string logs = Path.GetFullPath(Path.Combine(root, "..", "offline-bootstrap"));
             var settings = new CefSettings();
-            settings.CachePath = Path.Combine(logs, "profile", "cache-luna140");
+            settings.CachePath = Path.Combine(logs, "profile", "cache-luna141");
             settings.CefCommandLineArgs.Add("force-device-scale-factor", "1");
             settings.UserDataPath = Path.Combine(logs, "profile", "data");
             settings.BrowserSubprocessPath = Path.Combine(root, "CefSharp.BrowserSubprocess.exe");
@@ -220,7 +231,13 @@ static class OfflineClient
                 using (var form = new LunaForm())
                 using (var browser = new ChromiumWebBrowser(address.AbsoluteUri))
                 {
-                    form.Text = "S1 Luna   |   F9 benefícios   |   F10 loja   |   F11 tela cheia   |   F8 recarregar";
+                    form.Text = "S1 Luna";
+                    form.Panel = delegate(bool store) {
+                        if(!browser.IsBrowserInitialized || !browser.CanExecuteJavascriptInMainFrame)return false;
+                        browser.ExecuteScriptAsync(store?"window.lunaMarket()":"window.lunaHall()");
+                        return true;
+                    };
+                    form.Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
                     form.ReloadClient = delegate { browser.Load(address.AbsoluteUri); };
                     var usable = Screen.PrimaryScreen.WorkingArea;
                     form.StartPosition = FormStartPosition.CenterScreen;
@@ -229,6 +246,16 @@ static class OfflineClient
                     browser.LifeSpanHandler = new LocalWindows();
                     browser.BrowserSettings.Plugins = CefState.Enabled;
                     browser.Dock = DockStyle.Fill;
+                    browser.JavascriptMessageReceived += (sender,e) => {
+                        var message=e.Message as string;
+                        if((message!="luna:hall" && message!="luna:garden") || !e.Frame.IsMain ||
+                           e.Frame.Url!=address.AbsoluteUri || !form.IsHandleCreated || form.IsDisposed) return;
+                        form.BeginInvoke((Action)delegate {
+                            if(form.IsDisposed || !form.Enabled) return;
+                            if(message=="luna:hall") LunaMenu.OpenHall(form,false);
+                            else LunaMenu.OpenGarden(form);
+                        });
+                    };
                     browser.ConsoleMessage += (sender, e) =>
                         File.AppendAllText(Path.Combine(logs, "console.log"), e.Level + " " + e.Message + Environment.NewLine);
                     form.Controls.Add(browser);

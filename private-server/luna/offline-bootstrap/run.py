@@ -156,6 +156,7 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
 
         def do_GET(self):
             path = unquote(urlsplit(self.path).path)
+            head=False
             if path == '/status':
                 report = diagnostics.report() if diagnostics else {'error':'Monitor de sessão indisponível.'}
                 payload = json.dumps(report, ensure_ascii=False, indent=2).encode('utf-8')
@@ -174,15 +175,28 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                         b'<style>html,body{margin:0;height:100%;overflow:hidden;background:#111}object{display:block;width:100%;height:100%}</style>'
                         b'<script>function getUin(){return "1";}function oss_report(){}function debugInstall(){}'
                         b'function reLoginGame(){window.setTimeout(function(){location.reload()},100);}'
+                        b'function lunaGarden(){CefSharp.PostMessage("luna:garden");return true;}'
                         b'function clientReport(){console.log("clientReport "+JSON.stringify(Array.prototype.slice.call(arguments)));}'
                         b'function getCookie(name){return (name==="skey" || name==="seperate_skey") ? '
                         + json.dumps(getattr(self.server, 'local_token', '')).encode('ascii') + b' : "";}</script>'
-                        b'</head><body><object type="application/x-shockwave-flash" data="/entry.swf">'
+                        b'</head><body><object id="lunaGame" name="lunaGame" type="application/x-shockwave-flash" data="/entry.swf">'
                         b'<param name="movie" value="/entry.swf"><param name="allowScriptAccess" value="sameDomain">'
                         b'<param name="flashvars" value="' + params.encode('ascii') + b'">'
-                        b'<param name="allowFullScreen" value="true"><param name="wmode" value="direct">'
+                        b'<param name="allowFullScreen" value="true"><param name="wmode" value="opaque">'
                         b'<p>O plugin Flash deve estar disponivel no cliente local.</p></object></body></html>')
+                if game is not None:
+                    from luna_panel import render
+                    body=render(self.server.panel_key,getattr(game.protocol,'content',{}))
+                    data=data.replace(b'</body>',body+b'</body>')
                 mime = 'text/html; charset=utf-8'
+            elif path in ('/luna/garden.jpg','/luna/moon.png'):
+                data=(BASE/('Garden.jpg' if path.endswith('.jpg') else 'Luna.png')).read_bytes()
+                mime='image/jpeg' if path.endswith('.jpg') else 'image/png'
+            elif path=='/luna/notice' and game:
+                import time
+                notice=getattr(game.protocol,'action_notice',None)
+                data=json.dumps(notice if notice and time.monotonic()-notice[0]<1.3 else None).encode()
+                mime='application/json'
             elif path == '/crossdomain.xml':
                 data = b'<cross-domain-policy><allow-access-from domain="127.0.0.1" /></cross-domain-policy>'
                 mime = 'text/xml'
@@ -198,6 +212,10 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                         print('[creator] retrato original',type(error).__name__,flush=True)
                 if not custom and media:
                     custom=media.asset(path)
+                if not custom and game is not None and '/assets/scene/map/' in path:
+                    regions=getattr(game.protocol,'regions',None)
+                    if regions:
+                        custom=regions.asset(path[path.index('/assets/'):])
                 if not custom and isinstance(resources, IndexedResources):
                     try:
                         resources.fetch(path)
@@ -242,6 +260,12 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                             data=reward_art(data,sprite.read_bytes())
                 else:
                     data = file.read_bytes()
+                if game is not None and path.endswith('/flash/hud/HudPlugin.swf'):
+                    from luna_hud import plugin
+                    data=plugin(data)
+                if game is not None and path.endswith('/flash/hud/menusCfg.xml'):
+                    from luna_hud import menus
+                    data=menus(data)
                 if path.endswith('/config/role/npc/scene/npccfg_scene2015007.xml'):
                     from world_data import perimeter_xml
                     data=perimeter_xml(data)
@@ -257,7 +281,7 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
             self.send_response(200)
             self.send_header('Content-Type', mime)
             self.send_header('Content-Length', str(len(data)))
-            static = path not in ('/', '/crossdomain.xml') and not path.endswith('LoginConfig.xml') and '/assets/scene/map/' not in path
+            static = path not in ('/', '/crossdomain.xml','/luna/notice') and not path.endswith(('LoginConfig.xml','menusCfg.xml','HudPlugin.swf')) and '/assets/scene/map/' not in path
             self.send_header('Cache-Control','private, max-age=600' if static and not head and not path.endswith('.swf') else 'no-store')
             self.end_headers()
             try:
@@ -281,6 +305,7 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
     server = ResourceServer(('127.0.0.1', port), Handler)
     server.daemon_threads = True
     server.menu_key=secrets.token_hex(32)
+    server.panel_key=secrets.token_hex(32)
     if game:
         game.protocol.menu_requests=queue.Queue(maxsize=5)
     server.game_port = game_port
@@ -326,12 +351,15 @@ def build_host():
     target = game / 'LunaS1Client.exe'
     source = BASE / 'OfflineClient.cs'
     hall = BASE / 'Hall.cs'
-    if not target.exists() or target.stat().st_mtime < max(source.stat().st_mtime,hall.stat().st_mtime):
+    garden = BASE / 'Garden.cs'
+    icon = BASE / 'Luna.ico'
+    if not target.exists() or target.stat().st_mtime < max(f.stat().st_mtime for f in (source,hall,icon,garden)):
         subprocess.run([str(compiler), '/nologo', '/target:winexe', '/codepage:65001', '/platform:x86',
+                        '/win32icon:' + str(icon),
                         '/out:' + str(target), '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll',
                         '/r:' + str(game / 'CefSharp.dll'), '/r:' + str(game / 'CefSharp.Core.dll'),
                         '/r:' + str(game / 'CefSharp.WinForms.dll'), '/r:System.Web.Extensions.dll',
-                        '/nowarn:0649', str(source), str(hall)], check=True)
+                        '/nowarn:0649', str(source), str(hall),str(garden)], check=True)
         shutil.copyfile(game / 'Naruto Online.exe.config', game / 'LunaS1Client.exe.config')
     return target
 
@@ -412,6 +440,9 @@ def main():
         from game_server import GameServer
         game = GameServer(host='127.0.0.1', port=args.game_port, log_path=BASE / 'game.log.jsonl', endpoint=args.luna_url, profile=profile)
         if account:
+            from realm_content import catalog,Regions
+            game.protocol.content=catalog()
+            game.protocol.regions=Regions(resources,game.protocol.content)
             game.protocol.account = account
             game.protocol.presence.key = account.token
         game.protocol.creator_enabled = not args.serve_only

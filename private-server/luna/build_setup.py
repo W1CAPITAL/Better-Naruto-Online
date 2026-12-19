@@ -47,6 +47,7 @@ def build(archive, output, python_installer=None):
         source=Path(folder)/'LunaSetup.cs'
         source.write_text(template.replace('__LUNA_SHA256__',digest),'utf-8-sig')
         subprocess.run([str(compiler),'/nologo','/target:winexe','/optimize+','/codepage:65001',
+            '/win32icon:'+str(BASE/'offline-bootstrap'/'Luna.ico'),
             '/reference:System.Windows.Forms.dll','/reference:System.Drawing.dll',
             '/reference:System.IO.Compression.dll','/reference:System.IO.Compression.FileSystem.dll',
             '/resource:'+str(archive)+',Luna-S1.zip',

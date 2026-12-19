@@ -66,7 +66,7 @@ static class HeroArt {
         return (byte)Math.Max(0,Math.Min(255,bright*(c+25)));
     }
     static readonly Dictionary<string,BitmapSource> Sources=new Dictionary<string,BitmapSource>();
-    public static BitmapSource Zero(string path,string size) {
+    public static BitmapSource Zero(string path,string size,int column=-1) {
         BitmapSource src;
         if(!Sources.TryGetValue(path,out src)) {
             var raw=new BitmapImage();
@@ -75,6 +75,10 @@ static class HeroArt {
             raw.UriSource=new Uri(path,UriKind.Absolute);
             raw.EndInit();raw.Freeze();
             src=raw;Sources[path]=src;
+        }
+        if(column>=0) {
+            int[] cuts={0,625,1212,1774};
+            src=new CroppedBitmap(src,new Int32Rect(cuts[column],0,cuts[column+1]-cuts[column],src.PixelHeight));
         }
         if(String.IsNullOrEmpty(size)) return src;
         int w=330,h=495;
@@ -87,13 +91,17 @@ static class HeroArt {
             // The eye line of ZeroFour.png is at (380,303) on the 1024x1536 canvas.
             scale=Math.Max(w/750.0,h/540.0);
             x=w*.5-380*scale;y=h*.51-303*scale;
+            if(column>=0) {
+                scale=Math.Max(w/420.0,h/312.0);
+                x=w*.5-(new[]{261,229,231})[column]*scale;y=h*.51-180*scale;
+            }
         } else if(size.StartsWith("figure_")){
             string[] parts=size.Split('_');
             w=Int32.Parse(parts[1]);h=Int32.Parse(parts[2]);
             scale=Math.Min(w/(double)src.PixelWidth,h/(double)src.PixelHeight);
             x=(w-src.PixelWidth*scale)/2;y=h-src.PixelHeight*scale;
         } else if(size.EndsWith("H120")){
-            w=80;h=120;scale=w/1024.0;
+            w=80;h=120;scale=w/(double)src.PixelWidth;
         }
         var picture=new DrawingVisual();
         RenderOptions.SetBitmapScalingMode(picture,BitmapScalingMode.HighQuality);

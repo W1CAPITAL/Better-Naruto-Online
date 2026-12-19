@@ -24,7 +24,7 @@ class Appearance {
     public string title, gender, icon, portrait;
 }
 class Outfit {
-    public int id;
+    public int id,column;
     public string title;
     public string[] icons;
 }
@@ -45,7 +45,8 @@ class Profile {
 }
 class Model {
     public int category;
-    public string zero,size,active;
+    public string zero,size,active,resort;
+    public int column=-1;
     public Dictionary<string,Profile> profiles;
     public int donors;
     public PartyRow[] members;
@@ -59,7 +60,7 @@ class Model {
     public int[] levels, style;
     public Dictionary<string,Skill[]> options;
     public Appearance[] faces;
-    public Outfit[] clothes;
+    public Outfit[] clothes,zeroClothes;
 }
 
 static class LunaCreator {
@@ -145,7 +146,7 @@ static class LunaCreator {
             if(model.profiles.Count>=14){Find<TextBlock>("Hint").Text="Esta classe já tem 12 personagens personalizados.";return;}
             int i=1;
             do{draft="Personagem "+(i++);}while(model.profiles.ContainsKey(draft));
-            model.profiles[draft]=new Profile{body=body,look=look,style=portraitStyle,build=Kit(),equipped=(int[])model.equipped.Clone()};
+            model.profiles[draft]=new Profile{body=body,look=active==Zero?0:look,style=portraitStyle,build=Kit(),equipped=(int[])model.equipped.Clone()};
             menu.Items.Add(draft);
             profileName=new TextBox{Text=draft,MaxLength=24,Width=295,Height=34,FontSize=16,
                 VerticalContentAlignment=VerticalAlignment.Center,Padding=new Thickness(8,0,8,0)};
@@ -170,20 +171,20 @@ static class LunaCreator {
         var hero=model.faces.First(f=>f.id==body);
         Find<TextBlock>("Gender").Text=active==Zero?"Feminino   /   Movimento de "+hero.title:hero.gender+"   /   Visual no mapa";
         Find<TextBlock>("LookName").Text=active==Base?hero.title:active;
-        Find<Image>("Hero").Source=active==Zero?HeroArt.Zero(model.zero,null):portraitStyle==null?(ImageSource)Read(hero.portrait,400):Draw(portraitStyle,false);
-        var style=model.clothes.FirstOrDefault(c=>c.id==look);
+        var style=(active==Zero?model.zeroClothes:model.clothes).FirstOrDefault(c=>c.id==look);
+        Find<Image>("Hero").Source=active==Zero?(style==null?HeroArt.Zero(model.zero,null):HeroArt.Zero(model.resort,null,style.column)):portraitStyle==null?(ImageSource)Read(hero.portrait,400):Draw(portraitStyle,false);
         Find<TextBlock>("Worn").Text=style==null?(active==Zero?"Zero Four   /   Preto, turquesa e ouro":"Veste padrão"):"No mapa · "+style.title;
-        Find<Border>("OutfitBox").Visibility=style==null?Visibility.Collapsed:Visibility.Visible;
-        Find<Image>("Outfit").Source=style==null?null:Read(style.icons[body-1],110);
+        Find<Border>("OutfitBox").Visibility=style==null || active==Zero?Visibility.Collapsed:Visibility.Visible;
+        Find<Image>("Outfit").Source=style==null || active==Zero?null:Read(style.icons[body-1],110);
     }
     static void Dress() {
         var list=Find<WrapPanel>("Clothes");
         list.Children.Clear();
-        Find<TextBlock>("DressTitle").Text=model.clothes.Length==0?"Esta conta tem somente a veste padrão.":model.clothes.Length+" vestes disponíveis   /   Escolha uma peça para equipar";
+        Find<TextBlock>("DressTitle").Text=active==Zero?"Zero Four   /   Vestes exclusivas":model.clothes.Length==0?"Esta conta tem somente a veste padrão.":model.clothes.Length+" vestes disponíveis   /   Escolha uma peça para equipar";
         list.Children.Add(Tile("Padrão",look==0,136,110,delegate {look=0;Dress();Portrait();}));
-        foreach(var item in model.clothes) {
+        foreach(var item in active==Zero?model.zeroClothes:model.clothes) {
             var stack=new StackPanel();
-            stack.Children.Add(Img(item.icons[body-1],68));
+            stack.Children.Add(active==Zero?new Image{Source=HeroArt.Zero(model.resort,null,item.column),Height=75}:Img(item.icons[body-1],68));
             var caption=Text(item.title,12,"#E9F2FA",116);
             caption.TextAlignment=TextAlignment.Center;
             stack.Children.Add(caption);
@@ -430,6 +431,7 @@ static class LunaCreator {
         Find<Grid>("TechPanel").IsEnabled=active!=Base;
         Find<ComboBox>("Clan").IsEnabled=active!=Base;
         Find<TextBlock>("Hint").Text=dress?"A peça selecionada aparece no quadro da prévia. O visual completo é aplicado no jogo.":active==Base?"Os originais mantêm as técnicas da classe. Clique em + para criar um conjunto ou escolha Zero Four.":"Escolha uma técnica por espaço. O mapa e a batalha usam os movimentos da classe.";
+        if(dress && active==Zero) Find<TextBlock>("Hint").Text="A toalha é exclusiva do onsen. Em batalha, a Zero Four veste o traje de combate.";
     }
     static void Save(bool reset) {
         if(!reset && SamePassive(chosen[kinds[4]=="chase"?2:3],chosen[4])) return;
@@ -459,7 +461,7 @@ static class LunaCreator {
         portraitStyle=model.style;
         if(args[0]=="--head" || args[0]=="--body") {
             var png=new PngBitmapEncoder();
-            png.Frames.Add(BitmapFrame.Create(model.body==0?HeroArt.Zero(model.zero,model.size):HeroArt.Render(portraitStyle,model.body,args[0]=="--head",model.scene)));
+            png.Frames.Add(BitmapFrame.Create(model.body==0?HeroArt.Zero(model.zero,model.size,model.column):HeroArt.Render(portraitStyle,model.body,args[0]=="--head",model.scene)));
             using(var memory=new MemoryStream()) {
                 png.Save(memory);
                 using(var output=Console.OpenStandardOutput()) output.Write(memory.ToArray(),0,(int)memory.Length);
@@ -467,6 +469,9 @@ static class LunaCreator {
             return 0;
         }
         using(var f=File.OpenRead(args[0])) win=(Window)XamlReader.Load(f);
+        var logo = new BitmapImage(new Uri(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[0])), "Luna.png")));
+        win.Icon = logo;
+        Find<Image>("LunaMark").Source = logo;
         var scale=Math.Min(1.0,Math.Min(SystemParameters.WorkArea.Width/1196,SystemParameters.WorkArea.Height/812));
         win.Width=1160*scale+16;win.Height=752*scale+42;
         body=model.body;look=model.look;

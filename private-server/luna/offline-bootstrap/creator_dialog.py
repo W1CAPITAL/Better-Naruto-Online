@@ -169,14 +169,15 @@ def model(game):
     selected=state.get('current_look',0) if state.get('show_look',True) else 0
     import avatars
     active,profiles=avatars.profiles(state,str(clan.MAIN_IDS[category-1]),category)
-    for profile in profiles.values():
+    for variant,profile in profiles.items():
         build=profile['build']
         if build:
             profile['build']=dict(clan=build['clan'],skills=[s['id'] if s else 0
                                       for s in clan.validate(game,build,restore=True)])
-        if profile['look'] and not any(c['id']==profile['look'] for c in clothes):
+        if variant!=avatars.ZERO and profile['look'] and not any(c['id']==profile['look'] for c in clothes):
             profile['look']=0
     return dict(active=active,profiles=profiles,zero=str(ROOT/'ZeroFour.png'),category=category,members=members,grades=state.get('gear_levels',{}),stones=state.get('inlays',{}),
+            resort=str(ROOT/'ZeroResort.png'),zeroClothes=[dict(id=i,title=v[0],column=n) for n,(i,v) in enumerate(avatars.RESORT.items())],
             donors=state.get('head_model',0),pets=pets,equipped=equipped,
             name=name,job=clan.JOBS[category-1],level=state['level'],current=current,
             levels=[1,1,*cfg['local_talent_unlock_levels']['passive']],
@@ -196,19 +197,20 @@ def executable():
 
 def compile_creator():
     sources=[ROOT/'Creator.cs',ROOT/'HeroArt.cs']
+    icon=ROOT/'Luna.ico'
     exe=ROOT/'data'/'LunaCreator.exe'
     exe.parent.mkdir(exist_ok=True,parents=True)
-    if not exe.exists() or exe.stat().st_mtime_ns<max(f.stat().st_mtime_ns for f in sources):
+    if not exe.exists() or exe.stat().st_mtime_ns<max(f.stat().st_mtime_ns for f in [*sources,icon]):
         references=[FRAMEWORK/'WPF'/(name+'.dll') for name in ('PresentationCore','PresentationFramework','WindowsBase')]
         references.extend([FRAMEWORK/'System.Xaml.dll',FRAMEWORK/'System.Web.Extensions.dll'])
         subprocess.run([str(FRAMEWORK/'csc.exe'),'/nologo','/target:exe','/codepage:65001','/nowarn:0649',
-            '/out:'+str(exe),*('/reference:'+str(f) for f in references),*map(str,sources)],check=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            '/win32icon:'+str(icon),'/out:'+str(exe),*('/reference:'+str(f) for f in references),*map(str,sources)],check=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     return exe
 
 
 @lru_cache(maxsize=16)
-def portrait(body,style,source,head,size=''):
-    data=json.dumps(dict(body=body,style=style,scene=str(source),zero=str(source) if not body else '',size=size)).encode('ascii')
+def portrait(body,style,source,head,size='',column=-1):
+    data=json.dumps(dict(body=body,style=style,scene=str(source),zero=str(source) if not body else '',size=size,column=column)).encode('ascii')
     result=subprocess.run([str(executable()),'--head' if head else '--body'],input=data,stdout=subprocess.PIPE,timeout=10,
         check=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     if not result.stdout.startswith(b'\x89PNG\r\n\x1a\n'):
@@ -242,6 +244,10 @@ def portrait_for(game,path):
                     size=f'{kind}_{width}_{height}'
         if size=='battle/role/avatar':
             size='head_60_67'
+        from avatars import RESORT
+        look=state.get('current_look',0)
+        if state.get('show_look',True) and look in RESORT:
+            return portrait(0,None,str(ROOT/'ZeroResort.png'),size.startswith('head_'),size,list(RESORT).index(look))
         return portrait(0,None,str(ROOT/'ZeroFour.png'),size.startswith('head_'),size)
     if match[1] in ('battle/role/avatar','bag/ninja/preview'):
         return None

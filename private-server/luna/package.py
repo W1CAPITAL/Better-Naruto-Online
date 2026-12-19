@@ -6,6 +6,19 @@ import zipfile
 import sys
 
 FILES = [
+    "cloudflare/content.mjs",
+    "cloudflare/regions.mjs",
+    "build_regions.py",
+    "offline-bootstrap/Garden.cs",
+    "offline-bootstrap/Garden.jpg",
+    "offline-bootstrap/Onsen.jpg",
+    "offline-bootstrap/luna_hud.py",
+    "offline-bootstrap/luna_panel.py",
+    "offline-bootstrap/realm_content.py",
+    "offline-bootstrap/test_content.py",
+    "offline-bootstrap/ZeroSummer.png",
+    "offline-bootstrap/ZeroSwim.png",
+    "offline-bootstrap/ZeroResort.png",
     "LICENSE",
     "ABRIR-CLIENTE-LOCAL.cmd",
     "JOGAR-LUNA-ONLINE.cmd",
@@ -81,6 +94,8 @@ FILES = [
     "offline-bootstrap/wild.py",
     "offline-bootstrap/pilots.py",
     "offline-bootstrap/Launcher.cs",
+    "offline-bootstrap/Luna.ico",
+    "offline-bootstrap/Luna.png",
     "offline-bootstrap/build_launcher.py",
     "offline-bootstrap/avatars.py",
     "offline-bootstrap/ZeroFour.png",

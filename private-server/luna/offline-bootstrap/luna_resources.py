@@ -80,7 +80,7 @@ class ClientCache:
     def download(self, key):
         with closing(HTTPSConnection(HOST, timeout=15)) as connection:
             connection.request('GET', '/' + quote(key, safe='/'), headers={
-                'User-Agent': 'S1-Luna/1.4.0 (Windows; installer)', 'Accept-Encoding': 'identity'})
+                'User-Agent': 'S1-Luna/1.4.1 (Windows; installer)', 'Accept-Encoding': 'identity'})
             response = connection.getresponse()
             if response.status != 200:
                 raise ValueError(f'HTTP {response.status}: {key}')

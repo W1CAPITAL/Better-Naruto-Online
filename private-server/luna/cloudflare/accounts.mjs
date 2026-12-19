@@ -1,5 +1,6 @@
 import {guild} from "./guild.mjs";
 import {hall} from "./hall.mjs";
+import {guildShop} from "./content.mjs";
 const response = (body,status=200) => Response.json(body,{status, headers:{"Cache-Control":"no-store"}});
 const hex = bytes => Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
 const digest = async value => hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
@@ -40,6 +41,7 @@ export async function accounts(request, env, path) {
       const auth=request.headers.get("Authorization") || "";
       if (!/^Bearer [a-f0-9]{64}$/.test(auth)) return fail("session",401);
       const {seq,rev,item,qty,currency,reward}=data;
+      const member=currency==="guild";
       if (![seq,rev,item,qty,reward].every(x=>Number.isSafeInteger(x)&&x>=0)) return fail('order',400);
       const prices={"10600009":2,"10800001":2,"10800003":8,"10800005":12,"10800036":1,"10800037":2,"10800038":5,"10830001":10,"10840001":5,"12300006":6,"12300007":4,"12300008":3,"12300009":6,"12300010":12,"40701101":5,"40702101":5,"40703101":5,"40704101":5,"40705101":5};
       const day=Math.floor(now/86400);
@@ -51,8 +53,9 @@ export async function accounts(request, env, path) {
         gold=reward===1?0:5;
         coupons=reward===1?5:25;
       } else {
-        if (!prices[item] || !qty || qty>999 || !["yuanbao","dianquan"].includes(currency)) return fail('order',400);
-        const amount=qty*prices[item];
+        if (!prices[item] || !qty || qty>999 || !["yuanbao","dianquan","guild"].includes(currency)) return fail('order',400);
+        if (member && (!guildShop[item] || qty>99 || data.price!==guildShop[item])) return fail('order',400);
+        const amount=qty*(member?guildShop[item]:prices[item]);
         if (currency==="yuanbao") gold=-amount; else coupons=-amount;
       }
       const session=await digest(auth.slice(7));
@@ -61,6 +64,7 @@ export async function accounts(request, env, path) {
         SELECT p.id,b.seq+1,?,?,?,?,?,(CASE WHEN b.day=? THEN b.claimed ELSE 0 END)|?
         FROM profiles p JOIN luna_wallet b ON p.id=b.id WHERE p.session=? AND p.expires>?
         AND p.rev=? AND b.seq=? AND b.yuanbao+?>=0 AND b.dianquan+?>=0
+        AND (?=0 OR EXISTS(SELECT 1 FROM luna_members m WHERE m.player=p.id))
         AND coalesce(json_extract(json_extract(p.save,'$.payload'),'$.state.market_seq'),0)=b.seq
         AND (?=0 OR ((b.day<>? OR (b.claimed&?)=0)
           AND json_extract(json_extract(p.save,'$.payload'),'$.state.last_drop.family')=?
@@ -68,7 +72,7 @@ export async function accounts(request, env, path) {
         ON CONFLICT(profile_id) DO UPDATE SET seq=excluded.seq,gold_delta=s1_ledger.gold_delta+excluded.gold_delta,
           coupon_delta=s1_ledger.coupon_delta+excluded.coupon_delta,item=excluded.item,qty=excluded.qty,
           day=excluded.day,claimed=excluded.claimed RETURNING profile_id`,
-        gold,coupons,item,qty,day,day,bit,session,now,rev,seq,gold,coupons,reward,day,bit,reward,day);
+        gold,coupons,item,qty,day,day,bit,session,now,rev,seq,gold,coupons,Number(member),reward,day,bit,reward,day);
       if (!applied) return fail('balance_or_revision',409);
       return response({balance:await balance(applied.profile_id)});
     }

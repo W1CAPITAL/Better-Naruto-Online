@@ -107,6 +107,8 @@ class Fighter:
     disabled:int=0
     sealed:int=0
     burn:int=0
+    paralysis:int=0
+    techniques:dict=None
     stacks:int=0
     night_used:bool=False
 
@@ -171,6 +173,8 @@ class Battle:
     """A round advances only for the matching client acknowledgement."""
     def __init__(self,game,kind,state,opponents,title,target=None,capture=None):
         self.kind=kind
+        self.rules=game.content
+        self.notice=None
         self.target=target
         self.floor=None
         self.boss=None
@@ -210,6 +214,7 @@ class Battle:
                 setup=clan.combat(game,state,role)
                 if setup:
                     unit=self.units[slot]
+                    unit.techniques={s['id']:s for s in setup}
                     unit.cost=setup[0]['cost']
                     unit.cooldown=setup[0]['cd']
                     unit.delay=setup[0]['entry']
@@ -277,6 +282,7 @@ class Battle:
                 u.delay=max(0,u.delay-1)
                 u.sealed=max(0,u.sealed-1)
                 u.disabled=max(0,u.disabled-1)
+                u.paralysis=max(0,u.paralysis-1)
                 if u.hp and u.burn:
                     u.burn-=1
                     u.hp=max(0,u.hp-max(1,u.stats[0]//20))
@@ -365,12 +371,26 @@ class Battle:
             if self.aid.get(5,0) and secrets.randbelow(100)<self.aid[5]:
                 damage+=damage//2
         sid=src.skills[idx]
+        technique=(src.techniques or {}).get(sid)
+        rules=self.rules.get('combat',{})
+        if technique and not night:
+            self.notice=(sid,technique['icon_id'],technique['title'])
+            if rules:
+                key='special' if special else 'chase' if follow else 'attack'
+                damage=max(1,damage*rules.get(key,200 if special else 100)//(200 if special else 100))
         immune=21001946 in dest.skills
         dodge=(not night and not follow and not special and sid!=21001943 and
                ((21001945 in dest.skills and secrets.randbelow(100)<40) or
                 (21000306 in dest.skills and secrets.randbelow(100)<15)))
         if dodge:
             damage=0
+        def apply_status(target):
+            if technique and not night and not dodge:
+                for buff in technique['buffs']:
+                    effect=self.rules.get('effects',{}).get(buff)
+                    if effect:
+                        target.effect(effect,min(5,rules.get('burn',3) if effect=='burn' else rules.get('control',2)))
+        apply_status(dest)
         if night:
             sid=21001944
         elif special and sid==21008507:
@@ -401,15 +421,21 @@ class Battle:
             target.hp-=amount
             return amount
         damage=hit_target(dest,damage)
-        if special and sid in (21001947,21000257):
-            for u in self.living(int(dest.pos>=100)):
-                if u is not dest:
-                    taken=hit_target(u,max(1,power-u.stats[4]//2))
-                    extras+=blob(4,number(1,u.pos)+number(3,0)+number(4,0)+number(5,0)+number(11,0))
-                    extras+=blob(7,health(u,-taken))
+        targets=12 if special and sid in (21001947,21000257) else 1
+        if technique and not night and not healing and not dodge:
+            targets=self.rules.get('targets',{}).get(str(sid),targets)
+        if targets>1:
+            others=[u for u in self.living(int(dest.pos>=100)) if u is not dest]
+            if sid==21008503:
+                others=[u for u in others if u.pos%3==dest.pos%3]
+            for u in others[:targets-1]:
+                apply_status(u)
+                taken=hit_target(u,max(1,damage*rules.get('area',65)//100) if technique else max(1,power-u.stats[4]//2))
+                extras+=blob(4,number(1,u.pos)+number(3,0)+number(4,0)+number(5,0)+number(11,0))
+                extras+=blob(7,health(u,-taken))
         if night:
             src.hp=0
-        if special and src.chase and dest.hp and not immune and not healing:
+        if special and src.chase and dest.hp and not immune and not healing and not src.paralysis:
             self.follow_up=(src.pos,dest.pos)
         elif follow and chase==src.chase and src.extra_chase and dest.hp and not immune:
             self.follow_up=(src.pos,dest.pos)
@@ -457,7 +483,7 @@ class Battle:
         if self.follow_up:
             source,target=self.follow_up
             self.follow_up=None
-            if self.units[source].hp and self.units[target].hp and not self.units[source].disabled:
+            if self.units[source].hp and self.units[target].hp and not self.units[source].disabled and not self.units[source].paralysis:
                 return [self.strike(self.units[source],self.units[target],False,True)]
         if self.auto and not self.special:
             eligible=[u for u in self.living(0) if not u.delay and not u.disabled and not u.sealed and self.energy>=u.cost and u.last_special!=self.turn]
@@ -492,7 +518,7 @@ def district(game,dungeon_id):
     phase=game.battles.catalog().get(dungeon_id)
     if not phase:
         raise ValueError('Fase sem encontro configurado no Luna.')
-    return phase
+    return game.battles.resolve(phase)
 
 
 def enter(game,request):
@@ -501,6 +527,8 @@ def enter(game,request):
     world=game.world_data()
     nav=world.navigation(scene)
     rows=world.npcs(scene)
+    if stage.get('direct'):
+        rows=[r for r in rows if r['id']==stage['npc']]
     anchor=next((n for n in rows if n['npcType']=='2'),None)
     if anchor is None:
         anchor=next((n for n in rows if n['npcType']=='4'),None)
@@ -510,7 +538,7 @@ def enter(game,request):
         x,y=nav.width//2,nav.height//2
     x,y=nearest(nav,chapter.start_point(world,scene) if stage['id'] in chapter.ROUTES else (x-140,y+40))
     with game.update_world() as (state,_):
-        if not state.get('intro_route'):
+        if not state.get('intro_route') and not game.content.get('freePlay'):
             raise ValueError('Ative a rota de introdução primeiro.')
         previous=state.get('dungeon')
         if previous and previous['id']!=stage['id']:
@@ -531,6 +559,29 @@ def leave(game):
         return status()+number(2,state['strength'])+number(3,state['scene'])+blob(4,point(state['x'],state['y']))
 
 
+def collect_rabbit(game,session):
+    from guild import announcement
+    with game.update_world() as (state,db):
+        run=state.get('dungeon',{})
+        if run.get('id')!=2001 or run.get('won') or state['scene']!=2001001:
+            return
+        caught=run.setdefault('caught',[])
+        for row in game.world_data().npcs(state['scene']):
+            if row['id'] in caught or row.get('roleId')!='19006301':
+                continue
+            x,y=map(int,row['destPixelPoint'].split(','))
+            if (state['x']-x)**2+(state['y']-y)**2>160**2:
+                continue
+            caught.append(row['id'])
+            session.setdefault('native_events',[]).append((chapter.NPC_UPDATE,blob(1,chapter.npc_wire(row,False))))
+            announcement(session,f"Coelhos capturados: {len(caught)}/3")
+            if len(caught)==3:
+                chapter.complete(game,state,2001,db,session)
+                game.earn(state,60,120)
+                session.update(income=(2001,60,0),pending_finish=True,show_finish=True,changed_player=True,task_updated=True)
+            break
+
+
 def npcs(game,state):
     if 'dungeon' not in state:
         return []
@@ -538,6 +589,10 @@ def npcs(game,state):
     if stage['scene']!=state['scene'] or state['dungeon'].get('won'):
         return []
     rows=game.world_data().npcs(stage['scene'])
+    if stage.get('collect'):
+        return [n for n in rows if n['id'] not in state['dungeon'].get('caught',[])]
+    if stage.get('direct'):
+        return [n for n in rows if n['id']==stage['npc']]
     if stage['id'] in chapter.ROUTES:
         return [n for n in rows if int(n['id']) in chapter.visible(state['dungeon'])]
     return [n for n in rows if n['npcType'] in ('2','4')]
@@ -634,6 +689,8 @@ def begin(game,session,request,*,route=None):
         active=state.get('dungeon',{})
         stage=active.get('id') or decode(request.get(7,0))
         info=district(game,stage)
+        if info.get('collect'):
+            raise ValueError('Aproxime-se de três coelhos brancos no mapa.')
         if active.get('won') or kind not in (1,2,4,6,17,18) or (
                 active and state['scene']!=info['scene']):
             raise ValueError('A fase não está ativa.')
@@ -641,6 +698,8 @@ def begin(game,session,request,*,route=None):
             raise ValueError('A fase solicitada diverge do mapa.')
         name=info['name']
         opponents=[(info['role'],info['level'])]
+        if stage==2059:
+            opponents.append((11001801,info['level']))
         if stage in chapter.ROUTES:
             opponents=chapter.encounter(game,state,kind,request)
     elif kind in (1,2):
@@ -706,7 +765,7 @@ def settle(game,session,match,won):
             if match.field:
                 progress(state,'field')
             if match.trial or match.floor or match.target or match.field or match.capture:
-                monthly_win(state)
+                monthly_win(state,game.content.get('freePlay'))
             if match.field or match.boss:
                 reward=wild.drops(game,state,db,match,session)
                 if match.field:
@@ -792,6 +851,7 @@ def handle(game,cmd,request,session):
         session['speed']=2 if decode(request.get(1,0)) else 1
         return status()
     if cmd==LEAVE:
+        session.pop('arena_attempted',None)
         session.pop('pve',None)
         session.pop('income',None)
         session.pop('pending_finish',None)
@@ -812,6 +872,8 @@ def handle(game,cmd,request,session):
             session['show_finish']=True
             return status(-1,'Fase concluída. Recolha o prêmio para sair.')
         result=enter(game,request) if cmd==ENTER else begin(game,session,request)
+        if cmd==ENTER:
+            session.pop('arena_attempted',None)
         session.pop('income',None)
         session.pop('pending_finish',None)
         return result
@@ -832,6 +894,9 @@ def handle(game,cmd,request,session):
         if not match.turn:
             return b''
         sent=match.advance(request)
+        if match.notice:
+            game.action_notice=(time.monotonic(),*match.notice)
+            match.notice=None
         if sent is None:
             settle(game,session,match,not match.living(1) and bool(match.living(0)))
         else:

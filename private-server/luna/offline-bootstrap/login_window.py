@@ -10,13 +10,14 @@ FRAMEWORK=Path('C:/Windows/Microsoft.NET/Framework/v4.0.30319')
 
 def login_command(origin, resources):
     source=ROOT/'Login.cs'
+    icon=ROOT/'Luna.ico'
     exe=ROOT/'data'/'LunaLogin.exe'
     exe.parent.mkdir(exist_ok=True,parents=True)
-    if not exe.exists() or exe.stat().st_mtime_ns < source.stat().st_mtime_ns:
+    if not exe.exists() or exe.stat().st_mtime_ns < max(source.stat().st_mtime_ns,icon.stat().st_mtime_ns):
         references=[FRAMEWORK/'WPF'/(name+'.dll') for name in ('PresentationCore','PresentationFramework','WindowsBase')]
         references.append(FRAMEWORK/'System.Xaml.dll')
         subprocess.run([str(FRAMEWORK/'csc.exe'),'/nologo','/target:exe','/codepage:65001',
-            '/out:'+str(exe),*('/reference:'+str(f) for f in references),str(source)],check=True)
+            '/win32icon:'+str(icon),'/out:'+str(exe),*('/reference:'+str(f) for f in references),str(source)],check=True)
     scene=resources.get('/assets/login/background.jpg','')
     hero=resources.get('/assets/user/ninja/ninjaBigImg/11000251.png','')
     return [str(exe),str(ROOT/'Login.xaml'),str(scene),str(hero),urlsplit(origin).hostname]

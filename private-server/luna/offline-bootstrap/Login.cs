@@ -23,6 +23,9 @@ static class LunaLogin {
     static int Main(string[] args) {
         if (args.Length < 4 || !Console.IsOutputRedirected || !Console.IsInputRedirected) return 2;
         using (var file=File.OpenRead(args[0])) window=(Window)XamlReader.Load(file);
+        var logo = new BitmapImage(new Uri(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[0])), "Luna.png")));
+        window.Icon = logo;
+        Find<Image>("LunaMark").Source = logo;
         var bounds=SystemParameters.WorkArea;
         double scale=Math.Min(1.65,Math.Min((bounds.Width-48)/1096.0,(bounds.Height-44)/642.0));
         window.Width=1096*scale;
