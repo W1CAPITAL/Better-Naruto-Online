@@ -1,4 +1,12 @@
-# S1 Luna 1.4.9 para Windows x64
+# S1 Luna 1.5.0 para Windows x64
+
+## Novidades da 1.5.0
+
+- O inimigo selecionado lidera o combate de campo. A composição dos reforços e o cenário seguem a região. O Grupo da Brasa ocupa a Floresta do País do Fogo. Seu líder anuncia um ataque mais lento quando entra na segunda fase. A primeira vitória do dia rende pergaminhos e runas extras.
+- A iniciativa dos ataques comuns segue as fileiras da formação. O refino desempata posições equivalentes. O HUD mostra efeitos ativos, alvo marcado, vigor e postura dos chefes.
+- O Treino completo exibe o custo antes de gastar as runas. Magatamas seguem o atributo da peça e pedras incompatíveis voltam à mochila quando há espaço.
+- Abra **Benefícios → Pacote de 7 dias** para conferir e retirar os prêmios do calendário. Em **Benefícios → Expedições**, escolha as atividades e o número de ciclos. A fila exige a sessão aberta e para se a equipe perder.
+- Sala da Abundância e Tesouro de Experiência têm três vitórias diárias cada. A Sala paga ryos, runas e XP de acordo com o nível. A fila de eventos cobre a Trilha dos Sapos e o Desafio da Folha.
 
 ## Novidades da 1.4.9
 

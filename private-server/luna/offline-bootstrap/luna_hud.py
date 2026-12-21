@@ -27,7 +27,7 @@ def bridge(abc):
         (58944,70694,2779,1,b'\x07'+uint(520)+uint(3155)),
         (56605,58022,520,1,b'\x16'+uint(3154)),
         (282,56605,3154,4,b''.join(uint(len(s))+s for s in
-            [b'flash.external',b'ExternalInterface',b'lunaHall',b'lunaStore']))):
+            [b'flash.external',b'ExternalInterface',b'lunaHall',b'lunaWeek']))):
         assert abc[start:start+2]==uint(count)
         code[end:end]=entries
         code[start:start+2]=uint(count+more)
@@ -50,7 +50,7 @@ def menus(data):
     # Sort just before Ranking, rather than after the survival icon.
     for row in root.iter('menuData'):
         if row.get('menuId')=='33' and row.get('conditionProtoHudNotify')=='34':
-            row.attrib.update(sort='997',label='Loja da guilda',msg='Itens e ofertas da guilda',flyAppear='false',hideNewOpen='1')
+            row.attrib.update(sort='997',label='Pacote 7 dias',msg='Resgate o prêmio de hoje',flyAppear='false',hideNewOpen='1',triggerHide='0')
         if row.get('menuId')=='29' and row.get('conditionProtoHudNotify')=='40':
             row.set('sort','999')
             row.set('flyAppear','false')

@@ -1,4 +1,11 @@
-# S1 Luna · continuidade da versão 1.4.9
+# S1 Luna · continuidade da versão 1.5.0
+
+## 21/12/2026 — S1 1.5.0
+
+- O arquivo de NPCs servido ao cliente e o catálogo do adaptador usam a mesma transformação em `world_data.field_xml`. `wild.field_party` mantém o líder e agrupa reforços da região. A Floresta do País do Fogo tem o Grupo da Brasa e seu líder tem um intervalo de reação de duas rodadas na segunda fase. Cenários de combate de campo usam a região.
+- `routines.py` usa o mesmo motor PvE e o pagamento registrado pelo Worker. Os tipos 71 e 72 têm cotas separadas em D1 e dispensam migração. O tipo 73 é patrulha. A fila precisa do jogo aberto. Missões narrativas sem rota automatizada continuam manuais.
+- Referências de design para o próximo capítulo original. No vídeo mobile, 0:52–1:00 separa a preparação do efeito, o ataque e o retorno à formação. Em 3:39–3:47, o combate da escola mantém o local da missão. No vídeo de Elden Ring, os trechos entre 74:45 e 74:53 e entre 91:17 e 91:25 mostram derrota punitiva e a importância do espaço e do ritmo antes do impacto. O capítulo novo pode unir patrulhas fixas, um atalho aberto após o primeiro chefe e pontos de descanso que garantem o bônus carregado.
+- O próximo passo de infraestrutura é hospedar o cálculo dos turnos e a progressão no S1. Hoje a Cloudflare ainda recebe o resultado do motor PvE do cliente. A dupla existente resolve os turnos no Worker. Use arte, personagens, texto e cenários originais no conteúdo novo.
 
 ## 21/12/2026 — S1 1.4.9
 

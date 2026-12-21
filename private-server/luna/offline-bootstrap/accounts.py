@@ -47,6 +47,8 @@ def remote(origin, route, data, token=None):
             reason.update({404:'Salão indisponível nesta versão do servidor.',
                            409:'Reabra o salão e confira a meta e o dia da recompensa.'})
         if route=='battle':
+            if e.code==409 and b'daily_limit' in e.read(512):
+                raise ValueError('As três vitórias desta atividade já foram resgatadas hoje.') from None
             reason.update({400:'Formação inválida no S1.',409:'Combate expirado, incompleto ou já encerrado no S1.'})
         raise ValueError(reason.get(e.code,f'Falha do Luna (HTTP {e.code}).')) from None
 

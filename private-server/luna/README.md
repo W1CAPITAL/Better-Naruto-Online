@@ -1,6 +1,8 @@
 # S1 Luna para Windows
 
-**[Baixar o instalador 1.4.9 para Windows x64](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/luna-s1-v1.4.9/Instalar-Luna-S1-BNO.exe)** · [Arquivos e SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/tag/luna-s1-v1.4.9)
+**[Baixar o instalador 1.5.0 para Windows x64](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/luna-s1-v1.5.0/Instalar-Luna-S1-BNO.exe)** · [Arquivos e SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/tag/luna-s1-v1.5.0)
+
+Em **Benefícios**, abra **Pacote de 7 dias** para conferir o calendário e **Expedições** para organizar as atividades automáticas. Na Floresta do País do Fogo, o Grupo da Brasa mostra a fase, a postura e o turno de impacto. O alvo marcado indica quem precisa de proteção.
 
 Abra o instalador, mantenha a pré-carga marcada se tiver espaço e confirme o assistente oficial do cliente brasileiro quando solicitado. Depois abra **S1 Luna.exe** e crie uma conta individual. Para conversar com amigos, entrem no S1 e usem o canal Mundo. Não é preciso abrir portas no roteador ou manter a máquina de quem criou o projeto ligada.
 
@@ -24,7 +26,7 @@ Os rankings de força, nível e quantidade de ninjas consultam todos os personag
 
 ## Instalação
 
-Para uma instalação nova de **S1 Luna 1.4.9 com BNO R8.8 e Kaguya 1.06**, abra **Instalar-Luna-S1-BNO.exe**, confirme a pasta do cliente BR ou deixe o campo vazio para obter o instalador oficial e clique em **Instalar**. O destino padrão é `%LOCALAPPDATA%/S1Luna/Jogo`. Use **S1 Luna.exe** na Área de Trabalho ou **Jogar Luna.exe** na pasta escolhida. O assistente reaproveita Python 3.11 ou posterior com Tcl/Tk, ou instala a cópia de Python 3.14.11 x64 incluída no perfil do usuário.
+Para uma instalação nova de **S1 Luna 1.5.0 com BNO R8.8 e Kaguya 1.06**, abra **Instalar-Luna-S1-BNO.exe**, confirme a pasta do cliente BR ou deixe o campo vazio para obter o instalador oficial e clique em **Instalar**. O destino padrão é `%LOCALAPPDATA%/S1Luna/Jogo`. Use **S1 Luna.exe** na Área de Trabalho ou **Jogar Luna.exe** na pasta escolhida. O assistente reaproveita Python 3.11 ou posterior com Tcl/Tk, ou instala a cópia de Python 3.14.11 x64 incluída no perfil do usuário.
 
 O pacote inclui o índice `resource.cfg` verificado. O assistente copia somente os arquivos de execução necessários do cliente BR, nunca os dados de conta. Usa HTTPS para baixar os catálogos iniciais de cdnnaruto-pt.oasgames.com. Com `.luna-downloads` presente, outros recursos do índice são baixados durante o jogo e guardados em `cdn_full`. Por padrão o assistente oferece obter o restante da biblioteca em segundo plano ao jogar (cerca de 8 GB). O download é retomado na próxima sessão e pausa se restarem menos de 2 GB mais a margem de um arquivo. A primeira visita a uma cena pode demorar. É preciso internet e a disponibilidade dos serviços externos. Não é uma cópia offline do acervo. O mesmo S1 agora inclui benefícios e catálogo de versões.
 
@@ -62,7 +64,7 @@ Em **Trocar classe → Zero Four → Vestes**, selecione e salve o traje. O traj
 
 Antes de publicar um Worker novo sobre um S1 existente, aplique `cloudflare/hall.sql` e `cloudflare/battles.sql` ao D1 após o esquema principal e as migrações existentes. Não reinicialize as contas. O Worker usa `POST /v1/hall` autenticado e `GET /v1/updates` público, com cache de até cinco minutos. Execute os testes com `node --test cloudflare/test-worker.mjs` no Node 24.
 
-O cliente 1.4.9 consulta `GET /v1/content` no login para obter as grades, diálogos, menus, preços e parâmetros de combate. Os arquivos de terreno vêm de uma revisão fixa do GitHub. O catálogo não injeta código arbitrário. Clientes sem esse protocolo precisam de uma primeira migração, inclusive o rascunho 1.4.0 que não aceita ICO e JPG. O launcher online consulta a Cloudflare e usa o GitHub Releases como segunda fonte se o catálogo falhar. Somente releases estáveis `luna-s1-vX.Y.Z` com `Luna-S1.zip` e `Instalar-Luna-S1-BNO.exe` são oferecidas. O usuário confirma a atualização. O launcher valida o tamanho e o SHA-256 do ZIP no GitHub, troca os arquivos de jogo e preserva os perfis, o runtime e o cache. O atualizador não modifica o executável da Área de Trabalho ou o próprio Python. Versões anteriores não consultam o catálogo: siga a migração manual abaixo.
+O cliente 1.5.0 consulta `GET /v1/content` no login para obter as grades, diálogos, menus, preços e parâmetros de combate. Os arquivos de terreno vêm de uma revisão fixa do GitHub. O catálogo não injeta código arbitrário. Clientes sem esse protocolo precisam de uma primeira migração, inclusive o rascunho 1.4.0 que não aceita ICO e JPG. O launcher online consulta a Cloudflare e usa o GitHub Releases como segunda fonte se o catálogo falhar. Somente releases estáveis `luna-s1-vX.Y.Z` com `Luna-S1.zip` e `Instalar-Luna-S1-BNO.exe` são oferecidas. O usuário confirma a atualização. O launcher valida o tamanho e o SHA-256 do ZIP no GitHub, troca os arquivos de jogo e preserva os perfis, o runtime e o cache. O atualizador não modifica o executável da Área de Trabalho ou o próprio Python. Versões anteriores não consultam o catálogo: siga a migração manual abaixo.
 
 ## Conta, progresso e chat
 

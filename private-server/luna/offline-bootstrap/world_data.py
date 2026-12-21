@@ -22,27 +22,41 @@ def xml_file(path):
 
 
 OROCHIMARU_PERIMETER=2015007
+FIRE_FOREST=2009001
 # Keep the walkable locations and client IDs of two passive encounters.
 PERIMETER_BOSSES={116:(11002161,'Orochimaru [Grande Guerra Ninja]',78),
                   118:(11002031,'Kabuto [Modo Sennin]',80)}
 
 
-def populate_perimeter(root):
+def populate_field(scene,root):
+    forest_roles={19019201:(19002001,'Homem Forte',38),
+                  19014201:(19002301,'Samurai Errante',40),
+                  19000101:(19002101,'Líder Forte',42)}
     for row in root.findall('NPC'):
         npc=row.get('id')
-        if not npc or not npc.isdecimal() or int(npc) not in PERIMETER_BOSSES:
+        if not npc or not npc.isdecimal() or row.get('npcType')!='2':
             continue
-        role,name,level=PERIMETER_BOSSES[int(npc)]
+        if scene==OROCHIMARU_PERIMETER:
+            replacement=PERIMETER_BOSSES.get(int(npc))
+            title='Chefe de campo'
+        elif scene==FIRE_FOREST and row.get('defaultShow')=='1' and row.get('battleNpcType')=='1':
+            replacement=forest_roles.get(int(row.get('roleId') or 0))
+            title='Grupo da Brasa'
+        else:
+            continue
+        if not replacement:
+            continue
+        role,name,level=replacement
         row.attrib.update(roleId=str(role),name=f'{name} · Nv. {level}',level=str(level),
                           res=f'assets/role/npc/scene/npcres/{role}_outdoor.swf',
-                          idleActionName='idle_0',title='Chefe de campo')
+                          idleActionName='idle_0',title=title)
     return root
 
 
-@lru_cache(maxsize=2)
-def perimeter_xml(data):
+@lru_cache(maxsize=4)
+def field_xml(scene,data):
     compressed=not data.startswith(b'<')
-    tree=populate_perimeter(ET.fromstring(zlib.decompress(data) if compressed else data))
+    tree=populate_field(scene,ET.fromstring(zlib.decompress(data) if compressed else data))
     result=ET.tostring(tree,encoding='utf-8',xml_declaration=True)
     return zlib.compress(result) if compressed else result
 
@@ -96,8 +110,8 @@ class WorldData:
         if scene not in self._npcs:
             file = self.asset(f'config/role/npc/scene/npccfg_scene{scene}.xml')
             tree=xml_file(file)
-            if scene==OROCHIMARU_PERIMETER:
-                tree=populate_perimeter(tree)
+            if scene in (FIRE_FOREST,OROCHIMARU_PERIMETER):
+                tree=populate_field(scene,tree)
             self._npcs[scene] = [dict(e.attrib) for e in tree.findall('NPC')]
         return self._npcs[scene]
 

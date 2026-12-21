@@ -9,7 +9,7 @@ from world_data import xml_file
 # The normal stages use the opponents in the chapter. Elite opponents are
 # identified by the first fragment in the stage catalog.
 STORY = {2030:(11004501,3),2031:(11000201,5),2026:(19000801,6),
-         2027:(11000801,7),2023:(11001601,10)}
+         2027:(11000801,7),2023:(11001631,10)}
 ELITE = {4061:11000801,4062:11000701,4063:11000901,
          4064:11001001,4065:11001101,4066:11001201}
 CHAPTER = {10011:2030,10021:2031,10031:2026,10041:2027,10051:2023}
@@ -31,6 +31,7 @@ WAVES={
 }
 BRIDGE={stage:(team[0],level) for stage,level,team in WAVES.values()}
 SQUADS={stage:team for stage,level,team in WAVES.values()}
+SQUADS.update({2027:(11000801,11000701,11000901),2023:(11001631,)})
 CHAPTER.update({task:stage for task,(stage,_,_) in WAVES.items()})
 
 
@@ -120,7 +121,7 @@ class Encounters:
                     continue
             except ValueError:
                 continue
-            target=targets[0] if targets else {}
+            target=next((r for r in targets if r.get('roleId')==str(role)),targets[0] if targets else {})
             default=max(8,min(100,8+(stage['id']-4061)//2)) if stage['elite'] else 40
             stage.update(role=role,level=max(1,min(120,int(target.get('level') or default))),npc=target.get('id'))
             return stage

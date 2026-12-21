@@ -358,7 +358,7 @@ def post(handler,game):
     try:
         message=raw.decode('utf8').strip()
         import re
-        if re.fullmatch(r'hall(?: (?:launcher|login|win|quest|patrol|event) \d{1,6})?|loja(?: \d{1,9}(?: \d{1,2})?)?|guild(?: \d{1,9} \d{1,2})?|skills(?: \d{1,2}(?: \d{1,9}){0,5})?|garden(?: (?:talk|tea|spring|rest|back))?',message) and (not message.startswith('skills') or len(message.split()) in (1,2,7)):
+        if re.fullmatch(r'runs(?: (?:farm|mission|exam|xp|rich|events))?|hall(?: (?:launcher|login|win|quest|patrol|event) \d{1,6})?|loja(?: \d{1,9}(?: \d{1,2})?)?|guild(?: \d{1,9} \d{1,2})?|skills(?: \d{1,2}(?: \d{1,9}){0,5})?|garden(?: (?:talk|tea|spring|rest|back))?',message) and (not message.startswith('skills') or len(message.split()) in (1,2,7)):
             from queue import Queue,Empty
             ticket=Queue(maxsize=1)
             game.protocol.menu_requests.put_nowait((message,time.monotonic()+7,ticket))

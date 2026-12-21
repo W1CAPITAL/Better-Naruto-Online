@@ -35,14 +35,27 @@ def quality(state,key):
                     for n in state.get('polish',{}).get(key,[0]*5))
 
 
-def insert(state,req,uid):
+def normalize_gems(state):
+    # The client filters all five slots by the equipment's attribute.
+    pieces={str(uid):i for seq in state.get('gear',{}) for i,_,uid in equipped_items(state,int(seq))}
+    pieces.update({str(uid):item//1000%10-1 for uid,item in state.get('gear_bag',{}).items()})
+    bag=state.setdefault('items',{})
+    for key,gems in state.get('inlays',{}).items():
+        if key not in pieces:
+            continue
+        for gem in gems[:]:
+            if SOCKET.get(gem)!=pieces[key] and bag.get(str(gem),0)<999:
+                gems.remove(gem)
+                bag[str(gem)]=bag.get(str(gem),0)+1
+
+
+def insert(state,req,uid,attribute):
     from local_protocol import fields
     cmd=req.get(1,0)
     if req.get(5,0)!=0 or cmd not in range(4):
         raise ValueError('Selecione uma peça e uma operação de magatama.')
     items=state.setdefault('items',{})
     gems=state.setdefault('inlays',{}).setdefault(str(uid),[])
-    occupied={SOCKET[item]:item for item in gems}
     if cmd in (0,2):
         if cmd==0:
             if not isinstance(req.get(3),bytes):
@@ -51,31 +64,41 @@ def insert(state,req,uid):
             item=index.get(2)
             if item is None and type(index.get(1)) is int and 0<=index[1]<len(items):
                 item=int(sorted(items)[index[1]])
+            if SOCKET.get(item)!=attribute or items.get(str(item),0)<=0:
+                raise ValueError('Escolha uma magatama disponível do atributo desta peça.')
             selected=[item]
         else:
-            best={}
-            for item,slot in SOCKET.items():
-                if slot not in occupied and items.get(str(item),0)>0:
-                    best[slot]=max(item,best.get(slot,0))
-            selected=list(best.values())
-        if not selected:
-            raise ValueError('Sem magatamas disponíveis para esta peça.')
+            selected=[]
+            for item in sorted(GEMS,reverse=True):
+                if SOCKET[item]==attribute:
+                    selected.extend([item]*min(5,items.get(str(item),0)))
+        changed=False
         for item in selected:
-            if item not in GEMS or SOCKET[item] in occupied or items.get(str(item),0)<=0:
-                raise ValueError('Use uma magatama de cada atributo por peça.')
+            if len(gems)>=5:
+                worst=min(gems)
+                if item<=worst or items.get(str(worst),0)>=999:
+                    break
+                items[str(worst)]=items.get(str(worst),0)+1
+                gems.remove(worst)
             items[str(item)]-=1
             gems.append(item)
+            changed=True
+        if not changed:
+            raise ValueError('Não há magatama compatível que melhore esta peça.')
     else:
         slot=req.get(4,0)
-        if not gems or (cmd==1 and slot not in occupied):
+        if not gems or (cmd==1 and (type(slot) is not int or not 0<=slot<len(gems))):
             raise ValueError('Espaço vazio.')
-        removed=[occupied[slot]] if cmd==1 else gems[:]
-        for gem in removed:
-            if items.get(str(gem),0)>=999:
+        removed=[gems[slot]] if cmd==1 else gems[:]
+        for gem in set(removed):
+            if items.get(str(gem),0)+removed.count(gem)>999:
                 raise ValueError('Libere espaço na pilha da mochila.')
         for gem in removed:
-            gems.remove(gem)
             items[str(gem)]=items.get(str(gem),0)+1
+        if cmd==1:
+            gems.pop(slot)
+        else:
+            gems.clear()
     return cmd
 
 
@@ -89,7 +112,7 @@ def improve(game,roster,cmd,req,session):
         seq,piece=owned
         items=w.setdefault('items',{})
         if cmd==198660:
-            operation=insert(w,req,uid)
+            operation=insert(w,req,uid,piece[0])
             result=status()+blob(2,packet(w,*piece))+number(4,operation)
         else:
             if cmd==198663:
@@ -185,8 +208,7 @@ def packet(state,index,item,uid):
     rank=state.get('forge',{}).get(key,0)
     # UpgradeEquipmentValueConf iterates GEM_NUM (five), even with no sockets filled.
     gems=state.get('inlays',{}).get(key,[])
-    slots={SOCKET[gem]:gem for gem in gems}
-    inlay=b''.join(blob(4,jade(slots[i]) if i in slots else b'') for i in range(5))
+    inlay=b''.join(blob(4,jade(gems[i]) if i<len(gems) else b'') for i in range(5))
     polish=b''.join(number(8,p) for p in state.get('polish',{}).get(key,[0]*5))
     return (number(1,item)+number(2,1)+number(3,level)+inlay+number(5,uid)
             +number(6,rank)*5+number(7,index)+polish+number(9,rank))

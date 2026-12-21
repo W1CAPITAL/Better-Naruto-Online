@@ -179,6 +179,13 @@ def opening_passives(unit):
     return tuple(sid for sid in unit.skills[2:] if sid in OPENING_SKILLS)
 
 
+EFFECT_NAMES={'burn':'Chamas','blind':'Cegueira','poison':'Veneno','palsy':'Paralisia',
+              'disabled':'Imóvel','confused':'Confusão','sleep':'Sono','marked':'Marca',
+              'sealed':'Selamento','weak':'Fraqueza','bleeding':'Sangramento',
+              'suppress_status':'Imunidade suspensa','slow':'Lentidão'}
+EFFECT_IDS={kind:buff for buff,(kind,_,_) in reversed(list(BUFF_RULES.items()))}
+
+
 def buff_action(unit,buff_id,phase,hint=0,value=0):
     # BUFF_ACTION and BIG_ROUND_CALC are understood by the Flash converter.
     payload=(number(1,1)+blob(2,number(1,buff_id)+number(2,buff_id)+number(3,1))
@@ -269,6 +276,8 @@ class Fighter:
     extra_chase:int=0
     motions:tuple=()
     effects:dict=field(default_factory=dict)
+    initiative:int=0
+    queue:int=0
     techniques:dict=None
     stacks:int=0
     night_used:bool=False
@@ -352,8 +361,10 @@ class Fighter:
                +number(6,self.delay)+number(7,self.cost))
         return (number(1,self.pos)+number(2,self.role)+number(3,self.hp)+number(4,self.stats[0])
                 +b''.join(number(5,s) for s in self.skills)+number(6,0)+blob(9,state)
-                +number(10,1)+number(11,self.key)+signed_number(12,self.key)
-                +signed_number(13,self.level)+number(20,100-self.key))
+                +b''.join(blob(7,number(1,EFFECT_IDS[k])+number(2,EFFECT_IDS[k])+number(3,1))
+                          for k in self.effects if k in EFFECT_IDS and self.hp)
+                +number(10,1)+number(11,self.key)+signed_number(12,self.queue)
+                +signed_number(13,self.level)+number(20,1000-self.queue))
 
 
 def arena(world,scene,kind,stage=None):
@@ -362,6 +373,10 @@ def arena(world,scene,kind,stage=None):
               4061:30013,4062:300312,4063:30054,4064:30038,4065:10029,4066:30059}
     modes={3:10050,5:300143,65:300168,66:300192,47:300313,22:30124}
     village={2015001:30013,2015002:300312,2015003:10032,2015004:30055,2015007:300160}
+    if kind in (1,2) and not stage:
+        village.update({2006001:10052,2007001:10022,2009001:30117,2010001:10027,
+                        2011001:10051,2013001:30110,2014001:10052,2015006:30025,
+                        2015011:30066,2015020:10028,2033001:10031,2034001:30124})
     preferred=by_stage.get(stage,modes.get(kind,village.get(scene,300313)))
     rows=xml_file(world.asset('config/battle/ScenePicture.xml'))
     for row in sorted(rows,key=lambda r:r.get('id')!=str(preferred)):
@@ -425,10 +440,12 @@ class Battle:
         self.actor=game
         self.opening=None
         self.units={}
+        self.shown_effects={}
         from clan import MAIN_IDS
         player,category,_=game.character()
         selected=state.get('avatar_slot',{}).get(str(MAIN_IDS[category-1]))
         self.names=(player,title)
+        self.main_pos=None
         roster=game.roster()
         team=game.formation(state,roster)
         for record in roster:
@@ -436,10 +453,15 @@ class Battle:
             if str(seq) not in team['slots']:
                 continue
             slot=team['slots'][str(seq)]
+            if seq==0:
+                self.main_pos=slot
             role=game.effective_role(record,state)
             stats,_=game.attributes(record,state)
             self.units[slot]=Fighter(slot,role,record[2],game.current_skills(role,main=seq==0,state=state),
                                      stats,team['keys'].index(seq),stats[0])
+            from equipment import equipped_items
+            self.units[slot].initiative=self.aid.get(7,0)+sum(
+                state.get('forge',{}).get(str(uid),0) for _,_,uid in equipped_items(state,seq))
             if seq==0 and state.get('main_builds'):
                 import clan
                 setup=clan.combat(game,state,role)
@@ -487,6 +509,52 @@ class Battle:
                 self.enemy_energy=max(20,min(cap,min(ready)))
         world=game.world_data()
         self.background=arena(world,self.scene,kind,target)
+        self.arrange()
+
+    def arrange(self):
+        # Both boards use the fighter's local perspective. Read each front
+        # column top to bottom. Equivalent turns compete on initiative.
+        teams=[]
+        for side in (0,1):
+            team=sorted(self.living(side),key=lambda u:(-(u.pos%100%3),u.pos%100//3))
+            teams.extend((i,-u.initiative,u.pos) for i,u in enumerate(team))
+        self.order=[]
+        for rank,(_,_,pos) in enumerate(sorted(teams)):
+            self.units[pos].queue=rank
+            self.order.append(pos)
+
+    def effects_delta(self):
+        current={(u.pos,k):turns for u in self.units.values() if u.hp
+                 for k,turns in u.effects.items() if k in EFFECT_IDS}
+        changes=[]
+        for pos,k in sorted(self.shown_effects.keys() | current.keys()):
+            before=self.shown_effects.get((pos,k),0)
+            after=current.get((pos,k),0)
+            if bool(before)!=bool(after) or after>before:
+                phase=2 if not after else 4 if before else 1
+                changes.append(buff_action(self.units[pos],EFFECT_IDS[k],phase))
+        self.shown_effects=current
+        return changes
+
+    def hud(self):
+        rows=[]
+        for unit in sorted(self.units.values(),key=lambda u:u.queue):
+            if not unit.hp:
+                continue
+            effects=[f"{EFFECT_NAMES.get(k,k)} ×{n}" for k,n in unit.effects.items()]
+            if effects or self.guard and self.guard.due and unit.pos==self.guard.target:
+                if unit.pos==self.main_pos:
+                    label=self.names[0]
+                else:
+                    label=self.actor.ninja_definition(unit.role).get('name') or f'Ninja {unit.role}'
+                rows.append([int(unit.pos>=100),label,effects,unit.pos])
+        guard=self.guard
+        active=guard and self.units[guard.leader].hp
+        if not rows and not active:
+            return None
+        return dict(effects=rows,turn=self.turn,guard=dict(phase=guard.phase,vigor=guard.vigor,
+            posture=guard.posture,due=guard.due,marked=guard.target,response=guard.response,
+            ritual=guard.ritual,attack=guard.windup) if active else None)
 
     def living(self,side):
         return [u for u in self.units.values() if u.hp>0 and int(u.pos>=100)==side]
@@ -509,6 +577,7 @@ class Battle:
                 +(signed_number(16,1) if side==0 and self.auto else b'')+number(23,1))
 
     def resources(self):
+        self.arrange()
         battle_id=number(1,1)+number(2,secrets.randbelow(2**31-1)+1)
         data=(blob(1,self.team(0,True))+blob(1,self.team(1,True))+number(3,0)
               +blob(4,number(1,self.background)+number(2,0))+number(5,self.kind)
@@ -540,12 +609,12 @@ class Battle:
         self.wait=(self.turn,self.turn,None)
         self.sent_at=time.monotonic()
         self.last_action=None
-        self.order=[unit.pos for unit in sorted(self.units.values(),
-                    key=lambda unit:(unit.key-(self.aid.get(7,0)/50 if unit.pos<100 else 0),unit.pos))]
+        self.arrange()
         self.order.extend([pos for pos in self.order if DOUBLE_ATTACK.intersection(self.units[pos].skills)])
         data=b''
         if self.turn==1:
-            self.opening=[(unit,active) for unit in (self.units[pos] for pos in dict.fromkeys(self.order))
+            # Deployment passives are a separate phase. Leaders go first.
+            self.opening=[(unit,active) for unit in sorted(self.units.values(),key=lambda u:(u.key!=0,u.queue)) if unit.hp
                           if (active:=opening_passives(unit))]
             stage=blob(1,self.team(0,True))+blob(1,self.team(1,True))+signed_number(2,1)
             data=blob(1,number(1,3)+blob(4,stage)+number(101,1))
@@ -562,8 +631,7 @@ class Battle:
                     unit.heal(unit.stat(3)*ROUND_RECOVERY[sid]//100)
                 if sid in ROUND_BLIND:
                     for enemy in self.living(int(unit.pos<100))[:ROUND_BLIND[sid]]:
-                        if enemy.effect('blind',1):
-                            data+=blob(1,buff_action(enemy,40000003,4,19))
+                        enemy.effect('blind',1)
                 if sid in (21073316,21083316):
                     allies=self.living(int(unit.pos>=100))[:3 if sid==21073316 else 6]
                     for ally in allies:
@@ -574,6 +642,8 @@ class Battle:
                             ally.heal(unit.stat(3)//5)
         if self.guard:
             self.guard.start_round(self.turn,self.units[self.guard.leader],self.living(0))
+        data+=b''.join(blob(1,action+number(101,self.turn*10000+i))
+                       for i,action in enumerate(self.effects_delta(),2))
         data+=blob(2,self.team(0,False))+blob(2,self.team(1,False))
         return ROUND,data+number(3,0)+number(4,self.turn)+number(5,self.turn)
 
@@ -625,8 +695,7 @@ class Battle:
                         meta.append(buff_action(ally,buff[0],4,6 if stat==3 else 4,amount))
             elif sid==21003407:
                 for enemy in self.living(1-side)[:2]:
-                    if enemy.effect('blind',1):
-                        meta.append(buff_action(enemy,40000003,4,19))
+                    enemy.effect('blind',1)
         self.last_action=dict(role=unit.role,pos=unit.pos,passives=passives,turn=self.turn,tiny=self.tiny+1)
         # Emit a cast before the stat effects. Non-attacking skills target
         # their caster and must never schedule follow-ups or spend chakra.
@@ -697,6 +766,8 @@ class Battle:
         return result
 
     def tiny_round(self,actions,last=0):
+        if not last:
+            actions=actions+self.effects_delta()
         self.tiny+=1
         self.wait=(self.turn,self.turn,self.tiny)
         self.sent_at=time.monotonic()
@@ -1107,12 +1178,15 @@ class Battle:
         if self.kind!=3 and not self.special and self.enemy_cast_turn!=self.turn:
             options=[(u,d) for u in self.living(1) if (d:=self.enemy_target(u)) is not None]
             if options:
-                unit,dest=min(options,key=lambda pair:(pair[0].skills[0]==EVADE_TURN,pair[0].key))
-                return [self.cast_enemy(unit,dest)]
+                unit,dest=min(options,key=lambda pair:(pair[0].skills[0]==EVADE_TURN,
+                              pair[0].pos not in self.order,pair[0].queue))
+                if not self.auto or not any(u.queue<unit.queue and self.eligible(u,self.energy)
+                                            for u in self.living(0)):
+                    return [self.cast_enemy(unit,dest)]
         if self.auto and not self.special:
             eligible=[u for u in self.living(0) if self.eligible(u,self.energy)]
             if eligible:
-                unit=min(eligible,key=lambda u:u.key)
+                unit=min(eligible,key=lambda u:u.queue)
                 dest=min(self.living(1),key=lambda u:u.hp)
                 if self.guard and (self.guard.ritual or not self.guard.posture):
                     leader=self.units[self.guard.leader]
@@ -1330,7 +1404,15 @@ def npcs(game,state):
         return wave_rows(game.world_data(),state['dungeon'])
     from encounters import SQUADS
     if stage['id'] in SQUADS:
-        return [n for n in rows if n['npcType']=='2' and int(n.get('roleId') or 0) in SQUADS[stage['id']]][:1]
+        team=SQUADS[stage['id']]
+        enemies=[n for n in rows if n['npcType']=='2' and int(n.get('roleId') or 0) in team]
+        if stage['id']!=2027:
+            return [n for n in enemies if n['roleId']==str(team[0])][:1]
+        # The first two actors also have duplicate dialogue variants.
+        by_role={}
+        for row in enemies:
+            by_role.setdefault(int(row['roleId']),row)
+        return [by_role[role] for role in team if role in by_role]
     if stage.get('collect'):
         return [n for n in rows if n['id'] not in state['dungeon'].get('caught',[])]
     if stage.get('direct'):
@@ -1412,6 +1494,7 @@ def begin(game,session,request,*,route=None):
     kind=request.get(1)
     capture=stage=trial=floor=boss=None
     field=False
+    captain=False
     rival=None
     if route and kind in (13,25) and 'dungeon' not in state:
         from local_protocol import MAIN_IDS
@@ -1473,6 +1556,7 @@ def begin(game,session,request,*,route=None):
         name=info['name']
         from encounters import SQUADS
         opponents=[(role,info['level']) for role in SQUADS.get(stage,(info['role'],))]
+        npc=decode(request.get(3,0))
         if stage==2059:
             opponents.append((11001801,info['level']))
         if stage in (WOLVES,INN):
@@ -1481,12 +1565,17 @@ def begin(game,session,request,*,route=None):
             if active.get('portal_ready'):
                 raise ValueError('Use o portal para seguir à próxima sala.')
             group=wave_rows(game.world_data(),active)
-            npc=decode(request.get(3,0))
             if npc and not any(int(n['id'])==npc for n in group):
                 raise ValueError('Esse grupo de inimigos não está ativo.')
+            if npc:
+                group.sort(key=lambda n:int(n['id'])!=npc)
             opponents=[(int(n['roleId']),int(n['level'])) for n in group]
         elif stage in chapter.ROUTES:
             opponents=chapter.encounter(game,state,kind,request)
+        elif npc and active and stage in SQUADS:
+            row=next((n for n in npcs(game,state) if int(n['id'])==npc),None)
+            if row:
+                opponents.sort(key=lambda pair:pair[0]!=int(row['roleId']))
         # The party can now outlevel the early route. Keep a margin for beginners.
         hero=state['level']
         level_floor=max(1,hero-2 if hero<10 else hero+min(6,hero//15))
@@ -1500,10 +1589,9 @@ def begin(game,session,request,*,route=None):
         if (x-state['x'])**2+(y-state['y'])**2>400**2:
             raise ValueError('Aproxime-se do inimigo.')
         field=True
-        seed=state['scene']+npc+state.get('wild_wins',0)
-        chosen=role if role in (*wild.BOSSES,wild.KABUTO_SAGE) or seed%3 else None
-        boss,opponents=wild.squad(seed,max(state['level'],level),chosen)
-        name=game.ninja_definition(boss or role)['name']
+        boss,opponents=wild.field_party(state['scene'],role,level,state['level'])
+        captain=state['scene']==wild.BRASA_FOREST and role==wild.BRASA_CAPTAIN
+        name=game.ninja_definition(role)['name']
     else:
         raise ValueError('Tipo de encontro ainda indisponível.')
     match=Battle(game,kind,state,opponents,name,stage,capture)
@@ -1520,8 +1608,9 @@ def begin(game,session,request,*,route=None):
         exam.guests(game,match,session.get('trial_guests',[]),state)
     match.route=route
     match.boss=boss
-    if boss:
-        match.guard=wild.BossGuard(match.living(1)[0].pos)
+    if boss or captain:
+        match.guard=wild.BossGuard(match.living(1)[0].pos,pattern='brasa' if captain else '')
+    match.captain=captain
     match.field=field
     match.floor=floor
     match.trial=trial
@@ -1536,7 +1625,8 @@ def begin(game,session,request,*,route=None):
         match.trial_key=(run['day'],run['mode'])
     answer=match.resources()
     session['pve']=match
-    game.map_controls=False
+    if not session.get('expedition'):
+        game.map_controls=False
     if match.guard:
         from guild import announcement
         announcement(session,'Golpe anunciado! Acerte uma esotérica no chefe para aparar (2 de vigor) ou em um aliado dele para esquivar (1).')
@@ -1576,10 +1666,13 @@ def settle(game,session,match,won,*,unconfirmed=False):
             progress(state,'wins')
             if match.field:
                 progress(state,'field')
+            if match.kind in (71,72):
+                from routines import record
+                record(state,match.kind)
             from festival import point
             point(state)
             from village import frontier_progress, monthly_win
-            if match.trial or match.floor or match.target or match.field or match.capture:
+            if match.trial or match.floor or match.target or match.field or match.capture or match.kind in (71,72,73):
                 monthly_win(state,game.content.get('freePlay'))
                 from luna_menu import award_warehouse_currency
                 award_warehouse_currency(state,session,moon=bool(match.trial or match.floor),
@@ -1632,7 +1725,10 @@ def settle(game,session,match,won,*,unconfirmed=False):
                     announcement(session,wild.hunt_win(state,match.scene,ryos))
                 from journey import xp
                 amount=xp(amount)
-            if match.target in (WOLVES,INN):
+            if getattr(match,'expedition',None):
+                from routines import finish_wave
+                finish_wave(game,state,db,session,*match.expedition)
+            elif match.target in (WOLVES,INN):
                 inst=state['dungeon']
                 if (inst.get('id')!=match.target or inst.get('won') or inst.get('portal_ready')
                         or inst.get('wave',0)!=match.wave):
@@ -1662,6 +1758,7 @@ def settle(game,session,match,won,*,unconfirmed=False):
                 chapter.complete(game,state,match.target,db,session)
             elif match.capture:
                 state['last_stage_win']=int(time.time())
+        match.paid=True
         if reward:
             if game.account:
                 game.account.pending_award.set()
@@ -1680,7 +1777,8 @@ def settle(game,session,match,won,*,unconfirmed=False):
             if getattr(game.account,'checkpoint',None):
                 game.account.checkpoint.set()
     session.pop('pve',None)
-    game.map_controls=False
+    if not session.get('expedition'):
+        game.map_controls=False
     session.pop('capture_target',None)
     events.insert(0,match.over(won))
     if match.capture:

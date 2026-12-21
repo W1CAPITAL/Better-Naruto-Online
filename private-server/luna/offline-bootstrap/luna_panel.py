@@ -41,7 +41,31 @@ background:linear-gradient(105deg,#21485c,#122d42);margin-bottom:5px;border-radi
 #luna .week{display:flex;margin-bottom:12px}
 #luna .day{flex:1;text-align:center;padding:6px;background:#0c2233;border:1px solid #38586c;margin:0 2px;border-radius:5px}
 #luna .day.now{box-shadow:inset 0 0 14px #b64c0f;background:#61321d;border-color:#ffcf68}
-#luna .day img{display:block;width:30px;height:30px;margin:auto}
+#luna .day img{display:block;width:40px;height:40px;margin:7px auto}
+#luna .weekHero{background:linear-gradient(90deg,#140c15d9,#25102424),url('/luna/garden.jpg') center 45%/cover;padding:23px 20px;border:1px solid #b28350;border-radius:6px;margin-bottom:12px;color:#fff3cd}
+#luna .weekHero b{display:block;font:700 23px Georgia;color:#fff3cd;text-shadow:1px 1px 3px #000;margin-bottom:4px}
+#luna .week .day{min-width:85px;position:relative;padding:12px 3px;background:linear-gradient(160deg,#28445c,#0d2337 80%);border:1px solid #537287}
+#luna .week{overflow:auto}
+#luna .week .now{background:linear-gradient(#874520,#412331);border-color:#ffce72}
+#luna .week .claimed{border-color:#539788;background:#163936}
+#luna .week .claimed b,#luna .week .claimed small{color:#89ecd1}
+#luna .week .day b{display:block;font-size:17px;margin-bottom:10px}
+#luna .week .day button{font-size:12px;padding:5px}
+#luna .week .day small{padding:5px 0}
+#luna .week .day:last-child{border-color:#e7b163}
+#luna .route{cursor:pointer;min-height:45px}
+#luna .route input{width:18px;height:18px;accent-color:#d89743}
+#luna .jobs{display:flex;align-items:center;justify-content:space-between;margin:6px 0}
+#luna .feed{background:#101b28;padding:6px 12px;border-left:3px solid #f0b44f;margin:4px 0}
+#luna .jobs button{padding:6px 12px}
+#fightInfo{pointer-events:none;position:fixed;z-index:3;top:14%;left:1%;width:98%;font:700 13px 'Segoe UI',sans-serif;color:#fff2cf;text-shadow:1px 1px 2px #000}
+#fightInfo .wounds{position:absolute;left:0;max-width:28%}
+#fightInfo .foe{left:auto;right:0;text-align:right}
+#fightInfo .wounds div{padding:4px 9px;margin-bottom:3px;background:#281019dd;border-left:3px solid #f07169}
+#fightInfo .guard{max-width:380px;margin:auto;background:linear-gradient(90deg,transparent,#100e19ed 12%,#100e19ed 88%,transparent);text-align:center;padding:5px 25px;color:#ffe2a1}
+#fightInfo .meter{height:4px;margin:5px auto;background:#583c36}
+#fightInfo .meter div{height:4px;background:#ffc455;transition:width .2s}
+#fightInfo .danger{color:#ffa68c}
 #luna .qty{min-width:128px;text-align:right}
 #luna .line select{width:48%;text-overflow:ellipsis}
 #luna .line.skill{min-height:66px;flex-wrap:wrap}
@@ -71,10 +95,12 @@ background:linear-gradient(90deg,transparent,#112235eb 10%,#112235eb 90%,transpa
 <article id="scroll"><header><img src="/luna/moon.png" width="50" height="50"><h1 id="headline"></h1>
 <span id="balance"></span><button id="dismiss" aria-label="Fechar">×</button></header>
 <nav id="sections"></nav><div id="shelf"></div><footer id="hint" role="status"></footer></article></section>
-<div id="flashNotice"></div>
+<div id="flashNotice"></div><div id="fightInfo"></div>
 <script>
 (function(){
 var key='__PANELKEY__',tabs=__TABLIST__,titles={hall:'Salão de Benefícios',loja:'Mercado',guild:'Loja da guilda',skills:'Técnicas'};
+titles.week='Pacote de 7 dias';titles.runs='Expedições';
+tabs=tabs.slice();tabs.splice(1,0,'week','runs');
 var $=function(id){return document.getElementById(id)},root=$('luna'),shelf=$('shelf'),busy=false,active='',last='',fade;
 function el(parent,type,txt,cls){
  var n=document.createElement(type);n.className=cls||'';n.textContent=txt||'';parent.appendChild(n);return n;
@@ -85,19 +111,31 @@ function icon(parent,id,skill){
  n.src=(skill?'/assets/skill/40/':'/assets/bag/item/')+Number(id)+'.png';return n;
 }
 function note(s){$('hint').textContent=s}
-function close(){root.className='';$('lunaGame').focus()}
+function close(){stopRun();root.className='';$('lunaGame').focus()}
 $('dismiss').onclick=close;
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&root.className){e.preventDefault();close()}});
 function show(data){
  $('balance').textContent=data.money===undefined?'Nível '+data.level:data.money+' ryos     /     '+data.coupons+' cupons     /     '+data.gold+' lingotes';
  var shop=active==='loja'||active==='guild';
  if(active==='skills'){skills(data);return}
- if(!shop){
+ if(active==='runs'){routes(data);return}
+ if(active==='week'){
+   var prize=data.rows.filter(function(it){return it.id==='login'})[0];
+   var hero=el(shelf,'div','','weekHero');
+   el(hero,'b','Dia '+(data.slot+1)+' de 7   •   '+(prize.taken?'Prêmio recebido':'Seu prêmio está pronto'));
+   el(hero,'span','Volte por sete dias para completar o ciclo e ganhar '+data.weekly.reduce(function(a,b){return a+b},0)+' cupons.');
    var week=el(shelf,'div','','week');
    data.weekly.forEach(function(amount,i){
-     var card=el(week,'div','Dia '+(i+1),'day'+(i===data.slot?' now':''));
+     var claimed=i<data.slot||i===data.slot&&prize.taken;
+     var today=i===data.slot&&!claimed;
+     var card=el(week,'div','Dia '+(i+1),'day'+(claimed?' claimed':today?' now':''));
      icon(card,11100002);el(card,'b','+'+amount);
+     if(today)btn(card,'Resgatar',function(){send('week login '+data.day)},'gold');
+     else el(card,'small',claimed?'✓ Recebido':'A seguir');
    });
+   el(shelf,'div','Cada resgate avança um dia. Se faltar, você conserva os dias já concluídos. Após o sétimo, começa um novo ciclo.','line');
+   note(data.message||'Um resgate por conta a cada dia. O próximo dia começa às 21h de Brasília.');
+   return;
  }
  data.rows.forEach(function(row){
    var line=el(shelf,'div','','line');
@@ -154,20 +192,79 @@ function skills(data){
  });
  note(data.message||'Escolha as técnicas do seu clã. Passe o mouse sobre a descrição para ler mais.');
 }
+var running=0,runTimer;
+function stopRun(){running++;clearTimeout(runTimer)}
+function routes(data){
+ var checks=[],lv=data.level;
+ var top=el(shelf,'div','','jobs');
+ var all=btn(top,'Marcar todas',function(){checks.forEach(function(c){if(!c.disabled)c.checked=true})});
+ var label=el(top,'label','Ciclos ');
+ var qty=el(label,'input');qty.type='number';qty.min=1;qty.max=10;qty.value=1;
+ var launch=btn(top,'Iniciar fila',start,'gold');
+ var stop=btn(top,'Parar',function(){stopRun();lock(false);note('Fila parada. A ação enviada ainda pode terminar.');});stop.disabled=true;
+ var receipt=el(shelf,'div','','feed');
+ receipt.textContent='Nv. '+lv+'    •    Saúde '+data.health+'    •    Uma tentativa por atividade em cada ciclo';
+ var rows=[
+  ['mission','Missões',10800005,'Próxima entrega ou grupo de inimigos. Entrada na fase custa 5 ou 10 de Saúde.'],
+  ['exam','Teste Shinobi',40701101,'A partir do andar '+data.floor+'   •   Magatamas, XP e ryos'],
+  ['xp','Tesouro de Experiência',10800037,(3-data.day.xp)+'/3 disponíveis    •    '+(45000+1350*lv)+' XP e 8 runas por vitória'],
+  ['rich','Sala da Abundância',11000001,(3-data.day.rich)+'/3 disponíveis    •    '+(60000+2000*lv)+' ryos e '+(20+Math.floor(lv/5))+' runas por vitória'],
+  ['farm','Farm',10600009,'Patrulha de combate    •    XP, ryos e runas de treino'],
+  ['events','Eventos',10800005,'Resgata uma meta da Trilha dos Sapos ou da Folha. Sem prêmio pronto, faz uma patrulha.']
+ ];
+ rows.forEach(function(row){
+   var line=el(shelf,'label','','line route');
+   var c=el(line,'input');c.type='checkbox';c.value=row[0];
+   if(data.day[row[0]]>=3)c.disabled=true;
+   checks.push(c);icon(line,row[2]);
+   el(el(line,'div',row[1],'name'),'small',row[3]);
+ });
+ function lock(flag){launch.disabled=all.disabled=qty.disabled=flag;stop.disabled=!flag}
+ function start(){
+   var queue=[],n=Number(qty.value);
+   if(!Number.isInteger(n)||n<1||n>10){note('Escolha de 1 a 10 ciclos.');return}
+   for(var i=0;i<n;i++)checks.forEach(function(c){
+      if(c.checked&&!c.disabled&&(!(c.value in data.day)||data.day[c.value]+i<3))queue.push(c.value);
+   });
+   if(!queue.length){note('Marque uma atividade disponível.');return}
+   var token=++running,total=queue.length;lock(true);
+   function step(){
+     if(token!==running||!onMap||active!=='runs'||!root.className)return;
+     if(!queue.length){lock(false);note('Fila concluída. Abra Expedições para atualizar os limites e os prêmios.');return}
+     var mode=queue.shift();note((total-queue.length)+' / '+total+'    •    Equipe em expedição…');
+     fetch('/panel',{method:'POST',headers:{'X-Luna-Panel':key},body:'runs '+mode})
+       .then(function(r){return r.json()}).then(function(reply){
+         if(token!==running)return;
+         if(reply.error){lock(false);note(reply.error);return}
+         if(reply.won&&mode in data.day)data.day[mode]++;
+         $('balance').textContent=reply.money+' ryos    /    Saúde '+reply.health+'    /    Nv. '+reply.level;
+         receipt.textContent=reply.message;
+         if(!reply.won){lock(false);note('Derrota. Revise a formação e tente novamente.');return}
+         if(!queue.length){step();return}
+         note('Próxima atividade em 6 segundos. Fechar o painel interrompe a fila.');
+         runTimer=setTimeout(step,6000);
+       }).catch(function(){if(token===running){lock(false);note('Fila interrompida. Confira o saldo antes de tentar novamente.')}});
+   }
+   step();
+ }
+ note('A equipe luta em modo automático. A fila para ao fechar este painel ou em caso de derrota.');
+}
 function send(command){
  if(busy||!onMap)return;
+ stopRun();
  busy=true;var section=command.split(' ')[0],pos=section===active?shelf.scrollTop:0;
  active=section;root.className='open';$('headline').textContent=titles[section];
  $('sections').textContent='';$('balance').textContent='';shelf.textContent='';
  tabs.forEach(function(k){btn($('sections'),titles[k],function(){send(k)},k===section?'on':'')});
  note('Consultando o S1...');
- fetch('/panel',{method:'POST',headers:{'X-Luna-Panel':key},body:command}).then(function(r){return r.json()}).then(function(data){
+ fetch('/panel',{method:'POST',headers:{'X-Luna-Panel':key},body:command.replace(/^week/,'hall')}).then(function(r){return r.json()}).then(function(data){
     busy=false;if(!onMap||!root.className)return;
     if(data.error){note(data.error);btn(shelf,'Voltar',function(){send(section==='guild'?'hall':section)},'gold');return}
     show(data);shelf.scrollTop=pos;
  }).catch(function(){busy=false;note('Sem confirmação. Consulte o saldo antes de tentar novamente.')});
 }
 window.lunaHall=function(){send('hall');return true};
+window.lunaWeek=function(){send('week');return true};
 window.lunaStore=function(){send('guild');return true};
 window.lunaMarket=function(){send('loja');return true};
 window.lunaClose=function(){if(root.className){close();return true}return false};
@@ -176,7 +273,26 @@ window.lunaTechnique=function(id,art,label){
  banner.textContent='';icon(banner,art,true);el(banner,'span',label);banner.style.display='block';
  fade=setTimeout(function(){banner.style.display='none'},1400);
 };
-var pending=false,onMap=false,dock=$('lunaDock');
+var pending=false,onMap=false,dock=$('lunaDock'),previousFight='';
+function combat(data){
+ var next=JSON.stringify(data||null);if(next===previousFight)return;previousFight=next;
+ var panel=$('fightInfo');panel.textContent='';if(!data)return;
+ var sides=[el(panel,'div','','wounds'),el(panel,'div','','wounds foe')],g=data.guard,mark='';
+ data.effects.forEach(function(r){
+   if(g&&g.marked===r[3])mark=r[1];
+   if(r[2].length)el(sides[r[0]],'div',r[1]+'  ·  '+r[2].join('  /  '));
+ });
+ if(g){
+   var bar=el(panel,'div','FASE '+g.phase+'    •    POSTURA '+g.posture+'/60    •    VIGOR '+g.vigor+'/3','guard');
+   el(el(bar,'div','','meter'),'div').style.width=(100*g.posture/60)+'%';
+   var response=g.response==='parry'?'Aparado':g.response==='dodge'?'Esquiva preparada':'';
+   if(!g.posture)el(bar,'div','Postura quebrada! Use uma esotérica no chefe.');
+   else if(g.due){
+     el(bar,'div',(g.ritual?'Ritual':g.attack||'Golpe pesado')+' · rodada '+g.due+(mark?' · '+mark:''),'danger');
+     el(bar,'div',response||(g.ritual?'Interrompa o ritual com uma esotérica.':'Esotérica no chefe para aparar ou em outro inimigo para esquivar.'));
+   }
+ }
+}
 function mapState(visible){
  onMap=!!visible;
  dock.style.display=onMap?'flex':'none';
@@ -195,7 +311,7 @@ setInterval(function(){
  if(document.hidden||pending)return;
  pending=true;
  fetch('/luna/notice').then(function(r){return r.json()}).then(function(state){
-   pending=false;mapState(state.map);
+   pending=false;mapState(state.map);combat(state.combat);
    var row=state.action;if(!row||row[0]===last)return;
    last=row[0];window.lunaTechnique(row[1],row[2],row[3]);
  }).catch(function(){pending=false;mapState(false)});

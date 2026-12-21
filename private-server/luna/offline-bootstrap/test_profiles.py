@@ -474,7 +474,46 @@ class LunaProfile(unittest.TestCase):
             response=fields(g.reply(request(nf.START,number(1,1)+signed_number(3,npc)),ss)[38:])
             self.assertEqual(fields(response[1])[1],0)
             self.assertEqual(ss['pve'].boss,role)
-            self.assertEqual(len(ss['pve'].living(1)),4)
+            self.assertEqual([u.role for u in ss['pve'].living(1)],[role,19007401,19016601,19007501])
+
+    def test_field_battles_match_the_clicked_model_and_region(self):
+        import native_fight as nf
+        import wild
+        from world_data import field_xml
+        from local_protocol import signed_number
+        import xml.etree.ElementTree as ET
+        import zlib
+        g=self.game
+        g.set_player_level(60)
+        w=g.world_data()
+        scene=wild.BRASA_FOREST
+        raw=w.asset(f'config/role/npc/scene/npccfg_scene{scene}.xml').read_bytes()
+        patched=field_xml(scene,raw)
+        tree=ET.fromstring(patched if patched.startswith(b'<') else zlib.decompress(patched))
+        targets={int(row['id']):row for row in w.npcs(scene)}
+        for npc,(_, (x,y), _, role) in w.enemies(scene).items():
+            with self.subTest(npc=npc):
+                wire_row=tree.find(f"NPC[@id='{npc}']")
+                self.assertEqual(wire_row.attrib,targets[npc])
+                self.assertNotIn('Areia',wire_row.get('name'))
+                for wins in (0,1,2):
+                    with g.update_world() as (state,_):
+                        state.update(scene=scene,x=x,y=y,wild_wins=wins)
+                    ss={'authenticated':True}
+                    response=fields(g.reply(request(nf.START,number(1,1)+signed_number(3,npc)),ss)[38:])
+                    self.assertEqual(fields(response[1])[1],0)
+                    match=ss['pve']
+                    self.assertEqual(match.living(1)[0].role,role)
+                    self.assertEqual(match.background,30117)
+                    self.assertTrue(all(u.role in wild.REGIONAL_TEAMS[scene] for u in match.living(1)))
+                    self.assertEqual(bool(match.guard),role==wild.BRASA_CAPTAIN)
+        boss=next(u for u in match.living(1))
+        boss.hp=boss.stats[0]//2
+        guard=wild.BossGuard(boss.pos,pattern='brasa')
+        guard.start_round(3,boss,match.living(0))
+        self.assertEqual((guard.phase,guard.due,guard.windup),(2,5,'Corte Retardado'))
+        guard.start_round(5,boss,match.living(0))
+        self.assertEqual(guard.due,5)
 
     def test_monthly_loot_and_boss_floor_prize(self):
         import exam,village

@@ -27,24 +27,27 @@ class PortableTests(unittest.TestCase):
             self.assertEqual(calls.call_args.args[2],dict(op='finish',ticket='abc',turn=10,
                                                        allies=[500],enemies=[0]))
 
-    def test_gems_keep_stat_slots_across_login_and_batch(self):
+    def test_gems_by_equipment_type_and_batch(self):
         import equipment as e
-        state=dict(inlays={'6':[40702101]},items={'40701101':1,'40701201':1,'40702201':1,
-                   '40703101':1,'40704101':1,'40705101':1})
+        state=dict(gear={'1':[30501101,30502101]},inlays={'6':[40702101,40701101]},
+                   items={'40701101':3,'40701201':1,'40702101':2})
         def slots():
-            data=fields(e.packet(state,0,1,6),repeated=(4,))[4]
+            data=fields(e.packet(state,0,30501101,6),repeated=(4,))[4]
             return [fields(raw).get(1) for raw in data]
-        self.assertEqual(slots(),[None,40702101,None,None,None])
-        e.insert(state,{1:2},6)
-        self.assertEqual(slots(),[40701201,40702101,40703101,40704101,40705101])
-        self.assertEqual(e.bonus(state,6),[45,10,6,10,6])
-        self.assertEqual(state['items']['40701101'],1)
-        self.assertEqual(state['items']['40702201'],1)
-        e.insert(state,{1:1,4:1},6)
-        self.assertEqual(slots(),[40701201,None,40703101,40704101,40705101])
-        e.insert(state,{1:3},6)
-        self.assertFalse(state['inlays']['6'])
-        self.assertTrue(all(n==1 for n in state['items'].values()))
+        e.normalize_gems(state)
+        e.normalize_gems(state)
+        self.assertEqual(slots(),[40701101,None,None,None,None])
+        self.assertEqual(state['items']['40702101'],3)
+        e.insert(state,{1:2},6,0)
+        self.assertEqual(slots(),[40701101,40701201,40701101,40701101,40701101])
+        self.assertEqual(e.bonus(state,6),[105,0,0,0,0])
+        e.insert(state,{1:2},7,1)
+        self.assertEqual(e.bonus(state,7),[0,30,0,0,0])
+        e.insert(state,{1:1,4:1},6,0)
+        self.assertEqual(slots(),[40701101]*4+[None])
+        e.insert(state,{1:3},6,0)
+        e.insert(state,{1:3},7,1)
+        self.assertEqual(state['items'],{'40701101':4,'40701201':1,'40702101':3})
 
     def test_school_objectives_are_ordered(self):
         room=dict(id=chapter.SCHOOL)

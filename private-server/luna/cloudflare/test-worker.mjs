@@ -92,6 +92,26 @@ test('combate vinculado à conta e à formação, com resgate único',async t=>{
   assert.equal((await send({...close,ticket:old.ticket}))[0],409);
 });
 const defaults = {category:2,level:60,x:500,y:400,name:'Lúcia',scene:2015001};
+test('expedições têm três vitórias por modalidade e dia, sem recompor tentativas entre lutas',async t=>{
+  const {send,DB}=social(t);
+  const start=kind=>send('a','battle',{op:'open',kind,level:60,stage:0,step:0,boss:false,
+    field:false,elite:false,party:[[400,100,50,100]],rivals:[[11000101,60]]});
+  for(const kind of [72,71]){
+    for(let i=0;i<3;i++){
+      const {ticket}=await start(kind);
+      const finish=()=>send('a','battle',{op:'finish',ticket,turn:5,allies:[100],enemies:[0]});
+      const win=await finish();
+      assert.equal(win.status,200);
+      assert.equal(kind===72?win.money:win.xp,kind===72?180000:84000);
+      assert.equal((await finish()).status,409);
+      assert.equal((await start(5)).status,200);
+    }
+    assert.equal((await start(kind)).error,'daily_limit');
+  }
+  DB.sqlite.exec("UPDATE luna_battles SET encounter=json_set(encounter,'$.daily.day',0)");
+  assert.equal((await start(71)).status,200);
+});
+
 test('Salão: uma entrega por conta, sete dias e metas com progresso', async t=>{
   const DB=database(t);
   const day=Math.floor(Date.now()/86400000);

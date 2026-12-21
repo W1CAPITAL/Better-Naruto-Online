@@ -216,7 +216,11 @@ class GameplayTests(unittest.TestCase):
                 b.sync()
                 while b.opening:
                     b.advance(dict(enumerate(b.wait,1)))
-                b.advance(dict(enumerate(b.wait,1)))
+                for _ in range(24):
+                    self.assertEqual(b.turn,1)
+                    b.advance(dict(enumerate(b.wait,1)))
+                    if b.last_action and b.last_action.get('pos')==enemy.pos:
+                        break
                 self.assertEqual((b.last_action['special'],b.last_action['pos'],b.last_action['skill']),
                                  (True,enemy.pos,enemy.skills[0]))
                 self.assertEqual(b.enemy_energy,0)
@@ -448,7 +452,8 @@ class GameplayTests(unittest.TestCase):
         battle.advance({1:1,2:1})
         while 'skill' not in battle.last_action and battle.wait:
             battle.advance(dict(enumerate(battle.wait,1)))
-        self.assertEqual(battle.last_action['skill'],battle.living(0)[0].skills[0])
+        first=min(battle.living(0),key=lambda u:u.queue)
+        self.assertEqual(battle.last_action['skill'],first.skills[0])
         self.assertEqual(sint(self.send(native_fight.AUTO)[2]),0)
 
     def test_clans_only_offer_cards_in_chests_and_persist_by_main(self):
@@ -538,7 +543,8 @@ class GameplayTests(unittest.TestCase):
         def check(ack,index):
             cmd,payload=battle.advance(ack)[0]
             self.assertEqual(cmd,TINY)
-            action=fields(fields(payload,repeated=(1,))[1][-1])
+            # A negative effect can follow the skill in the same tiny round.
+            action=next(fields(raw) for raw in fields(payload,repeated=(1,))[1] if fields(raw)[1]==1)
             skill=fields(fields(fields(action[2])[2])[2])
             self.assertEqual(sint(skill[1]),main_moves()[hero.role][index])
             self.assertEqual(2 in skill,index==0)

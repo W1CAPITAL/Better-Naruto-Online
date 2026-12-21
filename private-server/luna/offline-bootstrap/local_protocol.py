@@ -607,6 +607,10 @@ class LocalProtocol:
     def preload(self):
         if not self.character():
             return
+        if self.world().get('inlays'):
+            from equipment import normalize_gems
+            with self.update_world() as (state,_):
+                normalize_gems(state)
         if self.world().get('garden_origin'):
             from garden import restore
             with self.update_world() as (state,_):
@@ -772,6 +776,42 @@ class LocalProtocol:
             state.setdefault('items',{}).setdefault('10600009',999)
             state['training_kit'] = True
             return True
+
+    def full_training(self,command,request,session):
+        # The preview and the actual spend must use exactly the same plan.
+        roster=sorted(self.roster(),key=lambda r:(-r[2],r[0]))
+        def plan(w,target):
+            remaining=w.get('items',{}).get('10600009',0)
+            result={}
+            for seq,_,level,_ in roster:
+                before=w.get('practice',{}).get(str(seq),[0]*5)
+                after=[max(n,min(level,target)) for n in before]
+                cost=sum(after)-sum(before)
+                if cost and cost<=remaining:
+                    result[seq]=(after,cost)
+                    remaining-=cost
+            return result
+        if command==202500:
+            w=self.world()
+            body=status()
+            for level in range(1,roster[0][2]+1):
+                moves=plan(w,level)
+                cost=sum(n for _,n in moves.values())
+                if moves:
+                    body+=blob(2,number(1,level)+number(2,cost)+number(3,len(moves)))
+            return body
+        target=request.get(1)
+        if session.get('pve') or type(target) is not int or not 1<=target<=roster[0][2]:
+            raise ValueError('Escolha um nível de treino disponível fora da batalha.')
+        with self.update_world() as (w,_):
+            moves=plan(w,target)
+            if not moves:
+                raise ValueError('Sem runas suficientes ou treino já concluído.')
+            for seq,(levels,cost) in moves.items():
+                w.setdefault('practice',{})[str(seq)]=levels
+                w['items']['10600009']-=cost
+        session.update(changed_player=True,changed_bag=True,refresh_gear=list(moves))
+        return status()
 
     def develop(self, command, request):
         seq = request.get(1)
@@ -1392,7 +1432,7 @@ class LocalProtocol:
             state['exp'] -= threshold
             state['level'] += 1
 
-    def task_action(self, command, request, session):
+    def task_action(self, command, request, session, *, expedition=False):
         with self.update_world() as (state, db):
             task = self.active_task(state)
             if not task:
@@ -1405,7 +1445,7 @@ class LocalProtocol:
                         raise ValueError('Abra Fases, conclua o combate e o diálogo final para receber a missão.')
                 elif 'npc' in task:
                     x, y = task['point']
-                    if (state['scene'] != task['scene']
+                    if not expedition and (state['scene'] != task['scene']
                             or (state['x']-x)**2 + (state['y']-y)**2 > task['radius']**2):
                         raise ValueError('Aproxime-se do NPC indicado na missão para entregá-la.')
                 elif state.get('task_ready') != task['id']:
@@ -1424,13 +1464,13 @@ class LocalProtocol:
                     announcement(session,'Inscrição Ninja · 60 fragmentos do Naruto. Veja em Ninjas → Desenvolver.')
                 following = self.active_task(state)
                 return status() + (blob(3, self.task_info(following,state)) if following else b'')
-            if 'trigger' not in task or state['scene'] != task['scene'] or request.get(1) != task['trigger']:
+            if 'trigger' not in task or (not expedition and state['scene'] != task['scene']) or request.get(1) != task['trigger']:
                 raise ValueError('O ponto de missão não pertence à cena atual.')
             if command in (TASK_TRIGGER, STORY_BEGIN):
                 # Movement saves the final path point. A trigger can interrupt a
                 # longer path inside its radius, before the stored destination.
                 pos = (state['x'],state['y'])
-                if sum((a-b)**2 for a,b in zip(pos,task['point'])) > task['radius']**2:
+                if not expedition and sum((a-b)**2 for a,b in zip(pos,task['point'])) > task['radius']**2:
                     raise ValueError('Aproxime-se do objetivo da missão.')
                 state['story_started'] = task['id']
             elif state.get('story_started') != task['id']:
@@ -1603,6 +1643,8 @@ class LocalProtocol:
                 elif self.creator_enabled:
                     announcement(session,'Nível 1 · Use Prêmio inicial em Eventos Limitados para liberar Itachi Oriental e 200 pacotes.')
         # OVER precedes the results screen. Only the map can restore its shortcuts.
+        current_fight=session.get('pve')
+        self.battle_hud=current_fight.hud() if hasattr(current_fight,'hud') else None
         if session.get('hud_sent'):
             if session.get('pve') or session.get('income') or session.get('pending_finish'):
                 self.map_controls = False
@@ -1686,6 +1728,11 @@ class LocalProtocol:
                         session['changed_player'] = True
             except (ValueError,OSError) as error:
                 body = status(-1, str(error)[:140])
+        elif command in (202500,202501):
+            try:
+                body=self.full_training(command,request,session)
+            except ValueError as error:
+                body=status(-1,str(error))
         elif command in (AWAKEN_NINJA, UPGRADE_NINJA_STAR, STRENGTHEN_NINJA):
             try:
                 body = self.develop(command,request)

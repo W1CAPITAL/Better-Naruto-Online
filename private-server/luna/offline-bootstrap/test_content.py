@@ -44,6 +44,55 @@ class RealmTests(unittest.TestCase):
         """
         subprocess.run(['node','-'],input=(env+js+checks).encode('utf8'),check=True,timeout=10)
 
+    def test_weekly_panel_claim_and_battle_notice(self):
+        import luna_panel,shutil,subprocess
+        if not shutil.which('node'):
+            self.skipTest('Teste do painel requer Node')
+        js=luna_panel.render('test',{}).decode().split('<script>')[1].split('</script>')[0]
+        env="""
+        const assert=require('node:assert/strict'),window={},nodes={};
+        let scene={map:true},tick,claimed=false;
+        const calls=[];
+        function make(){
+          return {style:{},className:'',children:[],
+                  set textContent(value){this.text=value;this.children=[]},
+                  get textContent(){return this.text},
+                  appendChild(child){this.children.push(child)},focus(){}};
+        }
+        function find(node,condition){
+          return condition(node)?node:node.children.map(n=>find(n,condition)).find(Boolean);
+        }
+        const document={getElementById:id=>nodes[id]||(nodes[id]=make()),
+                        addEventListener(){},createElement:make};
+        const setInterval=fn=>{tick=fn};
+        const fetch=async (url,opts)=>{
+          if(url==='/luna/notice')return {json:()=>scene};
+          calls.push(opts.body);
+          claimed=claimed||opts.body==='hall login 20800';
+          return {json:()=>({money:20,coupons:30,gold:0,day:20800,slot:1,
+                   weekly:[10,15,20,25,30,40,75],rows:[{id:'login',taken:claimed}]})};
+        };
+        """
+        checks="""
+        const flush=()=>new Promise(setImmediate);
+        (async()=>{
+          tick();await flush();window.lunaWeek();await flush();
+          assert.equal(nodes.headline.textContent,'Pacote de 7 dias');
+          assert.equal(find(nodes.shelf,n=>n.className==='week').children.length,7);
+          find(nodes.shelf,n=>n.textContent==='Resgatar').onclick();await flush();
+          assert.deepEqual(calls,['hall','hall login 20800']);
+          assert.equal(find(nodes.shelf,n=>n.textContent==='Resgatar'),undefined);
+          scene={map:false,combat:{effects:[[0,'Lua',['Veneno ×2'],2]],turn:3,
+                   guard:{phase:2,vigor:2,posture:30,due:5,marked:2,attack:'Corte Retardado'}}};
+          tick();await flush();
+          assert.equal(nodes.luna.className,'');
+          assert.ok(find(nodes.fightInfo,n=>n.textContent?.includes('Veneno ×2')));
+          assert.ok(find(nodes.fightInfo,n=>n.textContent?.includes('Corte Retardado · rodada 5')));
+          scene={map:true};tick();await flush();assert.equal(nodes.fightInfo.children.length,0);
+        })().catch(e=>{console.error(e);process.exitCode=1});
+        """
+        subprocess.run(['node','-'],input=(env+js+checks).encode('utf8'),check=True,timeout=10)
+
     def setUp(self):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -60,13 +109,13 @@ class RealmTests(unittest.TestCase):
         from zero_four import unpack
         body_abc=next(v for t,v in unpack(patched) if t==82 and b'lunaHall' in v)
         self.assertNotIn(b'lunaGarden',body_abc)
-        self.assertIn(b'lunaStore',body_abc)
+        self.assertIn(b'lunaWeek',body_abc)
         self.assertEqual(luna_hud.plugin(patched),patched)
         body=luna_hud.menus(r.fetch('/flash/hud/menusCfg.xml').read_bytes())
         root=ET.fromstring(body if body.startswith(b'<') else zlib.decompress(body))
         menu={r.get('menuId'):r for r in root.iter('menuData')}
         self.assertEqual(menu['29'].get('sort'),'999')
-        self.assertEqual(menu['33'].get('label'),'Loja da guilda')
+        self.assertEqual(menu['33'].get('label'),'Pacote 7 dias')
         raw=r.fetch('/flash/archives/item1.pkg').read_bytes()
         def files(data):
             data=zlib.decompress(data)

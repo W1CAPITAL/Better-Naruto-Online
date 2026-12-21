@@ -228,6 +228,7 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                 import time
                 notice=getattr(game.protocol,'action_notice',None)
                 data=json.dumps(dict(map=getattr(game.protocol,'map_controls',False),
+                    combat=getattr(game.protocol,'battle_hud',None),
                     action=notice if notice and time.monotonic()-notice[0]<1.3 else None)).encode()
                 mime='application/json'
             elif path == '/crossdomain.xml':
@@ -329,9 +330,10 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                 if game is not None and path.endswith('/flash/archives/item1.pkg'):
                     from luna_hud import archive
                     data=archive(data)
-                if path.endswith('/config/role/npc/scene/npccfg_scene2015007.xml'):
-                    from world_data import perimeter_xml
-                    data=perimeter_xml(data)
+                if path.endswith(('/config/role/npc/scene/npccfg_scene2015007.xml',
+                                  '/config/role/npc/scene/npccfg_scene2009001.xml')):
+                    from world_data import field_xml
+                    data=field_xml(int(file.stem.removeprefix('npccfg_scene')),data)
                 if path.endswith(('/config/springBath/SpringBathEffectConfigCFG.xml','/config/springBath/SpringBathEffectConfigCFG.cfg')):
                     from garden import bath_config
                     data=bath_config(data,path.endswith('.cfg'))

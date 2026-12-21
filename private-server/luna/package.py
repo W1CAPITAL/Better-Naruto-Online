@@ -32,6 +32,8 @@ FILES = [
     "cloudflare/hall.mjs",
     "cloudflare/updates.mjs",
     "offline-bootstrap/hall.py",
+    "offline-bootstrap/routines.py",
+    "offline-bootstrap/test_routines.py",
     "offline-bootstrap/updater.py",
     "offline-bootstrap/Hall.cs",
     "cloudflare/worker.mjs",

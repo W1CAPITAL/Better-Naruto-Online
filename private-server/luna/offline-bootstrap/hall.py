@@ -86,6 +86,9 @@ def handle(game,session,message):
     if not session.get('in_world') or session.get('pve'):
         raise ValueError('Entre no mapa e termine o combate primeiro.')
     parts=message.split()
+    if parts[0]=='runs':
+        from routines import handle as expeditions
+        return expeditions(game,session,parts)
     if parts[0]=='skills':
         return techniques(game,session,parts)
     if parts[0]=='guild':
