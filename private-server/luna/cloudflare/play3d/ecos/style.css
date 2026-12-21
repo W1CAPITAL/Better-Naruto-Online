@@ -66,6 +66,15 @@ button:disabled{opacity:.55;cursor:wait}
 .leaf #notice.speaker{top:auto;bottom:8vh;min-height:94px;text-align:left;padding:15px 16px 15px 88px;line-height:1.43}
 .leaf #notice.speaker:not(:empty)~.controls{opacity:.5}
 .leaf #prompt:has(+#notice.speaker:not(:empty)){display:none}
+.leaf #quest{padding:11px 14px;width:min(272px,38vw)}
+.leaf #quest h2{font-size:1.04rem;margin:5px 0 9px}
+.leaf #quest #direction,.leaf #quest p{margin:4px 0;line-height:1.22}
+.leaf #quest .stamp,.leaf #quest:has(~#boss:not([hidden])) p,
+.leaf #quest:has(~#boss:not([hidden])) h2,.leaf #quest:has(~#boss:not([hidden])) #direction{display:none}
+.leaf #quest:has(~#prompt:not(:empty)):not(:hover):not(:focus-within) h2,
+.leaf #quest:has(~#notice.speaker:not(:empty)):not(:hover):not(:focus-within) h2{display:none}
+.leaf #quest button{padding:4px 6px;font-size:.69rem;margin-top:4px}
+.leaf #questStage{display:block}
 .leaf #notice.speaker::before{background-size:auto 140%;background-position:80% 91%;top:8px}
 @media(max-height:630px){.leaf #origin i{aspect-ratio:1.18;background-size:auto 152%}.leaf #origin p{margin:.6rem auto}.leaf h1{font-size:42px}.leaf #gate{align-content:safe center}}
 @media(max-width:760px){.leaf #origin{grid-template-columns:repeat(2,1fr)}.leaf #gate{display:block;text-align:center}.leaf #status[data-path]::before{display:none}.leaf #status[data-path]{padding-left:8px}}

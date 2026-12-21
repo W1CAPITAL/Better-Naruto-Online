@@ -15,7 +15,7 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     <DebugType>none</DebugType>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../cloudflare/play3d/ecos/**/*" LogicalName="play3d/ecos/%(RecursiveDir)%(Filename)%(Extension)" />

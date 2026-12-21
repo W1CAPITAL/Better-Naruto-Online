@@ -325,6 +325,26 @@ export function createScene(canvas,region=null){
   const haloMat=new T.MeshBasicMaterial({color:0xffce88,side:T.DoubleSide,transparent:true,opacity:.44,depthWrite:false});
   const halo=part(sanctuary,new T.RingGeometry(.78,.84,40).rotateX(-Math.PI/2),haloMat,0,.48,0,1.7,1,1.7);
   const entities=new Map(),particles=[];
+  function discharge(origin,foe){
+    const start=origin.root.position.clone(),end=foe.root.position.clone();
+    start.y+=1.25;end.y+=1.05;
+    for(let strand=0;strand<3;strand++){
+      const points=[];
+      for(let i=0;i<=12;i++){
+        const p=start.clone().lerp(end,i/12);
+        if(i>0&&i<12){
+          const width=strand===0?.17:.42;
+          p.x+=(r()-.5)*width;p.y+=(r()-.5)*width;p.z+=(r()-.5)*width;
+        }
+        points.push(p);
+      }
+      const geometry=new T.TubeGeometry(new T.CatmullRomCurve3(points),26,strand?.016:.041,5);
+      const material=new T.MeshBasicMaterial({color:strand?0x499eff:0xd6faff,
+        transparent:true,blending:T.AdditiveBlending,depthWrite:false});
+      const mesh=new T.Mesh(geometry,material);world.add(mesh);
+      particles.push({mesh,expires:performance.now()+390,type:'bolt'});
+    }
+  }
   const angle=Math.acos(.84);
   const cone=new T.RingGeometry(.14,7.4,36,1,Math.PI/2-angle,2*angle).rotateX(Math.PI/2);
   const fireArea=part(world,cone,new T.MeshBasicMaterial({side:T.DoubleSide,color:0xff4c19,transparent:true,opacity:.39,depthWrite:false}),0,0,0,1,1,1);
@@ -417,7 +437,11 @@ export function createScene(canvas,region=null){
           }
         }
       }
-      if(e.kind==='hit')entities.get('e'+e.actor)?.figure?.trigger('hurt',performance.now());
+      if(e.kind==='hit'){
+        const foe=entities.get('e'+e.actor),source=entities.get('p'+e.to);
+        foe?.figure?.trigger('hurt',performance.now());
+        if(foe&&source?.type==='storm'&&e.technique)discharge(source,foe);
+      }
       if(['parry','summon','hit','hurt','enemySwing','heal','counter','art','swing'].includes(e.kind)){
         const actor=entities.get(e.kind==='enemySwing'?'e'+e.actor:'p'+e.to);
         const arc=['swing','enemySwing','art'].includes(e.kind);
@@ -481,7 +505,7 @@ export function createScene(canvas,region=null){
         particles.splice(i,1);continue;
       }
       const expansion=p.type==='summon'?5.2:p.type==='art'?2.65:p.arc ? .6 : 1.8;
-      p.mesh.scale.setScalar(p.type==='fire'?1.26-time*.85:1+(1-time)*expansion);
+      if(p.type!=='bolt')p.mesh.scale.setScalar(p.type==='fire'?1.26-time*.85:1+(1-time)*expansion);
       p.mesh.material.opacity=time*.71;
     }
     const locked=lockId===null?null:entities.get('e'+lockId);

@@ -44,8 +44,8 @@ export class EcosSimulation {
   training(id){
     return [...this.enemies.values()].find(e=>e.type==='cadet' && e.owner===id && e.hp>0);
   }
-  push(kind,at,now,to=0,actor=0){
-    this.effects.push({seq:++this.sequence,kind,x:at.x,z:at.z,at:now,to,actor});
+  push(kind,at,now,to=0,actor=0,technique=false){
+    this.effects.push({seq:++this.sequence,kind,x:at.x,z:at.z,at:now,to,actor,technique});
   }
   move(p,x,z){
     const foe=p.locked&&this.enemies.get(p.locked);
@@ -174,7 +174,7 @@ export class EcosSimulation {
         e.stunned=Math.max(e.stunned??0,now+art.stagger);
         e.ready=e.stunned+250;
       }
-      this.push('hit',e,now,p.id,e.id);
+      this.push('hit',e,now,p.id,e.id,Boolean(art));
       if(!e.hp)this.kill(e,p,now);
     }
   }

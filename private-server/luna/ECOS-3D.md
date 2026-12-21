@@ -4,7 +4,7 @@ O Vale da Vigília é o primeiro mapa da aventura de ação em terceira pessoa. 
 
 ## Windows
 
-Use [Luna-Ecos-da-Brasa.exe](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/luna-ecos-windows-v1.1.0/Luna-Ecos-da-Brasa.exe) no Windows 10 ou 11 de 64 bits. Escolha a sala online do S1 ou o Vale da Vigília offline. O executável inclui .NET e os recursos do Vale. O instalador do WebView2 usa internet uma vez se o Windows ainda não tiver esse componente. Não é necessário instalar Python para jogar. Cada aventura solo salva o progresso separadamente no perfil local do WebView2. O S1 guarda seu progresso online no servidor.
+Use [Luna-Ecos-da-Brasa.exe](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/luna-ecos-windows-v1.1.1/Luna-Ecos-da-Brasa.exe) no Windows 10 ou 11 de 64 bits. Escolha a sala online do S1 ou o Vale da Vigília offline. O executável inclui .NET e os recursos do Vale. O instalador do WebView2 usa internet uma vez se o Windows ainda não tiver esse componente. Não é necessário instalar Python para jogar. Cada aventura solo salva o progresso separadamente no perfil local do WebView2. O S1 guarda seu progresso online no servidor.
 
 ### Vila da Folha offline
 

@@ -795,6 +795,7 @@ test('Duelo na aldeia sinaliza o cone fixo e respeita flanco, esquiva, aparo e i
       room.act(42,{...input,move:'art',target:foe.id},1150);
       room.step(1450);
       assert.ok(foe.hp<foe.max);
+      assert.ok(room.effects.some(e=>e.kind==='hit'&&e.technique&&e.actor===foe.id));
       assert.equal(room.snapshot(1450).enemies[0][9],false);
     }
     room.act(42,{...input,move:['parry','dodge'].includes(action)?action:''},2320);
