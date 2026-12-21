@@ -7,13 +7,13 @@ const requests=new Map();
 const definitions={
   warden:['vigia',0xffffff],mystic:['vigia',0x77ad99],
   scout:['batedora',0xffffff],guide:['batedora',0xd8b991],
-  boss:['vigia',0xe79355],echo:['vigia',0xbd8a72]
+  boss:['vigia',0xe79355],echo:['vigia',0xbd8a72],cadet:['vigia',0x81b69d]
 };
 const names={
   idle:'Idle',walk:'Walk',run:'Run',attack:'Sword slash',parry:'Sword block',
   dodge:'Forward roll',hurt:'Hit from front',death:'Death (fall forward)'
 };
-const actions={attack:.42,parry:.35,dodge:.36,hurt:.32,death:.96};
+const actions={attack:.42,parry:.35,dodge:.36,hurt:.32,death:.96,windup:.30};
 function source(name){
   if(!requests.has(name))requests.set(name,loader.loadAsync('./art/'+name+'.glb'));
   return requests.get(name);
@@ -57,6 +57,8 @@ class Figure {
     this.mixer=new T.AnimationMixer(model);
     this.current=null;this.active='';this.until=0;
     this.clips=Object.fromEntries(Object.entries(names).map(([key,n])=>[key,clips.find(c=>c.name===n)]));
+    if(this.clips.attack)this.clips.windup=T.AnimationUtils.subclip(this.clips.attack,'Preparar golpe',
+      0,Math.ceil(this.clips.attack.duration*12),30);
     this.play('idle');
   }
   play(mode){
@@ -78,8 +80,9 @@ class Figure {
     this.until=now+actions[mode]*1000;
     this.play(mode);
   }
-  tick(dt,speed,now,dead,visible){
+  tick(dt,speed,now,dead,visible,wind=false){
     if(dead)this.play('death');
+    else if(wind && now>=this.until)this.play('windup');
     else if(now>=this.until||this.active==='death')this.play(speed>.38?'run':speed>.055?'walk':'idle');
     if(visible)this.mixer.update(dt);
   }

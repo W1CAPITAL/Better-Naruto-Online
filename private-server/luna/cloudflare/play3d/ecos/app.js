@@ -24,6 +24,7 @@ const labels=[
   'O caminho está livre. Volte até Íria.'
 ];
 const landmarks=[[6,32],[0,6],[0,-45],[0,-60],[6,32]];
+const court=[10,22];
 const hx=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 const unhex=s=>Uint8Array.from(s.match(/../g),v=>parseInt(v,16));
 
@@ -75,15 +76,20 @@ function connect(){
       const p=data.your;
       $('vigor').style.width=(100*p.vigor/p.maxVigor)+'%';
       $('vigorLabel').textContent=p.vigor+' / '+p.maxVigor+' vigor';
-      $('objective').textContent=labels[p.quest]+(p.quest===1?' '+p.marks+'/3':'');
+      const training=p.quest===0&&p.training;
+      $('objective').textContent=training?'Prova do Cedro. Enfrente Téo no pátio da vila.':
+        labels[p.quest]+(p.quest===1?' '+p.marks+'/3':'');
+      if($('map').open)$('mapGoal').textContent=$('objective').textContent;
       if(own){
-        const [x,z]=landmarks[p.quest],distance=Math.hypot(x-own[3],z-own[4]);
+        const [x,z]=training?court:landmarks[p.quest],distance=Math.hypot(x-own[3],z-own[4]);
         const direction=z<own[4]-4?'norte':z>own[4]+4?'sul':x>own[3]?'leste':'oeste';
         $('direction').textContent=distance<4?'Objetivo próximo':Math.round(distance)+' m ao '+direction;
         let prompt='';
         for(const [px,pz,name] of [[6,32,'Falar com Íria'],[-12,28,'Descansar no santuário'],[0,-45,'Tocar o sino']]){
           if(Math.hypot(px-own[3],pz-own[4])<3.6)prompt='E · '+name;
         }
+        const trainee=training&&data.enemies.find(e=>e[0]===p.training&&Math.hypot(e[2]-own[3],e[3]-own[4])<6);
+        if(trainee)prompt=trainee[8]?'Guarda aberta. Contra-ataque.':trainee[7]?'Téo prepara um golpe. Q para aparar.':'Téo · '+trainee[5]+'/'+trainee[6]+' PV';
         $('prompt').textContent=own[6]===0?'Retornando ao santuário…':prompt;
       }
       if(p.notice)notice(p.notice);

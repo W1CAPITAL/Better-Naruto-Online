@@ -1,5 +1,11 @@
 # S1 Luna · continuidade da versão 1.5.2
 
+## Ecos da Brasa · Vale da Vigília
+
+- [Ecos da Brasa](https://luna-s1.corporacaow1capital.workers.dev/ecos/) usa combate em tempo real, modelos humanos animados e atlas. A conta do S1 dá acesso ao Vale. O progresso do Vale é persistido no D1 e separado do progresso do cliente anterior.
+- Na Prova do Cedro, conversar com Íria inicia o treino individual com Téo no pátio. A vitória libera a patrulha. A campanha continua pelos cães de cinza, o santuário e o Zelador que invoca ecos no arco. Perfis que já passaram da introdução continuam no objetivo salvo.
+- [ECOS-3D.md](ECOS-3D.md) descreve controles, hospedagem e roteiro. [ANALISE-REFERENCIAS.md](ANALISE-REFERENCIAS.md) registra os vídeos novos e a análise do ZIP. [ECOS-ARTE.md](ECOS-ARTE.md) registra modelos, créditos e prompts.
+
 ## 21/12/2026 — S1 1.5.2
 
 - A Vigília da Brasa está em **Benefícios**. `cloudflare/vigilia.mjs` calcula o resultado de cada ação a partir do estado salvo. O D1 valida a revisão em cada turno, persiste os postos e aplica o crédito único da conclusão na mesma atualização. Aplique `vigilia.sql` depois de `hall.sql`.

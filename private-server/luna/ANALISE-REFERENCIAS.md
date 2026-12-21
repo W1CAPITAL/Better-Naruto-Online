@@ -1,6 +1,18 @@
 # Referências e evolução do S1 Luna
 
-## Material conferido
+## Referências novas da vila e da animação
+
+Os dois MP4 recebidos depois da primeira análise reutilizam os nomes dos arquivos anteriores. Os vídeos mais recentes duram 2 min 04 s e 10 min 17 s. Ambos são 640 × 360 a 30 fps. A decodificação cobriu a duração dos dois vídeos. A inspeção visual combinou amostras distribuídas na linha do tempo e trechos a oito imagens por segundo.
+
+| Referência | Detalhe observado | Aplicação no Vale da Vigília |
+|---|---|---|
+| `videoplayback (1).mp4`, trechos a partir de 00:03, 00:39, 01:03 e 01:16 | A luz quente recorta as silhuetas. A câmera mostra a troca de apoio dos pés e a preparação do braço antes do choque. Os planos próximos alternam com o pátio aberto. | Piso de pedra, árvores de copa dourada e espaço para ler a postura. A câmera aponta o pátio no começo da prova. O adversário prepara o golpe antes da janela de aparo. |
+| `videoplayback.mp4`, trechos a partir de 00:40, 02:32, 05:14 e 09:22 | A preparação concentra o olhar nas mãos. O efeito de impacto marca a direção do movimento. O trecho de produção mostra como pórticos e árvores separam os planos da cena. | A prova começa por uma conversa e chega a um duelo de ação. O trajeto usa portão, pavilhão e muralha baixa para orientar o olhar. O contra-ataque tem uma janela própria no servidor. |
+| `Hidden Leaf Village - Complete.zip` | 671 entradas, com modelos Blender, Collada e FBX e texturas PNG e DDS. A listagem do arquivo não contém licença ou créditos. | A composição serve de referência para o percurso entre vila, entradas e pátios. A geometria e as texturas do ZIP ficaram fora da versão distribuída. |
+
+Entrada, treino, primeira missão e ameaça regional são referências de ritmo narrativo. A Prova do Cedro, Téo, a patrulha e o Zelador da Vigília compõem o primeiro capítulo do Luna. As cenas, falas e o mapa são próprios do Vale.
+
+## Material da primeira análise
 
 | Arquivo | Verificação | Aplicação ao Luna |
 |---|---|---|

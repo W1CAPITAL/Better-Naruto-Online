@@ -7,13 +7,16 @@ const paths={
 const origin={x:0,z:43};
 const shrine={x:-12,z:28};
 const guide={x:6,z:32};
+const court={x:10,z:22};
 const range=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const pad=[[-5,-42,1.7],[5,-42,1.7],[-10,-50,1.8],[10,-50,1.8],[-10,-62,1.8],[10,-62,1.8]];
 const round=n=>Math.round(n*100)/100;
+const walkable=(x,z)=>!(x>3.4&&x<16.25&&Math.abs(z-16.27)<0.62) &&
+  !pad.some(([a,b,r])=>Math.hypot(x-a,z-b)<r);
 
 function creature(id,type,x,z,now=0,owner=0) {
-  const hp={hound:68,warden:315,echo:62}[type];
+  const hp={hound:68,warden:315,echo:62,cadet:78}[type];
   return {id,type,x,z,start:{x,z},hp,max:hp,angle:0,wind:0,ready:0,dead:0,summon:now,owner};
 }
 
@@ -35,13 +38,27 @@ export class EcosSimulation {
     this.players.set(id,p);
     return p;
   }
-  push(kind,at,now,to=0){
-    this.effects.push({kind,x:at.x,z:at.z,at:now,to});
+  depart(id){
+    this.players.delete(id);
+    for(const e of this.enemies.values()){
+      if(e.type==='cadet' && e.owner===id)this.enemies.delete(e.id);
+    }
+  }
+  training(id){
+    return [...this.enemies.values()].find(e=>e.type==='cadet' && e.owner===id && e.hp>0);
+  }
+  push(kind,at,now,to=0,actor=0){
+    this.effects.push({kind,x:at.x,z:at.z,at:now,to,actor});
   }
   move(p,x,z){
     x=clamp(x,-57,57);z=clamp(z,-79,49);
-    if(pad.some(([a,b,r])=>Math.hypot(x-a,z-b)<r))return;
-    p.x=x;p.z=z;
+    const dx=x-p.x,dz=z-p.z;
+    // Subdivide movement so a dodge cannot skip through the courtyard wall.
+    const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/0.38));
+    for(let i=0;i<steps;i++){
+      if(walkable(p.x+dx/steps,p.z))p.x+=dx/steps;
+      if(walkable(p.x,p.z+dz/steps))p.z+=dz/steps;
+    }
   }
   act(id,input,now) {
     const p=this.players.get(id);
@@ -53,8 +70,12 @@ export class EcosSimulation {
     if(input.move==='use'){
       if(range(p,guide)<3.6){
         if(p.quest===0){
-          p.quest=1;p.notice='Íria da Vigília · Afaste três cães de cinza da trilha.';
-          this.changed.add(id);
+          if(!this.training(id)){
+            const foe=this.nextId++;
+            this.enemies.set(foe,creature(foe,'cadet',court.x,court.z,now,id));
+            this.push('lesson',court,now,id);
+          }
+          p.notice='Íria da Vigília · Encontre Téo no pátio. Espere a abertura, apare e devolva o golpe.';
         }else if(p.quest===4){
           p.notice='Íria da Vigília · O sino foi devolvido. O caminho está livre.';
         }else{
@@ -103,6 +124,11 @@ export class EcosSimulation {
   kill(enemy,p,now) {
     enemy.dead=now;
     this.push('fall',enemy,now,p.id);
+    if(enemy.type==='cadet' && p.quest===0 && p.id===enemy.owner){
+      p.quest=1;p.hp=p.max;p.vigor=paths[p.path].vigor;
+      p.notice='Prova concluída. Agora proteja a trilha: derrote três cães de cinza.';
+      this.changed.add(p.id);
+    }
     if(enemy.type==='hound' && p.quest===1){
       p.marks++;
       if(p.marks>=3){p.quest=2;p.notice='Patrulha concluída. Toque o sino no arco das ruínas.';}
@@ -140,7 +166,8 @@ export class EcosSimulation {
         const dx=Math.sin(p.angle),dz=Math.cos(p.angle);
         for(const e of this.enemies.values()){
           const r=range(p,e);
-          if(!e.hp || r>3.05 || (e.x-p.x)*dx+(e.z-p.z)*dz<-0.1)continue;
+          if(!e.hp || r>3.05 || e.type==='cadet'&&e.owner!==p.id ||
+             (e.x-p.x)*dx+(e.z-p.z)*dz<-0.1)continue;
           const damage=paths[p.path].damage*(now<e.stunned?1.65:1);
           e.hp=Math.max(0,e.hp-Math.round(damage));
           this.push('hit',e,now);
@@ -150,13 +177,15 @@ export class EcosSimulation {
     }
     for(const e of this.enemies.values()){
       if(!e.hp){
+        if(e.type==='cadet' && now-e.dead>1400){this.enemies.delete(e.id);continue;}
         if(e.type==='echo' && now-e.dead>900){this.enemies.delete(e.id);continue;}
         if(e.type==='warden' && now-e.dead>7500){this.enemies.delete(e.id);continue;}
         if(e.type==='hound' && now-e.dead>12000){Object.assign(e,creature(e.id,e.type,e.start.x,e.start.z));}
         continue;
       }
       if(now<e.stunned)continue;
-      const near=active.filter(p=>p.hp && range(p,e)<(e.type==='warden'?21:15));
+      const near=active.filter(p=>p.hp && (e.type!=='cadet'||p.id===e.owner) &&
+        range(p,e)<(e.type==='warden'?21:e.type==='cadet'?8:15));
       const target=near.sort((a,b)=>range(a,e)-range(b,e))[0];
       if(!target){e.wind=0;continue;}
       if(e.type==='warden' && now>=e.summon){this.summon(e,now);}
@@ -165,13 +194,13 @@ export class EcosSimulation {
         if(now<e.wind)continue;
         const locked=this.players.get(e.target);
         e.wind=0;e.ready=now+(boss?1150:750);
-        this.push('enemySwing',e,now);
+        this.push('enemySwing',e,now,0,e.id);
         if(locked?.hp && range(e,locked)<reach+0.5 && now>=locked.dodge){
           if(now<locked.block){
             e.stunned=now+(boss?1800:1150);locked.vigor+=10;
             this.push('counter',e,now,locked.id);
           }else{
-            locked.hp=Math.max(0,locked.hp-(boss?(e.hp*2<e.max?33:24):e.type==='echo'?15:13));
+            locked.hp=Math.max(0,locked.hp-(boss?(e.hp*2<e.max?33:24):e.type==='echo'?15:e.type==='cadet'?8:13));
             this.push('hurt',locked,now,locked.id);
             if(!locked.hp){locked.dead=now+2600;locked.hit=0;}
           }
@@ -181,7 +210,7 @@ export class EcosSimulation {
       e.angle=Math.atan2(target.x-e.x,target.z-e.z);
       const d=range(e,target);
       if(d<=reach && now>=e.ready){
-        e.target=target.id;e.wind=now+(boss?(e.hp*2<e.max?1030:760):480);
+        e.target=target.id;e.wind=now+(boss?(e.hp*2<e.max?1030:760):e.type==='cadet'?930:480);
         this.push('warning',e,now,target.id);
       }else if(d>reach*.75 && now>=e.ready && range(e,e.start)<24){
         const amount=(boss?2.55:e.type==='echo'?3.6:3.05)*dt;
@@ -250,7 +279,8 @@ export class EcosRoom {
         const meta=peer.deserializeAttachment(),p=this.game.players.get(meta?.id);
         if(!p||peer.readyState!==1)continue;
         const notice=p.notice;p.notice='';
-        try{peer.send(JSON.stringify({...snapshot,your:{quest:p.quest,marks:p.marks,vigor:Math.round(p.vigor),maxVigor:paths[p.path].vigor,notice}}));}catch{}
+        try{peer.send(JSON.stringify({...snapshot,your:{quest:p.quest,marks:p.marks,
+          training:this.game.training(p.id)?.id??null,vigor:Math.round(p.vigor),maxVigor:paths[p.path].vigor,notice}}));}catch{}
       }
     }
     const changed=[...this.game.changed];this.game.changed.clear();
@@ -269,7 +299,7 @@ export class EcosRoom {
   }
   webSocketClose(socket){
     const id=socket.deserializeAttachment()?.id;
-    if(!this.slot(id)){this.game.players.delete(id);this.inputs.delete(id);}
+    if(!this.slot(id)){this.game.depart(id);this.inputs.delete(id);}
   }
   webSocketError(socket){this.webSocketClose(socket);}
 }

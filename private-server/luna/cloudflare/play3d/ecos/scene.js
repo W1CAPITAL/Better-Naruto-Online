@@ -3,12 +3,15 @@ import {mergeGeometries} from './lib/BufferGeometryUtils.js';
 import {equipFigure,prepareFigures} from './figures.js';
 
 const riverX=z=>-38+Math.sin(z*.075)*4.4+Math.cos(z*.036)*2.1;
+const inCourt=(x,z)=>x>3.3&&x<17&&z>15.4&&z<28;
 const terrain=(x,z)=>{
   const trail=Math.exp(-((x-1.7*Math.sin(z*.13))**2)/30);
   const hills=Math.sin(x*.17+z*.09)*1.35+Math.cos(z*.12-x*.045)*1.05+Math.sin(x*.49)*.19;
   const ridge=Math.min(7,Math.max(0,(Math.abs(x)-30)*.27))*(.74+.26*Math.sin(z*.095));
   const creek=Math.exp(-((x-riverX(z))**2)/9);
-  return hills*(1-.8*trail)*Math.min(1,Math.hypot(x,z+53)/15)+ridge-creek*1.65;
+  const court=1-T.MathUtils.smoothstep(Math.max(Math.abs(x-10.2)/7.1,Math.abs(z-21.9)/6.5),1,1.46);
+  const land=hills*(1-.8*trail)*Math.min(1,Math.hypot(x,z+53)/15)+ridge-creek*1.65;
+  return land*(1-court)+2.04*court;
 };
 const palette={warden:0x749ab4,scout:0xa28662,mystic:0x7f9690,hound:0x3f444d,echo:0xc06d51};
 const stone=new T.MeshStandardMaterial({color:0x665f57,roughness:1,flatShading:true});
@@ -102,7 +105,7 @@ export function createScene(canvas){
   const trees=[],maples=[],trunks=[],rocks=[],grass=[],summits=[],paving=[];
   for(let i=0;i<240;i++){
     const x=(r()-.5)*143,z=(r()-.7)*144;
-    if(Math.abs(x)<8 || Math.abs(x)<17 && z<-37)continue;
+    if(Math.abs(x)<8 || Math.abs(x)<17 && z<-37 || inCourt(x,z))continue;
     const s=3+r()*5.5,y=terrain(x,z),a=r()*6.28;
     const autumn=i%5===0;
     trunks.push([x,y+s*.39,z,s*.036,s*.77,s*.034,a,0x544132]);
@@ -132,13 +135,13 @@ export function createScene(canvas){
   }
   for(let i=0;i<360;i++){
     const x=(r()-.5)*150,z=(r()-.65)*160;
-    if(Math.abs(x)<3.8)continue;
+    if(Math.abs(x)<3.8||inCourt(x,z))continue;
     const s=r()>.91?2.2+r()*2.3:.2+r()*.91;
     rocks.push([x,terrain(x,z)+s*.09,z,s,s*.58,s*.9,r()*6.28,0x615e55]);
   }
   for(let i=0;i<4800;i++){
     const x=(r()-.5)*145,z=(r()-.63)*157;
-    if(Math.abs(x)<2.8 || z<-43&&Math.abs(x)<12)continue;
+    if(Math.abs(x)<2.8 || z<-43&&Math.abs(x)<12 || inCourt(x,z))continue;
     const s=.09+r()*.39;
     grass.push([x,terrain(x,z)+s*.38,z,s*.34,s,s*.27,r()*6.28,r()>.69?0xb99259:0x758149]);
   }
@@ -212,6 +215,38 @@ export function createScene(canvas){
   }
   buildHouse(11,37,1,-.34);buildHouse(19,28,.81,-.63);
   buildHouse(-19,37,.90,.49);buildHouse(-22,24,.75,.68);
+  buildHouse(20,17,1.16,-1.34);
+  const courtFloor=[];
+  for(let z=17;z<=27;z+=.95)for(let x=4.25;x<=16.54;x+=1.2){
+    const stoneTint=[0x77756a,0x808071,0x878477,0x8e897a][Math.floor(r()*4)];
+    courtFloor.push([x,terrain(x,z)+.02,z,1.18,.09,.93,(r()-.5)*.016,stoneTint]);
+  }
+  part(structures,block,stone,10.25,1.87,21.75,13.25,.35,10.52);
+  const pavingTexture=earth.clone();
+  pavingTexture.repeat.set(1,1);
+  scattered(courtFloor,block,{map:pavingTexture,flatShading:false});
+  const cedars=[],branches=[];
+  for(const [x,z] of [[3.7,18.4],[16.8,23.9]]){
+    const y=terrain(x,z);
+    branches.push([x,y+2.05,z,.29,4.18,.27,0,0x64462c]);
+    for(let i=0;i<16;i++){
+      const a=i*2.399,rr=.65+r()*2.3;
+      cedars.push([x+Math.sin(a)*rr,y+3.9+r()*2.5,z+Math.cos(a)*rr,
+        .9+r()*.77,.65+r()*.60,.9+r()*.85,a,[0xe6a13d,0xae4929,0xc97c2f,0xc2a253][i%4]]);
+    }
+  }
+  scattered(branches,new T.CylinderGeometry(.5,1,1,7));
+  scattered(cedars,ball,{flatShading:false});
+  for(const [x,z] of [[4,16.3],[9.8,16.3],[15.55,16.3]]){
+    const post=new T.Group();onGround(post,x,z);structures.add(post);
+    part(post,block,stone,0,.2,0,.54,.41,.59);
+    part(post,block,redwood,0,1.0,0,.29,1.72,.33);
+    part(post,block,slate,0,1.97,0,.57,.12,.64);
+  }
+  const courtyardWall=new T.Group();onGround(courtyardWall,9.8,16.27);structures.add(courtyardWall);
+  part(courtyardWall,block,stone,0,.22,0,11.7,.51,.39);
+  part(courtyardWall,block,redwood,0,.91,0,11.74,1.08,.21);
+  part(courtyardWall,block,slate,0,1.52,0,11.94,.158,.47);
   const gate=new T.Group();onGround(gate,-9,27);gate.rotation.y=-.36;structures.add(gate);
   for(const x of [-1.55,1.55]){
     part(gate,block,stone,x,.26,0,.55,.52,.57);
@@ -317,11 +352,12 @@ export function createScene(canvas){
     let a=entities.get(id);
     if(!a){a=rig(type);onGround(a.root,x,z);entities.set(id,a);}
     a.x=x;a.z=z;a.angle=dir;a.dead=hp===0;a.ring.visible=Boolean(wind);
+    a.wind=Boolean(wind);
     a.ring.scale.setScalar(type==='boss'?3.8:1.65);
     a.ring.material.opacity=stunned?.09:.3;
     return a;
   }
-  let acted=0,target=null,yaw=0,pitch=.32,zoom=7.3,myId=null,mode=software?0:1;
+  let acted=0,target=null,yaw=0,pitch=.32,zoom=7.3,myId=null,mode=software?0:1,cue=null;
   function data(snapshot,id){
     myId=id;
     const seen=new Set();
@@ -336,6 +372,9 @@ export function createScene(canvas){
     for(const e of snapshot.effects){
       if(e.at<acted || e.at===acted && e.kind===data.last)continue;
       data.last=e.kind;acted=Math.max(acted,e.at);
+      if(e.kind==='lesson'&&e.to===myId){
+        cue={point:new T.Vector3(e.x,terrain(e.x,e.z)+1.2,e.z),until:performance.now()+1520};
+      }
       const motion={swing:'attack',parry:'parry',dodge:'dodge',hurt:'hurt'}[e.kind];
       if(motion){
         const actor=entities.get('p'+e.to);
@@ -345,12 +384,7 @@ export function createScene(canvas){
         }
       }
       if(e.kind==='enemySwing'){
-        let chosen=null,best=3.6;
-        for(const [key,actor] of entities){
-          const distance=Math.hypot(actor.x-e.x,actor.z-e.z);
-          if(key[0]==='e' && distance<best && actor.figure){chosen=actor;best=distance;}
-        }
-        chosen?.figure.trigger('attack',performance.now());
+        entities.get('e'+e.actor)?.figure?.trigger('attack',performance.now());
       }
       if(['parry','summon','hit','hurt','enemySwing','heal','counter'].includes(e.kind)){
         const mesh=part(world,new T.RingGeometry(.63,.78,24).rotateX(-Math.PI/2),glow.clone(),
@@ -382,7 +416,7 @@ export function createScene(canvas){
       a.root.position.y=terrain(a.root.position.x,a.root.position.z);
       a.root.rotation.y=angleMix(a.root.rotation.y,a.angle,f);
       if(a.figure){
-        a.figure.tick(dt,distance,now,a.dead,a.root.position.distanceToSquared(camera.position)<2600);
+        a.figure.tick(dt,distance,now,a.dead,a.root.position.distanceToSquared(camera.position)<2600,a.wind);
       }else{
         a.body.rotation.z=T.MathUtils.lerp(a.body.rotation.z,a.dead?1.46:0,f);
         a.body.position.y=a.dead?.15:Math.sin(t*7)*.025;
@@ -406,6 +440,7 @@ export function createScene(canvas){
       desired.set(p.x+Math.sin(yaw)*d+Math.cos(yaw)*.67,p.y+1.58+zoom*Math.sin(pitch),p.z+Math.cos(yaw)*d-Math.sin(yaw)*.67);
       desired.y=Math.max(desired.y,terrain(desired.x,desired.z)+1.1);
       aim.set(p.x,p.y+1.31,p.z);
+      if(cue && now<cue.until)aim.lerp(cue.point,0.40*Math.min(1,(cue.until-now)/420));
     }else{
       desired.set(20+Math.sin(t*.16)*4,10.2,43+Math.cos(t*.16)*4);
       aim.set(-2,1.3,-22);

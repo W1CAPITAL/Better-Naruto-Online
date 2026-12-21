@@ -102,7 +102,23 @@ test('Ecos calcula movimento, patrulha, esquiva, invocação e vitória no servi
   s.act(1,{x:0,z:-1,move:''},1000);s.step(1000);s.step(1200);
   assert.ok(p.z<43);assert.equal(other.z,43);
   p.x=6;p.z=32;s.act(1,{x:0,z:0,move:'use'},1300);
+  assert.equal(p.quest,0);
+  const trainee=s.training(1);
+  assert.equal(trainee.type,'cadet');
+  other.x=6;other.z=32;
+  s.act(2,{x:0,z:0,move:'use'},1350);
+  const otherTrainee=s.training(2);
+  assert.notEqual(otherTrainee.id,trainee.id);
+  trainee.hp=1;p.x=trainee.x;p.z=trainee.z+1.3;p.angle=Math.PI;
+  s.act(1,{x:0,z:0,move:'attack'},1450);s.step(1600);
   assert.equal(p.quest,1);
+  assert.equal(other.quest,0);
+  assert.equal(otherTrainee.hp,otherTrainee.max);
+  const atWall={x:10,z:17.4};
+  s.move(atWall,10,14.7);
+  assert.ok(atWall.z>16.89);
+  s.depart(2);
+  assert.equal(s.training(2),undefined);
   for(const id of [1,2,3]){
     const hound=s.enemies.get(id);hound.hp=1;
     p.x=hound.x;p.z=hound.z+1.5;p.angle=Math.PI;
