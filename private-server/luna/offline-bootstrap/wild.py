@@ -1,6 +1,7 @@
 """Encounters assigned to field NPCs and every fifth Shinobi floor on S1."""
 import time
 import secrets
+from dataclasses import dataclass
 from local_protocol import STARTER_GEAR
 from packs import reserve
 
@@ -9,6 +10,96 @@ from packs import reserve
 BOSSES=(11006531,11001941,11011741,11003341,11014501,11014001,11002161)
 KABUTO_SAGE=11002031
 ALLIES=(11000801,11000701,11000901,11001101,11001201,11001001,11000201)
+
+
+@dataclass
+class BossGuard:
+    """One telegraphed basic attack every two rounds. Positions are formation cells."""
+    leader: int
+    vigor: int = 3
+    phase: int = 1
+    due: int = 0
+    target: int = -1
+    response: str = ''
+    warning: str = ''
+
+    def start_round(self, turn, boss, team):
+        self.warning = ''
+        if not boss.hp or not team:
+            self.due = 0
+            return
+        if turn % 2 == 0:
+            return
+        self.phase = 2 if self.phase == 2 or 2*boss.hp <= boss.stats[0] else 1
+        self.vigor = min(3, self.vigor + 1)
+        # In phase two the leader hunts the weakest flank. The target locks
+        # when the warning plays, never after the player has answered it.
+        lane = (boss.pos % 9) // 3
+        def priority(u):
+            distance = abs(u.pos // 3 - lane)
+            return (distance if self.phase == 1 else u.hp/u.stats[0], u.key)
+        self.target = min(team, key=priority).pos
+        self.response = ''
+        self.due = turn+1
+        self.warning = f'Fase {self.phase} · Golpe na rodada {self.due} · Vigor {self.vigor}/3'
+
+    def counter(self, target, damage):
+        if not self.due or self.response or damage <= 0:
+            return damage, ''
+        if target == self.leader and self.vigor >= 2:
+            self.vigor -= 2
+            self.response = 'parry'
+            return damage*3//2, f'Aparou! Contra-ataque +50% · Vigor {self.vigor}/3'
+        if target != self.leader and self.vigor:
+            self.vigor -= 1
+            self.response = 'dodge'
+            return damage, f'Esquiva preparada · Vigor {self.vigor}/3'
+        return damage, ''
+
+    def impact(self, target, damage):
+        self.due = 0
+        if self.response == 'dodge' or target != self.target:
+            return 0, 'Esquiva'
+        if self.response == 'parry':
+            return 0, 'Guarda quebrada'
+        scale = 175 if self.phase == 1 else 225
+        return damage*scale//100, 'Golpe pesado' if self.phase == 1 else 'Golpe furioso'
+
+
+def hunt_win(state,scene,ryos):
+    # Only this additional bounty is at risk. The ordinary payout is already earned.
+    run=state.setdefault('hunt',{})
+    recovered=0
+    if run.get('lost_scene')==scene:
+        recovered=run.pop('lost',0)
+        run.pop('lost_scene',None)
+    streak=min(5,run.get('streak',0)+1)
+    bonus=ryos*streak//10
+    carried=run.get('carried',0)+bonus+recovered
+    run.update(streak=streak,carried=carried)
+    note=f'Recuperou {recovered} ryos. ' if recovered else ''
+    return note+f'Caça +{bonus} ({10*streak}%). Leve {carried} ryos à Folha ou ao Onsen.'
+
+
+def hunt_loss(state,scene):
+    run=state.pop('hunt',{})
+    lost=run.get('carried',0)
+    if lost:
+        state['hunt']=dict(lost=lost,lost_scene=scene)
+        return f'Bônus de {lost} ryos no chão. Vença uma caça nesta região antes de outra derrota para recuperar.'
+    if run.get('lost'):
+        return 'Segunda derrota. O bônus de caça anterior foi perdido.'
+
+
+def bank_hunt(state):
+    run=state.get('hunt',{})
+    prize=run.pop('carried',0)
+    run.pop('streak',None)
+    if prize:
+        state['money']+=prize
+    if not run:
+        state.pop('hunt',None)
+    return prize
 
 
 def squad(seed,level,role=None):

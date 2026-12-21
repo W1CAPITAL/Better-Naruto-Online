@@ -91,6 +91,103 @@ class GameplayTests(unittest.TestCase):
             market.apply(w,receipt)
         self.assertEqual(w['items'][str(item)],before+2)
 
+    def test_boss_warning_parry_dodge_and_phase(self):
+        import native_fight as fight, wild
+        self.load_team()
+        b=fight.Battle(self.g,5,self.g.world(),[(11000801,60),(11000701,60)],'Duelo')
+        boss,flank=b.living(1)
+        b.guard=g=wild.BossGuard(boss.pos)
+        for unit in b.units.values():
+            unit.skills=[21000104,21000101]
+            unit.hp=100000
+            unit.stats=[100000,500,100,500,100]
+        b.sync()
+        self.assertEqual(g.due,2)
+        self.assertIn('Vigor 3/3'.encode(),b.advance({1:1,2:1})[0][1])
+        self.assertEqual(b.turn,1)
+        self.assertEqual(b.advance({1:1,2:1}),[])
+        hero=b.units[g.target]
+        b.strike(hero,boss,True)
+        self.assertEqual((g.vigor,g.response),(1,'parry'))
+        self.assertEqual(boss.hp,100000-(1000-50)*3//2)
+        b.sync()
+        before=hero.hp
+        b.strike(boss,hero,False)
+        self.assertEqual((hero.hp,g.due),(before,0))
+        b.strike(boss,hero,False)
+        self.assertLess(hero.hp,before)
+        boss.hp=50000
+        b.sync()
+        self.assertEqual((g.phase,g.vigor,g.target),(2,2,hero.pos))
+        b.strike(hero,flank,True)
+        self.assertEqual((g.response,g.vigor),('dodge',1))
+        b.strike(hero,boss,True)
+        self.assertEqual(g.vigor,1)
+        b.sync()
+        before=hero.hp
+        b.strike(boss,hero,False)
+        self.assertEqual(hero.hp,before)
+        b.sync()
+        self.assertEqual((g.due,g.vigor),(6,2))
+        b.sync()
+        b.strike(boss,hero,False)
+        self.assertEqual(before-hero.hp,450*225//100)
+        self.assertEqual(g.due,0)
+
+    def test_auto_boss_and_actual_round_acks(self):
+        import native_fight as fight, wild
+        self.load_team()
+        for i,role in enumerate((*wild.BOSSES,wild.KABUTO_SAGE)):
+            with self.subTest(role=role):
+                boss,team=wild.squad(i,60,role)
+                b=fight.Battle(self.g,5,self.g.world(),team,'Teste')
+                b.boss=boss
+                b.guard=wild.BossGuard(b.living(1)[0].pos)
+                b.auto=True
+                fight.balance(b)
+                b.sync()
+                turns=[]
+                for _ in range(400):
+                    turns.append(b.turn)
+                    ack={i:x for i,x in enumerate(b.wait,1) if x is not None}
+                    if b.advance(ack) is None:
+                        break
+                else:
+                    self.fail('O automático não terminou o confronto')
+                self.assertEqual(sorted(set(turns)),list(range(1,b.turn+1)))
+                self.assertLessEqual(b.turn,10)
+                self.assertTrue(not b.living(0) or not b.living(1) or b.turn==10)
+
+    def test_hunt_recover_bank_and_preserve_wallet(self):
+        import wild,village
+        from local_protocol import GO_HOME
+        self.g.set_player_level(5)
+        with self.g.update_world() as (s,_):
+            before=s['money']
+            for i in range(6):
+                wild.hunt_win(s,101,1000)
+            self.assertEqual(s['hunt']['carried'],2000)
+            wild.hunt_loss(s,101)
+            wild.hunt_win(s,102,1000)
+            self.assertEqual(s['hunt']['carried'],100)
+            self.assertEqual(s['money'],before)
+        fresh=LocalProtocol(self.path)
+        with fresh.update_world() as (s,_):
+            wild.hunt_win(s,101,1000)
+            self.assertEqual(s['hunt']['carried'],2300)
+        self.send(GO_HOME)
+        self.send(GO_HOME)
+        self.assertEqual(self.g.world()['money'],before+2300)
+        with self.g.update_world() as (s,_):
+            wild.hunt_win(s,102,1000)
+            wild.hunt_loss(s,102)
+            wild.hunt_loss(s,102)
+            self.assertNotIn('hunt',s)
+            wild.hunt_win(s,102,1000)
+        village.activity(self.g,self.session,'/onsen','')
+        self.assertEqual(self.g.world()['money'],before+2400)
+        self.assertNotIn('hunt',self.g.world())
+
     def test_exam_floors_and_boss_loot(self):
         import exam,wild,native_fight,market
         from unittest.mock import patch

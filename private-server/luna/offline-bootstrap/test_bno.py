@@ -93,11 +93,15 @@ class ArtTests(unittest.TestCase):
         pos=data.index(b'\xff\xc0')
         self.assertEqual(struct.unpack_from('>HH',data,pos+5),(845,1330))
         self.assertIs(self.media.asset(key),data)
-        for side in ('left','right'):
-            key=f'/assets/battle/role/{side}/11000251.swf'
-            if key in self.resources and self.resources[key].is_file():
-                raw=localize_swf(self.resources[key].read_bytes())
-                self.assertEqual(self.media.sprites(key,raw),raw)
+        checked=set()
+        for actor in (11000251,19000301,11008561):
+            for side in ('left','right'):
+                key=f'/assets/battle/role/{side}/{actor}.swf'
+                if key in self.resources and self.resources[key].is_file():
+                    raw=localize_swf(self.resources[key].read_bytes())
+                    self.assertEqual(self.media.sprites(key,raw),raw,key)
+                    checked.add(actor)
+        self.assertIn(19000301,checked)
 
     def test_sprites_and_timing(self):
         paths = [f'/assets/role/npc/scene/npcres/10000{i}01_outdoor.swf' for i in range(1,6)]
@@ -138,6 +142,17 @@ class ArtTests(unittest.TestCase):
                     data = response.read()
                     return response.getheader('Content-Type'),data
             try:
+                import festival
+                for old in (False,True):
+                    state=dict(money=500,strength=300,luna_launcher_gift=old)
+                    for activity in festival.TITLES:
+                        for row in festival.rows(state,activity,123456):
+                            self.assertEqual(len(row[-1]),4)
+                            for item,count in row[-1]:
+                                self.assertGreater(count,0)
+                                mime,data=read(f'/assets/bag/item/{item}.png')
+                                self.assertEqual(mime,'image/png',item)
+                                self.assertTrue(data.startswith(b'\x89PNG'),item)
                 paths = [s for s in self.resources if s.startswith(('/assets/scene/map/10057/ImgItem/','/assets/scene/map/10054/ImgItem/')) and s.endswith('.jpg')]
                 self.assertEqual(len(paths),288)
                 with ThreadPoolExecutor(max_workers=5) as pool:

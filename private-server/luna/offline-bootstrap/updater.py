@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
-VERSION = '1.4.6'
+VERSION = '1.4.7'
 ORIGIN = 'https://luna-s1.corporacaow1capital.workers.dev'
 PROJECT = 'W1CAPITAL/Better-Naruto-Online'
 BASE = Path(__file__).resolve().parent

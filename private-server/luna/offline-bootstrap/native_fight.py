@@ -181,10 +181,10 @@ def buff_action(unit,buff_id,phase,hint=0,value=0):
     return number(1,4)+blob(5,payload)
 
 
-def bubble_action(unit,caption):
+def bubble_action(unit,caption,seconds=1):
     # DialoguePlayer.onTimerEvent decrements both fields once per SECOND.
     # Zero is invalid. A millisecond count here outlives the battle ACK timeout.
-    dialogue=blob(1,caption)+number(2,1)+number(3,1)+number(4,unit.pos)
+    dialogue=blob(1,caption)+number(2,seconds)+number(3,seconds)+number(4,unit.pos)
     return number(1,9)+blob(9,blob(1,dialogue))
 
 
@@ -376,6 +376,7 @@ class Battle:
         self.target=target
         self.floor=None
         self.boss=None
+        self.guard=None
         self.field=False
         self.trial=None
         self.capture=capture
@@ -533,6 +534,8 @@ class Battle:
                         if sid==21083316:
                             self.cleanse(ally,2)
                             ally.heal(unit.stat(3)//5)
+        if self.guard:
+            self.guard.start_round(self.turn,self.units[self.guard.leader],self.living(0))
         data+=blob(2,self.team(0,False))+blob(2,self.team(1,False))
         return ROUND,data+number(3,0)+number(4,self.turn)+number(5,self.turn)
 
@@ -851,6 +854,16 @@ class Battle:
             damage=0
             for unit in allies:
                 unit.heal(src.stat(3))
+        caption=''
+        evaded=False
+        if self.guard and self.guard.due and not night and follow is None:
+            if special and side==0 and dest.pos>=100 and self.units[self.guard.leader].hp:
+                damage,caption=self.guard.counter(dest.pos,damage)
+            elif (src.pos==self.guard.leader and not special and dest.pos<100
+                  and self.guard.due==self.turn):
+                damage,caption=self.guard.impact(dest.pos,damage)
+                evaded=not damage
+                dodge=dodge or evaded
         before_dead={unit.pos for unit in self.units.values() if not unit.hp}
         damage=self.damage(dest,damage,None if night else src)
         if damage and not night:
@@ -883,7 +896,7 @@ class Battle:
             if dest.toxin_until and dest.toxin_until>=self.turn and (spec.body or not special):
                 if src.effect('poison',3):
                     hints.append((src.pos,2))
-        if not healing and not night and side!=int(dest.pos>=100):
+        if not healing and not night and not evaded and side!=int(dest.pos>=100):
             for unit in scope_rules.others(sid,dest,self.living(1-side)):
                 protected=bool((pure_nin and (21033308 in unit.skills or ARMOR_NIN.intersection(unit.skills)))
                                or (pure_tai and ARMOR_TAI.intersection(unit.skills)))
@@ -945,6 +958,8 @@ class Battle:
         # The stock body can still lack this donor's frames. Name the real
         # technique in the native battle as its compatible motion plays.
         actions=[number(1,1)+blob(2,hit)]
+        if caption and src.hp and not last:
+            actions.append(bubble_action(src,caption))
         return self.tiny_round(actions,last)
 
     def advance(self,request):
@@ -971,11 +986,23 @@ class Battle:
             self.follow_up=None
             if self.units[source].hp and self.units[target].hp and not self.units[source].disabled:
                 return [self.strike(self.units[source],self.units[target],False,index)]
+        # Never interrupt a chain (including a queued last stand) with a dialogue.
+        if self.guard and self.guard.warning:
+            guard=self.guard
+            text,guard.warning=guard.warning,''
+            if self.units[guard.leader].hp and self.units[guard.target].hp:
+                return [self.tiny_round([bubble_action(self.units[guard.target],text,2)])]
         if self.auto and not self.special:
             eligible=[u for u in self.living(0) if self.eligible(u,self.energy)]
             if eligible:
                 unit=min(eligible,key=lambda u:u.key)
                 dest=min(self.living(1),key=lambda u:u.hp)
+                if self.guard and self.guard.due and not self.guard.response:
+                    leader=self.units[self.guard.leader]
+                    if leader.hp and self.guard.vigor>=2:
+                        dest=leader
+                    elif leader.hp and self.guard.vigor:
+                        dest=min((u for u in self.living(1) if u is not leader),key=lambda u:u.hp,default=dest)
                 self.choose({1:unit.pos,2:dest.pos})
                 self.auto_notice=self.chakra_notice(unit)
         if self.special:
@@ -1000,6 +1027,12 @@ class Battle:
                     if partners:
                         return [self.strike(src,partners[0],False)]
                     continue
+                if self.guard and src.pos==self.guard.leader and self.guard.due==self.turn:
+                    marked=self.units[self.guard.target]
+                    if not marked.hp:
+                        self.guard.due=0
+                        continue
+                    return [self.strike(src,marked,False)]
                 return [self.strike(src,targets[0],False)]
         return [self.sync()] if self.turn<ROUND_LIMIT else None
 
@@ -1359,6 +1392,8 @@ def begin(game,session,request,*,route=None):
         exam.guests(game,match,session.get('trial_guests',[]),state)
     match.route=route
     match.boss=boss
+    if boss:
+        match.guard=wild.BossGuard(match.living(1)[0].pos)
     match.field=field
     match.floor=floor
     match.trial=trial
@@ -1373,10 +1408,14 @@ def begin(game,session,request,*,route=None):
         match.trial_key=(run['day'],run['mode'])
     answer=match.resources()
     session['pve']=match
+    game.map_controls=False
+    if match.guard:
+        from guild import announcement
+        announcement(session,'Golpe anunciado! Acerte uma esotérica no chefe para aparar (2 de vigor) ou em um aliado dele para esquivar (1).')
     return answer
 
 
-def settle(game,session,match,won):
+def settle(game,session,match,won,*,unconfirmed=False):
     if won and (match.living(1) or not match.living(0)):
         raise ValueError('Vitória recusada enquanto houver inimigos vivos.')
     amount=reward=0
@@ -1388,7 +1427,7 @@ def settle(game,session,match,won):
             payout=online_result(game,match)
         except (ValueError,OSError) as error:
             # Never leave Flash waiting for the next ACK or award an unconfirmed win.
-            settle(game,session,match,False)
+            settle(game,session,match,False,unconfirmed=True)
             import guild
             guild.announcement(session,'O S1 não confirmou a vitória. '+str(error)[:100])
             return status()
@@ -1460,6 +1499,9 @@ def settle(game,session,match,won):
                     elif match.field or match.trial:
                         ryos+=20*state['level']
                 game.earn(state,amount,ryos)
+                if match.field:
+                    from guild import announcement
+                    announcement(session,wild.hunt_win(state,match.scene,ryos))
                 from journey import xp
                 amount=xp(amount)
             if match.target in (WOLVES,INN):
@@ -1501,7 +1543,16 @@ def settle(game,session,match,won):
         session.update(changed_player=True,task_updated=True)
         if payout:
             game.account.checkpoint.set()
+    elif match.field and not unconfirmed:
+        with game.update_world() as (state,_):
+            message=wild.hunt_loss(state,match.scene)
+        if message:
+            from guild import announcement
+            announcement(session,message)
+            if getattr(game.account,'checkpoint',None):
+                game.account.checkpoint.set()
     session.pop('pve',None)
+    game.map_controls=False
     session.pop('capture_target',None)
     events.insert(0,match.over(won))
     if match.capture:

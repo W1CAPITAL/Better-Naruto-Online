@@ -15,9 +15,24 @@ from zero_four import unpack
 
 PACK = Path(__file__).with_name('BNO.pack')
 PNG = b'\x89PNG\r\n\x1a\n'
-# This particular sheet turns the entire actor cyan, including its skin.
-# A corrected sheet for the same timeline should still load normally.
-BAD_SHEET = 'f7b006a5af92be2641257fe709b92850fe01f1cd25d129c48276e2f4623e4c0e'
+# These BNO revisions have baked-in colour casts or split frames. Keep the
+# native animation for those bytes only, including on the mirrored team.
+DAMAGED_SHEETS = {
+    'frames/Luta/11000251': 'f7b006a5af92be2641257fe709b92850fe01f1cd25d129c48276e2f4623e4c0e',
+    'frames/Luta/11001701': '015ca4613bb1a521ee203d16ab6a3bef5c7565d396e1678f3bdef6099c10d870',
+    'frames/Luta/11002351': '3f3e2b39ba6ecd687c80fff24414e95716a1c1de701b98a27e99f35124ebd915',
+    'frames/Luta/11002401': 'abb20d2b6aec8547cdd220377a2b9937e97ceed0a6367cb8bf3dc0b005a23979',
+    'frames/Luta/11005611': '9caedd72398bd3e6049b5c3f0374e96fbe71fbe8eff85e249ad5100acb185a11',
+    'frames/Luta/11005701': 'd265d7ff9e237d113bae83a67c765ce410920e50590e438db291e980f5d7f52b',
+    'frames/Luta/11007801': '7a67b95203ba3d119bdbf8cc876e5650a71e7820776b96e0e0e287efd5dd57c4',
+    'frames/Luta/11008511': 'd322553decddeff70b58a19471c6efa7f1f13d18cef0d35e455c9fc5c01cb50b',
+    'frames/Luta/11008561': '8bd5b892a4f872fea64ec15f4ab3f29414e101e4c7f6465d92cbd946afba9775',
+    'frames/Luta/19000301': '7269ba2bb4f99a7479153a497571a0ad792210a3d43046e1226c0bf6444b8d27',
+    'frames/Luta/19000701': '907ecd65f344bbb5a0628d1302348d5180a402a166d39dce2ce794dbb31be96f',
+    'frames/Luta/19004801': 'ec5ad65e4490a7ed261050ecc7d4360ac57a59f3e56b4e68bdfc4a0fcffa5877',
+    'frames/Missão/11001701': 'e6a584062eff7a8387fffa6046dd43cf13a9d9676248c36967ed6c96a2c1adee',
+    'frames/Vila/11008561': '91bbd87d9c74c0c9218daea29f50f57daeeafdc08129b31b2557983e53b4d046',
+}
 ROLES = (
     (r'role/npc/scene/npcres/(\d+)_outdoor', ('Vila',)),
     (r'role/player/(\d+)', ('Vila',)),
@@ -170,7 +185,7 @@ class Media:
                     if name not in self.archive.NameToInfo:
                         continue
                     raw=self.archive.read(name)
-                    if prefix=='frames/Luta/11000251' and hashlib.sha256(raw).hexdigest()==BAD_SHEET:
+                    if prefix in DAMAGED_SHEETS and hashlib.sha256(raw).hexdigest()==DAMAGED_SHEETS[prefix]:
                         return data
                     with ZipFile(io.BytesIO(raw)) as sheet:
                         if signed and sheet.read('timeline.sha256').decode().strip()!=signature:

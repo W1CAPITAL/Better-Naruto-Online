@@ -14,13 +14,18 @@ _motion=re.compile(r'/assets/(role/npc/scene/npcres|role/player|role/role_idle|b
 _lock=Lock()
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=8)
 def frames(world,look=0):
     from creator_dialog import executable
     from avatars import RESORT,ONSEN
     name='World' if world else 'Fight'
-    sheet=RESORT[look][1] if world and look in RESORT and look!=ONSEN else name
-    cfg=dict(scene=str(ROOT/(('ZeroOnsen' if look==ONSEN else 'Zero')+sheet+'.png')),size=name.lower())
+    if look==ONSEN:
+        sheet='Onsen'+name
+    elif look in RESORT:
+        sheet=RESORT[look][1]+('' if world else 'Fight')
+    else:
+        sheet=name
+    cfg=dict(scene=str(ROOT/('Zero'+sheet+'.png')),size=name.lower())
     raw=subprocess.run([str(executable()),'--sprites'],input=json.dumps(cfg).encode('ascii'),
                        stdout=subprocess.PIPE,timeout=18,check=True,
                        creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)).stdout

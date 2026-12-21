@@ -10,6 +10,40 @@ from local_protocol import LocalProtocol,fields
 
 
 class RealmTests(unittest.TestCase):
+    def test_map_dock_hides_during_combat_and_discards_late_panel(self):
+        import luna_panel,shutil,subprocess
+        if not shutil.which('node'):
+            self.skipTest('Teste do painel requer Node')
+        js=luna_panel.render('test',{}).decode().split('<script>')[1].split('</script>')[0]
+        env="""
+        const assert=require('node:assert/strict'),window={},nodes={};
+        let map=false,tick,requests=0,finish;
+        const make=()=>({style:{},className:'',appendChild(){},focus(){}});
+        const document={getElementById:id=>nodes[id]||(nodes[id]=make()),
+                        addEventListener(){},createElement:make};
+        const setInterval=fn=>{tick=fn};
+        const fetch=async url=>{
+          if(url==='/luna/notice')return {json:()=>({map})};
+          requests++;
+          return new Promise(resolve=>{finish=()=>resolve({json:()=>({weekly:[]})})});
+        };
+        """
+        checks="""
+        async function check(visible){
+          map=visible;tick();await new Promise(setImmediate);
+          assert.equal(nodes.lunaDock.style.display,visible?'flex':'none');
+        }
+        (async()=>{
+          await check(false);window.lunaHall();assert.equal(requests,0);
+          await check(true);window.lunaHall();assert.equal(nodes.luna.className,'open');
+          await check(false);assert.equal(nodes.luna.className,'');
+          finish();await new Promise(setImmediate);window.lunaMarket();
+          assert.equal(requests,1);assert.equal(nodes.luna.className,'');
+          await check(true);window.lunaMarket();assert.equal(requests,2);
+        })().catch(e=>{console.error(e);process.exitCode=1});
+        """
+        subprocess.run(['node','-'],input=(env+js+checks).encode('utf8'),check=True,timeout=10)
+
     def setUp(self):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

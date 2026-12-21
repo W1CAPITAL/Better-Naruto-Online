@@ -250,6 +250,12 @@ def activity(game,session,action,arg):
             credit_prizes(state,GARDEN_PRIZES['banho'])
             state['strength']+=recovered
             state['onsen_ready_at']=now+6*3600
+            from wild import bank_hunt
+            banked=bank_hunt(state)
+        if banked:
+            announcement(session,f'Bônus de caça guardado no Onsen · {banked} ryos.')
+            if getattr(game.account,'checkpoint',None):
+                game.account.checkpoint.set()
         session.update(changed_player=True,changed_bag=True)
         import clan
         main=str(clan.MAIN_IDS[game.character()[1]-1])

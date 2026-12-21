@@ -83,6 +83,9 @@ class LunaProfile(unittest.TestCase):
             self.check_motion(old,zero_four.bind(old,False))
         import benefits
         original=fetch(world)
+        combat='/assets/battle/role/left/'+self.key+'.swf'
+        default_fight=fetch(combat)
+        combat_poses=set()
         poses=set()
         for look in (13100201,13101801):
             clan.configure(self.game,2,dict(self.zero,look=look))
@@ -93,11 +96,17 @@ class LunaProfile(unittest.TestCase):
             path=f'/assets/role/npc/scene/npcres/{model}_outdoor.swf'
             self.assertNotEqual(fetch(path),resources[path].read_bytes())
             poses.add(fetch(world))
+            action=fetch(combat)
+            self.check_motion(resources[combat].read_bytes(),action)
+            combat_poses.add(action)
             benefits.handle(self.game,benefits.SHOW_LOOK,{1:0},{})
             self.assertEqual(fetch(world),original)
+            self.assertEqual(fetch(combat),default_fight)
             benefits.handle(self.game,benefits.SHOW_LOOK,{1:1},{})
             self.assertEqual(fields(self.game.player_info())[29],model)
         self.assertEqual(len(poses),2)
+        self.assertEqual(len(combat_poses),2)
+        self.assertNotIn(default_fight,combat_poses)
         self.assertNotIn(original,poses)
         clan.configure(self.game,2,dict(self.zero,avatar='Original',reset=True,body=2))
         self.assertEqual(fetch(world),resources[world].read_bytes())

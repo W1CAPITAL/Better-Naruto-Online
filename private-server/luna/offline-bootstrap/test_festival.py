@@ -214,6 +214,27 @@ class JourneyTests(unittest.TestCase):
         resume(LocalProtocol(self.path))
         self.assertEqual(after,self.g.world())
 
+    def test_shortcuts_wait_for_map_after_pve(self):
+        from local_protocol import GET_PLAYER_VIEW,GET_NPC_LOCATION,PING,MOVE
+        self.ss['hud_sent']=True
+        def tick(cmd,visible):
+            self.g.notifications(request(cmd,b''),self.ss)
+            self.assertEqual(self.g.map_controls,visible,cmd)
+        tick(GET_PLAYER_VIEW,True)
+        self.ss['pve']=object()
+        tick(native_fight.START,False)
+        tick(GET_PLAYER_VIEW,False)
+        self.ss.pop('pve')
+        tick(native_fight.SURRENDER,False)
+        tick(PING,False)
+        tick(MOVE,True)
+        self.ss['income']=(2031,60,0)
+        for cmd in (native_fight.OVER,native_fight.CONFIRM,PING,GET_NPC_LOCATION,MOVE):
+            tick(cmd,False)
+        self.ss.pop('income')
+        tick(native_fight.LEAVE,False)
+        tick(GET_PLAYER_VIEW,True)
+
     def test_native_previews(self):
         for filename in ('config/task/TaskTransferCFG.cfg','config/reward/RewardItemTransferCFG.cfg'):
             path=self.g.world_data().asset(filename)

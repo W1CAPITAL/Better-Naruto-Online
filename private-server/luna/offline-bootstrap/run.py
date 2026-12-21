@@ -234,6 +234,10 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                 data = b'<cross-domain-policy><allow-access-from domain="127.0.0.1" /></cross-domain-policy>'
                 mime = 'text/xml'
             else:
+                # CommonItemCFG uses a shared sprite for Pacote de Força.
+                # Some views request the item ID instead of the sprite ID.
+                if path.endswith('/assets/bag/item/10191137.png') and path not in resources:
+                    path='/assets/bag/item/10100040.png'
                 file = resources.get(path)
                 character_asset=game is not None and any(part in path for part in ('/10000','/1310020','/1310180'))
                 head=character_asset and path.endswith('.png')
@@ -273,7 +277,13 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                     return
                 if file.name.startswith('LunaEvent') and '/assets/operatingActivity/tempTask/' in path:
                     from creator_dialog import event_texture
-                    icon=resources.get('/assets/battle/role/head_110_100/11008561.png') if file.stem=='LunaEvent820011' else None
+                    icon=None
+                    if file.stem=='LunaEvent820011':
+                        key='/assets/battle/role/head_110_100/11008561.png'
+                        try:
+                            icon=resources.fetch(key) if isinstance(resources, IndexedResources) else resources.get(key)
+                        except (OSError,ValueError):
+                            print('[events] retrato indisponível',flush=True)
                     try:
                         data=event_texture(file,icon)
                     except (OSError,ValueError,subprocess.SubprocessError) as error:

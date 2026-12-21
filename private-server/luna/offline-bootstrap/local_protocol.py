@@ -237,6 +237,7 @@ BEGIN_DUNGEON = 196866
 class LocalProtocol:
     def __init__(self, path):
         self.path = path
+        self.map_controls = False
         from encounters import Encounters
         self.battles = Encounters(self)
         import native_fight,exam
@@ -406,7 +407,7 @@ class LocalProtocol:
             self._world_data = WorldData(Path(__file__).parent, config)
         return self._world_data
 
-    def relocate(self, portal_id=None):
+    def relocate(self, portal_id=None,session=None):
         self.world()
         with closing(sqlite3.connect(self.path, timeout=10)) as db:
             db.execute('PRAGMA busy_timeout=10000')
@@ -426,9 +427,19 @@ class LocalProtocol:
                 inst['wave']=1
             else:
                 state.pop('dungeon',None)
+            prize=0
+            if portal_id is None:
+                from wild import bank_hunt
+                prize=bank_hunt(state)
             state.update(scene=scene, x=x, y=y)
             db.execute('UPDATE world SET state=? WHERE id=1', (json.dumps(state),))
             db.commit()
+            if prize and session is not None:
+                from guild import announcement
+                session['changed_player']=True
+                announcement(session,f'Bônus de caça guardado na Folha · {prize} ryos.')
+                if getattr(self.account,'checkpoint',None):
+                    self.account.checkpoint.set()
             return state
 
     def player_info(self):
@@ -1568,8 +1579,12 @@ class LocalProtocol:
                     announcement(session,'Nível 1 · Consulte /pacote e /progresso no chat.')
                 elif self.creator_enabled:
                     announcement(session,'Nível 1 · Use Prêmio inicial em Eventos Limitados para liberar Itachi Oriental e 200 pacotes.')
-        if session.get('authenticated') and session.get('hud_sent'):
-            self.map_controls=not session.get('pve')
+        # OVER precedes the results screen. Only the map can restore its shortcuts.
+        if session.get('hud_sent'):
+            if session.get('pve') or session.get('income') or session.get('pending_finish'):
+                self.map_controls = False
+            elif command in (GET_PLAYER_VIEW, GET_NPC_LOCATION, MOVE):
+                self.map_controls = True
         if self.presence and session.get('in_world') and command in (PING, HELLO, MOVE):
             scene = self.world()['scene']
             changes = self.presence.update(session, scene)
@@ -1810,14 +1825,15 @@ class LocalProtocol:
             body = status() + number(2, 0) + number(3, 0)
         elif command in (CHANGE_SCENE, GO_HOME):
             try:
+                if session.get('pve'):
+                    raise ValueError('Termine a luta ou recue antes de viajar.')
                 if command == CHANGE_SCENE:
                     if request.get(1) != 1 or type(request.get(2)) is not int:
                         raise ValueError('Informe um portal válido para mudar de cena.')
                     state = self.relocate(request[2])
                     body = status() + number(2, state['scene']) + blob(3, number(1, state['x']) + number(2, state['y']))
                 else:
-                    session.pop('pve',None)
-                    state = self.relocate()
+                    state = self.relocate(session=session)
                     body = status() + blob(2, number(1, state['scene']) + number(2, state['x'])
                                            + number(3, state['y']) + number(4, state['direction']))
             except ValueError as error:

@@ -1,6 +1,6 @@
 # S1 Luna para Windows
 
-**[Baixar o instalador 1.4.6 para Windows x64](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/luna-s1-v1.4.6/Instalar-Luna-S1-BNO.exe)** · [Arquivos e SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/tag/luna-s1-v1.4.6)
+**[Baixar o instalador 1.4.7 para Windows x64](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/luna-s1-v1.4.7/Instalar-Luna-S1-BNO.exe)** · [Arquivos e SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/tag/luna-s1-v1.4.7)
 
 Abra o instalador, mantenha a pré-carga marcada se tiver espaço e confirme o assistente oficial do cliente brasileiro quando solicitado. Depois abra **S1 Luna.exe** e crie uma conta individual. Para conversar com amigos, entrem no S1 e usem o canal Mundo. Não é preciso abrir portas no roteador ou manter a máquina de quem criou o projeto ligada.
 
@@ -10,7 +10,7 @@ Consulte também [Continuidade e testes no Codex Cloud](RETOMAR.md).
 
 ## Instalação
 
-Para uma instalação nova de **S1 Luna 1.4.6 com BNO R8.8 e Kaguya 1.06**, abra **Instalar-Luna-S1-BNO.exe**, confirme a pasta do cliente BR ou deixe o campo vazio para obter o instalador oficial e clique em **Instalar**. O destino padrão é `%LOCALAPPDATA%/S1Luna/Jogo`. Use **S1 Luna.exe** na Área de Trabalho ou **Jogar Luna.exe** na pasta escolhida. O assistente reaproveita Python 3.11 ou posterior com Tcl/Tk, ou instala a cópia de Python 3.14.11 x64 incluída no perfil do usuário.
+Para uma instalação nova de **S1 Luna 1.4.7 com BNO R8.8 e Kaguya 1.06**, abra **Instalar-Luna-S1-BNO.exe**, confirme a pasta do cliente BR ou deixe o campo vazio para obter o instalador oficial e clique em **Instalar**. O destino padrão é `%LOCALAPPDATA%/S1Luna/Jogo`. Use **S1 Luna.exe** na Área de Trabalho ou **Jogar Luna.exe** na pasta escolhida. O assistente reaproveita Python 3.11 ou posterior com Tcl/Tk, ou instala a cópia de Python 3.14.11 x64 incluída no perfil do usuário.
 
 O pacote inclui o índice `resource.cfg` verificado. O assistente copia somente os arquivos de execução necessários do cliente BR, nunca os dados de conta. Usa HTTPS para baixar os catálogos iniciais de cdnnaruto-pt.oasgames.com. Com `.luna-downloads` presente, outros recursos do índice são baixados durante o jogo e guardados em `cdn_full`. Por padrão o assistente oferece obter o restante da biblioteca em segundo plano ao jogar (cerca de 8 GB). O download é retomado na próxima sessão e pausa se restarem menos de 2 GB mais a margem de um arquivo. A primeira visita a uma cena pode demorar. É preciso internet e a disponibilidade dos serviços externos. Não é uma cópia offline do acervo. O mesmo S1 agora inclui benefícios e catálogo de versões.
 
@@ -48,7 +48,7 @@ Em **Trocar classe → Zero Four → Vestes**, selecione e salve o traje. O traj
 
 Antes de publicar um Worker novo sobre um S1 existente, aplique `cloudflare/hall.sql` e `cloudflare/battles.sql` ao D1 após o esquema principal e as migrações existentes. Não reinicialize as contas. O Worker usa `POST /v1/hall` autenticado e `GET /v1/updates` público, com cache de até cinco minutos. Execute os testes com `node --test cloudflare/test-worker.mjs` no Node 24.
 
-O cliente 1.4.6 consulta `GET /v1/content` no login para obter as grades, diálogos, menus, preços e parâmetros de combate. Os arquivos de terreno vêm de uma revisão fixa do GitHub. O catálogo não injeta código arbitrário. Clientes sem esse protocolo precisam de uma primeira migração, inclusive o rascunho 1.4.0 que não aceita ICO e JPG. O launcher online consulta a Cloudflare e usa o GitHub Releases como segunda fonte se o catálogo falhar. Somente releases estáveis `luna-s1-vX.Y.Z` com `Luna-S1.zip` e `Instalar-Luna-S1-BNO.exe` são oferecidas. O usuário confirma a atualização. O launcher valida o tamanho e o SHA-256 do ZIP no GitHub, troca os arquivos de jogo e preserva os perfis, o runtime e o cache. O atualizador não modifica o executável da Área de Trabalho ou o próprio Python. Versões anteriores não consultam o catálogo: siga a migração manual abaixo.
+O cliente 1.4.7 consulta `GET /v1/content` no login para obter as grades, diálogos, menus, preços e parâmetros de combate. Os arquivos de terreno vêm de uma revisão fixa do GitHub. O catálogo não injeta código arbitrário. Clientes sem esse protocolo precisam de uma primeira migração, inclusive o rascunho 1.4.0 que não aceita ICO e JPG. O launcher online consulta a Cloudflare e usa o GitHub Releases como segunda fonte se o catálogo falhar. Somente releases estáveis `luna-s1-vX.Y.Z` com `Luna-S1.zip` e `Instalar-Luna-S1-BNO.exe` são oferecidas. O usuário confirma a atualização. O launcher valida o tamanho e o SHA-256 do ZIP no GitHub, troca os arquivos de jogo e preserva os perfis, o runtime e o cache. O atualizador não modifica o executável da Área de Trabalho ou o próprio Python. Versões anteriores não consultam o catálogo: siga a migração manual abaixo.
 
 ## Conta, progresso e chat
 
@@ -87,7 +87,7 @@ O criador abre após cadastrar o personagem. Na próxima entrada, marque **Escol
 
 Escolha uma esotérica, um ataque comum, uma perseguição e até duas passivas. Há 21 grupos na configuração inicial. O grupo Uzumaki inclui os seis caminhos de Pain como regra local. As versões de descoberta estão identificadas e duas versões da mesma passiva não podem ocupar os dois espaços. O catálogo inclui ninjas cujos fragmentos aparecem em algum baú do Luna, mesmo se o personagem ainda não tiver nível para abrir esse baú. Cada habilidade vem da lista do ninja correspondente. O criador rejeita habilidades repetidas ou de outro clã. As escolhas de nível superior ficam salvas até o desbloqueio.
 
-Os cinco originais começam inteiros. O sexto retrato seleciona **Zero Four**. Clique em **+** para criar uma variação com nome próprio. Salve antes de mudar de perfil. A Zero Four tem traje próprio no retrato e 41 poses distribuídas entre mapa e combate. As animações reutilizam poses nas sequências da classe. No mapa, a Zero Four aceita apenas seu visual padrão, traje de banho e yukata de verão. A toalha é exclusiva do onsen. Em combate, usa o conjunto de poses de luta. Recursos de personagem que o cliente já carregou podem exigir nova entrada. Outros personagens com o mesmo identificador de modelo podem compartilhar a aparência neste cliente.
+Os cinco originais começam inteiros. O sexto retrato seleciona **Zero Four**. Clique em **+** para criar uma variação com nome próprio. Salve antes de mudar de perfil. A Zero Four tem traje próprio no retrato e 41 poses distribuídas entre mapa e combate. As animações reutilizam poses nas sequências da classe. No mapa, a Zero Four aceita apenas seu visual padrão, traje de banho e yukata de verão. A toalha é exclusiva do onsen. O traje de banho e o yukata têm 16 poses de combate próprias cada um. Recursos de personagem que o cliente já carregou podem exigir nova entrada. Outros personagens com o mesmo identificador de modelo podem compartilhar a aparência neste cliente.
 
 Na aba **Equipe**, arraste peças do mesmo tipo entre os ninjas, escolha invocações ou redistribua equipamentos na ordem de ação. Clique em **Salvar personagem** para confirmar.
 
@@ -96,6 +96,20 @@ Na aba **Aparência**, personalize cabelo, rosto, porte, pele, olhos e roupa no 
 O PvE do Luna usa o chakra e a recarga da esotérica. A perseguição segue o golpe especial se o alvo sobreviver. Cada passiva liberada acrescenta 10% dos atributos básicos do ninja de origem, com arredondamento para baixo. São regras locais simplificadas. O modelo do main executa os movimentos básicos de sua própria classe. Os efeitos específicos do texto do catálogo ainda não são reproduzidos integralmente. Se uma ação não for confirmada por 45 segundos, o servidor encerra o encontro sem conceder vitória na próxima verificação. O registro local guarda o ID da técnica e o movimento enviado. Na escola, ao reabrir a conversa interrompida, o servidor pode solicitar a luta pendente diretamente.
 
 ## Jogabilidade
+
+### Chefes e vigor
+
+Os chefes de campo e os chefes de cada quinto andar do Teste Shinobi marcam um ninja nas rodadas ímpares. O golpe pesado substitui o primeiro ataque comum do chefe na rodada seguinte. Na fase inicial ele prioriza quem está na sua linha. A partir de metade da vida, na próxima marcação ele caça quem tem a menor porcentagem de vida. O golpe passa de 175% para 225% do dano comum.
+
+Para controlar a reação, desligue **Auto** antes de usar uma esotérica. Com Auto ligado, a equipe tenta aparar primeiro. O grupo começa com três pontos de vigor e recupera um a cada nova marcação, até três. O custo normal de chakra continua valendo.
+
+- Acerte o chefe com a esotérica para aparar por dois pontos. A esotérica ganha 50% de dano e a equipe evita o golpe marcado.
+- Acerte um dos acompanhantes para esquivar por um ponto. A equipe evita o golpe, sem o bônus de dano.
+- Uma cura ou um acerto sem dano preserva o vigor. Só vale uma reação por marcação. As outras técnicas do chefe continuam perigosas.
+
+### Caças de campo
+
+Cada vitória no mapa acumula um adicional de 10% a 50% dos ryos da luta, conforme a sequência. Use **Voltar à Aldeia da Folha** ou tome um banho disponível no **Onsen** para guardar o adicional. Após derrota ou recuo, vença uma caça na região da queda antes de perder outra vez. O bônus fica disponível para recuperação mesmo depois de sair e entrar na conta. A carteira e o prêmio normal da luta ficam intactos.
 
 Com o modo livre do S1, o catálogo inclui 167 fases de história e 120 de elite. As fases adicionais usam encontros diretos com o alvo ou a forma de combate compatível, não uma reconstrução de todos os roteiros. Na fase Carne Deliciosa, aproxime-se de três coelhos. A lista de fases não concede vitórias, não inclui automaticamente toda missão secundária e não substitui a validação das cenas no Flash. Sem modo livre continuam as cinco fases de história e seis de elite iniciais. F8 recarrega a interface.
 

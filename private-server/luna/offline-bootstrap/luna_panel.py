@@ -155,14 +155,15 @@ function skills(data){
  note(data.message||'Escolha as técnicas do seu clã. Passe o mouse sobre a descrição para ler mais.');
 }
 function send(command){
- if(busy)return;
+ if(busy||!onMap)return;
  busy=true;var section=command.split(' ')[0],pos=section===active?shelf.scrollTop:0;
  active=section;root.className='open';$('headline').textContent=titles[section];
  $('sections').textContent='';$('balance').textContent='';shelf.textContent='';
  tabs.forEach(function(k){btn($('sections'),titles[k],function(){send(k)},k===section?'on':'')});
  note('Consultando o S1...');
  fetch('/panel',{method:'POST',headers:{'X-Luna-Panel':key},body:command}).then(function(r){return r.json()}).then(function(data){
-    busy=false;if(data.error){note(data.error);btn(shelf,'Voltar',function(){send(section==='guild'?'hall':section)},'gold');return}
+    busy=false;if(!onMap||!root.className)return;
+    if(data.error){note(data.error);btn(shelf,'Voltar',function(){send(section==='guild'?'hall':section)},'gold');return}
     show(data);shelf.scrollTop=pos;
  }).catch(function(){busy=false;note('Sem confirmação. Consulte o saldo antes de tentar novamente.')});
 }
@@ -175,7 +176,12 @@ window.lunaTechnique=function(id,art,label){
  banner.textContent='';icon(banner,art,true);el(banner,'span',label);banner.style.display='block';
  fade=setTimeout(function(){banner.style.display='none'},1400);
 };
-var pending=false,dock=$('lunaDock');
+var pending=false,onMap=false,dock=$('lunaDock');
+function mapState(visible){
+ onMap=!!visible;
+ dock.style.display=onMap?'flex':'none';
+ if(!onMap&&root.className)close();
+}
 [['hall','Benefícios','/luna/moon.png'],['guild','Loja guilda','/assets/bag/item/10800005.png'],
  ['skills','Técnicas','/assets/skill/40/21007204.png']].forEach(function(a){
  if(tabs.indexOf(a[0])<0)return;
@@ -186,13 +192,13 @@ var pending=false,dock=$('lunaDock');
 var fold=btn(dock,'‹',function(){dock.classList.toggle('fold');fold.textContent=dock.className?'›':'‹'});
 fold.id='fold';fold.title='Recolher ou mostrar atalhos';
 setInterval(function(){
- if(document.hidden||pending||root.className)return;
+ if(document.hidden||pending)return;
  pending=true;
  fetch('/luna/notice').then(function(r){return r.json()}).then(function(state){
-   pending=false;dock.style.display=state.map?'flex':'none';
+   pending=false;mapState(state.map);
    var row=state.action;if(!row||row[0]===last)return;
    last=row[0];window.lunaTechnique(row[1],row[2],row[3]);
- }).catch(function(){pending=false});
+ }).catch(function(){pending=false;mapState(false)});
 },400);
 })();
 </script>"""

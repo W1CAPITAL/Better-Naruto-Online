@@ -1,10 +1,17 @@
-# S1 Luna 1.4.6 para Windows x64
+# S1 Luna 1.4.7 para Windows x64
 
-## Correções desta versão
+## Novidades da 1.4.7
+
+- O lobo e outros personagens voltam a usar as cores da animação base quando a revisão do pacote BNO contém faixas ou filtros de cor. Zero Four usa o traje de banho e o yukata também em combate.
+- Os atalhos do mapa se escondem durante a luta e aguardam o retorno do mapa depois do resultado. O Pacote de Força passa a aceitar os dois caminhos de imagem usados pelos painéis.
+- Os chefes de campo e de cada quinto andar do Teste Shinobi anunciam o alvo do próximo golpe pesado. Use uma esotérica contra o chefe para aparar por dois pontos de vigor ou contra um acompanhante para esquivar por um. Abaixo de metade da vida o chefe muda de tática.
+- Ganhe de 10% a 50% de ryos extras nas caças de campo. Guarde o bônus voltando à Folha ou tomando um banho no Onsen. Após derrota ou recuo, uma vitória na mesma região recupera o adicional antes de outra derrota.
+
+## Correções mantidas da 1.4.6
 
 - Quatro kits básicos por perfil. O painel do prêmio inicial exibe os itens do resgate e oferece um complemento para contas antigas. A Trilha dos Sapos e o Jardim Termal exibem quatro recompensas por ação.
 - O botão Jardim abre a cena 2015099 no nível 3. Árvore, diálogos e banho usam as regras do S1. Visitas de amigos e despacho ainda têm cobertura parcial.
-- Zero Four preserva a veste escolhida ao salvar. O traje de banho e o yukata mudam a animação do mapa. Ambos usam a roupa padrão em combate.
+- Zero Four preserva a veste escolhida ao salvar. O traje de banho e o yukata mudam a animação do mapa. A versão 1.4.7 estende as vestes à luta.
 - O atualizador conserva o BNO.pack instalado quando a cópia recebida tem o mesmo conteúdo.
 
 ## Correções mantidas da 1.4.5

@@ -1,4 +1,12 @@
-# S1 Luna · continuidade da versão 1.4.6
+# S1 Luna · continuidade da versão 1.4.7
+
+## 21/12/2026 — S1 1.4.7
+
+- `bno_media.DAMAGED_SHEETS` compara caminho e SHA-256 de 14 folhas com defeito. No lobo 19000301, a folha da luta tinha uma faixa de cor. O mapa conserva o mod. Verificar novas revisões antes de atualizar a lista. Os arquivos instalados do pacote permanecem intactos.
+- `LocalProtocol.map_controls` fica desativado desde o início da luta até o pedido de visão ou movimento no mapa depois do resultado. Regressões em test_content.py e test_festival.py incluem resposta tardia, F9/F10, confirmação, PING e saída. O teste HTTP de test_bno.py percorre as recompensas das três atividades e o resgate legado. O caminho 10191137 usa o ícone compartilhado 10100040.
+- `zero_four.frames` escolhe o atlas de combate pelo look salvo. Os testes de perfis comparam ações, símbolos, imagens e ocultação das vestes. Documentação de arte em [ARTES-ZERO.md](ARTES-ZERO.md).
+- `wild.BossGuard` usa os alvos e as ações do combate nativo. Uma marcação a cada duas rodadas pode ser respondida por esotérica. Não interromper perseguições com a fala de marcação. A segunda fase é decidida na próxima marcação com vida do chefe em 50% ou menos. Só vale para chefes de campo e do Teste Shinobi. `world.hunt` separa bônus transportado, sequência e bônus perdido na região. O retorno à Folha ou o banho credita uma vez. O saldo normal fica protegido. Falha de confirmação de vitória não derruba o bônus.
+- O Worker continua responsável pelo registro da luta online e pelo prêmio base. A simulação e o cálculo do adicional de caça estão no adaptador do jogador. Pendente mover a validação integral das ações para o serviço e tratar a recuperação de uma confirmação perdida. Os testes usam banco temporário. Conferir no Flash após reinício o resultado contra o lobo, o retorno dos atalhos, as vestes em movimento e o balão de marcação.
 
 ## 21/12/2026 — S1 1.4.6
 

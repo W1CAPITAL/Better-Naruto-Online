@@ -1,0 +1,15 @@
+# Zero Four em combate
+
+As folhas de 1.254 × 1.254 pixels usam uma grade de 4 × 4 poses. O comando `--sprites` do criador lê cada célula em HeroArt.cs. A montagem em zero_four.py mantém os eventos da classe base e troca as poses. As imagens de entrada foram [ZeroFight.png](offline-bootstrap/ZeroFight.png) e [ZeroResort.png](offline-bootstrap/ZeroResort.png), nessa ordem. O gerador integrado de imagens produziu duas edições com fundo transparente.
+
+[Yukata de verão](offline-bootstrap/ZeroSummerFight.png) · [Traje de banho](offline-bootstrap/ZeroSwimFight.png)
+
+## Instruções de geração
+
+### ZeroSummerFight.png
+
+Edit image 1, the existing square transparent 4 by 4 fighting game sprite sheet of the adult woman Zero Four. Image 2 is the costume design reference only. Replace the clothing in ALL SIXTEEN cells with the middle design in image 2, the coral-orange floral summer yukata with white lilies, navy obi, turquoise bow and matching dark flat sandals. Keep her long tied dark ponytail, blue clip, face, adult proportions and expressive finely inked cel-shaded anime game rendering consistent. Match image 1's exact pose in each cell, facing right, side camera, identical scale, preserving all gestures. Grid order left to right: row one idle, ready, boxing guard, poised; row two crouching guard, forward punch, sword swing, high side kick; row three hand sign, palm push, dash, knee leap; row four recoiling, staggering back, kneeling, collapsed prone. Each pose has to be a complete separate figure with no crossing the invisible grid boundaries, center in its cell with slight transparent padding, standing on the same baseline. True transparent background. No grid marks, text, shadows, ground, borders or accessories outside the character. Square 1:1, exactly 4 rows of 4.
+
+### ZeroSwimFight.png
+
+Edit image 1, the existing square transparent 4 by 4 fighting game sprite sheet of the adult woman Zero Four. Image 2 is the costume design reference only. Replace the clothing in ALL SIXTEEN cells with the left design in image 2, the high-neck teal and navy athletic one-piece swimsuit with gold piping, short blue wrap skirt with gold waves at the hips and flat navy sandals. Keep her long tied dark ponytail, blue clip, face, adult proportions and expressive finely inked cel-shaded anime game rendering consistent. Match image 1's exact pose in each cell, facing right, side camera, identical scale, preserving all gestures. Grid order left to right: row one idle, ready, boxing guard, poised; row two crouching guard, forward punch, sword swing, high side kick; row three hand sign, palm push, dash, knee leap; row four recoiling, staggering back, kneeling, collapsed prone. Each pose has to be a complete separate figure with no crossing the invisible grid boundaries, center in its cell with slight transparent padding, standing on the same baseline. True transparent background. No grid marks, text, shadows, ground, borders or accessories outside the character. Square 1:1, exactly 4 rows of 4.
