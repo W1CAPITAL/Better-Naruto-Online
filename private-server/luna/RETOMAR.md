@@ -1,5 +1,11 @@
 # S1 Luna · continuidade da versão 1.4.5
 
+## 21/12/2026 — S1 1.4.5 publicada
+
+- [Atualização do S1 1.4.5](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/tag/luna-s1-v1.4.5) em [b8d578d](https://github.com/W1CAPITAL/Better-Naruto-Online/commit/b8d578d976f65dd7f4456040f2f5612959600707). [Build e publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/50814533579) aprovados. O instalador e o ZIP responderam com HTTP 200. O atualizador 1.4.4 e o catálogo da Cloudflare confirmaram a versão 1.4.5 e o SHA-256 do ZIP `092e83842a5bafcb6a20a41bfbe87d6b55b3ce3b374a3c648529b9d65d33a3da`.
+- Passaram 161 testes Python e 17 do Worker. A simulação da fase dos lobos verificou a entrada, a migração, o movimento, as três vitórias e um resultado final. Na fase 2416 o teste do portal simulou o fim de cada combate. Não houve verificação visual ao vivo no Flash após a publicação.
+- No registro da sessão anterior a ação do Guy e sua confirmação estavam separadas por 650 segundos. A versão nova transmite 1 segundo. Uma janela que ficou aberta na versão anterior precisa ser reiniciada e aceitar a atualização para carregar o código.
+
 ## Combate e entradas
 
 Na versão 1.4.4 a passiva 21001946 parava na segunda ação de abertura. O contador de DialoguePlayer avança uma vez por segundo. Agora os dois campos de duração valem 1. O protocolo ainda exige a confirmação de cada ação. A ausência de confirmação continua sem conceder vitória.
