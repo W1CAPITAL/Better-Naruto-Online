@@ -96,6 +96,7 @@ function connect(){
     }
   };
   socket.onclose=()=>{
+    if($('map').open)$('map').close();
     controls.socket=null;controls.id=null;input.clear();
     $('hud').hidden=true;$('gate').hidden=false;$('login').hidden=false;
     $('gateNote').textContent='A conexão terminou. Entre para voltar ao último posto.';
@@ -158,8 +159,8 @@ function markAtlas(){
   $('atlasPlayer').style.top=(7+(z+79)/128*83)+'%';
 }
 function toggleMap(){
-  if(!controls.id)return;
   if($('map').open){$('map').close();$('openMap').blur();return;}
+  if(!controls.id)return;
   input.clear();controls.move='';controls.drag=false;
   $('mapGoal').textContent=$('objective').textContent;
   $('map').showModal();markAtlas();
