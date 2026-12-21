@@ -37,6 +37,7 @@ function database(t) {
   t.after(() => sqlite.close());
   sqlite.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('./hall.sql',import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('./battles.sql',import.meta.url),'utf8'));
   for(const [key,name] of [['a','Lúcia'],['b','B'],['c','C']]) {
     const hash=createHash('sha256').update(key.repeat(64)).digest('hex');
     sqlite.prepare('INSERT INTO profiles(login,nickname,category,salt,verifier,session,expires) VALUES(?,?,1,?,?,?,?)')
@@ -62,6 +63,34 @@ function database(t) {
   };
 }
 
+test('combate vinculado à conta e à formação, com resgate único',async t=>{
+  const DB=database(t);
+  async function send(input,key='a') {
+    const body=JSON.stringify(input);
+    const r=await worker.fetch(new Request('https://s1.test/v1/battle',{method:'POST',body,headers:{
+      'Content-Type':'application/json','Content-Length':String(Buffer.byteLength(body)),
+      'Authorization':'Bearer '+key.repeat(64)
+    }}),{DB});
+    return [r.status,await r.json()];
+  }
+  const open={op:'open',kind:1,party:[[500,100,40,70]],rivals:[[11000101,5],[11000201,5]],
+    boss:false,field:false,step:0,elite:false,stage:5,level:5};
+  assert.equal((await send(open,'d'))[0],401);
+  assert.equal((await send({...open,rivals:[]}))[0],400);
+  const [code,match]=await send(open);
+  assert.equal(code,200);
+  assert.deepEqual(match.stats,[[126,40,75,70,52],[136,40,75,70,52]]);
+  const close={op:'finish',ticket:match.ticket,allies:[5],enemies:[0,0],turn:10,xp:999999};
+  assert.equal((await send(close,'b'))[0],409);
+  assert.equal((await send({...close,turn:11}))[0],400);
+  for(const enemies of [[0,1],[0],[]])assert.equal((await send({...close,enemies}))[0],409);
+  assert.equal((await send({...close,allies:[0]}))[0],409);
+  assert.deepEqual(await send(close),[200,{xp:100,money:450,runes:2}]);
+  assert.equal((await send(close))[0],409);
+  const [,old]=await send(open);
+  await send({...open,boss:true});
+  assert.equal((await send({...close,ticket:old.ticket}))[0],409);
+});
 const defaults = {category:2,level:60,x:500,y:400,name:'Lúcia',scene:2015001};
 test('Salão: uma entrega por conta, sete dias e metas com progresso', async t=>{
   const DB=database(t);

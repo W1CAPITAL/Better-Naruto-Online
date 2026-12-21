@@ -2,9 +2,14 @@
 from local_protocol import STARTER_GEAR,number,blob,status
 
 
-# Level-one gems in GemItemCFG. The order follows STAT_NAMES in this build.
-GEMS={40701101:(15,0,0,0,0),40702101:(0,10,0,0,0),40703101:(0,0,6,0,0),
-      40704101:(0,0,0,10,0),40705101:(0,0,0,0,6)}
+# GemItemCFG.xml, standard magatamas. The wire has five fixed sockets.
+_LIFE=(15,45,69,106,162,251,384,592,912)
+_OFFENSE=(10,30,46,71,109,168,258,397,611)
+_DEFENSE=(6,18,30,46,71,110,169,259,399)
+_VALUES=(_LIFE,_OFFENSE,_DEFENSE,_OFFENSE,_DEFENSE)
+GEMS={40701101+slot*1000+grade*100:tuple(values[grade] if slot==i else 0 for i in range(5))
+      for grade in range(9) for slot,values in enumerate(_VALUES)}
+SOCKET={item:next(i for i,value in enumerate(bonus) if value) for item,bonus in GEMS.items()}
 
 
 def jade(item,count=1):
@@ -37,34 +42,39 @@ def insert(state,req,uid):
         raise ValueError('Selecione uma peça e uma operação de magatama.')
     items=state.setdefault('items',{})
     gems=state.setdefault('inlays',{}).setdefault(str(uid),[])
+    occupied={SOCKET[item]:item for item in gems}
     if cmd in (0,2):
         if cmd==0:
             if not isinstance(req.get(3),bytes):
                 raise ValueError('Escolha uma magatama.')
             index=fields(req[3])
             item=index.get(2)
-            if item is None and type(index.get(1)) is int and index[1]<len(items):
+            if item is None and type(index.get(1)) is int and 0<=index[1]<len(items):
                 item=int(sorted(items)[index[1]])
             selected=[item]
         else:
-            selected=[item for item in GEMS if items.get(str(item),0) and item not in gems]
+            best={}
+            for item,slot in SOCKET.items():
+                if slot not in occupied and items.get(str(item),0)>0:
+                    best[slot]=max(item,best.get(slot,0))
+            selected=list(best.values())
         if not selected:
             raise ValueError('Sem magatamas disponíveis para esta peça.')
         for item in selected:
-            if item not in GEMS or item in gems or not items.get(str(item),0):
+            if item not in GEMS or SOCKET[item] in occupied or items.get(str(item),0)<=0:
                 raise ValueError('Use uma magatama de cada atributo por peça.')
             items[str(item)]-=1
             gems.append(item)
     else:
         slot=req.get(4,0)
-        if not gems or (cmd==1 and slot>=len(gems)):
+        if not gems or (cmd==1 and slot not in occupied):
             raise ValueError('Espaço vazio.')
-        removed=[gems.pop(slot)] if cmd==1 else gems[:]
-        if cmd==3:
-            gems.clear()
+        removed=[occupied[slot]] if cmd==1 else gems[:]
         for gem in removed:
             if items.get(str(gem),0)>=999:
                 raise ValueError('Libere espaço na pilha da mochila.')
+        for gem in removed:
+            gems.remove(gem)
             items[str(gem)]=items.get(str(gem),0)+1
     return cmd
 
@@ -175,7 +185,8 @@ def packet(state,index,item,uid):
     rank=state.get('forge',{}).get(key,0)
     # UpgradeEquipmentValueConf iterates GEM_NUM (five), even with no sockets filled.
     gems=state.get('inlays',{}).get(key,[])
-    inlay=b''.join(blob(4,jade(gem) if gem else b'') for gem in (gems+[0]*5)[:5])
+    slots={SOCKET[gem]:gem for gem in gems}
+    inlay=b''.join(blob(4,jade(slots[i]) if i in slots else b'') for i in range(5))
     polish=b''.join(number(8,p) for p in state.get('polish',{}).get(key,[0]*5))
     return (number(1,item)+number(2,1)+number(3,level)+inlay+number(5,uid)
             +number(6,rank)*5+number(7,index)+polish+number(9,rank))

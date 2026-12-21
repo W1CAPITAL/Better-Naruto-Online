@@ -28,7 +28,7 @@ def remote(origin, route, data, token=None):
         headers['Authorization']='Bearer '+token
     req=Request(origin.rstrip('/')+'/v1/'+route,data=json.dumps(data).encode(),headers=headers)
     try:
-        with build_opener(NoRedirect()).open(req,timeout=10) as reply:
+        with build_opener(NoRedirect()).open(req,timeout=4 if route=='battle' else 10) as reply:
             raw=reply.read(150000)
             if len(raw)>=150000:
                 raise ValueError('Resposta de conta muito grande.')
@@ -46,6 +46,8 @@ def remote(origin, route, data, token=None):
         if route=='hall':
             reason.update({404:'Salão indisponível nesta versão do servidor.',
                            409:'Reabra o salão e confira a meta e o dia da recompensa.'})
+        if route=='battle':
+            reason.update({400:'Formação inválida no S1.',409:'Combate expirado, incompleto ou já encerrado no S1.'})
         raise ValueError(reason.get(e.code,f'Falha do Luna (HTTP {e.code}).')) from None
 
 
@@ -90,6 +92,7 @@ class Account:
         self.last=None
         self.lock=threading.RLock()
         self.pending_award=threading.Event()
+        self.checkpoint=threading.Event()
         self.wallet_changed=threading.Event()
         self.stop=threading.Event()
         self.worker=None
@@ -225,7 +228,6 @@ class Account:
         self.diag=diagnostics
         live_chat.start(self)
         def run():
-            errors=0
             next_save=time.monotonic()+60
             while not self.stop.wait(1):
                 if self.pending_award.is_set():
@@ -233,6 +235,12 @@ class Account:
                         self.pay_encounter()
                     except (OSError,ValueError) as error:
                         diagnostics.issue('award_sync',reason=type(error).__name__)
+                if self.checkpoint.is_set():
+                    self.checkpoint.clear()
+                    try:
+                        self.flush()
+                    except (OSError,ValueError) as error:
+                        diagnostics.issue('checkpoint',reason=type(error).__name__)
                 if time.monotonic()<next_save:
                     continue
                 next_save=time.monotonic()+60
@@ -243,13 +251,9 @@ class Account:
                     diagnostics.issue('guild_sync',reason=type(error).__name__)
                 try:
                     self.flush()
-                    errors=0
                 except Exception as error:
-                    errors+=1
                     self.error=str(error)
-                    diagnostics.issue('save_sync',reason=self.error[:140],attempt=errors)
-                    if errors>=3:
-                        return
+                    diagnostics.issue('save_sync',reason=self.error[:140])
         self.worker=threading.Thread(target=run,daemon=True)
         self.worker.start()
 

@@ -320,8 +320,12 @@ class LocalProtocol:
             db.execute('PRAGMA busy_timeout=10000')
             db.execute('BEGIN IMMEDIATE')
             state = json.loads(db.execute('SELECT state FROM world WHERE id=1').fetchone()[0])
+            progress=(len(state.get('task_history',())),sum(state.get('cleared',{}).values()))
             yield state, db
             db.execute('UPDATE world SET state=? WHERE id=1', (json.dumps(state),))
+        if getattr(self.account,'checkpoint',None) and progress!=(
+                len(state.get('task_history',())),sum(state.get('cleared',{}).values())):
+            self.account.checkpoint.set()
 
     def cross_obstacle(self, request):
         if request.get(2) == 11 and 3 not in request:

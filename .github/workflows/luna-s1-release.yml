@@ -40,6 +40,8 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           node --test cloudflare/test-worker.mjs
           python -B -X utf8 -m unittest discover -s offline-bootstrap -p test_cloud.py
+          python -B -X utf8 -m unittest discover -s offline-bootstrap -p test_updates.py -k manifest -k downgrade -k rollback -k profile -k reset
+          python -B -X utf8 -m unittest discover -s offline-bootstrap -p test_luna_resources.py
           python -B -m compileall -q .
           python -B -c "from pathlib import Path;import sys;sys.path.insert(0,'offline-bootstrap');import updater;assert updater.VERSION==Path('VERSION').read_text().strip()"
       - name: Obter a biblioteca BNO

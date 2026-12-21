@@ -20,6 +20,7 @@ from resource_index import ReferenceReader, SHA256
 HOST = 'cdnnaruto-pt.oasgames.com'
 BASE = Path(__file__).resolve().parent
 MARKER = '.luna-downloads'
+PREFETCH = '.luna-preload'
 ALLOWED = {'.bin', '.bmp', '.cfg', '.db', '.f4v', '.flv', '.gif', '.ini', '.jpg',
            '.map', '.mme', '.mp3', '.pkg', '.png', '.swf', '.txt', '.xml'}
 LIMIT = 72 << 20
@@ -66,7 +67,7 @@ def prepare_vendor(folder):
     from urllib.request import Request,urlopen
     from zipfile import ZipFile
     archive=folder/'BR.zip'
-    with urlopen(Request(CLIENT_URL,headers={'User-Agent':'S1-Luna/1.4.3'}),timeout=90) as response:
+    with urlopen(Request(CLIENT_URL,headers={'User-Agent':'S1-Luna/1.4.4'}),timeout=90) as response:
         if response.geturl()!=CLIENT_URL:
             raise ValueError('Origem do cliente BR alterada.')
         verified_copy(response,archive,160227359,CLIENT_ZIP)
@@ -79,20 +80,11 @@ def prepare_vendor(folder):
     return dest
 
 
-def ensure_runtime(root, source=None, *, offer_vendor=False):
+def ensure_runtime(root, source=None):
     target = root / 'NarutoOnline_Game'
     if target.exists():
         return
     client=client_folder(source)
-    if not client and not source and offer_vendor and os.name=='nt':
-        import subprocess
-        with TemporaryDirectory() as tmp:
-            installer=prepare_vendor(Path(tmp))
-            # Use the publisher's visible wizard and let the player accept or cancel.
-            result=subprocess.run([str(installer)],cwd=tmp)
-            if result.returncode:
-                raise ValueError('Instalação do cliente BR cancelada ou interrompida.')
-        client=client_folder()
     if not client:
         raise ValueError('Cliente BR não encontrado. Escolha a pasta do cliente BR no assistente.')
     with TemporaryDirectory(dir=root) as tmp:
@@ -132,7 +124,7 @@ class ClientCache:
     def download(self, key):
         with closing(HTTPSConnection(HOST, timeout=15)) as connection:
             connection.request('GET', '/' + quote(key, safe='/'), headers={
-                'User-Agent': 'S1-Luna/1.4.3 (Windows; installer)', 'Accept-Encoding': 'identity'})
+                'User-Agent': 'S1-Luna/1.4.4 (Windows; installer)', 'Accept-Encoding': 'identity'})
             response = connection.getresponse()
             if response.status != 200:
                 raise ValueError(f'HTTP {response.status}: {key}')
@@ -192,8 +184,43 @@ class IndexedResources(dict):
             self.cache.ensure(path)
         return path
 
+    def warm_library(self, stop):
+        """Resume the installer's optional preload without blocking scene requests."""
+        if not self.cache:
+            return
+        marker=self.cache.root.parent/PREFETCH
+        if not marker.is_file():
+            return
+        # Re-read the pinned index. Neither mod paths nor user requests supply keys.
+        missing=0
+        done=0
+        failures=0
+        for tag,name,*_ in ReferenceReader(marker.parent/'resource.cfg').entries():
+            if stop.is_set():
+                return
+            path=self.cache.root/tag/name
+            if path.suffix.lower() not in ALLOWED or path.is_file():
+                continue
+            if shutil.disk_usage(self.cache.root).free < 2*1024**3+LIMIT:
+                print('[resources] Pré-carga pausada por falta de espaço.',flush=True)
+                return
+            try:
+                self.cache.ensure(path)
+            except (OSError,ValueError):
+                missing+=1
+                failures+=1
+                if failures>=12:
+                    print('[resources] Pré-carga adiada após falhas consecutivas.',flush=True)
+                    return
+            else:
+                done+=1
+                failures=0
+        if not missing:
+            marker.unlink(missing_ok=True)
+        print(f'[resources] Pré-carga concluída. Baixados {done}, pendentes {missing}.',flush=True)
 
-def prepare_base(root, source=None, *, offer_vendor=False):
+
+def prepare_base(root, source=None):
     root.mkdir(exist_ok=True, parents=True)
     index = root / 'resource.cfg'
     if not index.exists():
@@ -205,7 +232,7 @@ def prepare_base(root, source=None, *, offer_vendor=False):
             shutil.copyfile(packaged, temp)
             temp.rename(index)
     entries = {name: tag + '/' + name for tag, name, *_ in ReferenceReader(index).entries()}
-    ensure_runtime(root, source, offer_vendor=offer_vendor)
+    ensure_runtime(root, source)
     config = json.loads((BASE / 'local_world.json').read_text('utf8'))
     required = {v.removeprefix('../cdn_full/') for v in config.values()
                 if isinstance(v, str) and v.startswith('../cdn_full/')}

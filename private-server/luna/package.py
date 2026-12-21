@@ -6,6 +6,8 @@ import zipfile
 import sys
 
 FILES = [
+    "cloudflare/battles.mjs",
+    "cloudflare/battles.sql",
     "cloudflare/content.mjs",
     "cloudflare/regions.mjs",
     "build_regions.py",

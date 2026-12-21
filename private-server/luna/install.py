@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 
 from package import FILES, BASE
 sys.path.insert(0,str(BASE/'offline-bootstrap'))
-from luna_resources import prepare_base
+from luna_resources import prepare_base, client_folder, prepare_vendor
 
 TARGETS = ('offline-bootstrap', 'ABRIR-CLIENTE-LOCAL.cmd', 'PREPARAR-LUNA.cmd', 'JOGAR-LUNA-ONLINE.cmd')
 
@@ -27,11 +27,11 @@ def check(folder):
     return subprocess.run(cmd, cwd=folder/'offline-bootstrap').returncode
 
 
-def install(folder, client=None, *, offer_vendor=False):
+def install(folder, client=None):
     folder = folder.resolve()
     if folder != BASE and any(os.path.lexists(folder/part) for part in (*TARGETS, 'Jogar Luna.exe', 'data')):
         raise ValueError('Já existe uma instalação ou parte dela. Seus arquivos foram preservados. Escolha outra pasta.')
-    prepare_base(folder, client, offer_vendor=offer_vendor)
+    prepare_base(folder, client)
     if folder != BASE:
         with TemporaryDirectory(dir=folder) as tmp:
             stage = Path(tmp)
@@ -70,11 +70,19 @@ def install(folder, client=None, *, offer_vendor=False):
 def main():
     parser=argparse.ArgumentParser(description='Instalar o S1 Luna em uma cópia separada dos seus recursos.')
     parser.add_argument('destino',type=Path,nargs='?',help='Pasta de instalação. Pode estar vazia.')
-    parser.add_argument('--offer-vendor',action='store_true',help='Abrir o instalador oficial do cliente BR quando necessário.')
+    parser.add_argument('--prepare-client',type=Path,help='Preparar e verificar o assistente oficial na pasta temporária do Luna.')
     parser.add_argument('--client',type=Path,help='Pasta do cliente BR instalado.')
     args=parser.parse_args()
     if sys.platform != 'win32':
         parser.error('O cliente requer Windows.')
+    if args.prepare_client:
+        try:
+            if not client_folder():
+                prepare_vendor(args.prepare_client)
+            return 0
+        except (ValueError,OSError) as error:
+            print(error,file=sys.stderr)
+            return 1
     folder = args.destino
     if folder is None:
         if has_resources(BASE):
@@ -86,7 +94,7 @@ def main():
                 return 1
             folder=Path(selected)
     try:
-        install(folder,args.client,offer_vendor=args.offer_vendor)
+        install(folder,args.client)
     except (ValueError,OSError,subprocess.CalledProcessError) as error:
         print(error,file=sys.stderr)
         return 1

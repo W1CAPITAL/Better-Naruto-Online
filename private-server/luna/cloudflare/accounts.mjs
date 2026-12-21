@@ -1,4 +1,5 @@
 import {guild} from "./guild.mjs";
+import {battle} from "./battles.mjs";
 import {hall} from "./hall.mjs";
 import {guildShop} from "./content.mjs";
 const response = (body,status=200) => Response.json(body,{status, headers:{"Cache-Control":"no-store"}});
@@ -12,7 +13,7 @@ export async function accounts(request, env, path) {
   const fail = (code,status) => response({error:code},status);
   if (request.method !== "POST") return fail("method",405);
   const len = Number(request.headers.get('Content-Length'));
-  const max = path === '/v1/save' ? 131072 : 1024;
+  const max = path === '/v1/save' ? 131072 : path==='/v1/battle' ? 4096 : 1024;
   if (!(len>0 && len<=max)) return fail('size',413);
   if (request.headers.get("Content-Type")?.split(';')[0]!=="application/json") return fail('media',415);
   const ip = request.headers.get('CF-Connecting-IP') || 'local';
@@ -32,6 +33,11 @@ export async function accounts(request, env, path) {
     return one("SELECT * FROM luna_wallet WHERE id=?",id);
   }
   try {
+    if(path==="/v1/battle") {
+      const auth=request.headers.get('Authorization')||'';
+      if(!/^Bearer [a-f0-9]{64}$/.test(auth)) return fail('session',401);
+      return await battle(one,await digest(auth.slice(7)),data,now,()=>random(16),response);
+    }
     if(path==="/v1/hall") {
       const auth=request.headers.get("Authorization")||"";
       if(!/^Bearer [a-f0-9]{64}$/.test(auth)) return fail("session",401);

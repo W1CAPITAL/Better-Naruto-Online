@@ -36,7 +36,7 @@ def info(r,free=False):
 def prize(n):
     # A rotating selection of level-one gems, one per win in this ruleset.
     from equipment import GEMS
-    return tuple(GEMS)[(n-1)%len(GEMS)]
+    return tuple(GEMS)[(n-1)%5]
 
 
 def floor_rewards(n):

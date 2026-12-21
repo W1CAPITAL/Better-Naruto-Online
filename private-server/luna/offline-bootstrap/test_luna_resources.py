@@ -7,6 +7,26 @@ from luna_resources import IndexedResources, MARKER, ensure_runtime
 
 
 class ResourceTests(TestCase):
+    def test_preload_resumes_by_index_and_preserves_free_space(self):
+        from luna_resources import PREFETCH
+        from threading import Event
+        marker=self.root/PREFETCH
+        marker.touch()
+        with mock.patch('luna_resources.ReferenceReader') as reader, \
+                mock.patch('luna_resources.shutil.disk_usage') as usage, \
+                mock.patch.object(self.index.cache,'download',return_value=b'<cfg/>') as download:
+            reader.return_value.entries.return_value=[('example',self.key[1:]),('example','skip.bat')]
+            usage.return_value.free=1
+            self.index.warm_library(Event())
+            download.assert_not_called()
+            self.assertTrue(marker.exists())
+            usage.return_value.free=12*1024**3
+            self.index.warm_library(Event())
+            marker.touch()
+            self.index.warm_library(Event())
+            download.assert_called_once_with('example'+self.key)
+            self.assertFalse(marker.exists())
+
     def setUp(self):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)

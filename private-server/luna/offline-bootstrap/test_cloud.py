@@ -8,6 +8,44 @@ from local_protocol import fields, number, blob
 
 
 class PortableTests(unittest.TestCase):
+    def test_online_battle_uses_server_stats_and_health(self):
+        import native_fight as nf
+        from types import SimpleNamespace as Obj
+        from unittest.mock import patch
+        hero=Obj(stats=[500,100,40,70,30],hp=500)
+        rival=Obj(role=11000101,level=5,hp=100,stats=[100]*5)
+        match=Obj(living=lambda side:[rival if side else hero],turn=10,target=None,
+                  kind=1,boss=None,field=True)
+        game=Obj(account=Obj(origin='https://example.invalid',token='fixture'))
+        with patch('accounts.remote',side_effect=[dict(ticket='abc',stats=[[252,61,75,70,52]]),
+                                                 dict(xp=50,money=200,runes=2)]) as calls:
+            nf.online_balance(game,match,dict(level=5),0,False)
+            self.assertEqual(rival.hp,252)
+            self.assertEqual(calls.call_args.args[2]['rivals'],[[11000101,5]])
+            rival.hp=0
+            self.assertEqual(nf.online_result(game,match)['money'],200)
+            self.assertEqual(calls.call_args.args[2],dict(op='finish',ticket='abc',turn=10,
+                                                       allies=[500],enemies=[0]))
+
+    def test_gems_keep_stat_slots_across_login_and_batch(self):
+        import equipment as e
+        state=dict(inlays={'6':[40702101]},items={'40701101':1,'40701201':1,'40702201':1,
+                   '40703101':1,'40704101':1,'40705101':1})
+        def slots():
+            data=fields(e.packet(state,0,1,6),repeated=(4,))[4]
+            return [fields(raw).get(1) for raw in data]
+        self.assertEqual(slots(),[None,40702101,None,None,None])
+        e.insert(state,{1:2},6)
+        self.assertEqual(slots(),[40701201,40702101,40703101,40704101,40705101])
+        self.assertEqual(e.bonus(state,6),[45,10,6,10,6])
+        self.assertEqual(state['items']['40701101'],1)
+        self.assertEqual(state['items']['40702201'],1)
+        e.insert(state,{1:1,4:1},6)
+        self.assertEqual(slots(),[40701201,None,40703101,40704101,40705101])
+        e.insert(state,{1:3},6)
+        self.assertFalse(state['inlays']['6'])
+        self.assertTrue(all(n==1 for n in state['items'].values()))
+
     def test_school_objectives_are_ordered(self):
         room=dict(id=chapter.SCHOOL)
         self.assertEqual(chapter.visible(room),(108,))

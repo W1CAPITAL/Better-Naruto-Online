@@ -176,7 +176,33 @@ internal static class LunaSetup
                                             ". Consulte o registro em "+log+".");
     }
 
-    private static string Install(string destination, bool desktop, string client = null)
+    private static void PrepareClient(Python python, string source, string stage)
+    {
+        string details;
+        int code = Run(python.Executable, python.Prefix + "-X utf8 -E -B install.py --prepare-client " + QuotePath(stage),
+                       source, out details, 300000);
+        if (code != 0) throw new InvalidOperationException(details);
+        string file = Path.Combine(stage, "Naruto Online_pt_v3.4.7.0.exe");
+        if (!File.Exists(file)) return;
+        using (var input = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var sha = SHA256.Create())
+        {
+            var digest = BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "").ToLowerInvariant();
+            if (digest != "12aa7c634c4c2d1274b1f3e7233079c78fbe389b79ba8fd3a42ae0d2c1e82431")
+                throw new InvalidDataException("O instalador BR não corresponde à versão verificada.");
+            // Only Windows and the publisher's wizard handle administrator consent.
+            using (var wizard = Process.Start(new ProcessStartInfo(file) {
+                UseShellExecute = true, WorkingDirectory = stage, WindowStyle = ProcessWindowStyle.Normal
+            }))
+            {
+                if (wizard == null) throw new InvalidOperationException("O assistente do cliente BR não abriu.");
+                wizard.WaitForExit();
+                if (wizard.ExitCode != 0) throw new InvalidOperationException("Instalação do cliente BR interrompida.");
+            }
+        }
+    }
+
+    private static string Install(string destination, bool desktop, string client = null, bool preload = false)
     {
         var folder = Path.GetFullPath(destination);
         if (File.Exists(Path.Combine(folder,"Naruto Online.exe")))
@@ -203,7 +229,10 @@ internal static class LunaSetup
             }
             var source = Path.Combine(stage, "luna");
             string details;
-            string clientArg=String.IsNullOrWhiteSpace(client) ? " --offer-vendor" : " --client " + QuotePath(client);
+            if (client != null && String.IsNullOrWhiteSpace(client) &&
+                !Directory.Exists(Path.Combine(folder,"NarutoOnline_Game")))
+                PrepareClient(python,source,stage);
+            string clientArg=String.IsNullOrWhiteSpace(client) ? "" : " --client " + QuotePath(client);
             if (Run(python.Executable, python.Prefix + "-X utf8 -E -B install.py " + QuotePath(folder) + clientArg,
                     source, out details, 900000) != 0)
                 throw new InvalidOperationException(details.Length > 0 ? details : "A instalação falhou.");
@@ -216,6 +245,7 @@ internal static class LunaSetup
                         && Run(python.Executable, python.Prefix+"-B offline-bootstrap/build_launcher.py --desktop",
                               folder,out details,30000)!=0)
                 throw new InvalidOperationException("Jogar Luna.exe está na pasta do jogo. A cópia para a Área de Trabalho falhou.");
+            if (preload) File.WriteAllText(Path.Combine(folder,".luna-preload"),"1");
             return launcher;
         }
         finally
@@ -264,8 +294,8 @@ internal static class LunaSetup
         Application.SetCompatibleTextRenderingDefault(false);
         using (var form = new Form())
         {
-            form.Text = "S1 Luna 1.4.3  |  BNO R8.8 + Kaguya";
-            form.ClientSize = new Size(570,380);
+            form.Text = "S1 Luna 1.4.4  |  BNO R8.8 + Kaguya";
+            form.ClientSize = new Size(570,412);
             form.FormBorderStyle = FormBorderStyle.FixedDialog;
             form.StartPosition = FormStartPosition.CenterScreen;
             form.MaximizeBox = false;
@@ -290,9 +320,11 @@ internal static class LunaSetup
             var choose = new Button {Text="Procurar…",Left=444,Top=210,Width=103,Height=31,ForeColor=Color.Black};
             var shortcut = new CheckBox {Text="Criar S1 Luna.exe na Área de Trabalho",Left=25,Top=249,
                 Width=500,Height=31,Checked=true};
-            var info = new Label {Text="Python incluído. Confirme o assistente oficial do cliente BR se ele aparecer.",Left=25,Top=287,Width=520,Height=40};
-            var install = new Button {Text="Instalar",Left=432,Top=329,Width=115,Height=33,ForeColor=Color.Black};
-            var progress = new ProgressBar {Left=25,Top=338,Width=386,Height=12,Visible=false,Style=ProgressBarStyle.Marquee};
+            var preload = new CheckBox {Text="Baixar recursos em segundo plano ao jogar (cerca de 8 GB)",Left=25,Top=280,
+                Width=520,Height=30,Checked=true};
+            var info = new Label {Text="Python incluído. Confirme o assistente oficial do cliente BR se ele aparecer.",Left=25,Top=317,Width=520,Height=40};
+            var install = new Button {Text="Instalar",Left=432,Top=361,Width=115,Height=33,ForeColor=Color.Black};
+            var progress = new ProgressBar {Left=25,Top=370,Width=386,Height=12,Visible=false,Style=ProgressBarStyle.Marquee};
             string launch = null;
             bool busy=false;
             form.FormClosing += delegate(object sender,FormClosingEventArgs e) {if(busy)e.Cancel=true;};
@@ -324,13 +356,13 @@ internal static class LunaSetup
                 if (origin.Length==0 && !Directory.Exists(Path.Combine(target,"NarutoOnline_Game")) &&
                     MessageBox.Show(form,"Baixar o cliente BR 3.4.7.0 (160 MB) do site oficial e abrir o assistente de instalação? Use a pasta padrão e volte ao Luna depois de concluir.",
                         "Cliente do jogo",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK) return;
-                bool copy=shortcut.Checked;
-                install.Enabled=browse.Enabled=path.Enabled=shortcut.Enabled=choose.Enabled=client.Enabled=false;
+                bool copy=shortcut.Checked, background=preload.Checked;
+                install.Enabled=browse.Enabled=path.Enabled=shortcut.Enabled=preload.Enabled=choose.Enabled=client.Enabled=false;
                 progress.Visible=busy=true;
                 info.Text="Verificando o cliente e preparando os arquivos do S1…";
                 try
                 {
-                    launch=await Task.Run(()=>Install(target,copy,origin));
+                    launch=await Task.Run(()=>Install(target,copy,origin,background));
                     info.Text="Instalação concluída. Jogar Luna.exe está na pasta do jogo.";
                     install.Text="Jogar Luna";
                 }
@@ -338,11 +370,11 @@ internal static class LunaSetup
                 {
                     info.Text="Não foi possível concluir a instalação.";
                     MessageBox.Show(form,error.Message,"S1 Luna",MessageBoxButtons.OK,MessageBoxIcon.Warning);
-                    browse.Enabled=path.Enabled=shortcut.Enabled=choose.Enabled=client.Enabled=true;
+                    browse.Enabled=path.Enabled=shortcut.Enabled=preload.Enabled=choose.Enabled=client.Enabled=true;
                 }
                 finally {progress.Visible=busy=false;install.Enabled=true;}
             };
-            form.Controls.AddRange(new Control[]{title,hint,destination,path,browse,clientLabel,client,choose,shortcut,info,install,progress});
+            form.Controls.AddRange(new Control[]{title,hint,destination,path,browse,clientLabel,client,choose,shortcut,preload,info,install,progress});
             form.AcceptButton=install;
             Application.Run(form);
             return 0;

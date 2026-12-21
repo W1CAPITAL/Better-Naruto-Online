@@ -490,8 +490,10 @@ def main():
         from game_server import GameServer
         game = GameServer(host='127.0.0.1', port=args.game_port, log_path=BASE / 'game.log.jsonl', endpoint=args.luna_url, profile=profile)
         if account:
+            import updater
             from realm_content import catalog,Regions
             game.protocol.content=catalog()
+            game.protocol.online_battles = account.origin == updater.ORIGIN
             game.protocol.regions=Regions(resources,game.protocol.content)
             game.protocol.account = account
             game.protocol.presence.key = account.token
@@ -514,6 +516,9 @@ def main():
         game.start()
         if account:
             account.start(game.diagnostics)
+            if isinstance(resources,IndexedResources):
+                threading.Thread(target=resources.warm_library,args=(account.stop,),
+                                 name='luna-resource-cache',daemon=True).start()
     except Exception as e:
         library.close()
         print(f'[game] não iniciou listener 127.0.0.1:{args.game_port}: {e}', flush=True)

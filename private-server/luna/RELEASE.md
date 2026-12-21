@@ -1,7 +1,10 @@
-# S1 Luna 1.4.3 para Windows x64
+# S1 Luna 1.4.4 para Windows x64
 
 Use **Instalar-Luna-S1-BNO.exe** com conexão à internet. Se o cliente BR não estiver instalado, deixe o campo vazio e confirme o assistente do fornecedor. Inclui resource.cfg, mídia BNO e Kaguya e o instalador do Python 3.14.11. Os outros recursos são baixados conforme necessário. Abra **S1 Luna.exe** na Área de Trabalho.
 
+- Instalação sem Python prévio e assistente oficial para quem não tem o cliente BR. Pré-carga opcional durante o jogo, retomada no login.
+- S1 registra os confrontos online e calcula força inimiga e prêmios básicos. Os golpes continuam simulados pelo cliente.
+- Magatamas normais dos níveis 1 a 9 com posições fixas por atributo.
 - Escola de Sasuke com recuperação da saída e verificação de recompensas no S1.
 - Correções da patrulha e do modo automático. Catálogo alternativo para quando a API do GitHub estiver indisponível.
 - Terreno: 13 grades BNO com 1.359 blocos na escala original. As demais preservam a arte S1.

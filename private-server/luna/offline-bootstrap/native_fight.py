@@ -1139,6 +1139,37 @@ def balance(match,stage=0,elite=False):
             u.hp=u.stats[0]
 
 
+def online_balance(game,match,state,step,elite):
+    from accounts import remote
+    allies,rivals=match.living(0),match.living(1)
+    data=dict(op='open',kind=match.kind,level=state['level'],step=step,elite=bool(elite),
+              stage=district(game,match.target)['level'] if match.target else 0,
+              boss=bool(match.boss),field=bool(match.field),
+              party=[u.stats[:4] for u in allies],rivals=[[u.role,u.level] for u in rivals])
+    result=remote(game.account.origin,'battle',data,game.account.token)
+    stats=result.get('stats')
+    if (not isinstance(result.get('ticket'),str) or not isinstance(stats,list)
+            or len(stats)!=len(rivals) or any(not isinstance(row,list) or len(row)!=5
+            or any(type(n) is not int or n<0 or n>2147483647 for n in row) or not row[0] for row in stats)):
+        raise ValueError('Resposta de combate inválida do S1.')
+    match.ticket=result['ticket']
+    match.fighters=(allies,rivals)
+    for u,values in zip(rivals,stats):
+        u.stats=values
+        u.hp=values[0]
+
+
+def online_result(game,match):
+    from accounts import remote
+    allies,rivals=match.fighters
+    data=dict(op='finish',ticket=match.ticket,turn=match.turn,
+              allies=[u.hp for u in allies],enemies=[u.hp for u in rivals])
+    result=remote(game.account.origin,'battle',data,game.account.token)
+    if not all(type(result.get(k)) is int and 0<=result[k]<=1000000 for k in ('xp','money','runes')):
+        raise ValueError('Recompensa inválida do S1.')
+    return result
+
+
 def begin(game,session,request,*,route=None):
     state=game.world()
     kind=request.get(1)
@@ -1243,7 +1274,11 @@ def begin(game,session,request,*,route=None):
     match.floor=floor
     match.trial=trial
     elite=survival.current(state)['mode']>=2 if trial else bool(stage and district(game,stage)['elite'])
-    balance(match,floor['id'] if floor else trial or 0,elite)
+    step=floor['id'] if floor else trial or 0
+    if getattr(game,'online_battles',False):
+        online_balance(game,match,state,step,elite)
+    else:
+        balance(match,step,elite)
     if trial:
         run=survival.current(state)
         match.trial_key=(run['day'],run['mode'])
@@ -1258,6 +1293,16 @@ def settle(game,session,match,won):
     amount=reward=0
     receipt=None
     events=session.setdefault('native_events',[])
+    payout=None
+    if won and getattr(match,'ticket',None):
+        try:
+            payout=online_result(game,match)
+        except (ValueError,OSError) as error:
+            # Never leave Flash waiting for the next ACK or award an unconfirmed win.
+            settle(game,session,match,False)
+            import guild
+            guild.announcement(session,'O S1 não confirmou a vitória. '+str(error)[:100])
+            return status()
     if getattr(match,'route',None):
         if won:
             import guild
@@ -1308,7 +1353,7 @@ def settle(game,session,match,won):
                 owned=state.setdefault('summons',{})
                 if key not in owned:
                     owned[key]=max(owned.values(),default=0)+1
-            runes=add_item(state,10600009,5 if match.capture else 2)
+            runes=add_item(state,10600009,payout['runes'] if payout else (5 if match.capture else 2))
             if runes or match.target:
                 session['changed_bag']=True
             amount=10*sum(u.level for u in match.units.values() if u.pos>=100)
@@ -1317,11 +1362,14 @@ def settle(game,session,match,won):
             if match.floor:
                 game.earn(state,match.floor['xp'],exam.ryos(match.floor))
             else:
-                ryos=amount*2
-                if match.target:
-                    ryos+=50*district(game,match.target)['level']
-                elif match.field or match.trial:
-                    ryos+=20*state['level']
+                if payout:
+                    amount,ryos=payout['xp'],payout['money']
+                else:
+                    ryos=amount*2
+                    if match.target:
+                        ryos+=50*district(game,match.target)['level']
+                    elif match.field or match.trial:
+                        ryos+=20*state['level']
                 game.earn(state,amount,ryos)
                 from journey import xp
                 amount=xp(amount)
@@ -1340,6 +1388,8 @@ def settle(game,session,match,won):
                 import market
                 market.settle(game,reward=reward)
         session.update(changed_player=True,task_updated=True)
+        if payout:
+            game.account.checkpoint.set()
     session.pop('pve',None)
     session.pop('capture_target',None)
     events.insert(0,match.over(won))

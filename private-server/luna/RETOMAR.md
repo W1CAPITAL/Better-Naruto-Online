@@ -1,4 +1,4 @@
-# S1 Luna · continuidade da versão 1.4.3
+# S1 Luna · continuidade da versão 1.4.4
 
 Trabalhe em `private-server/luna` na versão atual de `main`. A revisão anterior do GitHub era `24f0392` (1.4.2). Parte das correções de dezembro existia apenas na cópia de desenvolvimento. A integração preserva os caminhos BNO e Kaguya da 1.4.2 e recupera o roteiro da escola, prêmios, animações, eventos, regras de alvo e visuais da Zero Four.
 
@@ -23,7 +23,7 @@ Os testes portáteis usam perfis sintéticos. No Windows, para a suíte de integ
 ## Publicar e validar
 
 1. Confira `VERSION`, `offline-bootstrap/updater.py`, o título em `LunaSetup.cs` e `RELEASE.md`. A publicação de uma nova versão em main aciona `.github/workflows/luna-s1-release.yml`. Windows testa, compila, verifica o EXE e testa a extração do ZIP. A etapa seguinte valida SHA-256 e publica os dois pacotes e os respectivos metadados.
-2. O Worker tem implantação independente. Use a configuração privada da instância com os bindings corretos e preserve as variáveis. A revisão 1.4.3 não requer apagar nem recriar o D1. Confira os dois endpoints depois da publicação e compare versão, nomes, tamanhos e hashes com o GitHub.
+2. O Worker tem implantação independente. Use a configuração privada da instância com os bindings corretos e preserve as variáveis. Aplique também a migração aditiva `cloudflare/battles.sql` antes de ativar o Worker 1.4.4. A tabela mantém o último confronto por perfil. O cliente envia HP final, o servidor valida equipe, turno, vida e uso único do recibo, sem reexecutar os golpes. A versão 1.4.3 foi publicada em 3b6f356. A versão 1.4.4 também corrige a abertura do instalador oficial pelo Windows e as cinco posições das magatamas. Confira os dois endpoints depois da publicação e compare versão, nomes, tamanhos e hashes com o GitHub.
 3. Teste em Windows limpo sem Python global. Entre com duas contas de teste em máquinas distintas, valide chat, mudança de mapa, salvamento e reconexão. No segundo PC o primeiro deve estar desligado. Uma compilação verde sozinha não confirma esse fluxo.
 
 ## Próximas verificações
