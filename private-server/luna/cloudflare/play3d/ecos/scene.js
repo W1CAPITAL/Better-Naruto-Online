@@ -336,7 +336,7 @@ export function createScene(canvas){
       new T.MeshBasicMaterial({color:0xff704e,opacity:.25,transparent:true,depthWrite:false,side:T.DoubleSide}));
     ring.position.y=.04;ring.visible=false;root.add(ring);
     const shadow=part(root,new T.CircleGeometry(.55,16).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x151314,opacity:.23,transparent:true,depthWrite:false}),0,.025,0,1,1,1);
-    const actor={root,body,legs,arms,ring,shadow,x:0,z:0,angle:0,dead:0,attack:0};
+    const actor={root,body,legs,arms,ring,shadow,type,x:0,z:0,angle:0,dead:0,attack:0};
     if(withFigure)equipFigure(actor,type);
     return actor;
   }
@@ -358,6 +358,10 @@ export function createScene(canvas){
     return a;
   }
   let acted=0,target=null,yaw=0,pitch=.32,zoom=7.3,myId=null,mode=software?0:1,cue=null;
+  let lockId=null;
+  const reticle=new T.Mesh(new T.RingGeometry(.10,.14,4),
+    new T.MeshBasicMaterial({color:0xffd992,depthTest:false,depthWrite:false}));
+  reticle.visible=false;reticle.renderOrder=3;world.add(reticle);
   function data(snapshot,id){
     myId=id;
     const seen=new Set();
@@ -435,24 +439,37 @@ export function createScene(canvas){
       if(time<=0){world.remove(p.mesh);p.mesh.material.dispose();p.mesh.geometry.dispose();particles.splice(i,1);continue;}
       p.mesh.scale.setScalar(1+(1-time)*(p.type==='summon'?5.2:1.8));p.mesh.material.opacity=time*.68;
     }
+    const locked=lockId===null?null:entities.get('e'+lockId);
+    reticle.visible=Boolean(locked&&!locked.dead);
+    if(reticle.visible){
+      reticle.position.copy(locked.root.position);
+      reticle.position.y+=locked.type==='hound'?.78:1.42;
+    }
     if(target){
       const p=target.root.position,d=zoom*Math.cos(pitch);
+      if(reticle.visible){
+        const e=locked.root.position;
+        if(Math.hypot(p.x-e.x,p.z-e.z)>.7)yaw=angleMix(yaw,Math.atan2(p.x-e.x,p.z-e.z),1-Math.exp(-dt*8));
+      }
       desired.set(p.x+Math.sin(yaw)*d+Math.cos(yaw)*.67,p.y+1.58+zoom*Math.sin(pitch),p.z+Math.cos(yaw)*d-Math.sin(yaw)*.67);
       desired.y=Math.max(desired.y,terrain(desired.x,desired.z)+1.1);
       aim.set(p.x,p.y+1.31,p.z);
-      if(cue && now<cue.until)aim.lerp(cue.point,0.40*Math.min(1,(cue.until-now)/420));
+      if(reticle.visible)aim.lerp(reticle.position,.28);
+      else if(cue && now<cue.until)aim.lerp(cue.point,0.40*Math.min(1,(cue.until-now)/420));
     }else{
       desired.set(20+Math.sin(t*.16)*4,10.2,43+Math.cos(t*.16)*4);
       aim.set(-2,1.3,-22);
     }
     if(frame++===0){camera.position.copy(desired);look.copy(aim);}
     camera.position.lerp(desired,1-Math.exp(-dt*7));look.lerp(aim,1-Math.exp(-dt*12));
+    if(reticle.visible)reticle.quaternion.copy(camera.quaternion);
     camera.lookAt(look);sky.position.copy(camera.position);
     renderer.render(scene,camera);
   }
   requestAnimationFrame(draw);
   return {
     data,
+    lock(id){lockId=id;},
     orient(dx,dy){yaw-=dx*.007;pitch=T.MathUtils.clamp(pitch+dy*.004,.12,.88);},
     zoom(d){zoom=T.MathUtils.clamp(zoom+d*.009,4.8,14);},
     vector(side,ahead){return [Math.cos(yaw)*side-Math.sin(yaw)*ahead,-Math.sin(yaw)*side-Math.cos(yaw)*ahead];},

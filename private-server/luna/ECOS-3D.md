@@ -2,6 +2,12 @@
 
 O Vale da Vigília é o primeiro mapa da nova versão de ação. Entre com sua conta do S1 ou cadastre uma conta e escolha Guardião, Batedora ou Místico. Cada origem tem seu próprio equilíbrio de vida, vigor e dano. [Abrir o mapa](https://luna-s1.corporacaow1capital.workers.dev/ecos/)
 
+## Windows
+
+Use [Luna-Ecos-da-Brasa.exe](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/luna-ecos-windows-v1.0.0/Luna-Ecos-da-Brasa.exe) no Windows 10 ou 11 de 64 bits. O executável abre o renderizador numa janela própria e carrega a versão publicada no S1. Ele inclui o .NET e o instalador oficial do WebView2, executado apenas quando o runtime está ausente. O WebView2 mantém a sessão do jogo num perfil local dedicado. O progresso fica no S1.
+
+Para compilar, execute `pwsh -File desktop/build.ps1` com o SDK do .NET 8. A saída inclui um executável e o SHA-256 em `desktop/dist`. O parâmetro `--check` confere a abertura da página e do WebGL numa sessão temporária. A publicação do Windows é independente da distribuição do cliente anterior.
+
 ## Como jogar
 
 | Entrada | Ação |
@@ -12,6 +18,7 @@ O Vale da Vigília é o primeiro mapa da nova versão de ação. Entre com sua c
 | Espaço | Esquivar |
 | Q | Aparar |
 | E | Falar, descansar ou tocar o sino |
+| R ou botão do meio | Travar e soltar o alvo |
 | M | Abrir o atlas e ver a posição atual |
 
 Fale com Íria na entrada e siga ao pátio. A Prova do Cedro ensina a reconhecer a preparação do golpe de Téo, aparar perto do impacto e atacar enquanto a guarda está aberta. A patrulha se abre ao vencer a prova. Afaste três cães de cinza e siga até o arco. O santuário permite retomar a partir daquele ponto. O Zelador do Arco invoca ecos que se movem e atacam. Quando o chefe se prepara, é possível esquivar ou aparar no momento do impacto para abrir a guarda. Depois da vitória, volte até Íria.

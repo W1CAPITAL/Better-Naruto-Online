@@ -1,5 +1,12 @@
 # Referências e evolução do S1 Luna
 
+## Projetos sugeridos para o cliente Windows
+
+- [Rotten Souls](https://github.com/igorjohn/rotten-souls) é um jogo de ação em terceira pessoa no navegador. O código tem licença MIT. A trava de alvo e a alternância entre perfis gráficos são referências diretas para o Luna. No Vale, **R** fixa a câmera e o servidor orienta o personagem para um alvo elegível.
+- [BreadbinEngine](https://github.com/CornflakeWoof/BreadbinEngine) e [NovemberDev](https://github.com/NovemberDev/novemberdev_soulslike_darksouls_godot) usam Godot e publicam código MIT. São referências de controle e composição de golpes. [Bright Souls](https://github.com/leotgo/bright-souls) e [Gigadros](https://github.com/Gigadros/SoulsLike) são protótipos em Unity. O Luna conserva a simulação online em JavaScript para compartilhar a mesma campanha entre navegador e executável.
+- Os repositórios de [Storm 2](https://github.com/Masterllgod/naruto-storm-2-port-nativo), [Generations](https://github.com/masterllgod/naruto-storm-generations-port-nativo) e [Revolution](https://github.com/Masterllgod/naruto-storm-revolution-port-nativo) tratam de ports. [Proton](https://github.com/ValveSoftware/Proton) trata de compatibilidade de jogos Windows no Linux. O cliente Windows do Luna usa o renderizador WebView2.
+- [NARUTO-HandSignDetection](https://github.com/Kazuhito00/NARUTO-HandSignDetection) demonstra visão computacional para gestos. [xaringan](https://github.com/yihui/xaringan) é um pacote de apresentações em R. Nenhum modelo de reconhecimento é exigido para os controles do Vale.
+
 ## Referências novas da vila e da animação
 
 Os dois MP4 recebidos depois da primeira análise reutilizam os nomes dos arquivos anteriores. Os vídeos mais recentes duram 2 min 04 s e 10 min 17 s. Ambos são 640 × 360 a 30 fps. A decodificação cobriu a duração dos dois vídeos. A inspeção visual combinou amostras distribuídas na linha do tempo e trechos a oito imagens por segundo.

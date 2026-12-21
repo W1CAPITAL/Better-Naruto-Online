@@ -2,7 +2,8 @@ import {createScene} from './scene.js';
 import {scryptAsync} from './lib/auth/scrypt.js';
 
 const $=id=>document.getElementById(id);
-const controls={register:false,socket:null,id:null,drag:false,lastX:0,lastY:0,move:'',sent:0,position:null};
+const controls={register:false,socket:null,id:null,drag:false,lastX:0,lastY:0,move:'',sent:0,
+  position:null,enemies:[],training:null,locked:null};
 let scene;
 try{scene=createScene($('viewport'));}
 catch{
@@ -64,6 +65,8 @@ function connect(){
     if(!controls.id)return;
     scene.data(data,controls.id);
     const own=data.players.find(p=>p[0]===controls.id);
+    controls.enemies=data.enemies;
+    if(data.your)controls.training=data.your.training;
     if(own){
       controls.position=own;
       $('hero').textContent=own[1]+' · '+title[own[2]];
@@ -71,6 +74,7 @@ function connect(){
       $('lifeLabel').textContent=own[6]+' / '+own[7]+' PV';
       if($('map').open)markAtlas();
     }
+    if(controls.locked!==null && !targets(18).some(e=>e[0]===controls.locked))setLock(null);
     $('online').textContent=data.players.length+' online';
     if(data.your){
       const p=data.your;
@@ -103,6 +107,7 @@ function connect(){
   };
   socket.onclose=()=>{
     if($('map').open)$('map').close();
+    setLock(null);controls.position=null;controls.enemies=[];controls.training=null;
     controls.socket=null;controls.id=null;input.clear();
     $('hud').hidden=true;$('gate').hidden=false;$('login').hidden=false;
     $('gateNote').textContent='A conexão terminou. Entre para voltar ao último posto.';
@@ -155,7 +160,7 @@ function send(){
   const now=performance.now();
   if(now-controls.sent<82)return;
   controls.sent=now;
-  controls.socket.send(JSON.stringify({x:x/l,z:z/l,move:controls.move}));
+  controls.socket.send(JSON.stringify({x:x/l,z:z/l,move:controls.move,target:controls.locked}));
   controls.move='';
 }
 function markAtlas(){
@@ -164,10 +169,26 @@ function markAtlas(){
   $('atlasPlayer').style.left=(50+x/57*30)+'%';
   $('atlasPlayer').style.top=(7+(z+79)/128*83)+'%';
 }
+const enemyDistance=e=>Math.hypot(e[2]-controls.position[3],e[3]-controls.position[4]);
+function targets(distance){
+  if(!controls.position?.[6])return [];
+  return controls.enemies.filter(e=>e[5]>0&&(e[1]!=='cadet'||e[0]===controls.training)&&enemyDistance(e)<=distance);
+}
+function setLock(id){
+  controls.locked=id;
+  scene.lock(id);
+  $('lockLabel').textContent=id===null?'Travar alvo':'Soltar alvo';
+}
+function toggleLock(){
+  if(controls.locked!==null){setLock(null);return;}
+  const [closest]=targets(13).sort((a,b)=>enemyDistance(a)-enemyDistance(b));
+  if(closest)setLock(closest[0]);
+}
 function toggleMap(){
   if($('map').open){$('map').close();$('openMap').blur();return;}
   if(!controls.id)return;
   input.clear();controls.move='';controls.drag=false;
+  setLock(null);
   $('mapGoal').textContent=$('objective').textContent;
   $('map').showModal();markAtlas();
 }
@@ -177,6 +198,7 @@ addEventListener('keydown',e=>{
   if(!controls.id || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName==='INPUT')return;
   if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)toggleMap();return;}
   if($('map').open||e.target.tagName==='BUTTON')return;
+  if(e.code==='KeyR'){e.preventDefault();if(!e.repeat)toggleLock();return;}
   const button={Space:'dodge',KeyQ:'parry',KeyE:'use',KeyF:'attack'}[e.code];
   if(button){e.preventDefault();if(!e.repeat)queue(button);return;}
   if(/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)){
@@ -189,7 +211,8 @@ $('viewport').oncontextmenu=e=>e.preventDefault();
 $('viewport').onpointerdown=e=>{
   if(!controls.id)return;
   if(e.button===0)queue('attack');
-  if(e.button===2){controls.drag=true;controls.lastX=e.clientX;controls.lastY=e.clientY;e.target.setPointerCapture(e.pointerId);}
+  if(e.button===1){e.preventDefault();toggleLock();}
+  if(e.button===2){setLock(null);controls.drag=true;controls.lastX=e.clientX;controls.lastY=e.clientY;e.target.setPointerCapture(e.pointerId);}
 };
 $('viewport').onpointermove=e=>{
   if(!controls.drag)return;

@@ -99,6 +99,7 @@ test('Ecos calcula movimento, patrulha, esquiva, invocação e vitória no servi
   const p=s.join(1,'Íon',hero),other=s.join(2,'Lia',hero);
   assert.equal(playerInput(JSON.stringify({x:2,z:0,move:''})),null);
   assert.equal(playerInput(JSON.stringify({x:1,z:1,move:'kill'})),null);
+  assert.equal(playerInput(JSON.stringify({x:0,z:0,move:'attack',target:-1})),null);
   s.act(1,{x:0,z:-1,move:''},1000);s.step(1000);s.step(1200);
   assert.ok(p.z<43);assert.equal(other.z,43);
   p.x=6;p.z=32;s.act(1,{x:0,z:0,move:'use'},1300);
@@ -109,8 +110,12 @@ test('Ecos calcula movimento, patrulha, esquiva, invocação e vitória no servi
   s.act(2,{x:0,z:0,move:'use'},1350);
   const otherTrainee=s.training(2);
   assert.notEqual(otherTrainee.id,trainee.id);
-  trainee.hp=1;p.x=trainee.x;p.z=trainee.z+1.3;p.angle=Math.PI;
-  s.act(1,{x:0,z:0,move:'attack'},1450);s.step(1600);
+  trainee.hp=1;p.x=trainee.x;p.z=trainee.z+1.3;p.angle=0;
+  s.act(1,{x:0,z:0,move:'',target:otherTrainee.id},1400);
+  assert.equal(p.angle,0);
+  s.act(1,playerInput(JSON.stringify({x:0,z:0,move:'attack',target:trainee.id})),1450);
+  assert.equal(p.angle,Math.PI);
+  s.step(1600);
   assert.equal(p.quest,1);
   assert.equal(other.quest,0);
   assert.equal(otherTrainee.hp,otherTrainee.max);

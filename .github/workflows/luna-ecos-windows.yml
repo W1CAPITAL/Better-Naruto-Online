@@ -1,0 +1,57 @@
+name: Publicar Ecos da Brasa para Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - private-server/luna/desktop/**
+      - .github/workflows/luna-ecos-windows.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: luna-ecos-windows
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: private-server/luna/desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /private-server/luna/desktop/
+            /private-server/luna/offline-bootstrap/Luna.ico
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Gerar o executável portátil e seu hash
+        run: ./build.ps1
+      - name: Publicar a versão no GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = ([xml](Get-Content -Raw ./Luna.Ecos.csproj)).Project.PropertyGroup.Version
+          $tag = "luna-ecos-windows-v$version"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Output "A versão $tag já existe."
+            exit 0
+          }
+          gh release create $tag ./dist/Luna-Ecos-da-Brasa.exe ./dist/SHA256SUMS.txt `
+            --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --latest=false `
+            --title "Luna · Ecos da Brasa $version para Windows" `
+            --notes "Execute Luna-Ecos-da-Brasa.exe no Windows 10 ou 11 de 64 bits. O jogo carrega do S1 Luna e usa a mesma conta online."
+          exit $LASTEXITCODE

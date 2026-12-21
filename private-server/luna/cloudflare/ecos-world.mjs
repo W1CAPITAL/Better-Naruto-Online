@@ -66,6 +66,10 @@ export class EcosSimulation {
     p.seen=now;
     p.moveX=input.x;p.moveZ=input.z;
     if(input.x||input.z)p.angle=Math.atan2(input.x,input.z);
+    const target=this.enemies.get(input.target);
+    if(target?.hp && range(p,target)<=18 && (target.type!=='cadet'||target.owner===id)){
+      p.angle=Math.atan2(target.x-p.x,target.z-p.z);
+    }
     if(p.dead)return;
     if(input.move==='use'){
       if(range(p,guide)<3.6){
@@ -228,11 +232,12 @@ export class EcosSimulation {
 export function playerInput(message){
   try{
     if(typeof message!=='string'||message.length>180)return null;
-    const {x,z,move}=JSON.parse(message);
+    const {x,z,move,target=null}=JSON.parse(message);
     if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>1||Math.abs(z)>1||
-       !['','attack','dodge','parry','use'].includes(move))return null;
+       !['','attack','dodge','parry','use'].includes(move)||
+       target!==null&&(!Number.isSafeInteger(target)||target<1))return null;
     const len=Math.max(1,Math.hypot(x,z));
-    return {x:x/len,z:z/len,move};
+    return {x:x/len,z:z/len,move,target};
   }catch{return null;}
 }
 
