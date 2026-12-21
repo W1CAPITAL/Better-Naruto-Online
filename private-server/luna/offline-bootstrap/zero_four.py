@@ -15,10 +15,12 @@ _lock=Lock()
 
 
 @lru_cache(maxsize=4)
-def frames(world,swim=False):
+def frames(world,look=0):
     from creator_dialog import executable
+    from avatars import RESORT,ONSEN
     name='World' if world else 'Fight'
-    cfg=dict(scene=str(ROOT/(('ZeroOnsen' if swim else 'Zero')+name+'.png')),size=name.lower())
+    sheet=RESORT[look][1] if world and look in RESORT and look!=ONSEN else name
+    cfg=dict(scene=str(ROOT/(('ZeroOnsen' if look==ONSEN else 'Zero')+sheet+'.png')),size=name.lower())
     raw=subprocess.run([str(executable()),'--sprites'],input=json.dumps(cfg).encode('ascii'),
                        stdout=subprocess.PIPE,timeout=18,check=True,
                        creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)).stdout
@@ -206,8 +208,8 @@ def unpack(data):
     return list(chunks(data))
 
 
-@lru_cache(maxsize=5)
-def bind(data,world,swim=False):
+@lru_cache(maxsize=9)
+def bind(data,world,look=0):
     tags=unpack(data)
     xml=next(v for t,v in tags if t==87 and v[6:14]==b'<actions')
     amf=next((v for t,v in tags if t==87 and v[6]==10 and b'::AssetData' in v),None)
@@ -221,7 +223,7 @@ def bind(data,world,swim=False):
         pos=stop+1
     tree=ET.fromstring(xml[6:])
     poses=_actions(tree,world)
-    atlas=frames(world,swim)
+    atlas=frames(world,look)
     adapted={}
     coords={}
     for element in tree.findall('asset'):
@@ -286,4 +288,6 @@ def render(game,path,data):
             or (kind=='battle/role/left' and int(role)!=main)):
         return data
     with _lock:
-        return bind(data,world,bool(state.get('zero_swim')))
+        from avatars import RESORT,ONSEN
+        look=state.get('current_look',0) or (ONSEN if state.get('zero_swim') else 0)
+        return bind(data,world,look if state.get('show_look',True) and look in RESORT else 0)

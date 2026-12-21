@@ -1,13 +1,35 @@
 """Build a deterministic source distribution, never a copy of a player's directory."""
 from pathlib import Path
 import hashlib
+import shutil
 import zipfile
+import sys
 
 FILES = [
+    "cloudflare/content.mjs",
+    "cloudflare/regions.mjs",
+    "build_regions.py",
+    "offline-bootstrap/Garden.cs",
+    "offline-bootstrap/Garden.jpg",
+    "offline-bootstrap/Onsen.jpg",
+    "offline-bootstrap/luna_hud.py",
+    "offline-bootstrap/luna_panel.py",
+    "offline-bootstrap/realm_content.py",
+    "offline-bootstrap/test_content.py",
+    "offline-bootstrap/ZeroSummer.png",
+    "offline-bootstrap/ZeroSwim.png",
+    "offline-bootstrap/ZeroResort.png",
+    "LICENSE",
     "ABRIR-CLIENTE-LOCAL.cmd",
     "JOGAR-LUNA-ONLINE.cmd",
     "PREPARAR-LUNA.cmd",
     "cloudflare/schema.sql",
+    "cloudflare/hall.sql",
+    "cloudflare/hall.mjs",
+    "cloudflare/updates.mjs",
+    "offline-bootstrap/hall.py",
+    "offline-bootstrap/updater.py",
+    "offline-bootstrap/Hall.cs",
     "cloudflare/worker.mjs",
     "cloudflare/test-worker.mjs",
     "cloudflare/wrangler.example.jsonc",
@@ -22,6 +44,8 @@ FILES = [
     "offline-bootstrap/manage_roster.py",
     "offline-bootstrap/presence.py",
     "offline-bootstrap/resource_index.py",
+    "offline-bootstrap/luna_resources.py",
+    "offline-bootstrap/test_luna_resources.py",
     "offline-bootstrap/test_bootstrap.py",
     "offline-bootstrap/test_local_protocol.py",
     "offline-bootstrap/test_world_protocol.py",
@@ -42,6 +66,13 @@ FILES = [
     "package.py",
     "INSTALAR-LUNA.cmd",
     "install.py",
+    "bno_pack.py",
+    "kaguya_pack.py",
+    "MapTiles.cs",
+    "offline-bootstrap/bno_media.py",
+    "offline-bootstrap/BNO.pack",
+    "offline-bootstrap/test_bno.py",
+    "offline-bootstrap/test_updates.py",
     "offline-bootstrap/benefits.py",
     "offline-bootstrap/native_fight.py",
     "offline-bootstrap/supplies.py",
@@ -63,6 +94,8 @@ FILES = [
     "offline-bootstrap/wild.py",
     "offline-bootstrap/pilots.py",
     "offline-bootstrap/Launcher.cs",
+    "offline-bootstrap/Luna.ico",
+    "offline-bootstrap/Luna.png",
     "offline-bootstrap/build_launcher.py",
     "offline-bootstrap/avatars.py",
     "offline-bootstrap/ZeroFour.png",
@@ -99,21 +132,37 @@ FILES = [
 BASE = Path(__file__).resolve().parent
 
 
+def index_file():
+    sys.path.insert(0,str(BASE/'offline-bootstrap'))
+    from resource_index import SHA256
+    for path in (BASE/'resource.cfg', BASE.parents[1]/'resource.cfg',
+                 BASE.parents[1]/'Resources/upstream/cdnnaruto-pt.oasgames.com/Versões/PT_NarutoAlpha9.44Build300/assets/resource.cfg'):
+        if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest()==SHA256:
+            return path
+    raise ValueError('Falta o resource.cfg verificado da versão PT_NarutoAlpha9.44Build300.')
+
+
 def build():
+    index = index_file()
     output = BASE / 'Luna-S1.zip'
     with zipfile.ZipFile(output, 'w') as archive:
-        for name in sorted(FILES):
-            source = BASE / name
+        for name in sorted(FILES + ['resource.cfg']):
+            source = index if name == 'resource.cfg' else BASE / name
             if source.resolve() != source or not source.is_file():
                 raise ValueError(name)
             item = zipfile.ZipInfo('luna/' + name, date_time=(2026,1,1,0,0,0))
             item.create_system = 3
             item.external_attr = 0o100644 << 16
-            archive.writestr(item, source.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+            if name.endswith('.pack'):
+                with source.open('rb') as src, archive.open(item,'w') as dst:
+                    shutil.copyfileobj(src,dst)
+            else:
+                archive.writestr(item, source.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
     with zipfile.ZipFile(output) as archive:
         if archive.testzip() is not None:
             raise ValueError('Falha de integridade no pacote.')
-    print(hashlib.sha256(output.read_bytes()).hexdigest(), output.name)
+    with output.open('rb') as stream:
+        print(hashlib.file_digest(stream,'sha256').hexdigest(), output.name)
 
 
 if __name__ == '__main__':

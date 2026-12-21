@@ -120,4 +120,3 @@ def served(filename,raw):
                         ET.SubElement(row,key).text='1' if key=='sure' else str(item[key])
         body=ET.tostring(root,encoding='utf-8')
     return zlib.compress(body,3) if compressed else body
-

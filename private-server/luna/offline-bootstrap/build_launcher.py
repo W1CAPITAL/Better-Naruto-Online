@@ -16,6 +16,7 @@ def build(root=ROOT,out=None):
         cs.write_text(source.replace('__INSTALL__',str(root.resolve()).replace('"','""')).replace('__PYTHON__',sys.executable.replace('"','""')),'utf-8-sig')
         target=Path(temp)/out.name
         subprocess.run([str(csc),'/nologo','/target:winexe','/reference:System.Windows.Forms.dll',
+                        '/win32icon:'+str(root/'offline-bootstrap'/'Luna.ico'),
                         '/out:'+str(target),str(cs)],check=True)
         target.replace(out)
     return out

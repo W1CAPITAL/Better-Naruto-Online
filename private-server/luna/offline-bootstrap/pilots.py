@@ -62,7 +62,7 @@ def play(game,index):
             target=min(rivals,key=lambda u:u.hp) if index%2 else max(rivals,key=lambda u:u.stats[1])
             order=sorted(fight.living(0),key=lambda u:(u.key-index)%4)
             for u in order:
-                if not u.delay and u.cost<=fight.energy:
+                if fight.turn and not (u.delay or u.disabled or u.sealed) and u.cost<=fight.energy:
                     fight.choose({1:u.pos,2:target.pos})
                     break
         fight.advance(dict(enumerate(fight.wait,1)))

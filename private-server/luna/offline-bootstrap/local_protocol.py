@@ -248,6 +248,7 @@ class LocalProtocol:
         self.supplies = supplies.Supplies(self)
         self.supply_commands = supplies.COMMANDS
         self.account = None
+        self.content = {}
         self.creator_enabled = False
         self.welcome_notice = Event()
         self.presence = None
@@ -537,7 +538,8 @@ class LocalProtocol:
         opened = list(config.get('hud_open', []))
         opened.append(11)  # PROTO_HUD_TYPE_EXAM
         if self.account:
-            opened.extend((5,67))  # GUILD and ESCORT_TASK
+            opened.extend((5,67))
+            opened.extend(self.content.get('hud',(40,26)))
         if self.world().get('starter_kit'):
             opened.extend((3,7,8,13,19,20,21,31,33,35,36,82,136,211))
         if self.world()['level'] >= config['local_talent_unlock_levels']['passive'][0]:
@@ -559,6 +561,10 @@ class LocalProtocol:
     def preload(self):
         if not self.character():
             return
+        if self.content.get('freePlay') and not self.world().get('intro_route'):
+            self.world_data().introductions()
+            with self.update_world() as (state,_):
+                state.update(patrol_started=True,intro_route=True)
         for seq, ninja, *_ in self.roster():
             self.current_skills(ninja, main=seq == 0)
         state = self.world()
@@ -1345,6 +1351,8 @@ class LocalProtocol:
                 elif state.get('task_ready') != task['id']:
                     raise ValueError('Missão pendente ou recompensa já recebida.')
                 state.setdefault('task_history', []).append(task['id'])
+                from hall import progress
+                progress(state,'quests')
                 state.pop('task_ready', None)
                 state.pop('story_started', None)
                 self.earn(state, task['xp'], task['money'])
@@ -1384,8 +1392,9 @@ class LocalProtocol:
             self._summons = result
         return self._summons
 
-    @staticmethod
-    def capture_budget(state, monster):
+    def capture_budget(self,state, monster):
+        if self.content.get('freePlay'):
+            return 999,999
         # Local daily rules, UTC day. Reconnecting never resets the counters.
         used = state.get('capture', {})
         if used.get('day') != int(time.time()) // 86400:
@@ -1510,7 +1519,7 @@ class LocalProtocol:
                     events.append((197389,number(1,1)+blob(2,self.task_info(task,state))))
                 else:
                     events.append((TASK_UPDATE, blob(1,self.task_info(task,state))))
-        if command == GET_NPC_LOCATION and not session.get('hud_sent'):
+        if command in (GET_NPC_LOCATION,GET_PLAYER_VIEW) and not session.get('hud_sent'):
             body = number(1,1)
             for kind in self.hud_types():
                 body += blob(2, number(1,kind) + number(2,0) + number(3,1))
@@ -1523,7 +1532,9 @@ class LocalProtocol:
                 if current.get('luna_launcher_gift'):
                     announcement(session,'Nível 1 · Consulte /pacote e /progresso no chat.')
                 elif self.creator_enabled:
-                    announcement(session,'Nível 1 · Use Prêmio inicial na barra do Luna para liberar Itachi Oriental e 200 pacotes.')
+                    announcement(session,'Nível 1 · Use Prêmio inicial em Eventos Limitados para liberar Itachi Oriental e 200 pacotes.')
+        if session.get('authenticated') and session.get('hud_sent'):
+            self.map_controls=not session.get('pve')
         if self.presence and session.get('in_world') and command in (PING, HELLO, MOVE):
             scene = self.world()['scene']
             changes = self.presence.update(session, scene)
@@ -1775,6 +1786,8 @@ class LocalProtocol:
             try:
                 if self.move(frame[38:]):
                     session['task_updated'] = True
+                if self.world().get('dungeon',{}).get('id')==2001:
+                    self.native.collect_rabbit(self,session)
                 body = status()
             except ValueError as error:
                 body = status(-1, str(error))
@@ -1799,6 +1812,17 @@ class LocalProtocol:
             body += number(5, scene)
         elif command == GET_NPC_LOCATION:
             state = self.world()
+            instance=state.get('dungeon',{})
+            if instance and not instance.get('won') and not session.get('pve') and not session.get('arena_attempted'):
+                from guild import announcement
+                phase=self.native.district(self,instance['id'])
+                if phase.get('collect'):
+                    announcement(session,'Aproxime-se de três coelhos brancos para capturá-los.')
+                elif phase.get('direct') and not phase.get('npc'):
+                    fight=self.native.begin(self,session,{1:18 if phase['elite'] else 17})
+                    session.setdefault('native_events',[]).append((196632,blob(1,fields(fight)[2])+number(2,0)
+                        +signed_number(3,1)+signed_number(4,1)+number(5,1)+number(6,1)))
+                    session['arena_attempted']=True
             body = status() + number(3, state['scene'])
             for portal in self.world_data().scene_portals(state['scene'], state['level']):
                 point = number(1, portal['location_x']) + number(2, portal['location_y'])
@@ -1930,7 +1954,7 @@ class LocalProtocol:
         elif command == GET_DUNGEON_LIST:
             state = self.world()
             body = status()
-            if state.get('intro_route'):
+            if state.get('intro_route') or self.content.get('freePlay'):
                 for stage in self.battles.catalog().values():
                     count = state.get('cleared',{}).get(str(stage['id']),0)
                     info = number(1,stage['id']) + number(2,0) + number(3,1)

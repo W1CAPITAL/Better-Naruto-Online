@@ -4,9 +4,95 @@ import json
 import subprocess
 from functools import lru_cache
 from threading import Lock
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from tempfile import NamedTemporaryFile
 
 from login_window import FRAMEWORK, ROOT
 from world_data import xml_file
+
+
+def creator_keys(catalog, clothes):
+    keys = set()
+    for rows in catalog.values():
+        for skill in rows.values():
+            keys.add(f"/assets/skill/40/{skill['icon_id']}.png")
+            keys.add(f"/assets/battle/role/head_110_100/{skill['role']}.png")
+    for row in clothes:
+        keys.update(f'/assets/fashion/{c.text}.png' for c in row.findall('swfname')
+                    if c.text and c.text.isdecimal())
+    return keys
+
+
+def image_paths(resources, keys, cache=None):
+    # WPF needs real files. Extract only the requested images, keeping the
+    # original CDN cache intact and invalidating old art when its CRC changes.
+    from bno_media import Media, PNG
+    from zipfile import BadZipFile
+    import zlib
+    cache = cache or ROOT/'creator-images'
+    cache.mkdir(exist_ok=True)
+    paths = {}
+    missing = set(keys)
+    try:
+        with closing(Media()) as media:
+            for key in sorted(keys):
+                info = media.archive.NameToInfo.get(key)
+                if not info or not key.endswith('.png'):
+                    continue
+                path = cache/f'{info.CRC:08x}-{Path(key).name}'
+                if not (path.is_file() and path.stat().st_size==info.file_size
+                        and zlib.crc32(path.read_bytes())==info.CRC):
+                    raw = media.asset(key)
+                    if not raw or not raw.startswith(PNG):
+                        continue
+                    with NamedTemporaryFile(dir=cache,delete=False) as tmp:
+                        tmp.write(raw)
+                    partial = Path(tmp.name)
+                    try:
+                        partial.replace(path)
+                    finally:
+                        partial.unlink(missing_ok=True)
+                paths[key] = str(path)
+                missing.remove(key)
+    except (BadZipFile,OSError) as error:
+        print('[creator] biblioteca local:',type(error).__name__,flush=True)
+
+    pending = []
+    for key in sorted(missing):
+        path = resources.get(key)
+        if path and path.is_file() and path.stat().st_size:
+            paths[key] = str(path)
+        elif path and hasattr(resources,'fetch'):
+            pending.append(key)
+    if pending:
+        from threading import Event
+        unavailable = Event()
+        def resolve(key):
+            if not unavailable.is_set():
+                try:
+                    path = resources.fetch(key)
+                    if path and path.is_file():
+                        return key,str(path)
+                except (OSError,ValueError) as exc:
+                    if isinstance(exc,OSError) or not str(exc).startswith(('HTTP 404:', 'HTTP 403:')):
+                        unavailable.set()
+            return key,''
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            paths.update(pool.map(resolve,pending))
+    return paths
+
+
+def warm_images():
+    from types import SimpleNamespace
+    import clan
+    from world_data import installed_resources
+    resources = installed_resources()
+    world = SimpleNamespace(asset=lambda key:resources['/'+key])
+    catalog = clan.options(SimpleNamespace(world_data=lambda:world))
+    keys = creator_keys(catalog, xml_file(world.asset('config/tabard/FashionConfigCFG.xml')))
+    paths = image_paths(resources,keys)
+    print(f'Imagens do criador: {sum(bool(p) for p in paths.values())}/{len(keys)}',flush=True)
 
 
 def model(game):
@@ -17,11 +103,25 @@ def model(game):
     cfg=json.loads((ROOT/'local_world.json').read_text('utf8'))
     world=game.world_data()
     resources=world.resources or load_resources()
+    catalog=clan.options(game)
+    wardrobe=xml_file(world.asset('config/tabard/FashionConfigCFG.xml')) if state.get('wardrobe_all') else []
+    keys=creator_keys(catalog,wardrobe)
+    roster=game.roster()
+    team=game.formation(state,roster)
+    for seq in team['keys']:
+        row=next(r for r in roster if r[0]==seq)
+        keys.add(f'/assets/battle/role/head_110_100/{game.effective_role(row,state)}.png')
+    for role in clan.MAIN_IDS:
+        keys.add(f'/assets/battle/role/head_110_100/{role}.png')
+        keys.add(f'/assets/user/ninja/ninjaBigImg/trim/{role}.png')
+    images=image_paths(resources,keys)
     def asset(path):
-        return str(resources.get(path,''))
+        if images.get(path):
+            return images[path]
+        local=resources.get(path)
+        return str(local) if local and local.is_file() else ''
     def head(role):
         return asset(f'/assets/battle/role/head_110_100/{role}.png') or asset(f'/assets/battle/role/head_45_45/{role}.png')
-    catalog=clan.options(game)
     from collections import Counter
     from native_fight import TRIGGERED_PASSIVES
     versions=Counter()
@@ -43,18 +143,15 @@ def model(game):
                     or asset(f'/assets/user/ninja/ninjaBigImg/{role}.png'))
            for i,role in enumerate(clan.MAIN_IDS,1)]
     clothes=[]
-    if state.get('wardrobe_all'):
-        for row in xml_file(world.asset('config/tabard/FashionConfigCFG.xml')):
-            icons=[asset(f'/assets/fashion/{c.text}.png') for c in row.findall('swfname') if c.text and c.text.isdecimal()]
-            if len(icons)>=5:
-                clothes.append(dict(id=int(row.findtext('id')),title=row.findtext('name'),icons=icons))
+    for row in wardrobe:
+        icons=[asset(f'/assets/fashion/{c.text}.png') for c in row.findall('swfname') if c.text and c.text.isdecimal()]
+        if len(icons)>=5:
+            clothes.append(dict(id=int(row.findtext('id')),title=row.findtext('name'),icons=icons))
     current=state.get('main_builds',{}).get(str(clan.MAIN_IDS[category-1]))
     if current:
         restored=clan.validate(game,current,restore=True)
         current=dict(clan=current['clan'],skills=[s['id'] if s else 0 for s in restored])
     import equipment,market
-    roster=game.roster()
-    team=game.formation(state,roster)
     members=[]
     for seq in team['keys']:
         row=next(r for r in roster if r[0]==seq)
@@ -73,14 +170,15 @@ def model(game):
     selected=state.get('current_look',0) if state.get('show_look',True) else 0
     import avatars
     active,profiles=avatars.profiles(state,str(clan.MAIN_IDS[category-1]),category)
-    for profile in profiles.values():
+    for variant,profile in profiles.items():
         build=profile['build']
         if build:
             profile['build']=dict(clan=build['clan'],skills=[s['id'] if s else 0
                                       for s in clan.validate(game,build,restore=True)])
-        if profile['look'] and not any(c['id']==profile['look'] for c in clothes):
+        if variant!=avatars.ZERO and profile['look'] and not any(c['id']==profile['look'] for c in clothes):
             profile['look']=0
-    return dict(active=active,profiles=profiles,zero=str(ROOT/'ZeroFour.png'),swimsuit=str(ROOT/'ZeroOnsen.png'),swim=bool(state.get('zero_swim')),category=category,members=members,grades=state.get('gear_levels',{}),stones=state.get('inlays',{}),
+    return dict(active=active,profiles=profiles,zero=str(ROOT/'ZeroFour.png'),category=category,members=members,grades=state.get('gear_levels',{}),stones=state.get('inlays',{}),
+            swimsuit=str(ROOT/'ZeroOnsen.png'),resort=str(ROOT/'ZeroResort.png'),zeroClothes=[dict(id=i,title=v[0],column=-1 if i==avatars.ONSEN else n) for n,(i,v) in enumerate(avatars.RESORT.items())],
             donors=state.get('head_model',0),pets=pets,equipped=equipped,
             name=name,job=clan.JOBS[category-1],level=state['level'],current=current,
             levels=[1,1,*cfg['local_talent_unlock_levels']['passive']],
@@ -100,19 +198,20 @@ def executable():
 
 def compile_creator():
     sources=[ROOT/'Creator.cs',ROOT/'HeroArt.cs']
+    icon=ROOT/'Luna.ico'
     exe=ROOT/'data'/'LunaCreator.exe'
     exe.parent.mkdir(exist_ok=True,parents=True)
-    if not exe.exists() or exe.stat().st_mtime_ns<max(f.stat().st_mtime_ns for f in sources):
+    if not exe.exists() or exe.stat().st_mtime_ns<max(f.stat().st_mtime_ns for f in [*sources,icon]):
         references=[FRAMEWORK/'WPF'/(name+'.dll') for name in ('PresentationCore','PresentationFramework','WindowsBase')]
         references.extend([FRAMEWORK/'System.Xaml.dll',FRAMEWORK/'System.Web.Extensions.dll'])
         subprocess.run([str(FRAMEWORK/'csc.exe'),'/nologo','/target:exe','/codepage:65001','/nowarn:0649',
-            '/out:'+str(exe),*('/reference:'+str(f) for f in references),*map(str,sources)],check=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+            '/win32icon:'+str(icon),'/out:'+str(exe),*('/reference:'+str(f) for f in references),*map(str,sources)],check=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     return exe
 
 
 @lru_cache(maxsize=64)
-def portrait(body,style,source,head,size=''):
-    data=json.dumps(dict(body=body,style=style,scene=str(source),zero=str(source) if not body else '',size=size)).encode('ascii')
+def portrait(body,style,source,head,size='',column=-1):
+    data=json.dumps(dict(body=body,style=style,scene=str(source),zero=str(source) if not body else '',size=size,column=column)).encode('ascii')
     result=subprocess.run([str(executable()),'--head' if head else '--body'],input=data,stdout=subprocess.PIPE,timeout=10,
         check=True,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     if not result.stdout.startswith(b'\x89PNG\r\n\x1a\n'):
@@ -146,7 +245,13 @@ def portrait_for(game,path):
                     size=f'{kind}_{width}_{height}'
         if size=='battle/role/avatar':
             size='head_60_67'
-        return portrait(0,None,str(ROOT/('ZeroOnsen.png' if state.get('zero_swim') else 'ZeroFour.png')),size.startswith('head_'),size)
+        from avatars import RESORT,ONSEN
+        look=state.get('current_look',0)
+        if state.get('show_look',True) and (look==ONSEN or not look and state.get('zero_swim')):
+            return portrait(0,None,str(ROOT/'ZeroOnsen.png'),size.startswith('head_'),size)
+        if state.get('show_look',True) and look in RESORT:
+            return portrait(0,None,str(ROOT/'ZeroResort.png'),size.startswith('head_'),size,list(RESORT).index(look))
+        return portrait(0,None,str(ROOT/'ZeroFour.png'),size.startswith('head_'),size)
     if match[1] in ('battle/role/avatar','bag/ninja/preview'):
         return None
     if (body in range(1,6) and clan.valid_style(style)

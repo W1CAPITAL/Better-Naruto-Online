@@ -102,6 +102,7 @@ def available(cards,signatures):
             label=(ninja['name']+' '+(ninja['title'] or '')).strip()
             options.setdefault(sid,dict(id=sid,kind=kind,role=rid,source=label,card=int(ninja['risingStarTatter']),
                 title=row.findtext('name'),icon_id=row.findtext('iconId'),base=base,
+                buffs=re.findall(r'\b4[0-9]{7}\b',row.findtext('buffIds') or ''),
                 family=family(row.findtext('name')),variant=sid!=base,
                 desc=unescape(re.sub(r'<[^>]*>', '',row.findtext('desc') or '')).strip(),
                 element=int(row.findtext('ninJutsuTypeList') or 0) if (row.findtext('ninJutsuTypeList') or '').isdigit() else 0,
@@ -220,7 +221,14 @@ def configure(game,category,choice):
                     if type(swim) is not bool:
                         raise ValueError('Veste inválida.')
                     state['zero_swim']=swim
-            if look and (not state.get('wardrobe_all') or len(game.benefits.wardrobe(game).get(look,()))<body):
+            zero=state.get('avatar_slot',{}).get(slot)==avatars.ZERO
+            if zero:
+                if swim is True and look==0:
+                    look=avatars.ONSEN
+                state['zero_swim']=look==avatars.ONSEN
+            if zero and (body!=3 or (look!=0 and look not in avatars.RESORT)):
+                raise ValueError('A Zero Four usa apenas o traje padrão, o de banho ou o de verão.')
+            if not zero and look and (not state.get('wardrobe_all') or len(game.benefits.wardrobe(game).get(look,()))<body):
                 raise ValueError('Veste indisponível para este personagem.')
             if reset:
                 state.pop('visual_body',None)
@@ -249,7 +257,7 @@ def configure(game,category,choice):
                 if pets[0] and not game.supplies.table('SummonMonster')[pets[0]].findtext('majorKathaSkill'):
                     raise ValueError('Escolha uma invocação com esotérica.')
                 state.setdefault('talents',{}).setdefault(str(MAIN_IDS[category-1]),{}).update(pets=pets)
-            state.update(current_look=look,show_look=True)
+            state.update(current_look=0 if zero and look==avatars.ONSEN else look,show_look=True)
             state.pop('appearance_until',None)
             state.pop('appearance',None)
         state.get('talent_grids',{}).pop(slot,None)

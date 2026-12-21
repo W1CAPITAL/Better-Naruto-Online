@@ -89,4 +89,3 @@ def immunity(sid):
     if re.search(r'caso |rodada|se |sempre|enquanto|quando|aliados|equipe|supressão|exceto|após|inimigos|ao receber',text):
         return False
     return bool(re.search(r'\b(?:imune|imunidade)\b.{0,75}(?:status|efeitos?) negativos?',text))
-

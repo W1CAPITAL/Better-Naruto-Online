@@ -2,19 +2,45 @@
 
 O S1 Luna é uma versão de testes. Cada jogador executa o cliente e um servidor local em Python. O serviço online compartilha contas, progresso, presença na cena e chat. As regras de exploração e evolução ainda rodam no computador do jogador. O serviço não tem PvP, combate em grupo ou um mundo inteiro simulado na nuvem.
 
+Consulte também [Continuidade e testes no Codex Cloud](RETOMAR.md).
+
 ## Instalação
 
-Para instalação nova no Windows, baixe **Instalar-Luna.exe** na release. O assistente vem com o Luna embutido. Selecione a pasta com `resource.cfg`, `cdn_full` e `NarutoOnline_Game`. Você pode criar **S1 Luna.exe** na Área de Trabalho ou abrir **Jogar Luna.exe** na pasta escolhida. O assistente reaproveita Python 3.11 ou posterior com Tcl/Tk. Se não houver uma instalação compatível, usa o instalador oficial de Python 3.14.11 para Windows x64 embutido no pacote. Ele instala no perfil do usuário, em `%LOCALAPPDATA%/S1Luna/Runtime/Python314`. Cada PC precisa de uma base compatível. Use as instruções abaixo se preferir o ZIP ou precisar atualizar uma instalação anterior.
+Para uma instalação nova de **S1 Luna 1.4.3 com BNO R8.8 e Kaguya 1.06**, abra **Instalar-Luna-S1-BNO.exe**, confirme a pasta do cliente BR ou deixe o campo vazio para obter o instalador oficial e clique em **Instalar**. O destino padrão é `%LOCALAPPDATA%/S1Luna/Jogo`. Use **S1 Luna.exe** na Área de Trabalho ou **Jogar Luna.exe** na pasta escolhida. O assistente reaproveita Python 3.11 ou posterior com Tcl/Tk, ou instala a cópia de Python 3.14.11 x64 incluída no perfil do usuário.
+
+O pacote inclui o índice `resource.cfg` verificado. O assistente copia somente os arquivos de execução necessários do cliente BR, nunca os dados de conta. Usa HTTPS para baixar os catálogos iniciais de cdnnaruto-pt.oasgames.com. Com `.luna-downloads` presente, outros recursos do índice são baixados durante o jogo e guardados em `cdn_full`. A primeira visita a uma cena pode demorar. É preciso internet e a disponibilidade dos serviços externos. Não é uma cópia offline do acervo. O mesmo S1 agora inclui benefícios e catálogo de versões.
 
 O serviço S1 na Cloudflare independe do computador de qualquer jogador. Cada instalação executa localmente as cenas, batalhas e regras de progressão. Contas, presença, chat e guildas usam a mesma instância online. O Teste Shinobi em grupo usa adversários e aliados simulados localmente.
 
 1. Instale Python 3.11 ou posterior com Tcl/Tk e o comando `python` no PATH. O host usa o compilador x86 do .NET Framework 4. Os testes foram feitos no Windows com Python 3.14 e Node 24 para o Worker.
-2. Prepare uma pasta gravável e separada da instalação original, com uma cópia dos recursos compatíveis que você tem autorização para usar. Coloque nela `resource.cfg` da build `PT_NarutoAlpha9.44Build300`, `cdn_full` com suas subpastas de versões e `NarutoOnline_Game`. O pacote do Luna inclui código, instruções e a arte de Zero Four. Cada jogador fornece seus próprios arquivos do cliente.
-3. Extraia o ZIP, abra a pasta `luna` e execute **INSTALAR-LUNA.cmd**. Selecione a pasta que contém os três itens. A instalação verifica o índice, a entrada e as dependências principais. Ela recusa substituir uma instalação existente. Para verificar um Luna já instalado, execute `python offline-bootstrap\\run.py --check` na pasta dele.
+2. Use o cliente BR e recursos que você tem autorização para usar. Escolha uma pasta gravável e separada da instalação original.
+3. Extraia o ZIP, abra a pasta `luna` e execute **INSTALAR-LUNA.cmd**. A instalação verifica o índice, a entrada e as dependências principais. Ela recusa substituir outra instalação. Para verificar um Luna já instalado, execute `python offline-bootstrap\\run.py --check` na pasta dele.
 4. Na pasta instalada, execute **Jogar Luna.exe** (ou **JOGAR-LUNA-ONLINE.cmd** se a compilação falhar), escolha **Criar conta**, preencha usuário, senha, confirmação, personagem e classe. Use uma senha exclusiva de 12 a 128 caracteres. Para voltar ao mesmo personagem, escolha **Entrar**. Uma nova sessão substitui a anterior. Feche o cliente antes de mudar de computador. Não há recuperação de senha nesta versão.
 5. Para jogar localmente com outro perfil, use **PREPARAR-LUNA.cmd** na primeira vez e **ABRIR-CLIENTE-LOCAL.cmd** nas próximas. Feche a janela anterior antes de alternar.
 
 O runtime compatível requer CefSharp, libcef, CefSharp.BrowserSubprocess.exe, Plugins/pepflashplayer32.dll e Naruto Online.exe.config. Use uma cópia isolada e fontes de confiança. Mantenha os serviços de 127.0.0.1 restritos a este computador.
+
+## Imagem no Windows
+
+O jogo abre em tela cheia, sem captura nem ampliador externo. **Esc** volta à janela e **F11** alterna os modos sem reiniciar a sessão. O cliente usa a resolução em vigor no Windows, inclusive 3840 × 2160 quando configurada. Isso não acrescenta detalhes a sprites de resolução menor. A frequência do monitor não é a taxa do motor: a entrada e o núcleo do Flash indicam 24 FPS. O cliente não acelera o relógio de animação nem interpola quadros.
+
+A biblioteca `offline-bootstrap/BNO.pack` vem no instalador. As imagens, músicas e poses compatíveis são carregadas diretamente, sem o executável do BNO. Os demais recursos vêm do índice do Luna. A biblioteca não concede vestes ou personagens à conta, nem altera o histórico de missões. Um visual personalizado já selecionado tem prioridade. Se uma animação não tiver sequência e dimensões compatíveis, o cliente preserva a animação correspondente do S1.
+
+O catálogo do S1 entrega 13 grades BNO completas (1.359 blocos), conferidas por tamanho, SHA-256, posição e grade do cliente. Um mapa incompatível fica com o terreno original inteiro, sem ampliar o minimapa. Nos SWFs de personagens, o servidor local troca imagens incorporadas compatíveis mantendo a sequência de ações e os tamanhos. A biblioteca contém 673 conjuntos de poses, 58 faixas e 30 vídeos. Isso não significa que toda cena de vídeo já tenha um gatilho no jogo.
+
+Para compilar no Windows, coloque o índice verificado na raiz do projeto ou na pasta desta documentação e use `python -B bno_pack.py "BNO-Windows-R8.8-Completo.zip" "C:\Acervos\Naruto Online Morningstar Kaguya v1.06"` com o [arquivo de origem R8.8](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/tag/windows-r8.8) e o diretório de mídia autorizado. Somente imagens, áudio e vídeo mapeados em `kaguya_pack.py` entram do segundo acervo. Depois execute `python package.py` e `python build_setup.py Luna-S1.zip Instalar-Luna-S1-BNO.exe`. Os avisos de licença do BNO estão em `notices/` na biblioteca.
+
+## Salão de benefícios e loja
+
+No mapa, há atalhos recolhíveis sob o retrato para Benefícios, Loja da guilda, Técnicas e Jardim. Eles desaparecem durante o combate. O menu nativo também é atualizado no arquivo de inicialização `flash/archives/item1.pkg`. Todos esses ajustes são feitos nos dados entregues à janela do jogo, preservando o pacote original em disco.
+
+No mapa, fora de combate, **F9** abre o salão do S1 online. O jogador pode resgatar 150 cupons do launcher uma vez por perfil. O calendário repete a cada sete dias resgatados (10, 15, 20, 25, 30, 40 e 75 cupons). O contador avança por resgate, não por dia consecutivo. A virada diária ocorre às 00:00 UTC. As tarefas são vencer PvE, concluir fase ou missão, vencer dois inimigos de campo e completar o desafio de três vitórias. Os objetivos são informados pelo progresso salvo localmente; não há simulação antifraude dos combates na nuvem.
+
+Os botões do HUD de benefícios e de loja da guilda chamam o mesmo painel dentro da janela do jogo. **F9** abre Benefícios e **F10** abre Mercado. A aba Guilda tem 15 itens por cupons, com quantidade, preço total e confirmação. O servidor verifica filiação, preço e saldo na aplicação do recibo. Limite de 99 unidades na guilda, respeitando espaço e saldo. A aba Técnicas equipa os cinco espaços do main ou da Zero Four fora da batalha. **F7** abre Jardim e onsen.
+
+Antes de publicar um Worker novo sobre um S1 existente, aplique `cloudflare/hall.sql` ao D1 após o esquema principal e as migrações existentes. Não reinicialize as contas. O Worker usa `POST /v1/hall` autenticado e `GET /v1/updates` público, com cache de até cinco minutos. Execute os testes com `node --test cloudflare/test-worker.mjs` no Node 24.
+
+O cliente 1.4.3 consulta `GET /v1/content` no login para obter as grades, diálogos, menus, preços e parâmetros de combate. Os arquivos de terreno vêm de uma revisão fixa do GitHub. O catálogo não injeta código arbitrário. Clientes sem esse protocolo precisam de uma primeira migração, inclusive o rascunho 1.4.0 que não aceita ICO e JPG. O launcher online consulta a Cloudflare e usa o GitHub Releases como segunda fonte se o catálogo falhar. Somente releases estáveis `luna-s1-vX.Y.Z` com `Luna-S1.zip` e `Instalar-Luna-S1-BNO.exe` são oferecidas. O usuário confirma a atualização. O launcher valida o tamanho e o SHA-256 do ZIP no GitHub, troca os arquivos de jogo e preserva os perfis, o runtime e o cache. O atualizador não modifica o executável da Área de Trabalho ou o próprio Python. Versões anteriores não consultam o catálogo: siga a migração manual abaixo.
 
 ## Conta, progresso e chat
 
@@ -45,7 +71,7 @@ O limite é de três transportes e três saques bem-sucedidos por dia UTC. As ro
 
 ## Atualizar uma instalação anterior
 
-Feche o jogo e aguarde a sincronização. Faça uma cópia de segurança da pasta instalada. Extraia o ZIP em outra pasta. Copie os arquivos de código e as três imagens de `luna/offline-bootstrap` para `offline-bootstrap` da instalação, substituindo somente arquivos com o mesmo nome. Faça o mesmo com os três atalhos de jogo e preparação na raiz. Preserve a pasta `data` inteira, os recursos e o runtime. Na pasta do jogo execute `python offline-bootstrap/run.py --check` e depois `python offline-bootstrap/build_launcher.py`. Abra **Jogar Luna.exe**. Para compilar **S1 Luna.exe** diretamente na Área de Trabalho, execute `python offline-bootstrap/build_launcher.py --desktop`. O executável aponta para a instalação atual.
+Feche o jogo e aguarde a sincronização. Faça uma cópia de segurança da pasta instalada. Extraia o ZIP em outra pasta. Copie o arquivo `BNO.pack`, os arquivos de código (inclusive novos) e todas as imagens PNG, JPG e o ícone ICO de `luna/offline-bootstrap` para `offline-bootstrap` da instalação, substituindo somente arquivos com o mesmo nome. Faça o mesmo com os três atalhos de jogo e preparação na raiz. Preserve a pasta `data` inteira, os recursos e o runtime. Na pasta do jogo execute `python offline-bootstrap/run.py --check` e depois `python offline-bootstrap/build_launcher.py`. Abra **Jogar Luna.exe**. Para compilar **S1 Luna.exe** diretamente na Área de Trabalho, execute `python offline-bootstrap/build_launcher.py --desktop`. O executável aponta para a instalação atual.
 
 ## Criador por clã
 
@@ -53,7 +79,7 @@ O criador abre após cadastrar o personagem. Na próxima entrada, marque **Escol
 
 Escolha uma esotérica, um ataque comum, uma perseguição e até duas passivas. Há 21 grupos na configuração inicial. O grupo Uzumaki inclui os seis caminhos de Pain como regra local. As versões de descoberta estão identificadas e duas versões da mesma passiva não podem ocupar os dois espaços. O catálogo inclui ninjas cujos fragmentos aparecem em algum baú do Luna, mesmo se o personagem ainda não tiver nível para abrir esse baú. Cada habilidade vem da lista do ninja correspondente. O criador rejeita habilidades repetidas ou de outro clã. As escolhas de nível superior ficam salvas até o desbloqueio.
 
-Os cinco originais começam inteiros. O sexto retrato seleciona **Zero Four**. Clique em **+** para criar uma variação com nome próprio. Salve antes de mudar de perfil. A Zero Four tem traje próprio no retrato e 41 poses distribuídas entre mapa e combate. As animações reutilizam poses nas sequências da classe. O macacão tem prioridade enquanto a Zero Four está selecionada. Recursos de personagem que o cliente já carregou podem exigir nova entrada. Outros personagens com o mesmo identificador de modelo podem compartilhar a aparência neste cliente.
+Os cinco originais começam inteiros. O sexto retrato seleciona **Zero Four**. Clique em **+** para criar uma variação com nome próprio. Salve antes de mudar de perfil. A Zero Four tem traje próprio no retrato e 41 poses distribuídas entre mapa e combate. As animações reutilizam poses nas sequências da classe. No mapa, a Zero Four aceita apenas seu visual padrão, traje de banho e yukata de verão. A toalha é exclusiva do onsen. Em combate, usa o conjunto de poses de luta. Recursos de personagem que o cliente já carregou podem exigir nova entrada. Outros personagens com o mesmo identificador de modelo podem compartilhar a aparência neste cliente.
 
 Na aba **Equipe**, arraste peças do mesmo tipo entre os ninjas, escolha invocações ou redistribua equipamentos na ordem de ação. Clique em **Salvar personagem** para confirmar.
 
@@ -63,7 +89,7 @@ O PvE do Luna usa o chakra e a recarga da esotérica. A perseguição segue o go
 
 ## Jogabilidade
 
-A rota inicial contém entregas, exploração e cinco fases de história. O menu Fases também oferece seis de elite. As batalhas usam a tela nativa do cliente e regras de dano do Luna. O primeiro encontro da trilha começa na entrada. Termine o combate e o diálogo de encerramento antes de sair. Uma vitória antiga confirmada sem entrega da missão é reconciliada ao entrar na conta. A tecla F8 recarrega a interface.
+Com o modo livre do S1, o catálogo inclui 167 fases de história e 120 de elite. As fases adicionais usam encontros diretos com o alvo ou a forma de combate compatível, não uma reconstrução de todos os roteiros. Na fase Carne Deliciosa, aproxime-se de três coelhos. A lista de fases não concede vitórias, não inclui automaticamente toda missão secundária e não substitui a validação das cenas no Flash. Sem modo livre continuam as cinco fases de história e seis de elite iniciais. F8 recarrega a interface.
 
 A primeira Genin e a primeira Chunin são gratuitas. Renovações após o vencimento custam 500 e 1.500 cupons, respectivamente. A Jounin custa 1.500 lingotes e inclui 3.600 cupons na primeira ativação. Cada medalha dura 30 dias. O benefício de maior nível ativo aumenta atributos e a experiência de combate nas fases. A ativação concede um companheiro na reserva uma vez por perfil.
 
@@ -108,7 +134,7 @@ Use **Teste Shinobi → Grupo** para desafiar equipes simuladas. O progresso de 
 
 O Vendedor usa ryos e cupons. O Comerciante usa ryos e lingotes. Os dois mudam as ofertas a cada hora, com preços fixos por produto e limites por raridade. O chat do jogo aceita `/loja` e `/comprar ID quantidade`. Confira o produto e a moeda antes de confirmar.
 
-A Zero Four mantém seu visual quando uma veste de classe é ativada. A veste fica salva para uso com os modelos de classe. Na última passiva do criador, escolha **Trocar por Perseguição II** para usar duas perseguições diferentes.
+A Zero Four não pode equipar vestes dos outros modelos. Na última passiva do criador, escolha **Trocar por Perseguição II** para usar duas perseguições diferentes.
 
 O combate aceita até dez rodadas. A vitória exige derrotar todos os adversários. Ao arrastar um ninja para a reserva, suas peças são redistribuídas e o restante vai para a mochila. Alterações de nível, refino e magatamas acompanham a peça.
 

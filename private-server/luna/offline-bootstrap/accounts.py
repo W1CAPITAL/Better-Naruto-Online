@@ -43,6 +43,9 @@ def remote(origin, route, data, token=None):
         if route=='guild':
             reason.update({409:'Confira o nome, os limites, o saldo e o estado da guilda.',
                            403:'Você não tem permissão para esta ação da guilda.'})
+        if route=='hall':
+            reason.update({404:'Salão indisponível nesta versão do servidor.',
+                           409:'Reabra o salão e confira a meta e o dia da recompensa.'})
         raise ValueError(reason.get(e.code,f'Falha do Luna (HTTP {e.code}).')) from None
 
 
@@ -148,6 +151,7 @@ class Account:
             from benefits import apply
             from chapter import resume
             game=LocalProtocol(self.path)
+            game.world_data().resources=resources
             apply(game,self.row['balance'])
             resume(game)
             self.flush()
@@ -158,7 +162,7 @@ class Account:
             payload=export_profile(self.path)
             if payload==self.last:
                 return
-            data=dict(rev=self.rev,save=dict(payload=payload,mac=self.sign(payload)))
+            data=dict(rev=self.rev,journey=2,save=dict(payload=payload,mac=self.sign(payload)))
             result=remote(self.origin,'save',data,self.token)
             if result.get('rev')!=self.rev+1:
                 raise ValueError('Versão remota inesperada.')

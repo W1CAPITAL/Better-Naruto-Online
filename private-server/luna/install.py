@@ -1,4 +1,4 @@
-"""Install Luna next to an existing compatible set of resources on Windows."""
+"""Prepare and verify the S1 client before publishing the launcher."""
 import argparse
 import os
 from pathlib import Path
@@ -8,6 +8,8 @@ import sys
 from tempfile import TemporaryDirectory
 
 from package import FILES, BASE
+sys.path.insert(0,str(BASE/'offline-bootstrap'))
+from luna_resources import prepare_base
 
 TARGETS = ('offline-bootstrap', 'ABRIR-CLIENTE-LOCAL.cmd', 'PREPARAR-LUNA.cmd', 'JOGAR-LUNA-ONLINE.cmd')
 
@@ -18,17 +20,19 @@ def has_resources(folder):
 
 
 def check(folder):
-    cmd = [sys.executable, '-B', str(folder/'offline-bootstrap'/'run.py'), '--check']
-    return subprocess.run(cmd, cwd=folder).returncode
+    cmd = [sys.executable, '-B', '-X', 'utf8', '-c',
+           'import run, sys; result=run.check_installation(); '
+           'sys.exit(result) if result else run.build_host(); '
+           'from creator_dialog import warm_images; warm_images()']
+    return subprocess.run(cmd, cwd=folder/'offline-bootstrap').returncode
 
 
-def install(folder):
+def install(folder, client=None, *, offer_vendor=False):
     folder = folder.resolve()
-    if not has_resources(folder):
-        raise ValueError('Selecione a pasta que contém resource.cfg, cdn_full e NarutoOnline_Game.')
+    if folder != BASE and any(os.path.lexists(folder/part) for part in (*TARGETS, 'Jogar Luna.exe', 'data')):
+        raise ValueError('Já existe uma instalação ou parte dela. Seus arquivos foram preservados. Escolha outra pasta.')
+    prepare_base(folder, client, offer_vendor=offer_vendor)
     if folder != BASE:
-        if any(os.path.lexists(folder/part) for part in TARGETS):
-            raise ValueError('Já existe uma instalação ou parte dela. Os arquivos foram preservados.')
         with TemporaryDirectory(dir=folder) as tmp:
             stage = Path(tmp)
             for name in FILES:
@@ -44,11 +48,15 @@ def install(folder):
                     moved.append(part)
                 if check(folder):
                     raise ValueError('A verificação da instalação falhou.')
+                subprocess.run([sys.executable, '-B', str(folder/'offline-bootstrap'/'build_launcher.py')],
+                               cwd=folder, check=True)
             except BaseException:
                 for part in reversed(moved):
                     os.rename(folder/part,stage/part)
                 raise
-    elif check(folder):
+        print('Para entrar no S1, abra',folder/'Jogar Luna.exe')
+        return
+    if check(folder):
         raise ValueError('Confira as dependências acima.')
     try:
         subprocess.run([sys.executable, '-B', str(folder/'offline-bootstrap'/'build_launcher.py')],
@@ -61,7 +69,9 @@ def install(folder):
 
 def main():
     parser=argparse.ArgumentParser(description='Instalar o S1 Luna em uma cópia separada dos seus recursos.')
-    parser.add_argument('destino',type=Path,nargs='?',help='Pasta com resource.cfg, cdn_full e NarutoOnline_Game. Sem argumento, abre a seleção de pasta.')
+    parser.add_argument('destino',type=Path,nargs='?',help='Pasta de instalação. Pode estar vazia.')
+    parser.add_argument('--offer-vendor',action='store_true',help='Abrir o instalador oficial do cliente BR quando necessário.')
+    parser.add_argument('--client',type=Path,help='Pasta do cliente BR instalado.')
     args=parser.parse_args()
     if sys.platform != 'win32':
         parser.error('O cliente requer Windows.')
@@ -71,13 +81,13 @@ def main():
             folder=BASE
         else:
             from tkinter import filedialog
-            selected=filedialog.askdirectory(title='Selecione a pasta com resource.cfg, cdn_full e NarutoOnline_Game',mustexist=True)
+            selected=filedialog.askdirectory(title='Escolha onde instalar o S1 Luna',mustexist=False)
             if not selected:
                 return 1
             folder=Path(selected)
     try:
-        install(folder)
-    except (ValueError,OSError) as error:
+        install(folder,args.client,offer_vendor=args.offer_vendor)
+    except (ValueError,OSError,subprocess.CalledProcessError) as error:
         print(error,file=sys.stderr)
         return 1
     return 0

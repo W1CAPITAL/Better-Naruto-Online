@@ -5,6 +5,13 @@ import xml.etree.ElementTree as ET
 import zlib
 
 from navigation import NavigationMap
+from luna_resources import MARKER
+
+
+@lru_cache(maxsize=1)
+def installed_resources():
+    from run import load_resources
+    return load_resources()
 
 
 def xml_file(path):
@@ -71,8 +78,10 @@ class WorldData:
     def asset(self, name):
         # At runtime the HTTP server already validated the build's resource index.
         # CLI tools that do not load it can still resolve an unambiguous local file.
+        if self.resources is None and self.map_root.parent == Path(__file__).resolve().parents[1] and (self.map_root.parent/MARKER).is_file():
+            self.resources = installed_resources()
         if self.resources is not None:
-            path = self.resources.get('/' + name)
+            path = getattr(self.resources, 'fetch', self.resources.get)('/' + name)
             if path is None or not path.is_file():
                 raise ValueError(f'Recurso ausente no catálogo local. {name}')
             return path

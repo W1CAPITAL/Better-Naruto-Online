@@ -33,7 +33,7 @@ def targets(mode):
 
 def encounter(game,state,stage):
     run=current(state)
-    if not 1<=stage<=5 or str(stage) in run['won']:
+    if not 1<=stage<=5 or (str(stage) in run['won'] and not game.content.get('freePlay')):
         raise ValueError('Etapa indisponível ou já vencida hoje.')
     party=opponents(run['mode'],stage,state['level'])
     return party,game.ninja_definition(party[0][0])['name']
@@ -61,8 +61,9 @@ def victory(game,state,match):
     if (run['day'],run['mode'])!=match.trial_key:
         raise ValueError('O período do teste mudou. Reabra o painel.')
     encounter(game,state,match.trial)
+    if str(match.trial) not in run['won']:
+        run['score']+=2 if match.trial==5 else 1
     run['won'][str(match.trial)]=int(time.time())
-    run['score']+=2 if match.trial==5 else 1
 
 
 def rival(game,party):
@@ -81,7 +82,7 @@ def stages(game,run,field,level):
     result=b''
     for i in range(1,len(targets(run['mode']))+1):
         party=opponents(run['mode'],i,level)
-        stage=(number(1,i)+number(2,2 if i==5 else 1)+number(3,str(i) not in run['won'])+number(4,1)
+        stage=(number(1,i)+number(2,2 if i==5 else 1)+number(3,game.content.get('freePlay',False) or str(i) not in run['won'])+number(4,1)
                +blob(5,rival(game,party))+signed_number(6,1)+number(7,i))
         result+=blob(field,stage)
     return result
@@ -123,10 +124,13 @@ def handle(game,cmd,req,session):
         if cmd==OPEN:
             result=status()
             for i in (1,2,3):
-                flag=3 if i==mode else 2 if mode or not eligible(state,i) else 1
+                flag=3 if i==mode else 2 if mode or (not game.content.get('freePlay') and not eligible(state,i)) else 1
                 result+=blob(2,number(1,i)+number(2,flag)+number(3,86400-int(time.time())%86400))
             return result
         if cmd==RESET:
+            if game.content.get('freePlay') and not session.get('pve'):
+                run.update(mode=0,won={},score=0)
+                return status()
             raise ValueError('Nova tentativa à meia-noite UTC.')
         if cmd==RECORD:
             result=status()
@@ -148,9 +152,9 @@ def handle(game,cmd,req,session):
             return status()+blob(2,data+signed_number(4,12))
         if cmd==SELECT:
             chosen=req.get(1) or mode
-            if mode not in (0,chosen) or (not mode and not eligible(state,chosen)):
+            if chosen not in (1,2,3) or mode not in (0,chosen) or (not mode and not game.content.get('freePlay') and not eligible(state,chosen)):
                 raise ValueError('Dificuldade indisponível. O modo Máxima exige nível 60 e um Pergaminho Extremo.')
-            if not mode and chosen==3:
+            if not mode and chosen==3 and not game.content.get('freePlay'):
                 state['items'][str(EXTREME_SCROLL)]-=1
                 session['changed_bag']=True
             run['mode']=chosen

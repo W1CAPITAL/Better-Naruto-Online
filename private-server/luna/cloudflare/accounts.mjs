@@ -1,4 +1,6 @@
 import {guild} from "./guild.mjs";
+import {hall} from "./hall.mjs";
+import {guildShop} from "./content.mjs";
 const response = (body,status=200) => Response.json(body,{status, headers:{"Cache-Control":"no-store"}});
 const hex = bytes => Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
 const digest = async value => hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
@@ -30,10 +32,16 @@ export async function accounts(request, env, path) {
     return one("SELECT * FROM luna_wallet WHERE id=?",id);
   }
   try {
+    if(path==="/v1/hall") {
+      const auth=request.headers.get("Authorization")||"";
+      if(!/^Bearer [a-f0-9]{64}$/.test(auth)) return fail("session",401);
+      return await hall(one,await digest(auth.slice(7)),data,now,balance,response);
+    }
     if (path==="/v1/market") {
       const auth=request.headers.get("Authorization") || "";
       if (!/^Bearer [a-f0-9]{64}$/.test(auth)) return fail("session",401);
       const {seq,rev,item,qty,currency,reward}=data;
+      const member=currency==="guild";
       if (![seq,rev,item,qty,reward].every(x=>Number.isSafeInteger(x)&&x>=0)) return fail('order',400);
       const prices={"10600009":2,"10800001":2,"10800003":8,"10800005":12,"10800036":1,"10800037":2,"10800038":5,"10830001":10,"10840001":5,"12300006":6,"12300007":4,"12300008":3,"12300009":6,"12300010":12,"40701101":5,"40702101":5,"40703101":5,"40704101":5,"40705101":5};
       const day=Math.floor(now/86400);
@@ -45,8 +53,9 @@ export async function accounts(request, env, path) {
         gold=reward===1?0:5;
         coupons=reward===1?5:25;
       } else {
-        if (!prices[item] || !qty || qty>999 || !["yuanbao","dianquan"].includes(currency)) return fail('order',400);
-        const amount=qty*prices[item];
+        if (!prices[item] || !qty || qty>999 || !["yuanbao","dianquan","guild"].includes(currency)) return fail('order',400);
+        if (member && (!guildShop[item] || qty>99 || data.price!==guildShop[item])) return fail('order',400);
+        const amount=qty*(member?guildShop[item]:prices[item]);
         if (currency==="yuanbao") gold=-amount; else coupons=-amount;
       }
       const session=await digest(auth.slice(7));
@@ -55,6 +64,7 @@ export async function accounts(request, env, path) {
         SELECT p.id,b.seq+1,?,?,?,?,?,(CASE WHEN b.day=? THEN b.claimed ELSE 0 END)|?
         FROM profiles p JOIN luna_wallet b ON p.id=b.id WHERE p.session=? AND p.expires>?
         AND p.rev=? AND b.seq=? AND b.yuanbao+?>=0 AND b.dianquan+?>=0
+        AND (?=0 OR EXISTS(SELECT 1 FROM luna_members m WHERE m.player=p.id))
         AND coalesce(json_extract(json_extract(p.save,'$.payload'),'$.state.market_seq'),0)=b.seq
         AND (?=0 OR ((b.day<>? OR (b.claimed&?)=0)
           AND json_extract(json_extract(p.save,'$.payload'),'$.state.last_drop.family')=?
@@ -62,7 +72,7 @@ export async function accounts(request, env, path) {
         ON CONFLICT(profile_id) DO UPDATE SET seq=excluded.seq,gold_delta=s1_ledger.gold_delta+excluded.gold_delta,
           coupon_delta=s1_ledger.coupon_delta+excluded.coupon_delta,item=excluded.item,qty=excluded.qty,
           day=excluded.day,claimed=excluded.claimed RETURNING profile_id`,
-        gold,coupons,item,qty,day,day,bit,session,now,rev,seq,gold,coupons,reward,day,bit,reward,day);
+        gold,coupons,item,qty,day,day,bit,session,now,rev,seq,gold,coupons,Number(member),reward,day,bit,reward,day);
       if (!applied) return fail('balance_or_revision',409);
       return response({balance:await balance(applied.profile_id)});
     }
@@ -111,6 +121,14 @@ export async function accounts(request, env, path) {
           || !Array.isArray(profile.owned) || profile.owned.length>128
           || !Number.isSafeInteger(state?.yuanbao) || !Number.isSafeInteger(state?.dianquan))
         return fail("save",400);
+      // Old profiles can contain completed tasks from before the dungeon ledger.
+      // Check new claims and preserve all previous receipts at this exact revision.
+      if (data.journey===2) {
+        const row=await one("SELECT json_extract(save,'$.payload') AS previous FROM profiles WHERE session=? AND expires>? AND rev=?",session,now,data.rev);
+        if (!row) return fail('conflict',409);
+        const previous=row.previous ? JSON.parse(row.previous).state : {};
+        if (!validJourney(previous,state)) return fail('journey',409);
+      }
       // Premium currency is assigned in D1 only. Reject a stale or altered wallet
       // in the same statement that commits a profile revision.
       const updated = await one(
@@ -157,4 +175,19 @@ export async function accounts(request, env, path) {
     } else return fail("route",404);
     return response({...row,token,balance:await balance(row.id),save:row.save?JSON.parse(row.save):null});
   } catch { return fail("unavailable",503); }
+}
+
+export const storyStages = {"10011":2030,"10021":2031,"10031":2026,"10041":2027,"10051":2023,"1022":2051,"1023":2052,"1024":2053,"1025":2054,"1996":2060,"1027":2056,"1026":2055,"1028":2057,"1030":2061,"1031":2002};
+
+export function validJourney(previous, state) {
+  const history=state.task_history??[], claims=state.journey_awards_v2??[];
+  if (![history,claims].every(a=>Array.isArray(a)&&a.length<=4096&&a.every(Number.isSafeInteger))) return false;
+  const tasks=new Set(history), paid=new Set(claims), inherited=new Set(previous.task_history??[]);
+  if (paid.size!==claims.length || !(previous.journey_awards_v2??[]).every(id=>paid.has(id))) return false;
+  if (![...inherited].every(id=>tasks.has(id)) || !claims.every(id=>tasks.has(id))) return false;
+  return Object.entries(storyStages).every(([task,stage])=>{
+    const count=state.cleared?.[stage]??0;
+    return Number.isSafeInteger(count) && count>=(previous.cleared?.[stage]??0) &&
+      (!tasks.has(+task)||inherited.has(+task)||count>0);
+  });
 }

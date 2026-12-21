@@ -172,4 +172,3 @@ def write(root):
                 value(item)
     value(root)
     return bytes(buf)
-

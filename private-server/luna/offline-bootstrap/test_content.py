@@ -1,0 +1,114 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import zlib
+from xml.etree import ElementTree as ET
+
+import avatars,benefits,clan,hall,luna_hud,native_fight,realm_content,run
+from local_protocol import LocalProtocol,fields
+
+
+class RealmTests(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.g=LocalProtocol(Path(tmp.name)/'realm.db')
+        self.g.register({1:2,2:b'Demo',3:1})
+        self.session=dict(in_world=True)
+        self.zero=dict(body=3,look=0,avatar=avatars.ZERO,build=None,style=None,reset=False,donors=0)
+
+    def test_hud(self):
+        r=run.load_resources()
+        src=run.localize_swf(r.fetch('/flash/hud/HudPlugin.swf').read_bytes())
+        patched=luna_hud.plugin(src)
+        self.assertNotEqual(patched,src)
+        self.assertEqual(luna_hud.plugin(patched),patched)
+        body=luna_hud.menus(r.fetch('/flash/hud/menusCfg.xml').read_bytes())
+        root=ET.fromstring(body if body.startswith(b'<') else zlib.decompress(body))
+        menu={r.get('menuId'):r for r in root.iter('menuData')}
+        self.assertEqual(menu['29'].get('sort'),'999')
+        self.assertEqual(menu['33'].get('label'),'Loja da guilda')
+        raw=r.fetch('/flash/archives/item1.pkg').read_bytes()
+        def files(data):
+            data=zlib.decompress(data)
+            pos=0
+            result={}
+            while pos<len(data):
+                n=int.from_bytes(data[pos:pos+2],'big')
+                name=data[pos+2:pos+2+n]
+                pos+=2+n
+                size=int.from_bytes(data[pos:pos+4],'big')
+                result[name]=data[pos+4:pos+4+size]
+                pos+=4+size
+            self.assertEqual(pos,len(data))
+            return result
+        old=files(raw)
+        new=files(luna_hud.archive(raw))
+        self.assertEqual(new.pop(b'flash/hud/menusCfg.xml'),ET.tostring(root,encoding='utf-8',xml_declaration=True))
+        old.pop(b'flash/hud/menusCfg.xml')
+        self.assertEqual(old,new)
+        self.g.account=object()
+        self.g.content={'hud':[40,26,34]}
+        self.assertTrue({40,26,34}<=set(self.g.hud_types()))
+        import threading
+        from urllib.request import urlopen
+        from types import SimpleNamespace
+        server=run.make_server(r,0,game=SimpleNamespace(protocol=self.g))
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        self.addCleanup(server.shutdown)
+        for path,needle in [('/',b'lunaHall'),('/luna/moon.png',b'PNG'),('/luna/garden.jpg',b'\xff\xd8')]:
+            with urlopen(f'http://127.0.0.1:{server.server_port}'+path,timeout=5) as response:
+                self.assertIn(needle,response.read())
+
+    def test_zero_loadout_and_action(self):
+        g=self.g
+        g.set_player_level(60)
+        clan.configure(g,2,self.zero)
+        ss=self.session
+        for look in avatars.RESORT.keys()-{avatars.ONSEN}:
+            self.assertEqual(fields(benefits.handle(g,benefits.SET_LOOK,{1:look},ss))[3],look)
+        with self.assertRaises(ValueError):
+            benefits.handle(g,benefits.SET_LOOK,{1:13105601},ss)
+        self.assertTrue(hall.handle(g,ss,'garden spring')['spring'])
+        self.assertFalse(hall.handle(g,ss,'garden back')['spring'])
+        index=list(clan.options(g)).index('Uchiha')
+        kit=[21008507,21008503,21008504,21003106,21000254]
+        saved=hall.handle(g,ss,'skills '+str(index)+' '+' '.join(map(str,kit)))
+        self.assertEqual(saved['equipped'],kit)
+        self.assertEqual(g.world()['avatar_slot']['10000201'],avatars.ZERO)
+        battle=native_fight.Battle(g,47,g.world(),[(11000201,60)],'Demo')
+        battle.sync()
+        hero=battle.living(0)[0]
+        rival=battle.living(1)[0]
+        rival.hp=999999
+        battle.choose({1:hero.pos,2:rival.pos})
+        battle.advance({1:1,2:1})
+        self.assertEqual((battle.notice[0],battle.energy),(kit[0],0))
+        self.assertEqual(rival.effects['confused'],2)
+        self.assertLess(rival.hp,999999)
+        battle.advance({1:1,2:1,3:1})
+        # The esoteric causes confusion. Repulse comes from the common attack.
+        self.assertEqual(battle.notice[0],kit[1])
+        battle.advance(dict(enumerate(battle.wait,1)))
+        self.assertEqual(battle.notice[0],kit[2])
+
+    def test_game_catalog(self):
+        g=self.g
+        g.world_data().resources=run.load_resources()
+        self.assertEqual(len(g.battles.catalog()),21)
+        g.content=dict(freePlay=True)
+        self.assertEqual(len(g.battles.catalog()),287)
+        self.assertEqual(native_fight.district(g,2971)['role'],11001121)
+        self.assertIn('role',native_fight.district(g,4191))
+        self.assertTrue(native_fight.district(g,2001)['collect'])
+        self.assertFalse(g.world().get('cleared'))
+
+    def test_bad_rules(self):
+        data=dict(schema=1,revision='a'*40,hud=[26,40,34],maps={},freePlay=True,
+                  dialog=dict(garden=['test'],spring=['test']))
+        self.assertEqual(realm_content.validate(json.dumps(data)),data)
+        for field in [dict(effects={'1':'hp'}),dict(guildShop={'123':1}),dict(batch=-1),dict(tabs=['x'])]:
+            with self.assertRaises(ValueError):
+                realm_content.validate(json.dumps({**data,**field}))

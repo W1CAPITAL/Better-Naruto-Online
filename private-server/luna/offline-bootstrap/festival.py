@@ -111,4 +111,3 @@ def handle(game,session,cmd,req,now):
         action,arg={1:('/onsen',''),2:('/jardim','plantar'),3:('/jardim','colher')}[task]
         village.activity(game,session,action,arg)
     return status()+number(2,aid)+number(3,task)+number(4,2)
-

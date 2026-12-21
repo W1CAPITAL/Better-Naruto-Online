@@ -4,6 +4,10 @@ from copy import deepcopy
 
 BASE='Original'
 ZERO='Zero Four'
+# The local selector and Flash use the same two fashion IDs; no class skin is loaded.
+# Creator-only sentinel. Never send this option as a Flash wardrobe ID.
+ONSEN=0x7fffffff
+RESORT={13100201:('Traje de banho','Swim'),13101801:('Yukata de verão','Summer'),ONSEN:('Onsen','OnsenWorld')}
 LIMIT=12
 
 
@@ -23,6 +27,10 @@ def profiles(state,key,category):
     entries={BASE:default,ZERO:dict(default,body=3,build=current['build'])}
     entries.update(deepcopy(state.get('avatars',{}).get(key,{})))
     entries[active]=current
+    if active==ZERO and state.get('zero_swim') and not entries[ZERO].get('look'):
+        entries[ZERO]['look']=ONSEN
+    if entries[ZERO].get('look') not in RESORT:
+        entries[ZERO]['look']=0
     return active,entries
 
 

@@ -35,7 +35,10 @@ class MovementSocketTests(unittest.TestCase):
                     connection.sendall(request(PT_LOGIN, blob(1, server.protocol.token)))
                     self.assertEqual(fields(fields(receive_frame(connection)[38:])[1])[1], 0)
                     server.protocol.register({1: 2, 2: b'SocketTest', 3: 1})
-                    captures = json.loads((Path(__file__).parent / 'analysis/fixtures/client-movement-2026-12-18.json').read_text())
+                    fixture = (Path(__file__).parent / 'analysis/fixtures/client-movement-2026-12-18.json')
+                    if not fixture.is_file():
+                        self.skipTest('Captura privada de movimento indisponível nesta instalação')
+                    captures = json.loads(fixture.read_text())
                     capture = next(row for row in captures if row['index'] == 58)
                     packet = request(MOVE, bytes.fromhex(capture['payload_hex']))
                     connection.sendall(packet[:17])

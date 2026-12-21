@@ -313,6 +313,16 @@ def process(game,session):
         message=game.menu_requests.get_nowait()
     except Empty:
         return
+    if isinstance(message,tuple):
+        command,expires,reply=message
+        if time.monotonic()>expires:
+            return
+        from hall import handle
+        try:
+            reply.put_nowait(handle(game,session,command))
+        except (OSError,ValueError,TypeError,KeyError) as exc:
+            reply.put_nowait(dict(error=str(exc)[:140]))
+        return
     try:
         if session.get('pve'):
             raise ValueError('Encerre a batalha antes de usar o menu.')
@@ -322,7 +332,7 @@ def process(game,session):
 
 
 def post(handler,game):
-    # A per-launch secret, not the player's token. Never accept browser requests.
+    # Separate capabilities for the local game page and the desktop fallback.
     headers=handler.headers
     try:
         size=int(headers.get('Content-Length','0'))
@@ -336,17 +346,32 @@ def post(handler,game):
     except (ValueError,OSError):
         handler.send_error(400)
         return
-    if (not game or handler.path!='/desktop' or headers.get('Origin') or not getattr(handler.server,'menu_key','')
-        or not secrets.compare_digest(headers.get('X-Luna-Desktop','').encode(),handler.server.menu_key.encode())):
+    origin=f'http://127.0.0.1:{handler.server.server_port}'
+    panel=(handler.path=='/panel' and headers.get('Origin')==origin and headers.get('Host')==origin[7:]
+           and getattr(handler.server,'panel_key','') and
+           secrets.compare_digest(headers.get('X-Luna-Panel','').encode(),handler.server.panel_key.encode()))
+    desktop=(handler.path=='/desktop' and not headers.get('Origin') and getattr(handler.server,'menu_key','')
+             and secrets.compare_digest(headers.get('X-Luna-Desktop','').encode(),handler.server.menu_key.encode()))
+    if not game or not (panel or desktop):
         handler.send_error(403)
         return
     try:
         message=raw.decode('utf8').strip()
-        protocol=game.protocol
-        if message=='/limpar':
-            protocol.menu_requests.put_nowait(message)
+        import re
+        if re.fullmatch(r'hall(?: (?:launcher|login|win|quest|patrol|event) \d{1,6})?|loja(?: \d{1,9}(?: \d{1,2})?)?|guild(?: \d{1,9} \d{1,2})?|skills(?: \d{1,2}(?: \d{1,9}){0,5})?|garden(?: (?:talk|tea|spring|rest|back))?',message) and (not message.startswith('skills') or len(message.split()) in (1,2,7)):
+            from queue import Queue,Empty
+            ticket=Queue(maxsize=1)
+            game.protocol.menu_requests.put_nowait((message,time.monotonic()+7,ticket))
+            try:
+                answer=ticket.get(timeout=38)
+            except Empty:
+                answer=dict(error='Não houve confirmação. Reabra o painel para conferir o saldo.')
+            payload=json.dumps(answer,ensure_ascii=False).encode('utf8')
+        elif desktop and message=='/limpar':
+            game.protocol.menu_requests.put_nowait(message)
             payload=b'OK'
-        elif message=='/presente':
+        elif desktop and message=='/presente':
+            protocol=game.protocol
             from village import launcher_gift
             if not protocol.character():
                 payload='Entre com seu personagem antes de resgatar o prêmio.'.encode('utf8')

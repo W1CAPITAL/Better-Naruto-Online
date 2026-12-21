@@ -62,6 +62,8 @@ def complete(game,state,stage,db,session):
     cleared[key]=cleared.get(key,0)+1
     import time
     state['last_stage_win']=int(time.time())
+    from hall import progress
+    progress(state,'quests')
     if reconcile(game,state):
         session['changed_bag']=True
     from encounters import STORY,ELITE,BRIDGE
@@ -172,9 +174,26 @@ def reconcile(game,state):
     return task_loot(game,state,task)
 
 
+def school_ready(inst):
+    return bool(inst and inst.get('id')==SCHOOL and not inst.get('won')
+                and all(inst.get(k) for k in ('introduced','opening_won','team_won','second_dialog')))
+
+
+def close_route(game,state,db,session):
+    from native_fight import stage_receipt
+    inst=state['dungeon']
+    receipt=stage_receipt(state,inst['id'],inst.get('xp',0),
+                          inst.get('ryos',2*inst.get('xp',0)),inst.get('runes',0),inst.get('deaths',0))
+    complete(game,state,inst['id'],db,session)
+    session.update(income=receipt,task_updated=True,changed_player=True,changed_bag=True,
+                   replace_mission=True,show_finish=True)
+
+
 def resume(game):
-    with game.update_world() as (state,_):
+    with game.update_world() as (state,db):
         inst=state.get('dungeon')
+        if school_ready(inst):
+            close_route(game,state,db,{})
         if inst and inst.get('won'):
             state.update(inst['back'])
             state.pop('dungeon')
@@ -190,6 +209,10 @@ def trigger(game,cmd,req,session):
     ident=req.get(1)
     with game.update_world() as (state,db):
         inst=state['dungeon']
+        # The final school cutscene may be replayed or omitted by the client.
+        # Neither callback grants a second receipt.
+        if inst.get('id')==SCHOOL and inst.get('won') and inst.get('team_won') and ident in (116,117):
+            return status()
         before=visible(inst)
         if ident not in (INTRO,ENDING,108,116,117) or ident not in before:
             raise ValueError('Conclua a etapa atual antes de abrir este diálogo.')
@@ -219,13 +242,10 @@ def trigger(game,cmd,req,session):
             # A skipped dialog or an interrupted battle cannot count as a win.
             # In that case the first encounter remains available on the map.
             inst['introduced']=True
-        else:
-            from native_fight import stage_receipt
-            session['income']=stage_receipt(state,inst['id'],inst.get('xp',0),
-                                            inst.get('ryos',2*inst.get('xp',0)),inst.get('runes',0),inst.get('deaths',0))
-            complete(game,state,inst['id'],db,session)
-            session.update(task_updated=True,changed_player=True,changed_bag=True,replace_mission=True)
-            session['show_finish']=True
+        elif ident==ENDING:
+            close_route(game,state,db,session)
+        if school_ready(inst):
+            close_route(game,state,db,session)
         refresh(game,state,before,session)
         if ident==108:
             from native_fight import nearest,point

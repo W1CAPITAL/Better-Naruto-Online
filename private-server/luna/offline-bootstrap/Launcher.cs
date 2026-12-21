@@ -4,6 +4,13 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using System.Reflection;
+
+[assembly: AssemblyTitle("S1 Luna")]
+[assembly: AssemblyProduct("Luna")]
+[assembly: AssemblyDescription("Jogar no servidor S1 Luna")]
+[assembly: AssemblyVersion("1.4.2.0")]
+[assembly: AssemblyFileVersion("1.4.2.0")]
 
 internal static class LunaLauncher {
     const string Python = @"__PYTHON__";

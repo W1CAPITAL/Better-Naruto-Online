@@ -207,6 +207,8 @@ class GameplayTests(unittest.TestCase):
         self.send(native_fight.START,number(1,3)+blob(2,key))
         battle=self.session['pve']
         self.assertEqual(len(battle.living(1)),4)
+        self.assertTrue(battle.auto)
+        self.assertEqual(sint(self.send(native_fight.AUTO)[2]),0)
         self.assertEqual(sint(self.send(native_fight.AUTO)[2]),1)
         battle.sync()
         battle.energy=100
@@ -480,6 +482,7 @@ class GameplayTests(unittest.TestCase):
         self.g.reply(frame,self.session)
         for _ in range(150):
             events=self.g.notifications(frame,self.session)
+            events=[e for e in events if struct.unpack_from('>I',e,6)[0]!=196630]
             kind=struct.unpack_from('>I',events[0],6)[0]
             if kind==OVER:
                 return
@@ -535,7 +538,12 @@ class GameplayTests(unittest.TestCase):
             self.finish_match()
             self.send(STORY_END,number(1,trigger))
             self.g.notifications(request(STORY_END),self.session)
-            self.assertNotIn('cleared',self.g.world())
+            if trigger==108:
+                self.assertNotIn('cleared',self.g.world())
+            else:
+                self.assertEqual(self.g.world()['cleared'],{'2031':1})
+                self.assertGreaterEqual(self.g.world()['fragments']['20400005'],80)
+                self.send(FINISH)
         self.send(STORY_BEGIN,number(1,117))
         self.send(STORY_END,number(1,117))
         self.send(FINISH)
@@ -766,6 +774,7 @@ class GameplayTests(unittest.TestCase):
             for i in range(100):
                 events=self.g.notifications(frame,self.session)
                 self.assertTrue(events)
+                events=[e for e in events if struct.unpack_from('>I',e,6)[0]!=196630]
                 kind=struct.unpack_from('>I',events[0],6)[0]
                 payload=fields(events[0][38:])
                 if kind==OVER:

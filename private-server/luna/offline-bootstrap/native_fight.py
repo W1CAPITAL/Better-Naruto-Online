@@ -259,6 +259,7 @@ class Fighter:
     extra_chase:int=0
     motions:tuple=()
     effects:dict=field(default_factory=dict)
+    techniques:dict=None
     stacks:int=0
     night_used:bool=False
     last_special:int=-99
@@ -342,10 +343,34 @@ class Fighter:
                 +signed_number(13,self.level)+number(20,100-self.key))
 
 
+def arena(world,scene,kind,stage=None):
+    # Use a single stable setting per encounter, including retries.
+    by_stage={2030:30004,2031:30104,2026:10035,2027:30067,2023:10034,
+              4061:30013,4062:300312,4063:30054,4064:30038,4065:10029,4066:30059}
+    modes={3:10050,5:300143,65:300168,66:300192,47:300313,22:30124}
+    village={2015001:30013,2015002:300312,2015003:10032,2015004:30055,2015007:300160}
+    preferred=by_stage.get(stage,modes.get(kind,village.get(scene,300313)))
+    rows=xml_file(world.asset('config/battle/ScenePicture.xml'))
+    for row in sorted(rows,key=lambda r:r.get('id')!=str(preferred)):
+        if not row.get('id','').isdigit():
+            continue
+        name=row.get('resname')
+        if getattr(world,'resources',None) and '/'+name in world.resources:
+            return int(row.get('id'))
+        try:
+            world.asset(name)
+        except (ValueError,OSError):
+            continue
+        return int(row.get('id'))
+    raise ValueError('Fundo de batalha ausente.')
+
+
 class Battle:
     """A round advances only for the matching client acknowledgement."""
     def __init__(self,game,kind,state,opponents,title,target=None,capture=None):
         self.kind=kind
+        self.rules=game.content
+        self.notice=None
         self.target=target
         self.floor=None
         self.boss=None
@@ -388,6 +413,7 @@ class Battle:
                 setup=clan.combat(game,state,role)
                 if setup:
                     unit=self.units[slot]
+                    unit.techniques={s['id']:s for s in setup}
                     unit.cost=setup[0]['cost']
                     unit.cooldown=setup[0]['cd']
                     unit.delay=setup[0]['entry']
@@ -420,30 +446,8 @@ class Battle:
             self.units[slot]=Fighter(slot,role,level,moves,stats,i,stats[0])
         if not self.living(0) or not self.living(1) or any(not u.skills for u in self.units.values()):
             raise ValueError('Formação ou habilidades incompatíveis com a luta.')
-        # ScenePicture.xml is paired with actual background assets from this build.
         world=game.world_data()
-        if not hasattr(world,'battle_scenes'):
-            backgrounds=[]
-            paths=None
-            if world.resources is None:
-                from collections import Counter
-                paths=Counter(f.name for f in world.map_root.glob('*/assets/battle/scene/*.jpg'))
-            for row in xml_file(world.asset('config/battle/ScenePicture.xml')):
-                if not row.get('id','').isdigit() or not row.get('resname','').endswith('.jpg'):
-                    continue
-                try:
-                    if paths is None:
-                        world.asset(row.get('resname'))
-                    elif paths[row.get('resname').split('/')[-1]]!=1:
-                        continue
-                except ValueError:
-                    continue
-                backgrounds.append(int(row.get('id')))
-            if not backgrounds:
-                raise ValueError('Fundo de batalha ausente.')
-            world.battle_scenes=tuple(backgrounds)
-        seed=self.scene+int(target or 0)+kind+state.get('wild_wins',0)+sum(state.get('cleared',{}).values())
-        self.background=world.battle_scenes[seed%len(world.battle_scenes)]
+        self.background=arena(world,self.scene,kind,target)
 
     def living(self,side):
         return [u for u in self.units.values() if u.hp>0 and int(u.pos>=100)==side]
@@ -812,6 +816,13 @@ class Battle:
             damage+=int(damage*self.aid.get(6,0)/100)
             if self.aid.get(5,0) and secrets.randbelow(100)<self.aid[5]:
                 damage+=damage//2
+        selected_move=(src.techniques or {}).get(sid)
+        rules=self.rules.get('combat',{})
+        if selected_move and not night:
+            self.notice=(sid,selected_move['icon_id'],selected_move['title'])
+            if rules:
+                key='special' if special else 'chase' if follow is not None else 'attack'
+                damage=max(1,damage*rules.get(key,200 if special else 100)//(200 if special else 100))
         blocked=(pure_nin and (21033308 in dest.skills or ARMOR_NIN.intersection(dest.skills))
                  or pure_tai and ARMOR_TAI.intersection(dest.skills))
         immune=bool(blocked or dest.status_immune())
@@ -857,6 +868,12 @@ class Battle:
                 if dest.effect('confused',2):
                     hints.append((dest.pos,18))
             scope_rules.apply(sid,dest,hints)
+            if selected_move:
+                for buff in selected_move['buffs']:
+                    effect=self.rules.get('effects',{}).get(str(buff))
+                    if effect:
+                        dest.effect('palsy' if effect=='paralysis' else effect,
+                                    min(5,rules.get('burn',3) if effect=='burn' else rules.get('control',2)))
             if sid==21001947:
                 dest.effect('sealed',2)
             if sid==21002167:
@@ -995,7 +1012,7 @@ def district(game,dungeon_id):
     phase=game.battles.catalog().get(dungeon_id)
     if not phase:
         raise ValueError('Fase sem encontro configurado no Luna.')
-    return phase
+    return game.battles.resolve(phase)
 
 
 def enter(game,request):
@@ -1004,6 +1021,8 @@ def enter(game,request):
     world=game.world_data()
     nav=world.navigation(scene)
     rows=world.npcs(scene)
+    if stage.get('direct'):
+        rows=[r for r in rows if r['id']==stage['npc']]
     from encounters import SQUADS
     anchor=next((n for n in rows if n['npcType']=='2' and (stage['id'] not in SQUADS
                      or int(n.get('roleId') or 0) in SQUADS[stage['id']])),None)
@@ -1015,7 +1034,7 @@ def enter(game,request):
         x,y=nav.width//2,nav.height//2
     x,y=nearest(nav,chapter.start_point(world,scene) if stage['id'] in chapter.ROUTES else (x-140,y+40))
     with game.update_world() as (state,_):
-        if not state.get('intro_route'):
+        if not state.get('intro_route') and not game.content.get('freePlay'):
             raise ValueError('Ative a rota de introdução primeiro.')
         previous=state.get('dungeon')
         if previous and previous['id']!=stage['id']:
@@ -1033,11 +1052,36 @@ def enter(game,request):
 
 
 def leave(game):
-    with game.update_world() as (state,_):
+    with game.update_world() as (state,db):
+        if chapter.school_ready(state.get('dungeon')):
+            chapter.close_route(game,state,db,{})
         instance=state.pop('dungeon',None)
         if instance:
             state.update(instance['back'])
         return status()+number(2,state['strength'])+number(3,state['scene'])+blob(4,point(state['x'],state['y']))
+
+
+def collect_rabbit(game,session):
+    from guild import announcement
+    with game.update_world() as (state,db):
+        run=state.get('dungeon',{})
+        if run.get('id')!=2001 or run.get('won') or state['scene']!=2001001:
+            return
+        caught=run.setdefault('caught',[])
+        for row in game.world_data().npcs(state['scene']):
+            if row['id'] in caught or row.get('roleId')!='19006301':
+                continue
+            x,y=map(int,row['destPixelPoint'].split(','))
+            if (state['x']-x)**2+(state['y']-y)**2>160**2:
+                continue
+            caught.append(row['id'])
+            session.setdefault('native_events',[]).append((chapter.NPC_UPDATE,blob(1,chapter.npc_wire(row,False))))
+            announcement(session,f"Coelhos capturados: {len(caught)}/3")
+            if len(caught)==3:
+                chapter.complete(game,state,2001,db,session)
+                game.earn(state,60,120)
+                session.update(income=(2001,60,0),pending_finish=True,show_finish=True,changed_player=True,task_updated=True)
+            break
 
 
 def npcs(game,state):
@@ -1050,6 +1094,10 @@ def npcs(game,state):
     from encounters import SQUADS
     if stage['id'] in SQUADS:
         return [n for n in rows if n['npcType']=='2' and int(n.get('roleId') or 0) in SQUADS[stage['id']]][:1]
+    if stage.get('collect'):
+        return [n for n in rows if n['id'] not in state['dungeon'].get('caught',[])]
+    if stage.get('direct'):
+        return [n for n in rows if n['id']==stage['npc']]
     if stage['id'] in chapter.ROUTES:
         return [n for n in rows if int(n['id']) in chapter.visible(state['dungeon'])]
     return [n for n in rows if n['npcType'] in ('2','4')]
@@ -1146,6 +1194,8 @@ def begin(game,session,request,*,route=None):
         active=state.get('dungeon',{})
         stage=active.get('id') or decode(request.get(7,0))
         info=district(game,stage)
+        if info.get('collect'):
+            raise ValueError('Aproxime-se de três coelhos brancos no mapa.')
         if active.get('won') or kind not in (1,2,4,6,17,18) or (
                 active and state['scene']!=info['scene']):
             raise ValueError('A fase não está ativa.')
@@ -1154,6 +1204,8 @@ def begin(game,session,request,*,route=None):
         name=info['name']
         from encounters import SQUADS
         opponents=[(role,info['level']) for role in SQUADS.get(stage,(info['role'],))]
+        if stage==2059:
+            opponents.append((11001801,info['level']))
         if stage in chapter.ROUTES:
             opponents=chapter.encounter(game,state,kind,request)
         # The party can now outlevel the early route. Keep a margin for beginners.
@@ -1176,6 +1228,7 @@ def begin(game,session,request,*,route=None):
     else:
         raise ValueError('Tipo de encontro ainda indisponível.')
     match=Battle(game,kind,state,opponents,name,stage,capture)
+    match.auto=session.get("auto_battle",True)
     if rival:
         for u in match.living(1):
             if u.role in main_moves():
@@ -1218,11 +1271,15 @@ def settle(game,session,match,won):
         with game.update_world() as (state,db):
             if state['scene']!=match.scene:
                 raise ValueError('O mapa mudou durante o combate.')
+            from hall import progress
+            progress(state,'wins')
+            if match.field:
+                progress(state,'field')
             from festival import point
             point(state)
             from village import frontier_progress, monthly_win
             if match.trial or match.floor or match.target or match.field or match.capture:
-                monthly_win(state)
+                monthly_win(state,game.content.get('freePlay'))
                 from luna_menu import award_warehouse_currency
                 award_warehouse_currency(state,session,moon=bool(match.trial or match.floor),
                                          boss=bool(match.boss))
@@ -1348,11 +1405,13 @@ def handle(game,cmd,request,session):
         if not match:
             raise ValueError('Nenhum combate ativo.')
         match.auto=not match.auto
+        session["auto_battle"]=match.auto
         return status()+signed_number(2,int(match.auto))
     if cmd==SPEED:
         session['speed']=2 if decode(request.get(1,0)) else 1
         return status()
     if cmd==LEAVE:
+        session.pop('arena_attempted',None)
         session.pop('pve',None)
         session.pop('income',None)
         session.pop('pending_finish',None)
@@ -1375,6 +1434,7 @@ def handle(game,cmd,request,session):
         result=enter(game,request) if cmd==ENTER else begin(game,session,request)
         if cmd==ENTER:
             session['changed_player']=True
+            session.pop('arena_attempted',None)
         session.pop('income',None)
         session.pop('pending_finish',None)
         return result
@@ -1395,6 +1455,9 @@ def handle(game,cmd,request,session):
         if not match.turn:
             return b''
         sent=match.advance(request)
+        if match.notice:
+            game.action_notice=(time.monotonic(),*match.notice)
+            match.notice=None
         if sent is None:
             settle(game,session,match,not match.living(1) and bool(match.living(0)))
         else:

@@ -38,4 +38,3 @@ class PortableTests(unittest.TestCase):
         payload=b''.join(blob(6,number(1,i)+number(2,n)) for i,n in journey.PRIZES[10021])
         items=fields(payload,repeated=(6,))[6]
         self.assertEqual([(fields(i)[1],fields(i)[2]) for i in items],list(journey.PRIZES[10021]))
-

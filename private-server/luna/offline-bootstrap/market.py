@@ -24,7 +24,7 @@ def apply(state,balance):
     state['market_seq']=seq
 
 
-def check(state,item,qty,currency):
+def check(state,item,qty,currency,price=None):
     if item not in PRICES or type(qty) is not int or not 1<=qty<=999:
         raise ValueError('Item ou quantidade indisponível.')
     items=state.get('items',{})
@@ -32,7 +32,7 @@ def check(state,item,qty,currency):
         raise ValueError('A pilha passaria de 999 unidades.')
     if not items.get(str(item)) and len(state.get('gear_bag',{}))+sum(bool(v) for v in items.values())>=60:
         raise ValueError('Mochila cheia.')
-    cost=PRICES[item]*qty
+    cost=(PRICES[item] if price is None else price)*qty
     if state[currency]<cost:
         raise ValueError('Cupons insuficientes.' if currency=='dianquan' else 'Lingotes insuficientes.')
     return cost
@@ -45,14 +45,23 @@ def settle(game,item=0,qty=0,currency='drop',reward=0):
         from benefits import apply as sync
         with account.lock:
             state=game.world()
-            if item:
+            if currency=='guild':
+                price=game.content.get('guildShop',{}).get(str(item))
+                if not price or not 1<=qty<=game.content.get('batch',1):
+                    raise ValueError('Oferta da guilda indisponível.')
+                check(state,item,qty,'dianquan',price)
+            elif item:
                 check(state,item,qty,currency)
             account.flush()
             order=dict(seq=state.get('market_seq',0),rev=account.rev,item=item,qty=qty,
                        currency=currency,reward=reward)
+            if currency=='guild':
+                order['price']=price
             result=remote(account.origin,'market',order,account.token)
             sync(game,result['balance'])
             account.flush()
+    elif currency=='guild':
+        raise ValueError('Entre no S1 para comprar na guilda.')
     else:
         with game.update_world() as (w,_):
             if item:

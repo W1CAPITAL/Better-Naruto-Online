@@ -1,4 +1,4 @@
-name: Publicar Luna S1
+name: Verificar e preparar Luna S1
 on:
   push:
     branches: [main]
@@ -7,72 +7,97 @@ on:
       - .github/workflows/luna-s1-release.yml
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: luna-s1-release
   cancel-in-progress: false
+
 jobs:
-  release:
+  build:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: private-server/luna
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /private-server/luna/
+            /Resources/upstream/cdnnaruto-pt.oasgames.com/Versões/PT_NarutoAlpha9.44Build300/assets/resource.cfg
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Conferir fontes e testes portáteis
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verificar servidor e fontes
         run: |
-          python3 -m compileall -q private-server/luna/ 2>/dev/null || exit 1
-          node --test private-server/luna/cloudflare/test-worker.mjs
-      - name: Publicar somente os arquivos da lista
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          node --test cloudflare/test-worker.mjs
+          python -B -X utf8 -m unittest discover -s offline-bootstrap -p test_cloud.py
+          python -B -m compileall -q .
+          python -B -c "from pathlib import Path;import sys;sys.path.insert(0,'offline-bootstrap');import updater;assert updater.VERSION==Path('VERSION').read_text().strip()"
+      - name: Obter a biblioteca BNO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download windows-r8.8 --pattern BNO-Windows-R8.8-Completo.zip
+      - name: Compilar e verificar
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -B -X utf8 bno_pack.py BNO-Windows-R8.8-Completo.zip media-kaguya
+          python -B -X utf8 package.py
+          python -B -X utf8 build_setup.py Luna-S1.zip Instalar-Luna-S1-BNO.exe
+          $result = Start-Process -FilePath .\Instalar-Luna-S1-BNO.exe -ArgumentList '--check' -PassThru -Wait -WindowStyle Hidden
+          if ($result.ExitCode -ne 0) { throw 'Falha na verificação do instalador' }
+          python -B -c "import sys,tempfile;from pathlib import Path;sys.path.insert(0,'offline-bootstrap');import updater as u;t=tempfile.TemporaryDirectory();u.stage('Luna-S1.zip',Path(t.name),u.VERSION);t.cleanup()"
+          Get-FileHash -Algorithm SHA256 -Path Luna-S1.zip,Instalar-Luna-S1-BNO.exe |
+            ForEach-Object { $_.Hash.ToLower() + '  ' + (Split-Path $_.Path -Leaf) } |
+            Set-Content -Encoding ascii SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: luna-s1
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            private-server/luna/Luna-S1.zip
+            private-server/luna/Instalar-Luna-S1-BNO.exe
+            private-server/luna/SHA256SUMS.txt
+            private-server/luna/VERSION
+            private-server/luna/RELEASE.md
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: luna-s1
+      - name: Publicar os dois pacotes verificados do Luna
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          cd private-server/luna
-          version=$(tr -d '\r' < VERSION)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION inválida"; exit 1; }
-          python3 package.py
-          sha256sum Luna-S1.zip > SHA256SUMS.txt
-          gh release create "luna-s1-v$version" Luna-S1.zip SHA256SUMS.txt --target "$GITHUB_SHA" --title "S1 Luna $version" --notes-file RELEASE.md --latest=false
-
-  installer:
-    needs: release
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Compilar o assistente do Windows
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $tag = 'luna-s1-v' + (Get-Content -LiteralPath private-server/luna/VERSION -Raw).Trim()
-          $scratch = Join-Path $env:RUNNER_TEMP 'luna-setup'
-          New-Item -ItemType Directory -Path $scratch | Out-Null
-          gh release download $tag --pattern Luna-S1.zip --dir $scratch
-          if ($LASTEXITCODE -ne 0) { throw 'ZIP indisponível' }
-          $archive = Join-Path $scratch 'Luna-S1.zip'
-          $installer = Join-Path $scratch 'Instalar-Luna.exe'
-          python -B private-server/luna/build_setup.py $archive $installer
-          if ($LASTEXITCODE -ne 0) { throw 'Compilação do instalador falhou' }
-          $result = Start-Process -FilePath $installer -ArgumentList '--check' -PassThru -Wait -WindowStyle Hidden
-          if ($result.ExitCode -ne 0) { throw 'Verificação do instalador falhou' }
-          $runtime = Start-Process -FilePath $installer -ArgumentList '--install-python' -PassThru -Wait -WindowStyle Hidden
-          if ($runtime.ExitCode -ne 0) {
-            $log = Join-Path $env:LOCALAPPDATA 'S1Luna/instalacao-python.log'
-            if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 20 }
-            throw 'A instalação do Python incluído falhou'
-          }
-          $pythonExe = Join-Path $env:LOCALAPPDATA 'S1Luna/Runtime/Python314/python.exe'
-          & $pythonExe -I -c 'import sys, _tkinter, tkinter; assert sys.version_info[:3] == (3, 14, 11)'
-          if ($LASTEXITCODE -ne 0) { throw 'Python ou Tcl/Tk indisponível após instalação' }
-          gh release upload $tag $installer
-          if ($LASTEXITCODE -ne 0) { throw 'Publicação do instalador falhou' }
+          version=$(tr -d '\r\n' < VERSION)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tr -d '\r' < SHA256SUMS.txt | sha256sum -c -
+          python3 - "$version" <<'PY'
+          import json, sys
+          from pathlib import Path
+          assets = []
+          for line in Path('SHA256SUMS.txt').read_text().splitlines():
+              digest, name = line.split()
+              assets.append(dict(name=name, size=Path(name).stat().st_size, digest='sha256:' + digest))
+          Path('luna-release.json').write_text(json.dumps(dict(version=sys.argv[1], assets=assets)))
+          PY
+          gh release create "luna-s1-v$version" Luna-S1.zip Instalar-Luna-S1-BNO.exe SHA256SUMS.txt luna-release.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "S1 Luna $version" --notes-file RELEASE.md

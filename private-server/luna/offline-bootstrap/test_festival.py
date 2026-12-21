@@ -100,6 +100,28 @@ class JourneyTests(unittest.TestCase):
         resume(fresh)
         self.assertEqual(state,fresh.world())
 
+    def test_recover_last_school_dialog_without_replaying_fights(self):
+        from chapter import resume
+        with self.g.update_world() as (w,_):
+            back={k:w[k] for k in ('x','y','scene')}
+            w.update(scene=2031001,task_history=[10001,10006,10011,10016],
+                     dungeon=dict(id=2031,route_version=2,back=back,opening_won=True,
+                                  introduced=True,team_won=False,second_dialog=True,
+                                  runes=4,xp=225,ryos=800,deaths=3))
+        resume(self.g)
+        self.assertNotIn(10021,self.g.world()['task_history'])
+        with self.g.update_world() as (w,_):
+            w['dungeon']['team_won']=True
+        resume(self.g)
+        after=self.g.world()
+        self.assertEqual(after['scene'],back['scene'])
+        self.assertNotIn('dungeon',after)
+        self.assertEqual(after['cleared']['2031'],1)
+        self.assertEqual(after['fragments']['20400005'],80)
+        self.assertEqual(after['task_history'].count(10021),1)
+        resume(LocalProtocol(self.path))
+        self.assertEqual(after,self.g.world())
+
     def test_native_previews(self):
         for filename in ('config/task/TaskTransferCFG.cfg','config/reward/RewardItemTransferCFG.cfg'):
             path=self.g.world_data().asset(filename)
