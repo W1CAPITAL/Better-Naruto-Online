@@ -131,6 +131,22 @@ class LunaProfile(unittest.TestCase):
         self.session={'authenticated':True,'in_world':True}
 
     @patch('accounts.remote')
+    def test_power_published_once_for_legacy_profile(self,remote):
+        from accounts import export_profile
+        from types import SimpleNamespace
+        self.connect()
+        a=self.account
+        a.last=export_profile(a.path)
+        a.presence=SimpleNamespace(game=self.game)
+        remote.return_value={'rev':1}
+        a.flush()
+        a.flush()
+        remote.assert_called_once()
+        data=remote.call_args.args[2]['save']
+        self.assertEqual(data['power'],fields(self.game.player_info())[14])
+        self.assertEqual(data['mac'],a.sign(data['payload']))
+
+    @patch('accounts.remote')
     def test_duo_goes_to_s1_and_never_replays_in_chat(self,remote):
         self.connect()
         self.game.reply(request(CHAT,number(1,2)+number(2,1)+blob(3,'/dupla Lua')),self.session)

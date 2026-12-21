@@ -51,9 +51,11 @@ class WorldData:
     def __init__(self, base, config):
         self.map_root = (base / config['map_root']).resolve()
         self.scenes = {}
+        self.scene_names = {}
         for row in xml_file(base / config['scene_catalog']):
             if row.findtext('mapId'):
                 self.scenes[int(row.findtext('id'))] = int(row.findtext('mapId'))
+                self.scene_names[int(row.findtext('id'))] = row.findtext('name') or ''
         self.portals = {}
         for row in xml_file(base / config['portal_catalog']).findall('PortalDefine'):
             if row.get('destination_type') != '1':

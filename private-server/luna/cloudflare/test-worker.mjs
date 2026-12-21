@@ -258,6 +258,41 @@ function social(t) {
   return {DB,send,sockets,act,room};
 }
 
+test('S1 directory uses saved characters across maps, including offline accounts',async t=>{
+  const {DB,send:post,sockets,room}=social(t);
+  const save=JSON.stringify({mac:'private',power:2431,payload:JSON.stringify({
+    character:['B',2,1],state:{level:12,exp:42,secret:'private'},owned:[[1,101,1,1]]
+  })});
+  DB.sqlite.prepare('UPDATE profiles SET save=? WHERE id<=2').run(save);
+  assert.deepEqual(await post('a','players',{}),{status:200,next:0,players:[
+    {id:3,name:'B',level:12,category:2,exp:42,ninjas:2,power:2431,scene:null}]});
+  assert.equal((await post('a','players',{after:-1})).status,400);
+  assert.equal((await post('d','players',{})).status,401);
+  await send(DB,'b',{scene:2015001,category:3,level:14});
+  const b=(await post('a','players',{})).players[0];
+  assert.equal(b.scene,2015001);
+  assert.equal(b.level,14);
+  assert.equal(b.category,3);
+  sockets[1].data.nickname='B';
+  room.webSocketMessage(sockets[1],JSON.stringify({scene:2015001,x:14,y:44,category:3,level:14}));
+  assert.deepEqual(await post('a','online',{}),{status:200,total:2,players:[
+    {name:'B',level:14,scene:2015001},{name:'C',level:null,scene:null}]});
+  DB.sqlite.exec('UPDATE profiles SET expires=0 WHERE id=2');
+  sockets[2].closed=true;
+  assert.equal((await post('a','online',{})).total,0);
+  assert.equal((await post('b','online',{})).status,401);
+  assert.equal((await post('a','players',{})).players[0].scene,null);
+  assert.equal((await post('b','players',{})).status,401);
+  const stmt=DB.sqlite.prepare('INSERT INTO profiles(login,nickname,category,salt,verifier,save,expires) VALUES(?,?,1,?,?,?,0)');
+  for(let i=0;i<101;i++)stmt.run('login'+i,'P'+i,'salt','v',save);
+  const page=await post('a','players',{});
+  assert.equal(page.players.length,100);
+  const rest=await post('a','players',{after:page.next});
+  assert.equal(rest.next,0);
+  assert.equal(rest.players.length,2);
+  assert.equal(new Set([...page.players,...rest.players].map(p=>p.id)).size,102);
+});
+
 test('real players move in one scene, never leak credentials, leave on portal',t=>{
   const {room,sockets:[a,b,c]}=social(t);
   const place=(s,scene,x)=>{

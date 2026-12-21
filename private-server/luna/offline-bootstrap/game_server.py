@@ -137,6 +137,8 @@ class GameServer:
                     # Dispatch motion on the socket owner, never from the cloud thread.
                     pending=getattr(self.protocol,'menu_requests',None)
                     service=self.protocol.presence
+                    if service and session.get('in_world'):
+                        service.last_play=time.monotonic()
                     account=getattr(self.protocol,'account',None)
                     if ((pending and not pending.empty() or getattr(account,'messages',None)
                          or service and not session.get('pve') and getattr(service,'changed',None) and service.changed.is_set())

@@ -28,7 +28,7 @@ def remote(origin, route, data, token=None):
         headers['Authorization']='Bearer '+token
     req=Request(origin.rstrip('/')+'/v1/'+route,data=json.dumps(data).encode(),headers=headers)
     try:
-        with build_opener(NoRedirect()).open(req,timeout=4 if route=='battle' else 10) as reply:
+        with build_opener(NoRedirect()).open(req,timeout=4 if route in ('battle','players','online') else 10) as reply:
             raw=reply.read(150000)
             if len(raw)>=150000:
                 raise ValueError('Resposta de conta muito grande.')
@@ -90,6 +90,7 @@ class Account:
         self.token=row['token']
         self.rev=row['rev']
         self.last=None
+        self.last_power=(row.get('save') or {}).get('power')
         self.lock=threading.RLock()
         self.pending_award=threading.Event()
         self.checkpoint=threading.Event()
@@ -163,14 +164,27 @@ class Account:
     def flush(self):
         with self.lock:
             payload=export_profile(self.path)
-            if payload==self.last:
+            power=self.last_power
+            service=getattr(self,'presence',None)
+            if service and (payload!=self.last or power is None):
+                try:
+                    from local_protocol import fields
+                    value=fields(service.game.player_info())[14]
+                    if 0<value<=2147483647:
+                        power=value
+                except (ValueError,KeyError,OSError,sqlite3.Error):
+                    pass  # A transient stats read must not block a checkpoint.
+            if payload==self.last and power==self.last_power:
                 return
             data=dict(rev=self.rev,journey=2,save=dict(payload=payload,mac=self.sign(payload)))
+            if power is not None:
+                data['save']['power']=power
             result=remote(self.origin,'save',data,self.token)
             if result.get('rev')!=self.rev+1:
                 raise ValueError('Versão remota inesperada.')
             self.rev+=1
             self.last=payload
+            self.last_power=power
             self.error=None
 
     def send_text(self,request,scene):
@@ -232,6 +246,8 @@ class Account:
         import live_chat
         self.diag=diagnostics
         live_chat.start(self)
+        if self.last_power is None:
+            self.checkpoint.set()
         def run():
             next_save=time.monotonic()+60
             while not self.stop.wait(1):

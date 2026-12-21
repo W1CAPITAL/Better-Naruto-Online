@@ -33,6 +33,33 @@ export async function accounts(request, env, path) {
     return one("SELECT * FROM luna_wallet WHERE id=?",id);
   }
   try {
+    if (path==='/v1/players') {
+      const auth=request.headers.get('Authorization')||'';
+      if(!/^Bearer [a-f0-9]{64}$/.test(auth))return fail('session',401);
+      const me=await one('SELECT id FROM profiles WHERE session=? AND expires>?',await digest(auth.slice(7)),now);
+      if(!me)return fail('session',401);
+      const after=data.after??0;
+      if(!Number.isSafeInteger(after)||after<0)return fail('cursor',400);
+      // Project public fields inside SQLite. Never send the save, account
+      // login, session, positions or a stale scene to another player.
+      const rows=(await env.DB.prepare(`WITH page AS MATERIALIZED (
+        SELECT p.id+1 id,p.nickname name,p.category base,
+          json_extract(p.save,'$.payload') snapshot,json_extract(p.save,'$.power') power,
+          CASE WHEN p.expires>? AND p.session IS NOT NULL AND v.seen>=? THEN v.scene END scene,
+          v.level liveLevel,v.category liveClass
+        FROM profiles p LEFT JOIN presence v ON v.identity='profile:'||p.id
+        WHERE p.id>? AND p.id<>? AND p.save IS NOT NULL ORDER BY p.id LIMIT 101
+      )
+      SELECT id,name,
+        coalesce(CASE WHEN scene IS NOT NULL THEN liveClass END,json_extract(snapshot,'$.character[1]'),base) category,
+        coalesce(CASE WHEN scene IS NOT NULL THEN liveLevel END,json_extract(snapshot,'$.state.level'),1) level,
+        coalesce(json_extract(snapshot,'$.state.exp'),0) exp,
+        coalesce(json_array_length(snapshot,'$.owned'),0)+1 ninjas,
+        CASE WHEN power BETWEEN 1 AND 2147483647 THEN power END power,
+        CASE WHEN coalesce(json_extract(snapshot,'$.state.dungeon'),0)=0 THEN scene END scene
+      FROM page ORDER BY id`).bind(now,now-40,after,me.id).all()).results;
+      return response({players:rows.slice(0,100),next:rows.length>100?rows[99].id-1:0});
+    }
     if(path==="/v1/battle") {
       const auth=request.headers.get('Authorization')||'';
       if(!/^Bearer [a-f0-9]{64}$/.test(auth)) return fail('session',401);
@@ -124,6 +151,7 @@ export async function accounts(request, env, path) {
       try { profile=JSON.parse(data.save.payload); } catch { return fail("save",400); }
       const state=profile?.state;
       if (profile?.version!==1 || !Array.isArray(profile.character) || typeof profile.character[0]!=="string"
+          || (data.save.power!==undefined && (!Number.isSafeInteger(data.save.power) || data.save.power<1 || data.save.power>2147483647))
           || !Array.isArray(profile.owned) || profile.owned.length>128
           || !Number.isSafeInteger(state?.yuanbao) || !Number.isSafeInteger(state?.dianquan))
         return fail("save",400);

@@ -470,12 +470,22 @@ class LocalProtocol:
                 + b''.join(number(field, value) for field, value in values.items()))
 
     def ranking(self, command, request):
-        # The instance knows only the local team's power and roster. Level is
-        # available for other players who share this scene through the Worker.
         me = fields(self.player_info())
-        state = self.world()
-        name, category = me[3], me[16]
-        key = me[1]
+        name, category, key = me[3], me[16], me[1]
+        # Wire ID 1 always means "me". Break ties by stable S1 ID instead.
+        account_row=getattr(self.account,'row',None)
+        my_id=account_row.get('id',0)+1 if isinstance(account_row,dict) else 1
+        def tie(uid):
+            return my_id if uid==1 else uid
+        def wire(uid):
+            return number(1,uid)+number(2,1)+number(3,1)
+        people={}
+        if command in (GET_RANK,GET_NINJA_COUNT_RANK):
+            snapshot=getattr(self.presence,'directory',None)
+            if isinstance(snapshot,dict):
+                people=snapshot.copy()
+                people.pop(my_id,None)
+            people[1]=dict(name=name,category=category,level=me[10],power=me[14],exp=me[15])
         if command == GET_RANK:
             mode = request.get(1, 1)
             category_filter = request.get(2,0)
@@ -483,32 +493,31 @@ class LocalProtocol:
             if (mode not in (1,2) or category_filter not in range(6)
                     or type(first) is not int or type(count) is not int):
                 return status(-1,'Filtro de classificação inválido.')
-            rows = [(me[10],1,category,name,key)]
-            powers={1:me[14]}
             if self.presence and getattr(self,'patrol_enabled',False):
                 for peer in self.presence.sheets.copy().values():
-                    uid=peer['id']
-                    who=number(1,uid)+number(2,1)+number(3,1)
-                    rows.append((peer['level'],uid,peer['category'],peer['name'],who))
-                    powers[uid]=peer['power']
-            if mode == 2 and self.presence:
-                for peer in self.presence.visible(state['scene']).values():
-                    who = number(1,peer['id']) + number(2,1) + number(3,1)
-                    rows.append((peer['level'],peer['id'],peer['category'],peer['name'],who))
-            rows = sorted((r for r in rows if not category_filter or r[2] == category_filter),
-                          key=lambda r:(-(powers.get(r[1],0) if mode==1 else r[0]),r[1]))
+                    people.setdefault(peer['id'],peer)
+            visible=getattr(self.presence,'visible',None)
+            if visible:
+                for uid,peer in visible(self.world()['scene']).items():
+                    if uid not in (1,my_id):
+                        people[uid]={**people.get(uid,{}),**peer}
+            def order(uid):
+                p=people[uid]
+                score=(p.get('power') or 0,0) if mode==1 else (p['level'],p.get('exp',0))
+                return -score[0],-score[1],tie(uid)
+            rows=sorted((uid for uid,p in people.items()
+                         if not category_filter or p['category']==category_filter),key=order)
             start = max(0,first-1)
             result = status()
             own = None
-            for index,(level,pid,cls,label,player_key) in enumerate(rows):
-                entry = (blob(1,player_key) + number(2,index+1) + blob(3,label)
-                         + number(4,cls) + number(5,level) + number(8,0)
-                         + number(9,0) + blob(10,b''))
+            for index,pid in enumerate(rows):
+                p=people[pid]
+                entry = (blob(1,wire(pid)) + number(2,index+1) + blob(3,p['name'])
+                         + number(4,p['category']) + number(5,p['level'])
+                         + number(6,p.get('power') or 0) + number(7,p.get('exp',0))
+                         + number(8,0) + number(9,0) + blob(10,b''))
                 if pid == 1:
-                    entry += number(6,me[14]) + number(7,me[15])
                     own = entry
-                elif pid in powers:
-                    entry+=number(6,powers[pid])+number(7,0)
                 if start <= index < start+min(100,count or 100):
                     result += blob(2,entry)
             if own:
@@ -516,9 +525,19 @@ class LocalProtocol:
             return result + number(4,0)
         common = (blob(2,key) + blob(3,name) + number(4,category) + number(5,me[10]))
         if command == GET_NINJA_COUNT_RANK:
-            rank = (number(1,1) + common + number(6,len(self.roster())) + number(7,0)
-                    + number(8,0) + blob(9,b''))
-            return status() + blob(2,rank) + blob(3,rank)
+            people[1]['ninjas']=len(self.roster())
+            result=status()
+            for index,uid in enumerate(sorted(people,key=lambda u:(-people[u]['ninjas'],tie(u))),1):
+                if index>100 and uid!=1:
+                    continue
+                p=people[uid]
+                rank=(number(1,index)+blob(2,wire(uid))+blob(3,p['name'])+number(4,p['category'])
+                      +number(5,p['level'])+number(6,p['ninjas'])+number(7,0)+number(8,0)+blob(9,b''))
+                if index<=100:
+                    result+=blob(2,rank)
+                if uid==1:
+                    result+=blob(3,rank)
+            return result
         if command == GET_FLOWER_RANK:
             return status()  # two empty repeated lists
         # A zero placement and no entries mean that no event score exists.
@@ -1572,7 +1591,7 @@ class LocalProtocol:
             session['luna_level_notice']=current['level']
             if self.account and self.content.get('liveParty')==1:
                 from guild import announcement
-                announcement(session,'No mesmo mapa, use /dupla Nome para enfrentar o Guardião com outro jogador. Para aceitar, use /dupla aceitar.')
+                announcement(session,'/jogadores lista os personagens do S1. Use /online para localizar outros jogadores. No mesmo mapa, use /dupla Nome e /dupla aceitar para enfrentar o Guardião.')
             if getattr(self,'gear_pending',None) and not current.get('luna_welcome_gear'):
                 from guild import announcement
                 announcement(session,self.gear_pending+' Entre novamente para receber as peças restantes.')

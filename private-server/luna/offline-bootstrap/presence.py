@@ -190,6 +190,39 @@ def patrol(game,session,scene,now):
     return actors
 
 
+def list_players(game,session,action,arg):
+    from accounts import remote
+    from guild import announcement
+    if not game.presence or not game.account:
+        raise ValueError('Entre no S1 para consultar os jogadores.')
+    if arg and (not arg.isdecimal() or not 1<=int(arg)<=1000000):
+        raise ValueError('Use '+action+' e o número da página.')
+    page=int(arg or 1)
+    if action=='/online':
+        a=game.account
+        data=remote(a.origin,'online',{'page':page},a.token)
+        rows,total=data['players'],data['total']
+        label='Outros jogadores online'
+    else:
+        if game.presence.directory_received is None:
+            raise ValueError('Aguardando a lista do S1. Tente novamente em instantes.')
+        people=sorted(game.presence.players().values(),key=lambda p:p['name'].casefold())
+        rows,total=people[(page-1)*8:page*8],len(people)
+        label='Outros personagens do S1'
+    pages=max(1,(total+7)//8)
+    if page>pages:
+        raise ValueError(f'Última página disponível • {action} {pages}')
+    more=f' • próxima {action} {page+1}' if page<pages else ''
+    announcement(session,f'{label} • {total}{more}')
+    for p in rows:
+        if action=='/online':
+            detail=(game.world_data().scene_names.get(p['scene']) or f"Mapa {p['scene']}") if p['scene'] else 'Em atividade'
+        else:
+            detail=f"Força {p['power']}" if p.get('power') else 'Força ainda não publicada'
+        level=f" • Nv. {p['level']}" if p.get('level') else ''
+        announcement(session,f"{p['name']}{level} • {detail}")
+
+
 def inspect_actor(game,session,request):
     raw=request.get(1)
     if not isinstance(raw,bytes):
@@ -205,13 +238,17 @@ def inspect_actor(game,session,request):
         if sheet and not peer and getattr(game,'patrol_enabled',False):
             peer=dict(sheet,scene=scene)
             local=True
+    public=getattr(game.presence,'directory',{})
+    record=public.get(uid) if type(uid) is int and isinstance(public,dict) else None
+    if not peer and record:
+        peer=dict(record,scene=game.world()['scene'],x=0,y=0)
     if (not peer or not valid_peer(peer,game.world()['scene']) or
             key!={1:uid,2:1,3:1} or peer['id']!=uid):
         raise ValueError('Personagem fora desta cena.')
     body=(status()+blob(2,raw)+blob(3,peer['name'])+number(7,peer['level'])
           +number(15,peer['category'])+number(16,0)+blob(18,b''))
     if not local:
-        return body
+        return body+number(13,record['power']) if record and record.get('power') else body
     # Generate the bot's own sheet. Never include the viewer's talents or inventory.
     pilot=getattr(game.presence,'parties',{}).get(2147483647-uid)
     if pilot:
@@ -261,6 +298,8 @@ class Presence:
         self.received = None
         self.peers = {}
         self.actors={}
+        self.directory={}
+        self.directory_received=None
         self.changed=threading.Event()
         self.parties={}
         self.next_party=0
@@ -274,8 +313,62 @@ class Presence:
             raise ValueError('Identidade do Luna inválida.')
         self.thread = threading.Thread(target=self.run,daemon=True)
 
+    def refresh_directory(self):
+        from accounts import remote
+        account=self.game.account
+        after=0
+        people={}
+        while not self.closed.is_set():
+            data=remote(account.origin,'players',{'after':after},account.token)
+            rows=data.get('players')
+            if not isinstance(rows,list) or len(rows)>100:
+                raise ValueError('Lista de jogadores inválida.')
+            for row in rows:
+                if not isinstance(row,dict) or not valid_peer(dict(row,scene=1,x=0,y=0),1):
+                    continue
+                uid=row['id']
+                if uid==account.row['id']+1 or uid<=after+1:
+                    continue
+                scene=row.get('scene')
+                if scene is not None and (type(scene) is not int or not 1<=scene<=2147483647):
+                    continue
+                if any(type(row.get(k)) is not int or not lo<=row[k]<=hi
+                       for k,lo,hi in [('exp',0,2147483647),('ninjas',1,129)]):
+                    continue
+                power=row.get('power')
+                if power is not None and (type(power) is not int or not 1<=power<=2147483647):
+                    continue
+                people[uid]={k:row.get(k) for k in ('id','name','level','category','power','exp','ninjas','scene')}
+            cursor=data.get('next')
+            if type(cursor) is not int or cursor and (not after<cursor<2147483647 or not rows
+                    or cursor+1!=rows[-1].get('id')):
+                raise ValueError('Página de jogadores inválida.')
+            if not cursor:
+                with self.lock:
+                    self.directory=people
+                    self.directory_received=time.monotonic()
+                return
+            after=cursor
+
+    def players(self):
+        # The directory never supplies map coordinates or spawns an offline actor.
+        with self.lock:
+            now=time.monotonic()
+            recent=self.directory_received is not None and now-self.directory_received<45
+            people={uid:dict(p,scene=p['scene'] if recent else None) for uid,p in self.directory.items()}
+            for uid,(seen,peer) in self.actors.items():
+                if now-seen>=45:
+                    continue
+                if peer:
+                    people.setdefault(uid,dict(power=None,exp=0,ninjas=None)).update(peer)
+                elif uid in people and (not recent or seen>=self.directory_received):
+                    people[uid]['scene']=None
+            return people
+
     def exchange(self):
         state = self.game.world()
+        if state.get('dungeon'):
+            return
         name, category, _ = self.game.character()
         scene = state['scene']
         payload = dict(name=name,category=category,**{k:state[k] for k in ('scene','level','x','y')})
@@ -303,6 +396,8 @@ class Presence:
             peers[peer['id']] = peer
         with self.lock:
             self.received = time.monotonic()
+            if self.peers!=peers:
+                self.changed.set()
             self.peers = peers
         if not self.announced:
             print('[luna] S1 conectado por HTTPS.', flush=True)
@@ -310,8 +405,25 @@ class Presence:
 
     def run(self):
         errors = 0
+        next_exchange=next_list=next_actor=0
         while not self.closed.wait(1):
-            if self.last_play is None or time.monotonic() - self.last_play > 45:
+            now=time.monotonic()
+            active=self.last_play is not None and now-self.last_play<=45
+            if getattr(self.game,'account',None) and now>=next_list and (active or not next_list):
+                next_list=now+25
+                try:
+                    self.refresh_directory()
+                except Exception as error:
+                    self.diag.issue('luna_players',reason=type(error).__name__)
+            if not active:
+                continue
+            if now>=next_actor:
+                next_actor=now+5
+                try:
+                    self.send_actor()
+                except Exception as error:
+                    self.diag.issue('luna_actor',reason=type(error).__name__)
+            if now<next_exchange:
                 continue
             try:
                 self.exchange()
@@ -319,17 +431,15 @@ class Presence:
             except Exception as error:
                 errors += 1
                 self.diag.issue('luna_network',reason=type(error).__name__,attempt=errors,status=getattr(error,'code',None))
-                if errors >= 3:
-                    self.diag.issue('luna_offline',reason='Conexão pausada até reabrir o cliente.')
-                    return
+                if errors == 3:
+                    self.diag.issue('luna_offline',reason='Presença indisponível. Tentando reconectar.')
+            next_exchange=now+(25 if not errors else min(60,15*errors))
             if getattr(self.game,'patrol_enabled',False):
                 try:
                     from pilots import tick
                     tick(self)
                 except Exception as error:
                     self.diag.issue('patrol_error',reason=type(error).__name__)
-            if self.closed.wait(24 if not errors else 15*errors):
-                return
 
     def walk(self,session):
         scene=session.get('luna_scene')
@@ -385,18 +495,26 @@ class Presence:
                     del live[uid]
         return dict(list(live.items())[:24])
 
-    def update(self, session, scene, initial=False):
-        self.last_play = time.monotonic()
-        self.changed.clear()
+    def send_actor(self,scene=None):
         account=getattr(self.game,'account',None)
         if getattr(account,'presence',None) is self:
             import live_chat
             w=self.game.world()
+            if scene is None:
+                scene=w['scene']
             if w['scene']==scene and not w.get('dungeon'):
                 live_chat.move(account,scene,dict(scene=scene,x=w['x'],y=w['y'],level=w['level'],
                                                   category=self.game.character()[1]))
             else:
                 live_chat.move(account,scene)
+
+    def update(self, session, scene, initial=False):
+        self.last_play = time.monotonic()
+        self.changed.clear()
+        self.send_actor(scene)
+        if self.game.world().get('dungeon'):
+            session.update(luna_seen={},luna_scene=scene,local_actors=set())
+            return []
         current = self.visible(scene)
         session['local_actors']=set()
         if getattr(self.game,'patrol_enabled',False) and len(current)<5:
@@ -441,9 +559,18 @@ def party_index(raw,session,scene):
 
 def contacts(game,cmd,req,session):
     from pilots import PARTIES
+    players=game.presence.players() if isinstance(game.presence,Presence) else {}
     if cmd==458753:
         data=status()+number(3,0)
-        for i in game.world().get('rivals_known',[]):
+        state=game.world()
+        for uid in state.get('player_contacts',[]):
+            peer=players.get(uid)
+            if not peer:
+                continue
+            key=number(1,uid)+number(2,1)+number(3,1)
+            info=blob(1,key)+blob(2,peer['name'])+number(3,peer['level'])+number(4,peer['category'])
+            data+=blob(2,info+number(5,1 if peer['scene'] else 2)+number(7,1)+blob(11,b''))
+        for i in state.get('rivals_known',[]):
             name,category,level,_,_=PARTIES[i]
             uid=2147483647-i
             key=number(1,uid)+number(2,1)+number(3,1)
@@ -451,20 +578,29 @@ def contacts(game,cmd,req,session):
             data+=blob(2,info+number(5,1 if uid in session.get('local_actors',()) else 2)+number(7,1)+blob(11,b''))
         return data
     raw=req.get(1)
+    key=fields(raw) if isinstance(raw,bytes) else {}
+    uid=key.get(1)
     with game.update_world() as (w,_):
         known=w.setdefault('rivals_known',[])
-        if cmd==458755:
+        saved=w.get('player_contacts',[])
+        if type(uid) is int and key=={1:uid,2:1,3:1} and (uid in players or uid in saved):
+            if cmd==458755 and uid not in saved:
+                w.setdefault('player_contacts',[]).append(uid)
+                session.setdefault('native_events',[]).append((458756,blob(1,raw)))
+            elif cmd==458759 and uid in saved:
+                saved.remove(uid)
+                session.setdefault('native_events',[]).append((458760,blob(1,raw)))
+        elif cmd==458755:
             i=party_index(raw,session,w['scene'])
             if i not in known:
                 known.append(i)
                 session.setdefault('native_events',[]).append((458756,blob(1,raw)))
         else:
-            key=fields(raw) if isinstance(raw,bytes) else {}
             for i in known:
                 if key=={1:2147483647-i,2:1,3:1}:
                     known.remove(i)
                     session.setdefault('native_events',[]).append((458760,blob(1,raw)))
                     break
             else:
-                raise ValueError('Patrulheiro ausente da lista local.')
+                raise ValueError('Personagem ausente da lista de contatos.')
     return status()

@@ -118,7 +118,11 @@ def run(account):
                         account.stream=p.stdin
                         account.scene=None
                         account.sent_actor=None
-                    move(account,LocalProtocol(account.path).world()['scene'])
+                    service=getattr(account,'presence',None)
+                    if service and service.last_play is not None:
+                        service.send_actor()
+                    else:
+                        move(account,LocalProtocol(account.path).world()['scene'])
                     while not account.stop.is_set():
                         raw=p.stdout.readline(4097)
                         if not raw or len(raw)>4096:

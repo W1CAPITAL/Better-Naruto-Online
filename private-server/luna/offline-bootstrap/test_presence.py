@@ -50,6 +50,62 @@ class PresenceTests(unittest.TestCase):
         self.assertEqual(fields(p.update(self.session,scene)[0])[3],2)
         self.assertFalse(p.visible(scene))
 
+    @patch('accounts.remote')
+    def test_players_rank_inspect_contacts_and_locate_without_ghosts(self,remote):
+        from types import SimpleNamespace
+        from local_protocol import GET_RANK,GET_NINJA_COUNT_RANK,number
+        from presence import inspect_actor,contacts
+        from guild import slash
+        g=GameServer(log_path=self.log,endpoint='https://luna.invalid').protocol
+        g.register({1:2,2:b'Local',3:1})
+        g.account=SimpleNamespace(origin='https://luna.invalid',token='token',row={'id':4})
+        p=g.presence
+        other=dict(self.peer,scene=None,exp=37,ninjas=7,power=200000)
+        remote.side_effect=[dict(players=[other],next=1),
+                            dict(players=[dict(other,id=3,name='Lua',scene=7,power=None),dict(other,id=5)],next=0)]
+        p.refresh_directory()
+        self.assertEqual(set(p.directory),{2,3})
+        self.assertEqual(p.visible(self.peer['scene']),{})
+        for cmd,mode in [(GET_RANK,1),(GET_RANK,2),(GET_NINJA_COUNT_RANK,1)]:
+            body=fields(g.ranking(cmd,{1:mode}),repeated=(2,))
+            self.assertEqual([fields(r)[3] for r in body[2]].count(b'Player'),1)
+            self.assertEqual(fields(body[2][0])[3],b'Player')
+            self.assertEqual(fields(body[3])[3],b'Local')
+        uid=number(1,2)+number(2,1)+number(3,1)
+        self.assertEqual(fields(inspect_actor(g,self.session,{1:uid}))[13],200000)
+        contacts(g,458755,{1:uid},self.session)
+        info=fields(fields(contacts(g,458753,{},self.session))[2])
+        self.assertEqual((info[2],info[5]),(b'Player',2))
+        contacts(g,458759,{1:uid},self.session)
+        self.assertNotIn(2,fields(contacts(g,458753,{},self.session)))
+        self.assertTrue(slash(g,{3:b'/jogadores'},self.session))
+        self.assertIn(b'200000',self.session['native_events'][-1][1])
+        remote.side_effect=None
+        remote.return_value={'players':[self.peer],'total':1}
+        self.assertTrue(slash(g,{3:b'/online'},self.session))
+        self.assertIn(b'Player',self.session['native_events'][-1][1])
+        self.assertIn(b'Folha',self.session['native_events'][-1][1])
+        p.receive_actor({'actor':self.peer},5)
+        self.assertEqual(len(fields(g.ranking(GET_RANK,{1:1}),repeated=(2,))[2]),3)
+        p.receive_actor({'gone':2},5)
+        self.assertFalse(p.visible(self.peer['scene']))
+        self.assertIn(2,p.directory)
+
+    def test_presence_recovers_without_restart(self):
+        from unittest.mock import Mock
+        p=GameServer(log_path=self.log,endpoint='https://luna.invalid').protocol.presence
+        p.last_play=0
+        p.closed=Mock()
+        p.closed.wait.side_effect=[False]*4+[True]
+        p.exchange=Mock(side_effect=[OSError(),OSError(),OSError(),None])
+        p.diag=Mock()
+        def tick():
+            p.last_play=p.exchange.call_count*60
+            return p.last_play
+        with patch('presence.time.monotonic',side_effect=tick):
+            p.run()
+        self.assertEqual(p.exchange.call_count,4)
+
     def test_patrol_stays_local_walkable_and_out_of_dungeons(self):
         from presence import patrol,valid_peer
         g=GameServer(log_path=self.log,endpoint='https://luna.invalid').protocol

@@ -1,4 +1,10 @@
-# S1 Luna 1.4.8 para Windows x64
+# S1 Luna 1.4.9 para Windows x64
+
+## Novidades da 1.4.9
+
+- Os rankings de força, nível e quantidade de ninjas incluem os personagens salvos do S1, mesmo desconectados. A força de contas antigas aparece como zero até o primeiro login atualizado.
+- Use `/online` para localizar outros jogadores conectados e `/jogadores` para ver também quem saiu. Acrescente o número da página para ver mais oito nomes.
+- A presença volta a tentar conexão após falhas de rede. Os contatos salvos a partir da lista são atalhos individuais e não enviam convites recíprocos.
 
 ## Novidades da 1.4.8
 

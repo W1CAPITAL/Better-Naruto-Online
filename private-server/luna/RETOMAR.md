@@ -1,4 +1,10 @@
-# S1 Luna · continuidade da versão 1.4.8
+# S1 Luna · continuidade da versão 1.4.9
+
+## 21/12/2026 — S1 1.4.9
+
+- `POST /v1/players` autentica a sessão e projeta o diretório do D1 em páginas de 100, sem enviar login, posições ou save. A força é o último valor publicado pelo cliente junto do save. Ainda não há cálculo independente da força pelo servidor. Não há migração SQL.
+- `POST /v1/online` consulta sockets do S1 com sessão válida, em páginas de oito. O mapa continua recebendo posições só da própria cena. As instâncias privadas não entram na lista de posições.
+- Verificar com `node --test cloudflare/test-worker.mjs` e os testes de `test_presence`, `test_gameplay` e `test_profiles`. O teste isolado com três conexões cobriu troca de posições, dupla, isolamento e desconexão. Conferir no Flash com duas contas reais simultâneas.
 
 ## 21/12/2026 — S1 1.4.8
 

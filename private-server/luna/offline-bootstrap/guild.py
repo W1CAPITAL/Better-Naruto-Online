@@ -245,6 +245,10 @@ def slash(game,request,session):
         clear(game.account)
         announcement(session,'Cache local limpo. Reabra o cliente para limpar as linhas já desenhadas.')
         return True
+    if action in ('/online','/jogadores'):
+        from presence import list_players
+        list_players(game,session,action,arg.strip())
+        return True
     if action=='/dupla':
         if session.get('pve') or game.world().get('dungeon'):
             raise ValueError('Use /dupla no mapa aberto.')

@@ -30,6 +30,24 @@ export class LiveChat {
     if(!len || len>2048)return reject('size',413);
     const packet=await request.json().catch(()=>null);
     if(!packet || typeof packet!=='object')return reject('message',400);
+    if(new URL(request.url).pathname==='/v1/online'){
+      const page=packet.page??1;
+      if(!Number.isSafeInteger(page)||page<1||page>1000000)return reject('page',400);
+      // Cross-map lookup without sharing positions, account names or chat history.
+      const records=(await this.db.prepare('SELECT id,nickname,session FROM profiles WHERE expires>? AND session IS NOT NULL')
+        .bind(now).all()).results;
+      const active=new Map(records.map(p=>[p.id,p]));
+      const others=new Map();
+      for(const socket of this.ctx.getWebSockets()){
+        const peer=socket.deserializeAttachment();
+        if(!peer || peer.id===user.id || !peer.scene || peer.expires<=now)continue;
+        const p=active.get(peer.id);
+        if(p && p.session===peer.session)
+          others.set(p.id,{name:p.nickname,level:peer.actor?.level??null,scene:peer.actor?.scene??null});
+      }
+      const rows=[...others.values()].sort((a,b)=>a.name.localeCompare(b.name));
+      return reply({total:rows.length,players:rows.slice((page-1)*8,page*8)});
+    }
     const {body,channel,scene,to}=packet;
     if(![2,4,6,9].includes(channel)||!Number.isSafeInteger(scene)||scene<1||
        typeof body!=='string'||!body.trim()||body.length>180||/[<>\x00-\x1f\x7f]/.test(body))
@@ -125,7 +143,7 @@ export class LiveChat {
 
 export function chatRoute(request,env,path) {
   if(path==='/v1/inbox')return reply({messages:[]});
-  if(path==='/v1/live' && request.method!=='GET' || path==='/v1/chat' && request.method!=='POST')
+  if(path==='/v1/live' && request.method!=='GET' || path!=='/v1/live' && request.method!=='POST')
     return reject('method',405);
   return env.CHAT.getByName('S1').fetch(request);
 }
