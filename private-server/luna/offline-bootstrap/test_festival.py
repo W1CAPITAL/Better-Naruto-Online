@@ -61,6 +61,98 @@ class JourneyTests(unittest.TestCase):
         self.assertTrue(after['zero_swim'])
         self.assertEqual(after['strength'],260)
 
+    def test_default_gear_and_legacy_bonus(self):
+        from local_protocol import STARTER_GEAR
+        import village
+        self.assertCountEqual(self.g.world()['gear_bag'].values(),STARTER_GEAR*4)
+        with self.g.update_world() as (w,_):
+            del w['luna_welcome_gear']
+            w['gear_bag']={'12345':STARTER_GEAR[0]}
+            w['gear']={'0':list(STARTER_GEAR)}
+        self.g.preload()
+        self.g.preload()
+        self.assertCountEqual(self.g.world()['gear_bag'].values(),STARTER_GEAR*3)
+        self.send(festival.CLAIM,festival.GIFT,1)
+        with self.g.update_world() as (w,_):
+            del w['luna_welcome_bonus']
+            w['items']['10191137']=144
+            w['items']['12300009']=999
+        before=self.g.world()
+        self.send(festival.CLAIM,festival.GIFT,1,False)
+        self.assertEqual(before,self.g.world())
+        with self.g.update_world() as (w,_):
+            w['items']['12300009']=0
+        self.send(festival.CLAIM,festival.GIFT,1)
+        after=self.g.world()
+        self.assertEqual(after['items']['10191137'],144)
+        self.assertEqual(after['gear_bag'],before['gear_bag'])
+        self.assertEqual(after['fragments'][str(village.WELCOME_PIECE)],80)
+        self.assertEqual(after['items']['12300006'],40)
+        self.assertEqual(after['items']['12300009'],40)
+        self.assertEqual(after['items']['10800005'],43)
+        self.send(festival.CLAIM,festival.GIFT,1,False)
+        self.assertEqual(after,self.g.world())
+
+    def test_preview_matches_credit(self):
+        import village
+        self.g.set_player_level(3)
+        self.assertEqual(int(self.g.ninja_definition(village.WELCOME_NINJA)['risingStarTatter']),village.WELCOME_PIECE)
+        with patch('time.time',return_value=1798329600) as clock:
+            for activity,task in ((festival.GIFT,1),(festival.GARDEN,1),(festival.GARDEN,2),(festival.GARDEN,3)):
+                if task==3:
+                    clock.return_value+=village.GARDEN_GROWTH
+                rows=self.send(festival.QUERY,activity,repeat=(6,))[6]
+                prizes=fields(rows[task-1],repeated=(6,))[6]
+                self.assertEqual(len(prizes),4)
+                before=self.g.world()
+                self.send(festival.CLAIM,activity,task)
+                after=self.g.world()
+                for award in prizes:
+                    item,n=fields(award)[1],fields(award)[2]
+                    def balance(w):
+                        if item==11000001:
+                            return w['money']
+                        return w.get('fragments' if item==village.WELCOME_PIECE else 'items',{}).get(str(item),0)
+                    self.assertEqual(balance(after)-balance(before),n)
+                self.send(festival.CLAIM,activity,task,False)
+
+    def test_native_garden(self):
+        import garden
+        self.assertNotIn(26,self.g.hud_types())
+        self.send(garden.TRAVEL,1,valid=False)
+        self.g.set_player_level(3)
+        self.assertIn(26,self.g.hud_types())
+        position=lambda:[self.g.world()[k] for k in ('scene','x','y','direction')]
+        origin=position()
+        with patch('time.time',return_value=1798329600) as clock:
+            entered=fields(self.send(garden.TRAVEL,1)[2])
+            self.assertEqual(entered[1],2015099)
+            self.g.world_data().navigation(entered[1]).validate_route([(entered[2],entered[3])])
+            self.send(garden.TRAVEL,1)
+            self.assertEqual(self.send(garden.INFO)[6],0)
+            self.assertEqual(len(fields(self.send(garden.VISITORS)[3],repeated=(1,))[1]),3)
+            self.assertEqual(self.send(garden.TALK,1,1)[4],3)
+            self.assertEqual(self.send(garden.TALK,1,1)[4],0)
+            self.send(garden.WISH,1,valid=False)
+            self.send(garden.WATER)
+            self.send(garden.WATER,valid=False)
+            self.assertEqual(self.send(garden.TREE)[2],1)
+            count=self.g.world()['items']['10800005']
+            self.send(garden.WISH,1)
+            self.assertEqual(self.g.world()['items']['10800005'],count+3)
+            self.send(garden.WISH,1,valid=False)
+            self.send(garden.BATH)
+            self.send(festival.CLAIM,festival.GARDEN,1,False)
+            self.assertEqual(self.send(garden.BATH_INFO)[2],0)
+            clock.return_value+=86400
+            self.send(garden.WATER)
+            self.send(garden.WISH)
+            self.send(garden.TRAVEL,2)
+            self.assertEqual(position(),origin)
+            self.send(garden.TRAVEL,1)
+            self.g.preload()
+            self.assertEqual(position(),origin)
+
     def test_daily_reset_and_rollback(self):
         timestamp=1798329600
         g=self.g

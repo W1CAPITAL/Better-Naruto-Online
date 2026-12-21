@@ -557,6 +557,11 @@ class LocalProtocol:
             opened.append(10)  # ProtoHudType.PROTO_HUD_TYPE_TALENT
         if self.world()["level"] >= 53:
             opened.append(52)  # Summon monster
+        if self.world()['level']>=3:
+            if 26 not in opened:
+                opened.append(26)
+        else:
+            opened=[kind for kind in opened if kind!=26]
         return opened
 
     def ninja_definition(self, ninja_id=None):
@@ -572,6 +577,18 @@ class LocalProtocol:
     def preload(self):
         if not self.character():
             return
+        if self.world().get('garden_origin'):
+            from garden import restore
+            with self.update_world() as (state,_):
+                restore(state)
+        if not self.world().get('luna_welcome_gear'):
+            from village import starter_gear
+            with self.update_world() as (state,_):
+                try:
+                    starter_gear(state)
+                except ValueError as exc:
+                    # A full legacy inventory must still be able to log in.
+                    self.gear_pending=str(exc)
         if self.world().get('dungeon'):
             self.native.recover_entry(self)
         if self.content.get('freePlay') and not self.world().get('intro_route'):
@@ -1521,6 +1538,8 @@ class LocalProtocol:
             events.append((UPDATE_SELF, payload))
             last=session.get('luna_level_notice',info[10])
             session['luna_level_notice']=info[10]
+            if session.get('in_world') and last<3<=info[10]:
+                events.append((HUD_NOTIFY,number(1,1)+blob(2,number(1,26)+number(2,0)+number(3,1))))
             if session.get('in_world') and last//10<min(10,info[10]//10):
                 from guild import announcement
                 announcement(session,'Marco de nível alcançado. Digite /progresso resgatar para receber seu prêmio.')
@@ -1540,6 +1559,9 @@ class LocalProtocol:
             session['hud_sent'] = True
             current=self.world()
             session['luna_level_notice']=current['level']
+            if getattr(self,'gear_pending',None) and not current.get('luna_welcome_gear'):
+                from guild import announcement
+                announcement(session,self.gear_pending+' Entre novamente para receber as peças restantes.')
             if current['level']==1:
                 from guild import announcement
                 if current.get('luna_launcher_gift'):
@@ -1566,7 +1588,7 @@ class LocalProtocol:
         return packets
 
     def reply(self, frame, session):
-        import guild
+        import guild,garden
         command, index = struct.unpack_from('>II', frame, 6)
         uid = struct.unpack_from('>I', frame, 26)[0]
         request = {} if command == MOVE else fields(frame[38:])
@@ -1645,6 +1667,11 @@ class LocalProtocol:
             for i, item in enumerate(SHOP_ITEMS, 1):
                 body += blob(2, number(1, item) + number(2, SHOP_PRICES[item]) + number(3, SHOP_PRICES[item])
                              + number(4, 0) + number(5, 1) + number(6, i))
+        elif command in garden.COMMANDS:
+            try:
+                body=garden.handle(self,session,command,request)
+            except (OSError,ValueError) as error:
+                body=status(-1,str(error)[:120])
         elif command in guild.COMMANDS:
             try:
                 body=guild.handle(self,command,request,session)

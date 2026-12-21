@@ -23,6 +23,10 @@ class RealmTests(unittest.TestCase):
         src=run.localize_swf(r.fetch('/flash/hud/HudPlugin.swf').read_bytes())
         patched=luna_hud.plugin(src)
         self.assertNotEqual(patched,src)
+        from zero_four import unpack
+        body_abc=next(v for t,v in unpack(patched) if t==82 and b'lunaHall' in v)
+        self.assertNotIn(b'lunaGarden',body_abc)
+        self.assertIn(b'lunaStore',body_abc)
         self.assertEqual(luna_hud.plugin(patched),patched)
         body=luna_hud.menus(r.fetch('/flash/hud/menusCfg.xml').read_bytes())
         root=ET.fromstring(body if body.startswith(b'<') else zlib.decompress(body))
@@ -50,6 +54,7 @@ class RealmTests(unittest.TestCase):
         self.assertEqual(old,new)
         self.g.account=object()
         self.g.content={'hud':[40,26,34]}
+        self.g.set_player_level(3)
         self.assertTrue({40,26,34}<=set(self.g.hud_types()))
         import threading
         from urllib.request import urlopen

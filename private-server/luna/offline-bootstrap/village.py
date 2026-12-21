@@ -5,7 +5,14 @@ from local_protocol import number, blob, status, LIMIT_EVENTS, MONTHLY_EVENT
 
 
 WELCOME_NINJA=11008561
+WELCOME_PIECE=20400411
 POWER_PACK=10191137
+WELCOME_EXTRAS=((WELCOME_PIECE,40),(10800005,20),(12300009,40))
+GARDEN_PRIZES={
+    'banho':((10600009,10),(10800005,2),(12300006,5),(12300009,5)),
+    'plantar':((10800036,3),(10800037,2),(10800038,1),(10600009,2)),
+    'colher':((11000001,5000),(10800005,2),(12300009,5),(10600009,10)),
+}
 POWER_PACK_CHOICES={'refino':12300009,'polimento':12300006,'treino':10600009}
 HEALTH_CAP=300
 GARDEN_GROWTH=30*60
@@ -103,32 +110,68 @@ def progression(game,session,action,arg):
 
 
 def launcher_ready(state):
-    return state.get('luna_launcher_gift') and state.get('luna_welcome_gear')
+    return bool(state.get('luna_launcher_gift') and state.get('luna_welcome_bonus'))
+
+
+def starter_gear(state):
+    """Count every piece once, including upgrades and equipment in reserve."""
+    if state.get('luna_welcome_gear'):
+        return
+    from equipment import add_stock,slot_for
+    from local_protocol import STARTER_GEAR
+    counts=[0]*len(STARTER_GEAR)
+    for pieces in [state.get('gear_bag',{}).values(),*state.get('gear',{}).values()]:
+        for item in pieces:
+            if item:
+                counts[slot_for(item)]+=1
+    missing=[item for i,item in enumerate(STARTER_GEAR) for _ in range(4-counts[i])]
+    if missing:
+        add_stock(state,missing)
+    state['luna_welcome_gear']=True
+
+
+def welcome_prizes(state):
+    # Legacy accounts already received the ninja and the packs in the old claim.
+    upgrade=state.get('luna_welcome_bonus')=='upgrade' or (
+        state.get('luna_launcher_gift') and not state.get('luna_welcome_bonus'))
+    return ((12300006,40) if upgrade else (POWER_PACK,200),)+WELCOME_EXTRAS
+
+
+def credit_prizes(state,prizes):
+    """Called only inside update_world, so a full stack cancels the whole claim."""
+    from native_fight import add_item
+    for item,count in prizes:
+        if item==11000001:
+            state['money']+=count
+        elif item==WELCOME_PIECE:
+            key=str(item)
+            cards=state.setdefault('fragments',{})
+            if cards.get(key,0)+count>999:
+                raise ValueError('Libere espaço para os fragmentos de Itachi [Oriental].')
+            cards[key]=cards.get(key,0)+count
+        elif add_item(state,item,count)!=count:
+            raise ValueError('Libere espaço na mochila para receber o prêmio inteiro.')
 
 
 def launcher_gift(game):
     if not game.character() or launcher_ready(game.world()):
         return False
-    from equipment import add_stock
-    from local_protocol import STARTER_GEAR
     from packs import reserve
-    from native_fight import add_item
     game.current_skills(WELCOME_NINJA)
     game.gear_catalog()
     with game.update_world() as (state,db):
         if launcher_ready(state):
             return False
-        if not state.get('luna_launcher_gift'):
-            if add_item(state,POWER_PACK,200)!=200:
-                raise ValueError('Libere espaço na mochila para receber o presente do Luna.')
-            if not db.execute('SELECT 1 FROM owned_ninja WHERE ninja_id=?',(WELCOME_NINJA,)).fetchone():
-                if reserve(db,WELCOME_NINJA) is None:
-                    raise ValueError('Libere uma vaga no elenco para receber Itachi [Oriental].')
-            state['luna_launcher_gift']=True
-        if not state.get('luna_welcome_gear'):
-            add_stock(state,STARTER_GEAR*4)
-            state['luna_welcome_gear']=True
-        return True
+        starter_gear(state)
+        credit_prizes(state,welcome_prizes(state))
+        if not db.execute('SELECT 1 FROM owned_ninja WHERE ninja_id=?',(WELCOME_NINJA,)).fetchone():
+            if reserve(db,WELCOME_NINJA) is None:
+                raise ValueError('Libere uma vaga no elenco para receber Itachi [Oriental].')
+        state['luna_welcome_bonus']='upgrade' if state.get('luna_launcher_gift') else 'full'
+        state['luna_launcher_gift']=True
+    if getattr(game.account,'checkpoint',None):
+        game.account.checkpoint.set()
+    return True
 
 
 def event_notice(state):
@@ -202,19 +245,18 @@ def activity(game,session,action,arg):
             if state.get('dungeon'):
                 raise ValueError('Saia da fase para descansar no Onsen.')
             recovered=min(60,max(0,HEALTH_CAP-state['strength']))
-            if not recovered:
-                raise ValueError('Sua Saúde já está cheia.')
             if now<state.get('onsen_ready_at',0):
                 raise ValueError('O próximo banho estará disponível em 6 horas após o último.')
+            credit_prizes(state,GARDEN_PRIZES['banho'])
             state['strength']+=recovered
             state['onsen_ready_at']=now+6*3600
-        session['changed_player']=True
+        session.update(changed_player=True,changed_bag=True)
         import clan
         main=str(clan.MAIN_IDS[game.character()[1]-1])
         if state.get('avatar_slot',{}).get(main)=='Zero Four':
             announcement(session,'Zero Four · Deixei a lâmina na margem. Se a água começar a borbulhar, a culpa é dos meus sensores.')
             announcement(session,'Zero Four · Ah… agora sim. Mais cinco minutos e eu encaro outra missão.')
-        announcement(session,f'Onsen · {recovered} de Saúde recuperados.')
+        announcement(session,f'Onsen · {recovered} de Saúde recuperados. Prêmios na mochila.')
         return
     if action=='/jardim':
         operation=arg.strip().casefold()
@@ -233,17 +275,16 @@ def activity(game,session,action,arg):
                 if state['money']<150:
                     raise ValueError('São necessários 150 ryos para plantar.')
                 state['money']-=150
+                credit_prizes(state,GARDEN_PRIZES['plantar'])
                 state['garden_ready_at']=now+GARDEN_GROWTH
                 message='Jardim · Muda plantada. Colha em 30 minutos.'
-                session['changed_player']=True
+                session.update(changed_player=True,changed_bag=True)
             elif operation=='colher':
                 if not ready or now<ready:
                     raise ValueError('A muda ainda não está pronta para colher.')
-                if add_item(state,10800036,3)!=3:
-                    raise ValueError('Libere espaço na mochila para colher.')
+                credit_prizes(state,GARDEN_PRIZES['colher'])
                 state.pop('garden_ready_at')
-                state['money']+=300
-                message='Jardim · Você colheu 3 bolinhos e ganhou 300 ryos.'
+                message='Jardim · Colheita de 5.000 ryos, pergaminhos, refino e runas de treino.'
                 session.update(changed_player=True,changed_bag=True)
             else:
                 raise ValueError('Use /jardim, /jardim plantar ou /jardim colher.')

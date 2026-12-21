@@ -64,10 +64,6 @@ background:linear-gradient(90deg,transparent,#112235eb 10%,#112235eb 90%,transpa
 #lunaDock button:hover img{filter:brightness(1.28);box-shadow:0 0 12px #ffe579}
 #lunaDock #fold{width:22px;height:26px;font-size:19px;border:1px solid #d4ab58;background:#0b2e45dc;border-radius:6px}
 #lunaDock.fold button:not(#fold){display:none}
-#luna .retreat{height:100%;position:relative;background-size:cover;background-position:center;border-radius:8px;overflow:hidden}
-#luna .figure{height:100%;width:38%;background-repeat:no-repeat;background-size:300% auto;background-position-y:top}
-#luna .dialogue{position:absolute;bottom:12%;right:3%;width:60%;background:#0b1e33f2;padding:22px;border:1px solid #f2cb7d;border-radius:8px}
-#luna .dialogue button{margin:10px 5px 0 0}
 @media(max-width:700px){#luna header{height:54px}#luna h1{font-size:18px}#luna button{padding:6px}#luna{font-size:12px}#balance{font-size:11px}#luna .line{flex-wrap:wrap}}
 </style>
 <aside id="lunaDock" aria-label="Atalhos do S1"></aside>
@@ -78,7 +74,7 @@ background:linear-gradient(90deg,transparent,#112235eb 10%,#112235eb 90%,transpa
 <div id="flashNotice"></div>
 <script>
 (function(){
-var key='__PANELKEY__',tabs=__TABLIST__,titles={hall:'Salão de Benefícios',loja:'Mercado',guild:'Loja da guilda',skills:'Técnicas',garden:'Jardim'};
+var key='__PANELKEY__',tabs=__TABLIST__,titles={hall:'Salão de Benefícios',loja:'Mercado',guild:'Loja da guilda',skills:'Técnicas'};
 var $=function(id){return document.getElementById(id)},root=$('luna'),shelf=$('shelf'),busy=false,active='',last='',fade;
 function el(parent,type,txt,cls){
  var n=document.createElement(type);n.className=cls||'';n.textContent=txt||'';parent.appendChild(n);return n;
@@ -93,18 +89,6 @@ function close(){root.className='';$('lunaGame').focus()}
 $('dismiss').onclick=close;
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&root.className){e.preventDefault();close()}});
 function show(data){
- if(active==='garden'){
-   var area=el(shelf,'div','','retreat'),figure=el(area,'div','','figure'),speech=el(area,'div','','dialogue');
-   $('headline').textContent=data.spring?'Onsen':'Jardim';
-   area.style.backgroundImage='url(/luna/'+(data.spring?'onsen':'garden')+'.jpg)';
-   figure.style.backgroundImage='url(/luna/resort.png)';
-   figure.style.backgroundPositionX=data.spring?'100%':data.column?'50%':'0%';
-   el(speech,'b','Zero Four');el(speech,'p',data.dialog);
-   btn(speech,'Conversar',function(){send('garden talk')},'gold');
-   btn(speech,data.spring?'Descansar':'Servir chá',function(){send(data.spring?'garden rest':'garden tea')});
-   btn(speech,data.spring?'Voltar ao jardim':'Ir ao onsen',function(){send(data.spring?'garden back':'garden spring')});
-   note('Afinidade com Zero Four: '+data.bond+' / 100');return;
- }
  $('balance').textContent=data.money===undefined?'Nível '+data.level:data.money+' ryos     /     '+data.coupons+' cupons     /     '+data.gold+' lingotes';
  var shop=active==='loja'||active==='guild';
  if(active==='skills'){skills(data);return}
@@ -183,7 +167,6 @@ function send(command){
  }).catch(function(){busy=false;note('Sem confirmação. Consulte o saldo antes de tentar novamente.')});
 }
 window.lunaHall=function(){send('hall');return true};
-window.lunaGarden=function(){send('garden');return true};
 window.lunaStore=function(){send('guild');return true};
 window.lunaMarket=function(){send('loja');return true};
 window.lunaClose=function(){if(root.className){close();return true}return false};
@@ -194,8 +177,8 @@ window.lunaTechnique=function(id,art,label){
 };
 var pending=false,dock=$('lunaDock');
 [['hall','Benefícios','/luna/moon.png'],['guild','Loja guilda','/assets/bag/item/10800005.png'],
- ['skills','Técnicas','/assets/skill/40/21007204.png'],['garden','Jardim','/assets/bag/item/10800036.png']].forEach(function(a){
- if(a[0]!=='garden'&&tabs.indexOf(a[0])<0)return;
+ ['skills','Técnicas','/assets/skill/40/21007204.png']].forEach(function(a){
+ if(tabs.indexOf(a[0])<0)return;
  var b=btn(dock,'',function(){send(a[0])});b.title=titles[a[0]];
  var pic=el(b,'img');pic.onerror=function(){pic.onerror=null;pic.src='/luna/moon.png'};pic.src=a[2];
  el(b,'span',a[1]);

@@ -235,7 +235,8 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                 mime = 'text/xml'
             else:
                 file = resources.get(path)
-                head=game is not None and '/10000' in path and path.endswith('.png')
+                character_asset=game is not None and any(part in path for part in ('/10000','/1310020','/1310180'))
+                head=character_asset and path.endswith('.png')
                 custom=None
                 if head:
                     from creator_dialog import portrait_for
@@ -286,11 +287,11 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                         data = actor(path,file)
                     else:
                         data = small_module(file) if file.stat().st_size < 524288 else localize_swf(file.read_bytes())
-                    if game is not None and '/10000' in path:
+                    if character_asset:
                         from zero_four import render
                         try:
                             data=render(game.protocol,path,data)
-                            if '/assets/battle/role/left/' in path and file.stem.isdecimal():
+                            if '/10000' in path and '/assets/battle/role/left/' in path and file.stem.isdecimal():
                                 from battle_motion import serve
                                 data=serve(game.protocol,int(file.stem),data)
                         except (ValueError,IndexError,KeyError,OSError,StopIteration,ET.ParseError,
@@ -321,6 +322,9 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                 if path.endswith('/config/role/npc/scene/npccfg_scene2015007.xml'):
                     from world_data import perimeter_xml
                     data=perimeter_xml(data)
+                if path.endswith(('/config/springBath/SpringBathEffectConfigCFG.xml','/config/springBath/SpringBathEffectConfigCFG.cfg')):
+                    from garden import bath_config
+                    data=bath_config(data,path.endswith('.cfg'))
                 if path.endswith('/flash/task/openuiConfig.xml'):
                     from luna_menu import merchant_links
                     data=merchant_links(data)

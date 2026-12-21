@@ -30,11 +30,6 @@ static class LunaMenu
         if(owner.Panel!=null && owner.Panel(store))return;
         using(var hall=new Hall(Send,store)) {hall.Icon=owner.Icon;hall.ShowDialog(owner);}
     }
-    public static void OpenGarden(LunaForm owner) {
-        if(!owner.Enabled)return;
-        if(owner.Retreat!=null && owner.Retreat())return;
-        using(var garden=new Garden(Send)) {garden.Icon=owner.Icon;garden.ShowDialog(owner);}
-    }
     public static MenuStrip Build(LunaForm owner,Uri origin) {
         url=new Uri(origin,"desktop");key=Environment.GetEnvironmentVariable("LUNA_MENU_KEY");
         Environment.SetEnvironmentVariable("LUNA_MENU_KEY",null);
@@ -66,8 +61,8 @@ static class LunaMenu
                     if (result=="CLAIMED" || result=="GEAR" || result=="REDEEMED") {
                         welcome.Text="Prêmio resgatado";
                         message=result=="CLAIMED"
-                            ?"Itachi [Oriental] está na reserva. A mochila recebeu quatro conjuntos e 200 Pacotes de Força."
-                            :result=="GEAR"?"A mochila recebeu quatro conjuntos para sua equipe."
+                            ?"Itachi [Oriental], 200 Pacotes de Força, 40 fragmentos, 20 Pergaminhos de Selamento e 40 refinos entregues."
+                            :result=="GEAR"?"Complemento entregue. Confira 40 fragmentos de Itachi, 20 pergaminhos, 40 refinos e 40 polimentos."
                             :"O prêmio inicial já foi resgatado nesta conta.";
                     } else {
                         welcome.Enabled=true;
@@ -96,7 +91,6 @@ sealed class LunaForm : Form
     private FormWindowState savedState;
     public Action ReloadClient;
     public Func<bool,bool> Panel;
-    public Func<bool> Retreat;
 
     public void ToggleFullscreen() {
         if (fullscreen) { RestoreWindow(); return; }
@@ -136,7 +130,6 @@ sealed class LunaForm : Form
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys key) {
-        if (key==Keys.F7) { LunaMenu.OpenGarden(this); return true; }
         if (key==Keys.F9 || key==Keys.F10) { LunaMenu.OpenHall(this,key==Keys.F10); return true; }
         if (key==Keys.F11) { ToggleFullscreen(); return true; }
         if (key==Keys.Escape && fullscreen) { RestoreWindow(); return true; }
@@ -153,7 +146,6 @@ sealed class LunaForm : Form
     }
     protected override void OnActivated(EventArgs e) {
         base.OnActivated(e);
-        BindKey(Keys.F7);
         BindKey(Keys.F8);
         BindKey(Keys.F9);
         BindKey(Keys.F10);
@@ -169,10 +161,6 @@ sealed class LunaForm : Form
         base.OnHandleDestroyed(e);
     }
     protected override void WndProc(ref Message m) {
-        if (m.Msg==0x0312 && m.WParam.ToInt32()==(int)Keys.F7) {
-            LunaMenu.OpenGarden(this);
-            return;
-        }
         if (m.Msg==0x0312 && (m.WParam.ToInt32()==(int)Keys.F9 || m.WParam.ToInt32()==(int)Keys.F10)) {
             LunaMenu.OpenHall(this,m.WParam.ToInt32()==(int)Keys.F10);
             return;
@@ -265,11 +253,6 @@ static class OfflineClient
                 using (var browser = new ChromiumWebBrowser(address.AbsoluteUri))
                 {
                     form.Text = "S1 Luna";
-                    form.Retreat = delegate {
-                        if(!browser.IsBrowserInitialized || !browser.CanExecuteJavascriptInMainFrame)return false;
-                        browser.ExecuteScriptAsync("window.lunaGarden()");
-                        return true;
-                    };
                     form.Panel = delegate(bool store) {
                         if(!browser.IsBrowserInitialized || !browser.CanExecuteJavascriptInMainFrame)return false;
                         browser.ExecuteScriptAsync(store?"window.lunaMarket()":"window.lunaHall()");
@@ -286,12 +269,11 @@ static class OfflineClient
                     browser.Dock = DockStyle.Fill;
                     browser.JavascriptMessageReceived += (sender,e) => {
                         var message=e.Message as string;
-                        if((message!="luna:hall" && message!="luna:garden") || !e.Frame.IsMain ||
+                        if(message!="luna:hall" || !e.Frame.IsMain ||
                            e.Frame.Url!=address.AbsoluteUri || !form.IsHandleCreated || form.IsDisposed) return;
                         form.BeginInvoke((Action)delegate {
                             if(form.IsDisposed || !form.Enabled) return;
-                            if(message=="luna:hall") LunaMenu.OpenHall(form,false);
-                            else LunaMenu.OpenGarden(form);
+                            LunaMenu.OpenHall(form,false);
                         });
                     };
                     browser.ConsoleMessage += (sender, e) =>

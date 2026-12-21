@@ -10,7 +10,7 @@ from xml.etree import ElementTree as ET
 
 from login_window import ROOT
 
-_motion=re.compile(r'/assets/(role/npc/scene/npcres|role/player|role/role_idle|battle/role/left|user/ninja/ninjaImg)/(10000[1-5]01)(_outdoor)?\.swf$')
+_motion=re.compile(r'/assets/(role/npc/scene/npcres|role/player|role/role_idle|battle/role/left|user/ninja/ninjaImg)/(10000[1-5]01|1310(?:02|18)0[1-5])(_outdoor)?\.swf$')
 _lock=Lock()
 
 
@@ -284,7 +284,8 @@ def render(game,path,data):
         return data
     kind,role,_=match.groups()
     world=kind in ('role/npc/scene/npcres','role/player')
-    if (int(role) not in (main,MAIN_IDS[2])
+    outfit=game.benefits.costume(game,state,state.get('visual_body',category))
+    if (int(role) not in (main,MAIN_IDS[2],outfit)
             or (kind=='battle/role/left' and int(role)!=main)):
         return data
     with _lock:

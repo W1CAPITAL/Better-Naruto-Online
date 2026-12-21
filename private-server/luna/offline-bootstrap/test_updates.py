@@ -32,6 +32,19 @@ class UpdateTests(unittest.TestCase):
         with patch('updater.read',side_effect=[OSError(),[dict(tag_name='luna-s1-v1.7.0',draft=False,prerelease=False,assets=[])]]):
             self.assertIsNone(updater.lookup())
 
+    def test_reuse_only_identical_media(self):
+        folder=self.root/'stage'
+        folder.mkdir()
+        current=self.root/'BNO.pack'
+        current.write_bytes(b'kept')
+        (folder/current.name).write_bytes(b'kept')
+        updater.apply(folder,self.root,self.root/'backup')
+        self.assertFalse((self.root/'backup'/current.name).exists())
+        (folder/current.name).write_bytes(b'next')
+        updater.apply(folder,self.root,self.root/'backup2')
+        self.assertEqual(current.read_bytes(),b'next')
+        self.assertEqual((self.root/'backup2'/current.name).read_bytes(),b'kept')
+
     def test_rollback(self):
         folder=self.root/'download'
         folder.mkdir()

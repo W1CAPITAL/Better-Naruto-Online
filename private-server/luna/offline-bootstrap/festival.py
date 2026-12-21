@@ -27,28 +27,28 @@ def point(w,now=None):
 
 
 def rows(w,activity,now):
-    from village import POWER_PACK,launcher_ready,HEALTH_CAP
+    from village import POWER_PACK,launcher_ready,welcome_prizes,GARDEN_PRIZES,HEALTH_CAP
     if activity==GIFT:
-        gear_only=w.get('luna_launcher_gift') and not w.get('luna_welcome_gear')
-        desc='Quatro kits de equipamento' if gear_only else 'Itachi [Oriental], 200 packs e quatro kits'
-        yield 1,desc,1,1,2 if launcher_ready(w) else 1,(() if gear_only else ((POWER_PACK,200),))+((30501101,4),)
+        prizes=welcome_prizes(w)
+        desc='Itachi [Oriental] + prêmios iniciais' if prizes[0][0]==POWER_PACK else 'Complemento · Itachi [Oriental] e materiais'
+        yield 1,desc,1,1,2 if launcher_ready(w) else 1,prizes
     elif activity==TRAIL:
         day=trail(w,now)
         for i,(goal,base,ryos,scrolls) in enumerate(MILESTONES,1):
             done=min(goal,day['points'])
             state=2 if i in day['claimed'] else int(done==goal)
             label=f'Missões ou vitórias {done}/{goal} · {xp(base)//1000} mil XP'
-            yield i,label,done,goal,state,((11000001,ryos),(10800005,scrolls),(10600009,goal*5))
+            yield i,label,done,goal,state,((11000001,ryos),(10800005,scrolls),(10600009,goal*5),(12300009,goal*2))
     else:
         ready=w.get('garden_ready_at',0)
         full=w['strength']>=HEALTH_CAP
         cooldown=max(0,w.get('onsen_ready_at',0)-now)
-        text='Saúde cheia' if full else f'Aguarde {(cooldown+59)//60} min' if cooldown else 'Recupere até 60 de Saúde'
-        yield 1,'Onsen · '+text,int(not (full or cooldown)),1,int(not (full or cooldown)),()
-        yield 2,'Plantar uma muda · 150 ryos',int(not ready),1,2 if ready else int(w['money']>=150),()
+        text=f'Aguarde {(cooldown+59)//60} min' if cooldown else 'Saúde cheia · receber itens' if full else 'Recupere até 60 de Saúde'
+        yield 1,'Onsen · '+text,int(not cooldown),1,2 if cooldown else 1,GARDEN_PRIZES['banho']
+        yield 2,'Plantar uma muda · 150 ryos',int(not ready),1,2 if ready else int(w['money']>=150),GARDEN_PRIZES['plantar']
         minutes=max(0,(ready-now+59)//60)
         available=int(bool(ready and not minutes))
-        yield 3,f'Colher em {minutes} min' if minutes else 'Colher no Jardim',available,1,available,((10800036,3),(11000001,300))
+        yield 3,f'Colher em {minutes} min' if minutes else 'Colher no Jardim',available,1,available,GARDEN_PRIZES['colher']
 
 
 def entries(w,now,start,end):
@@ -93,14 +93,14 @@ def handle(game,session,cmd,req,now):
         if not village.launcher_gift(game):
             raise ValueError('Presente já resgatado.')
         game.welcome_notice.set()
-        announcement(session,'Presente entregue. Confira o elenco e os quatro conjuntos na mochila.')
+        announcement(session,'Prêmio entregue. Confira Itachi no elenco, os fragmentos e os itens na mochila.')
     elif aid==TRAIL:
         with game.update_world() as (w,_):
             day=trail(w,now)
             goal,base,ryos,scrolls=MILESTONES[task-1]
             if session.get('trail_opened')!=day['start'] or task in day['claimed'] or day['points']<goal:
                 raise ValueError('Atualize a Trilha dos Sapos.')
-            for item,count in ((10800005,scrolls),(10600009,goal*5)):
+            for item,count in ((10800005,scrolls),(10600009,goal*5),(12300009,goal*2)):
                 if add_item(w,item,count)!=count:
                     raise ValueError('Libere espaço para receber o prêmio inteiro.')
             game.earn(w,base,ryos)

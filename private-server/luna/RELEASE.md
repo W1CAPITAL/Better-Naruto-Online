@@ -1,6 +1,13 @@
-# S1 Luna 1.4.5 para Windows x64
+# S1 Luna 1.4.6 para Windows x64
 
 ## Correções desta versão
+
+- Quatro kits básicos por perfil. O painel do prêmio inicial exibe os itens do resgate e oferece um complemento para contas antigas. A Trilha dos Sapos e o Jardim Termal exibem quatro recompensas por ação.
+- O botão Jardim abre a cena 2015099 no nível 3. Árvore, diálogos e banho usam as regras do S1. Visitas de amigos e despacho ainda têm cobertura parcial.
+- Zero Four preserva a veste escolhida ao salvar. O traje de banho e o yukata mudam a animação do mapa. Ambos usam a roupa padrão em combate.
+- O atualizador conserva o BNO.pack instalado quando a cópia recebida tem o mesmo conteúdo.
+
+## Correções mantidas da 1.4.5
 
 - A fala de uma passiva de abertura dura um segundo. Antes a luta podia parar durante a ativação do Guy e perder a conexão com o combate.
 - A entrada das fases usa o roteiro, as setas e a grade de movimento. Em Expulsão dos Lobos, dois grupos antecedem o Rei Lobo Branco. Em A Crise de Naruto, o portal mantém o progresso da primeira sala. As entradas antigas incompatíveis são reposicionadas sem repetir o custo de Saúde.
@@ -18,7 +25,7 @@ Use **Instalar-Luna-S1-BNO.exe** com conexão à internet. Se o cliente BR não 
 - Terreno: 13 grades BNO com 1.359 blocos na escala original. As demais preservam a arte S1.
 - F9: benefícios, login semanal, tarefas PvE, técnicas do main e da Zero Four. F10: mercado. F11: tela cheia.
 - Loja da guilda: 15 produtos com desconto em cupons e compras de até 99 unidades. O S1 valida a filiação e o recibo.
-- Jardim e onsen (F7), trajes exclusivos da Zero Four e proteção contra vestes incompatíveis.
+- Jardim e onsen pelo botão do jogo, trajes exclusivos da Zero Four e proteção contra vestes incompatíveis.
 - Correção do menu no pacote de inicialização do Flash e atalhos recolhíveis no mapa.
 - Modo livre: catálogo de 167 fases de história e 120 de elite. Encontros adicionais simplificados, sem todos os roteiros ou missões secundárias.
 - Os dados de jogo vêm do S1 no login. A instalação inicial do cliente compatível é necessária; o Flash e o motor de batalha ainda são locais.

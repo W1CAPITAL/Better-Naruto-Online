@@ -222,7 +222,7 @@ def portrait(body,style,source,head,size='',column=-1):
 def portrait_for(game,path):
     import clan,re
     # Heads can be versioned paths such as head_110_100/10000201/1.png.
-    match=re.search(r'/(head_\d+_\d+|battle/role/avatar|bag/ninja/preview|newplot/dialog|ninjaBigImg(?:/trim|/H120)?)/(10000[1-5]01)(?:/\d+)?[.]png$',path)
+    match=re.search(r'/(head_\d+_\d+|battle/role/avatar|bag/ninja/preview|newplot/dialog|ninjaBigImg(?:/trim|/H120)?)/(10000[1-5]01|1310(?:02|18)0[1-5])(?:/\d+)?[.]png$',path)
     if not match or not game.character():
         return None
     category=game.character()[1]
@@ -230,7 +230,7 @@ def portrait_for(game,path):
     body=state.get('visual_body',category)
     style=state.get('portrait_style')
     if (state.get('avatar_slot',{}).get(str(clan.MAIN_IDS[category-1]))=='Zero Four'
-            and int(match[2]) in (clan.MAIN_IDS[category-1],clan.MAIN_IDS[body-1])):
+            and int(match[2]) in (clan.MAIN_IDS[category-1],clan.MAIN_IDS[body-1],game.benefits.costume(game,state,body))):
         import struct
         size=match[1]
         resources=game.world_data().resources
@@ -307,6 +307,8 @@ def collect(game,session):
             print('[creator]',error,flush=True)
         else:
             session.update(changed_player=True,changed_ninja=0)
+            if getattr(game.account,'checkpoint',None):
+                game.account.checkpoint.set()
             if isinstance(result[1],dict) and result[1].get('gear'):
                 session.update(changed_bag=True,refresh_gear=set(game.formation(game.world(),game.roster())['keys'])-{0})
 

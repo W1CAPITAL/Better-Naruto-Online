@@ -82,6 +82,7 @@ FILES = [
     "offline-bootstrap/Login.xaml",
     "offline-bootstrap/login_window.py",
     "offline-bootstrap/village.py",
+    "offline-bootstrap/garden.py",
     "offline-bootstrap/survival.py",
     "offline-bootstrap/packs.py",
     "offline-bootstrap/equipment.py",

@@ -81,6 +81,24 @@ class LunaProfile(unittest.TestCase):
         for role in clan.MAIN_IDS:
             old=resources[f'/assets/battle/role/left/{role}.swf'].read_bytes()
             self.check_motion(old,zero_four.bind(old,False))
+        import benefits
+        original=fetch(world)
+        poses=set()
+        for look in (13100201,13101801):
+            clan.configure(self.game,2,dict(self.zero,look=look))
+            restored=LocalProtocol(self.path)
+            self.assertEqual(avatars.profiles(restored.world(),self.key,2)[1][avatars.ZERO]['look'],look)
+            model=fields(restored.player_info())[29]
+            self.assertEqual(model,look+2)
+            path=f'/assets/role/npc/scene/npcres/{model}_outdoor.swf'
+            self.assertNotEqual(fetch(path),resources[path].read_bytes())
+            poses.add(fetch(world))
+            benefits.handle(self.game,benefits.SHOW_LOOK,{1:0},{})
+            self.assertEqual(fetch(world),original)
+            benefits.handle(self.game,benefits.SHOW_LOOK,{1:1},{})
+            self.assertEqual(fields(self.game.player_info())[29],model)
+        self.assertEqual(len(poses),2)
+        self.assertNotIn(original,poses)
         clan.configure(self.game,2,dict(self.zero,avatar='Original',reset=True,body=2))
         self.assertEqual(fetch(world),resources[world].read_bytes())
 

@@ -19,14 +19,15 @@ def bridge(abc):
     if sha256(abc).hexdigest()!=ABC:
         return abc
     code=bytearray(abc)
-    for offset,length,index in ((92091,45,3157),(92362,11,3156),(92224,11,3158),(92257,11,3158)):
+    # Keep friendHomeIcon's original RequestEnterHomeCommand and ChangeSceneCommand.
+    for offset,length,index in ((92362,11,3156),(92224,11,3157),(92257,11,3157)):
         action=b'\x60'+uint(2779)+b'\x2c'+uint(index)+b'\x4f'+uint(1104)+b'\x01'
         code[offset:offset+length]=action.ljust(length,b'\x02')
     for start,end,count,more,entries in (
         (58944,70694,2779,1,b'\x07'+uint(520)+uint(3155)),
         (56605,58022,520,1,b'\x16'+uint(3154)),
-        (282,56605,3154,5,b''.join(uint(len(s))+s for s in
-            [b'flash.external',b'ExternalInterface',b'lunaHall',b'lunaGarden',b'lunaStore']))):
+        (282,56605,3154,4,b''.join(uint(len(s))+s for s in
+            [b'flash.external',b'ExternalInterface',b'lunaHall',b'lunaStore']))):
         assert abc[start:start+2]==uint(count)
         code[end:end]=entries
         code[start:start+2]=uint(count+more)

@@ -432,7 +432,7 @@ static class LunaCreator {
         Find<Grid>("TechPanel").IsEnabled=active!=Base;
         Find<ComboBox>("Clan").IsEnabled=active!=Base;
         Find<TextBlock>("Hint").Text=dress?"A peça selecionada aparece no quadro da prévia. O visual completo é aplicado no jogo.":active==Base?"Os originais mantêm as técnicas da classe. Clique em + para criar um conjunto ou escolha Zero Four.":"Escolha uma técnica por espaço. O mapa e a batalha usam os movimentos da classe.";
-        if(dress && active==Zero) Find<TextBlock>("Hint").Text="A toalha é exclusiva do onsen. Em batalha, a Zero Four veste o traje de combate.";
+        if(dress && active==Zero) Find<TextBlock>("Hint").Text="O traje de banho e o yukata aparecem no mapa. Em luta, essas duas vestes usam a animação de combate padrão.";
     }
     static void Save(bool reset) {
         if(!reset && SamePassive(chosen[kinds[4]=="chase"?2:3],chosen[4])) return;
@@ -447,7 +447,7 @@ static class LunaCreator {
             }
         }
         var pick=reset || active==Base?null:Kit();
-        Console.WriteLine(json.Serialize(new {avatar=name,build=pick,body=reset?model.category:body,look=reset || name==Zero?0:look,reset=reset,style=reset?null:portraitStyle,donors=0,gear=changes,pets=model.equipped}));
+        Console.WriteLine(json.Serialize(new {avatar=name,build=pick,body=reset?model.category:body,look=reset?0:look,reset=reset,style=reset?null:portraitStyle,donors=0,gear=changes,pets=model.equipped}));
         Console.Out.Flush();
         win.Close();
     }

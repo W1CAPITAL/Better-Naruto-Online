@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
-VERSION = '1.4.5'
+VERSION = '1.4.6'
 ORIGIN = 'https://luna-s1.corporacaow1capital.workers.dev'
 PROJECT = 'W1CAPITAL/Better-Naruto-Online'
 BASE = Path(__file__).resolve().parent
@@ -123,6 +123,12 @@ def apply(folder,base,backup):
                 raise ValueError('Destino inválido')
             old=backup/path.name
             if dest.exists():
+                # Replacing the media breaks existing hard links in a synced installation.
+                if path.name=='BNO.pack' and path.stat().st_size==dest.stat().st_size:
+                    from hashlib import file_digest
+                    with path.open('rb') as incoming,dest.open('rb') as installed:
+                        if file_digest(incoming,'sha256').digest()==file_digest(installed,'sha256').digest():
+                            continue
                 os.replace(dest,old)
             changed.append((dest,old))
             os.replace(path,dest)

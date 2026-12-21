@@ -1,4 +1,10 @@
-# S1 Luna · continuidade da versão 1.4.5
+# S1 Luna · continuidade da versão 1.4.6
+
+## 21/12/2026 — S1 1.4.6
+
+- Os kits entram em preload. O resgate em village.py usa os marcadores luna_launcher_gift e luna_welcome_bonus. Testar conta nova, complemento legado e mochila no limite sem apagar os marcadores de produção.
+- O HUD preserva a chamada original do Jardim. garden.py responde à viagem 199451 e às consultas do HomePlugin. Conferir no Flash a cena 2015099, o retorno à origem, os visitantes, a árvore e o banho. Amigos, loja de presentes e despacho precisam de integração adicional.
+- O criador deixa de enviar zero para a veste da Zero Four. Conferir traje de banho e yukata no mapa. As duas opções ainda usam o conjunto de combate padrão. Verificar a atualização do visual na janela já aberta.
 
 ## 21/12/2026 — S1 1.4.5 publicada
 
@@ -13,12 +19,6 @@ Na versão 1.4.4 a passiva 21001946 parava na segunda ação de abertura. O cont
 A migração de posição ocorre em LocalProtocol.preload para instâncias anteriores à revisão 3. Preserva o retorno, a Saúde e os dois roteiros de introdução. A fase 2026 usa grupos 106 e 118, depois 107 e 119 e por fim 101. A fase 2416 começa em 2416001 e conserva a instância após o portal 126. Os pontos das outras fases usam a grade caminhável e as referências de cada sala. A verificação das 287 entradas em perfil temporário não cobre a execução completa de cada roteiro.
 
 O cliente ajusta o enquadramento das arenas e descarta apenas a revisão ciano da folha 11000251. Se houver mapa completo instalado, a primeira visita pode usar esse terreno enquanto o próximo pacote baixa. Os testes específicos estão em test_gameplay.py e test_bno.py.
-
-Fila solicitada em seguida, por ordem de prioridade
-
-1. Conferir o saldo dos resgates, os quatro kits padrão e os ícones no painel de recompensas. Separar os itens básicos dos bônus de lançamento e compensar diferenças sem pagamento duplo.
-2. Ligar o botão Jardim ao módulo nativo de casa e termas, validar entrada e retorno.
-3. Validar a escolha das vestes da Zero Four no mapa e nas batalhas após reconectar.
 
 ## Verificação de 21/12/2026
 

@@ -110,10 +110,14 @@ def has_own_outfit(game,state):
 
 
 def costume(game,state,category):
-    if has_own_outfit(game,state):
-        return 0
     selected=state.get('current_look',0)
-    if not selected or not state.get('show_look',True) or not state.get('wardrobe_all'):
+    if not selected or not state.get('show_look',True):
+        return 0
+    if has_own_outfit(game,state):
+        from avatars import RESORT,ONSEN
+        if selected==ONSEN or selected not in RESORT:
+            return 0
+    elif not state.get('wardrobe_all'):
         return 0
     variants=wardrobe(game).get(selected,[])
     return variants[category-1] if len(variants)>=category else 0
@@ -144,7 +148,9 @@ def handle(game,cmd,request,session):
                 state['show_look']=bool(value)
             else:
                 raise ValueError('Opção de exibição inválida.')
-        session.update(changed_player=True)
+        session.update(changed_player=True,changed_ninja=0)
+        if getattr(game.account,'checkpoint',None):
+            game.account.checkpoint.set()
     state=game.world()
     outfits=choices(state)
     visible=state.get('show_look',True)
