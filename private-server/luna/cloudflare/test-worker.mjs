@@ -38,6 +38,7 @@ function database(t) {
   sqlite.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('./hall.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('./battles.sql',import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('./vigilia.sql',import.meta.url),'utf8'));
   for(const [key,name] of [['a','Lúcia'],['b','B'],['c','C']]) {
     const hash=createHash('sha256').update(key.repeat(64)).digest('hex');
     sqlite.prepare('INSERT INTO profiles(login,nickname,category,salt,verifier,session,expires) VALUES(?,?,1,?,?,?,?)')
@@ -62,6 +63,47 @@ function database(t) {
     }
   };
 }
+
+test('Vigília resolve as três lutas no servidor, retoma o posto e credita uma vez',async t=>{
+  const DB=database(t);
+  DB.sqlite.prepare('UPDATE profiles SET save=?').run(JSON.stringify({payload:'{}'}));
+  async function send(data,key='a') {
+    const body=JSON.stringify(data);
+    const r=await worker.fetch(new Request('https://s1.test/v1/vigilia',{method:'POST',body,headers:{
+      'Content-Type':'application/json','Content-Length':String(Buffer.byteLength(body)),
+      'Authorization':'Bearer '+key.repeat(64)
+    }}),{DB});
+    return [r.status,await r.json()];
+  }
+  assert.equal((await send({op:'view'},'d'))[0],401);
+  const [code,first]=await send({op:'view'});
+  assert.equal(code,200);
+  assert.equal(first.stage,0);
+  assert.equal((await send({op:'act',rev:0,move:'execute'}))[0],400);
+  const [,opened]=await send({op:'act',rev:0,move:'parry',hp:0});
+  assert.equal(opened.hp,74);
+  assert.equal(opened.playerHP,100);
+  assert.equal((await send({op:'act',rev:0,move:'parry'}))[0],409);
+  assert.equal((await send({op:'view'},'b'))[1].rev,0);
+  async function finish(run){
+    for(let i=0;i<40 && run.status!=='finished';i++){
+      assert.notEqual(run.status,'fallen');
+      const move=run.status==='rest'?'continue':run.actions.includes('execute')?'execute':
+        run.warning.type==='cut' && run.actions.includes('parry')?'parry':
+        run.actions.includes('technique')?'technique':'attack';
+      const [ok,next]=await send({op:'act',rev:run.rev,move});
+      assert.equal(ok,200);
+      run=next;
+    }
+    assert.equal(run.status,'finished');
+    return run;
+  }
+  const won=await finish(opened);
+  assert.equal(won.balance.dianquan,75);
+  assert.equal((await send({op:'view'}))[1].rev,won.rev);
+  const [,again]=await send({op:'act',rev:won.rev,move:'retry'});
+  assert.equal((await finish(again)).balance.dianquan,75);
+});
 
 test('combate vinculado à conta e à formação, com resgate único',async t=>{
   const DB=database(t);

@@ -89,6 +89,17 @@ def handle(game,session,message):
     if parts[0]=='runs':
         from routines import handle as expeditions
         return expeditions(game,session,parts)
+    if parts[0]=='vigilia':
+        if not game.account:
+            raise ValueError('Entre no S1 para jogar a Vigília da Brasa.')
+        account=game.account
+        data={'op':'view'} if len(parts)==1 else {'op':'act','rev':int(parts[1]),'move':parts[2]}
+        result=remote(account.origin,'vigilia',data,account.token)
+        wallet=result.pop('balance',None)
+        if wallet is not None:
+            apply(game,wallet)
+            session['changed_player']=True
+        return result
     if parts[0]=='skills':
         return techniques(game,session,parts)
     if parts[0]=='guild':

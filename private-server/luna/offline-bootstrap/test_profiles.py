@@ -147,6 +147,20 @@ class LunaProfile(unittest.TestCase):
         self.assertEqual(data['mac'],a.sign(data['payload']))
 
     @patch('accounts.remote')
+    def test_power_published_before_presence_and_updates_with_guild(self,remote):
+        self.connect()
+        a=self.account
+        remote.side_effect=[{'rev':1},{'rev':2}]
+        a.flush()
+        first=remote.call_args.args[2]['save']['power']
+        self.assertGreater(first,0)
+        a.guild={'me':{'skills':'{"1":3}'}}
+        a.flush(self.game)
+        self.assertEqual(remote.call_args.args[2]['save']['power'],first+15)
+        a.flush(self.game)
+        self.assertEqual(remote.call_count,2)
+
+    @patch('accounts.remote')
     def test_duo_goes_to_s1_and_never_replays_in_chat(self,remote):
         self.connect()
         self.game.reply(request(CHAT,number(1,2)+number(2,1)+blob(3,'/dupla Lua')),self.session)

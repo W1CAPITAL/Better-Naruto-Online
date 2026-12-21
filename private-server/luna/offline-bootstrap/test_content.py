@@ -93,6 +93,49 @@ class RealmTests(unittest.TestCase):
         """
         subprocess.run(['node','-'],input=(env+js+checks).encode('utf8'),check=True,timeout=10)
 
+    def test_vigilia_panel_submits_the_server_turn(self):
+        import luna_panel,shutil,subprocess
+        if not shutil.which('node'):
+            self.skipTest('Teste do painel requer Node')
+        js=luna_panel.render('test',{}).decode().split('<script>')[1].split('</script>')[0]
+        env="""
+        const assert=require('node:assert/strict'),window={},nodes={},calls=[];
+        let tick;
+        function make(){
+          return {style:{},className:'',children:[],
+                  set textContent(value){this.text=value;this.children=[]},
+                  get textContent(){return this.text},
+                  appendChild(child){this.children.push(child)},focus(){}};
+        }
+        function find(node,label){
+          return node.textContent===label?node:node.children.map(n=>find(n,label)).find(Boolean);
+        }
+        const document={getElementById:id=>nodes[id]||(nodes[id]=make()),
+                        addEventListener(){},createElement:make};
+        const setInterval=fn=>{tick=fn};
+        const fetch=async (url,opts)=>{
+          if(url==='/luna/notice')return {json:()=>({map:true})};
+          calls.push(opts.body);
+          if(opts.body==='hall')return {json:()=>({rows:[]})};
+          const rev=opts.body==='vigilia'?5:6;
+          return {json:()=>({status:'fighting',stage:0,turn:rev,rev,playerHP:100,vigor:3,
+            hp:50,poise:4,places:['Passagem'],encounter:{area:'Passagem',story:'Siga os sinos.',enemy:'Sentinela',hp:88,poise:32},
+            warning:{type:'cut',name:'Corte frontal'},actions:['attack','parry'],log:[]})};
+        };
+        """
+        checks="""
+        const flush=()=>new Promise(setImmediate);
+        (async()=>{
+          tick();await flush();window.lunaHall();await flush();
+          find(nodes.sections,'Vigília da Brasa').onclick();await flush();
+          assert.equal(nodes.balance.textContent,'Rodada 5');
+          find(nodes.shelf,'Aparar −1 vigor').onclick();await flush();
+          assert.deepEqual(calls,['hall','vigilia','vigilia 5 parry']);
+          assert.equal(nodes.balance.textContent,'Rodada 6');
+        })().catch(e=>{console.error(e);process.exitCode=1});
+        """
+        subprocess.run(['node','-'],input=(env+js+checks).encode('utf8'),check=True,timeout=10)
+
     def setUp(self):
         tmp=tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

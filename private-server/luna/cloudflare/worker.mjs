@@ -23,7 +23,7 @@ export default {
     if (path==="/v1/content") return content(request);
     if (path==="/v1/updates") return updates(request);
     if (["/v1/live","/v1/chat","/v1/inbox","/v1/online"].includes(path))return chatRoute(request,env,path);
-    if (["/v1/players","/v1/battle","/v1/hall","/v1/market","/v1/medal","/v1/guild","/v1/claim","/v1/register","/v1/login","/v1/salt","/v1/save","/v1/logout"].includes(path))
+    if (["/v1/players","/v1/battle","/v1/hall","/v1/vigilia","/v1/market","/v1/medal","/v1/guild","/v1/claim","/v1/register","/v1/login","/v1/salt","/v1/save","/v1/logout"].includes(path))
       return accounts(request,env,path);
     if (path !== "/v1/presence") return reply({error:"route"},404);
     if (request.method !== "POST") return reply({error:"method"},405);

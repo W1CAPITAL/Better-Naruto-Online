@@ -1,6 +1,7 @@
 import {guild} from "./guild.mjs";
 import {battle} from "./battles.mjs";
 import {hall} from "./hall.mjs";
+import {vigilia} from "./vigilia.mjs";
 import {guildShop} from "./content.mjs";
 const response = (body,status=200) => Response.json(body,{status, headers:{"Cache-Control":"no-store"}});
 const hex = bytes => Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
@@ -33,6 +34,11 @@ export async function accounts(request, env, path) {
     return one("SELECT * FROM luna_wallet WHERE id=?",id);
   }
   try {
+    if(path==='/v1/vigilia') {
+      const auth=request.headers.get('Authorization')||'';
+      if(!/^Bearer [a-f0-9]{64}$/.test(auth))return fail('session',401);
+      return await vigilia(one,await digest(auth.slice(7)),data,now,balance,response);
+    }
     if (path==='/v1/players') {
       const auth=request.headers.get('Authorization')||'';
       if(!/^Bearer [a-f0-9]{64}$/.test(auth))return fail('session',401);

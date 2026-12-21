@@ -442,14 +442,19 @@ class LocalProtocol:
                     self.account.checkpoint.set()
             return state
 
+    def formation_power(self,state=None,roster=None):
+        state=self.world() if state is None else state
+        roster=self.roster() if roster is None else roster
+        slots=self.formation(state,roster)['slots']
+        return sum(self.attributes(row,state)[1] for row in roster if str(row[0]) in slots)
+
     def player_info(self):
         name, category, _ = self.character()
         state = self.world()
         roster = self.roster()
         ninja = roster[0][1]
         hp = self.attributes(roster[0], state)[0][0]
-        team = self.formation(state, roster)
-        power = sum(self.attributes(r, state)[1] for r in roster if str(r[0]) in team['slots'])
+        power = self.formation_power(state,roster)
         key = number(1, 1) + number(2, 1) + number(3, 1)
         point = number(1, state['x']) + number(2, state['y'])
         values = {2: 1, 4: ninja, 6: state['direction'], 7: state['money'] * 2,

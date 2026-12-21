@@ -1,4 +1,11 @@
-# S1 Luna · continuidade da versão 1.5.1
+# S1 Luna · continuidade da versão 1.5.2
+
+## 21/12/2026 — S1 1.5.2
+
+- A Vigília da Brasa está em **Benefícios**. `cloudflare/vigilia.mjs` calcula o resultado de cada ação a partir do estado salvo. O D1 valida a revisão em cada turno, persiste os postos e aplica o crédito único da conclusão na mesma atualização. Aplique `vigilia.sql` depois de `hall.sql`.
+- A força da formação é calculada pelos mesmos atributos do jogo antes da primeira conexão de presença e recalculada em salvamentos subsequentes. A correção de dados legados atualizou somente o campo de força de um perfil. A conferência contou 2 de 2 perfis salvos com força.
+- A revisão das referências cobriu a linha do tempo inteira dos dois MP4, com decodificação completa e revisão visual por amostragem. O vídeo do mobile é útil para comparar combate, cenas de missão, presença no mapa e recompensas. A gravação de Elden Ring mostra a edição de aparência no começo, a rota guiada nas primeiras áreas, chefes opcionais com recuperação entre golpes e a importância dos postos de descanso. O APK e o XAPK passaram na leitura de diretórios e na verificação de integridade. Nenhum recurso desses pacotes faz parte desta entrega.
+- A Vigília é a primeira campanha original com turnos no servidor. O combate Flash antigo ainda resolve os golpes no cliente. Para uma campanha extensa, priorize o motor comum autoritativo, depois exploração e mapas originais, elenco e animações de combate, progressão e atividades sociais. A Vigília usa uma interface própria e três duelos solo. Ela ainda não usa as formações e as técnicas do elenco existente.
 
 ## 21/12/2026 — S1 1.5.0
 

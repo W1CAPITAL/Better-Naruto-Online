@@ -1,4 +1,9 @@
-# S1 Luna 1.5.1 para Windows x64
+# S1 Luna 1.5.2 para Windows x64
+
+## Novidades da 1.5.2
+
+- Abra **Benefícios → Vigília da Brasa**. Três duelos em sequência ensinam a aparar cortes, esquivar de ondas e aproveitar a quebra de postura. O S1 resolve cada ação e salva o posto alcançado. A primeira conclusão concede 75 cupons.
+- O diretório e o ranking recebem a força da formação no primeiro salvamento. As contas antigas com save no S1 tiveram a força preenchida com base na formação existente.
 
 ## Novidade da 1.5.1
 

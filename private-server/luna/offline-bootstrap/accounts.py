@@ -46,6 +46,9 @@ def remote(origin, route, data, token=None):
         if route=='hall':
             reason.update({404:'Salão indisponível nesta versão do servidor.',
                            409:'Reabra o salão e confira a meta e o dia da recompensa.'})
+        if route=='vigilia':
+            reason.update({400:'Essa ação está indisponível neste turno.',
+                           409:'O turno já foi processado. Reabra a Vigília para continuar.'})
         if route=='battle':
             if e.code==409 and b'daily_limit' in e.read(512):
                 raise ValueError('As três vitórias desta atividade já foram resgatadas hoje.') from None
@@ -160,18 +163,19 @@ class Account:
             game.world_data().resources=resources
             apply(game,self.row['balance'])
             resume(game)
-            self.flush()
+            self.flush(game)
         return self.path
 
-    def flush(self):
+    def flush(self,protocol=None):
         with self.lock:
             payload=export_profile(self.path)
             power=self.last_power
             service=getattr(self,'presence',None)
-            if service and (payload!=self.last or power is None):
+            if protocol is not None or service or payload!=self.last or power is None:
                 try:
-                    from local_protocol import fields
-                    value=fields(service.game.player_info())[14]
+                    game=protocol or (service.game if service else LocalProtocol(self.path))
+                    game.account=self
+                    value=game.formation_power()
                     if 0<value<=2147483647:
                         power=value
                 except (ValueError,KeyError,OSError,sqlite3.Error):

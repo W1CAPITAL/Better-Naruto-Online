@@ -53,6 +53,31 @@ background:linear-gradient(105deg,#21485c,#122d42);margin-bottom:5px;border-radi
 #luna .week .day button{font-size:12px;padding:5px}
 #luna .week .day small{padding:5px 0}
 #luna .week .day:last-child{border-color:#e7b163}
+#luna .vig-trail{display:flex;gap:5px;margin:0 0 9px}
+#luna .vig-trail span{flex:1;text-align:center;padding:7px 4px;font-size:12px;border-bottom:2px solid #4e687b;color:#c2d5e2}
+#luna .vig-trail .current{border-color:#ffc375;color:#ffdda4}
+#luna .vig-arena{position:relative;isolation:isolate;overflow:hidden;min-height:232px;
+display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;align-items:end;gap:12px;padding:16px 22px;
+border:1px solid #a87a52;background:radial-gradient(ellipse at 55% 25%,#ffad5e77,transparent 47%),
+linear-gradient(180deg,#122c41,#4c2d3b 52%,#201c2a 53%,#291b1d);color:#fff1d7}
+#luna .vig-arena:before{content:'';position:absolute;inset:49% -24% -60%;z-index:-1;transform:perspective(240px) rotateX(41deg);transform-origin:50% 0;
+background:repeating-linear-gradient(0deg,transparent 0 25px,#a16d5354 25px 27px),repeating-linear-gradient(90deg,transparent 0 57px,#a16d5354 57px 59px)}
+#luna .vig-arena.stage1{background-color:#f07f45;background-blend-mode:soft-light,normal}
+#luna .vig-arena.stage2{background:radial-gradient(ellipse at 55% 27%,#ffc67ca0,transparent 51%),linear-gradient(#1e1733,#703936 51%,#2f2027 52%,#1e1726)}
+#luna .vig-arena.resolving .vig-unit.enemy{animation:vig-hit .35s ease-out}
+@keyframes vig-hit{0%{transform:translateX(0)}30%{transform:translateX(7px);filter:brightness(1.35)}100%{transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){#luna .vig-arena.resolving .vig-unit.enemy{animation:none}}
+#luna .vig-hd{grid-column:span 2;align-self:start}
+#luna .vig-hd b{display:block;font:700 24px Georgia;margin-bottom:4px}
+#luna .vig-hd span{font-size:13px;color:#fce2bc}
+#luna .vig-unit{padding:10px 12px;background:#0d1521da;border:1px solid #6a727b;border-radius:5px;align-self:end}
+#luna .vig-unit.enemy{border-color:#b16b4e}
+#luna .vig-unit .track{height:6px;background:#35252d;margin:6px 0}
+#luna .vig-unit .track div{height:100%;background:#65d4a8;transition:width .25s ease-out}
+#luna .vig-unit.enemy .track div{background:#f19175}
+#luna .vig-tell{grid-column:span 2;background:#2f1717eb;padding:8px 12px;border-left:3px solid #f0a365;align-self:end}
+#luna .vig-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:12px 0 5px}
+#luna .vig-log{font-size:12px;color:#d8e0e8;padding-top:4px}
 #luna .route{cursor:pointer;min-height:45px}
 #luna .route input{width:18px;height:18px;accent-color:#d89743}
 #luna .jobs{display:flex;align-items:center;justify-content:space-between;margin:6px 0}
@@ -99,8 +124,8 @@ background:linear-gradient(90deg,transparent,#112235eb 10%,#112235eb 90%,transpa
 <script>
 (function(){
 var key='__PANELKEY__',tabs=__TABLIST__,titles={hall:'Salão de Benefícios',loja:'Mercado',guild:'Loja da guilda',skills:'Técnicas'};
-titles.week='Pacote de 7 dias';titles.runs='Expedições';
-tabs=tabs.slice();tabs.splice(1,0,'week','runs');
+titles.week='Pacote de 7 dias';titles.runs='Expedições';titles.vigilia='Vigília da Brasa';
+tabs=tabs.slice();tabs.splice(1,0,'week','runs','vigilia');
 var $=function(id){return document.getElementById(id)},root=$('luna'),shelf=$('shelf'),busy=false,active='',last='',fade;
 function el(parent,type,txt,cls){
  var n=document.createElement(type);n.className=cls||'';n.textContent=txt||'';parent.appendChild(n);return n;
@@ -115,6 +140,7 @@ function close(){stopRun();root.className='';$('lunaGame').focus()}
 $('dismiss').onclick=close;
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&root.className){e.preventDefault();close()}});
 function show(data){
+ if(active==='vigilia'){vigilia(data);return}
  $('balance').textContent=data.money===undefined?'Nível '+data.level:data.money+' ryos     /     '+data.coupons+' cupons     /     '+data.gold+' lingotes';
  var shop=active==='loja'||active==='guild';
  if(active==='skills'){skills(data);return}
@@ -163,6 +189,41 @@ function show(data){
    }
  });
  note(data.message||(shop?'Escolha a quantidade. Confira o total antes de confirmar.':'Prêmios diários às 00:00 UTC. O bônus de boas-vindas é único por conta.'));
+}
+function vigilia(data){
+ $('balance').textContent=data.status==='fighting'?'Rodada '+data.turn:'Salvo no S1';
+ var trail=el(shelf,'div','','vig-trail');
+ data.places.forEach(function(place,i){el(trail,'span',place,i===data.stage?'current':'')});
+ var arena=el(shelf,'div','','vig-arena stage'+data.stage+(data.log.some(function(line){
+   return line.indexOf('Inimigo sofreu')===0;
+ })?' resolving':''));
+ var header=el(arena,'div','','vig-hd');
+ el(header,'b',data.encounter.area);
+ el(header,'span',data.encounter.story);
+ function unit(label,hp,max,detail,cls){
+   var card=el(arena,'div','','vig-unit '+cls);
+   el(card,'b',label+' · '+hp+'/'+max+' PV');
+   el(el(card,'div','','track'),'div').style.width=(100*hp/max)+'%';
+   el(card,'span',detail);
+ }
+ if(data.status==='fighting'){
+   unit('Sua equipe',data.playerHP,100,'Vigor '+data.vigor+'/4','');
+   unit(data.encounter.enemy,data.hp,data.encounter.hp,'Postura '+data.poise+'/'+data.encounter.poise,'enemy');
+   var tips={cut:'Aparar interrompe o corte e quebra postura.',wave:'Esquive para evitar a onda.',
+     delay:'O Arauto atrasa o golpe. Esquive.',open:'Use Executar para aproveitar a abertura.'};
+   el(arena,'div',data.warning.name+' · '+tips[data.warning.type],'vig-tell');
+ }else{
+   var message={rest:'Posto liberado. Mira recupera sua vida e seu vigor ao seguir viagem.',
+     fallen:'Tente novamente a partir deste posto.',
+     finished:'A Vigília voltou a tocar. Prêmio de primeira conclusão · '+data.prize+' cupons.'};
+   el(arena,'div',message[data.status],'vig-tell');
+ }
+ var names={attack:'Atacar +2 vigor',technique:'Técnica −2 vigor',parry:'Aparar −1 vigor',dodge:'Esquivar −1 vigor',
+   execute:'Executar',continue:'Descansar e avançar',retry:data.status==='finished'?'Recomeçar':'Tentar novamente'};
+ var controls=el(shelf,'div','','vig-actions');
+ data.actions.forEach(function(move){btn(controls,names[move],function(){send('vigilia '+data.rev+' '+move)},move==='execute'||move==='continue'?'gold':'')});
+ data.log.forEach(function(line){el(shelf,'div',line,'vig-log')});
+ note('Seu progresso fica no S1 e pode ser retomado em outro computador.');
 }
 function skills(data){
  var book=el(shelf,'div','','');book.id='book';
