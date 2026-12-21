@@ -15,9 +15,14 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     <DebugType>none</DebugType>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../cloudflare/play3d/ecos/**/*" LogicalName="play3d/ecos/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../cloudflare/ecos-world.mjs" LogicalName="ecos-world.mjs" />
+    <EmbeddedResource Include="solo.js" LogicalName="solo.js" />
+    <EmbeddedResource Include="village.js" LogicalName="village.js" />
+    <EmbeddedResource Include="streets.js" LogicalName="streets.js" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3856.49" />
     <EmbeddedResource Include="$(WebViewBootstrapper)" LogicalName="MicrosoftEdgeWebview2Setup.exe"
                       Condition="'$(WebViewBootstrapper)' != ''" />

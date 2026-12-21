@@ -1,5 +1,7 @@
+import {paths} from './play3d/ecos/disciplines.js';
+
 const cookie='__Secure-luna-ecos';
-const origins=['warden','scout','mystic'];
+const legacy={ember:'mystic',storm:'scout'};
 const encode=new TextEncoder();
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 const digest=async s=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',encode.encode(s))));
@@ -11,7 +13,7 @@ export async function ecos(request,env,path){
   const url=new URL(request.url);
   if(path==='/ecos')return Response.redirect(url.origin+'/ecos/',302);
   if(path==='/ecos/'||path.startsWith('/ecos/lib/')||path.startsWith('/ecos/art/')||
-     ['/ecos/app.js','/ecos/scene.js','/ecos/figures.js','/ecos/style.css'].includes(path)){
+     ['/ecos/app.js','/ecos/scene.js','/ecos/figures.js','/ecos/wardrobe.js','/ecos/style.css','/ecos/vale.js','/ecos/disciplines.js'].includes(path)){
     if(!env.ASSETS)return json({error:'Cliente 3D indisponível.'},503);
     if(path==='/ecos/')url.pathname='/ecos/index.html';
     const asset=await env.ASSETS.fetch(new Request(url,request));
@@ -67,14 +69,16 @@ export async function ecos(request,env,path){
     .find(s=>s.startsWith(cookie+'='))?.slice(cookie.length+1);
   if(!token||!/^[a-f0-9]{64}$/.test(token))return notSigned();
   const session=await digest(token);
-  const p=await one(`SELECT p.id,p.nickname,s.expires,h.path,h.quest,h.marks,h.checkpoint
+  const p=await one(`SELECT p.id,p.nickname,s.expires,coalesce(h.discipline,h.path) AS path,h.quest,h.marks,h.checkpoint,
+    h.completed,h.survey
     FROM ecos_sessions s JOIN profiles p ON p.id=s.profile_id
     LEFT JOIN ecos_heroes h ON h.profile_id=p.id WHERE s.token=? AND s.expires>?`,session,now);
   if(!p)return notSigned();
   if(path==='/ecos/api/me' && request.method==='GET')return json({name:p.nickname,path:p.path});
   if(path==='/ecos/api/hero' && request.method==='POST'){
-    if(!origins.includes(body.path))return json({error:'Escolha uma origem.'},400);
-    await one(`INSERT OR IGNORE INTO ecos_heroes(profile_id,path) VALUES(?,?) RETURNING profile_id`,p.id,body.path);
+    if(typeof body.path!=='string'||!Object.hasOwn(paths,body.path))return json({error:'Escolha uma origem.'},400);
+    await one(`INSERT OR IGNORE INTO ecos_heroes(profile_id,path,discipline) VALUES(?,?,?)
+      RETURNING profile_id`,p.id,legacy[body.path]??body.path,body.path);
     return json({ok:true});
   }
   if(path==='/ecos/api/logout' && request.method==='POST'){
@@ -84,7 +88,8 @@ export async function ecos(request,env,path){
   if(path==='/ecos/live' && request.headers.get('Upgrade')?.toLowerCase()==='websocket'){
     if(request.headers.get('Origin')!==url.origin || !p.path)return json({error:'Abra o jogo e escolha a origem.'},403);
     const headers=new Headers({Upgrade:'websocket','X-Ecos-Id':String(p.id),'X-Ecos-Name':encodeURIComponent(p.nickname),
-      'X-Ecos-Expires':String(p.expires),'X-Ecos-Hero':JSON.stringify({path:p.path,quest:p.quest,marks:p.marks,checkpoint:p.checkpoint})});
+      'X-Ecos-Expires':String(p.expires),'X-Ecos-Hero':JSON.stringify({path:p.path,quest:p.quest,marks:p.marks,
+        checkpoint:p.checkpoint,completed:p.completed,survey:p.survey})});
     const room=env.ECOS.get(env.ECOS.idFromName('s1-vale'));
     return await room.fetch(new Request(url.origin+'/room',{headers}));
   }

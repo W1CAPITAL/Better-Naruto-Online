@@ -6,6 +6,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from './worker.mjs';
 import {EcosSimulation,playerInput} from './ecos-world.mjs';
+import {paths} from './play3d/ecos/disciplines.js';
+import {waymarks,blocks} from './play3d/ecos/vale.js';
 
 test('catálogo de conteúdo independente do instalador',async()=>{
   const r=await worker.fetch(new Request('https://s1.test/v1/content'),{});
@@ -41,6 +43,7 @@ function database(t) {
   sqlite.exec(readFileSync(new URL('./battles.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('./vigilia.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('./ecos.sql',import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('./ecos-campaign.sql',import.meta.url),'utf8'));
   for(const [key,name] of [['a','Lúcia'],['b','B'],['c','C']]) {
     const hash=createHash('sha256').update(key.repeat(64)).digest('hex');
     sqlite.prepare('INSERT INTO profiles(login,nickname,category,salt,verifier,session,expires) VALUES(?,?,1,?,?,?,?)')
@@ -87,6 +90,9 @@ test('Ecos usa a conta do S1 com sessão separada e origem persistida',async t=>
   const session=cookie.split(';')[0];
   assert.equal((await send('hero',{path:'warden'},session)).status,200);
   assert.deepEqual(await (await send('me',null,session)).json(),{name:'Lúcia',path:'warden'});
+  assert.equal((await send('hero',{path:'toString'},session)).status,400);
+  assert.equal((await send('hero',{path:'ember'},session)).status,200);
+  assert.equal((await (await send('me',null,session)).json()).path,'warden');
   assert.equal(DB.sqlite.prepare('SELECT session FROM profiles WHERE id=1').get().session,createHash('sha256').update('a'.repeat(64)).digest('hex'));
   assert.equal((await send('auth',{login:'new_player',secret,salt:'a'.repeat(32),register:true,name:'Aurora das Torres'})).status,200);
   await send('logout',{},session);
@@ -121,7 +127,10 @@ test('Ecos calcula movimento, patrulha, esquiva, invocação e vitória no servi
   assert.equal(otherTrainee.hp,otherTrainee.max);
   const atWall={x:10,z:17.4};
   s.move(atWall,10,14.7);
-  assert.ok(atWall.z>16.89);
+  assert.ok(atWall.z>16.8);
+  const atFormerPad={x:-5,z:-40};
+  s.move(atFormerPad,-5,-44);
+  assert.ok(Math.abs(atFormerPad.z+44)<1e-6);
   s.depart(2);
   assert.equal(s.training(2),undefined);
   for(const id of [1,2,3]){
@@ -148,6 +157,97 @@ test('Ecos calcula movimento, patrulha, esquiva, invocação e vitória no servi
   s.act(1,{x:0,z:0,move:'attack'},impact+450);s.step(impact+600);
   assert.equal(p.quest,4);
   assert.ok([...s.enemies.values()].filter(e=>e.type==='echo').every(e=>e.hp===0));
+  p.x=6;p.z=32;
+  const health=p.max;
+  s.act(1,{x:0,z:0,move:'use'},impact+900);
+  s.act(1,{x:0,z:0,move:'use'},impact+1100);
+  assert.equal(p.completed,1);
+  assert.equal(p.max,health+12);
+});
+
+test('Vale mantém a aceleração e o pouso a 30 e 144 Hz e freia o avanço contra o muro',()=>{
+  function probe(rate){
+    const room=new EcosSimulation();
+    const p=room.join(1,'Luz',{path:'scout',quest:0,marks:0});
+    room.step(1000);
+    room.act(1,{x:0,z:-1,move:'jump'},1000);
+    let peak=0;
+    for(let i=1;i<=rate;i++){
+      room.step(1000+1000*i/rate);peak=Math.max(peak,p.air);
+    }
+    assert.ok(peak>.82&&peak<.9);
+    assert.equal(p.air,0);
+    const result=p.z;
+    p.x=10;p.z=17.5;
+    room.act(1,{x:0,z:-1,move:'dodge'},2000);
+    room.step(2250);room.step(2400);
+    assert.ok(p.z>16.8&&!blocks(p.x,p.z,.34));
+    room.act(1,{x:0,z:-1,move:'art'},2400);
+    room.step(2650);room.step(2730);
+    assert.ok(p.z>16.8&&!blocks(p.x,p.z,.34));
+    return result;
+  }
+  assert.ok(Math.abs(probe(30)-probe(144))<.0001);
+});
+
+test('Cinco artes consomem vigor, respeitam recarga, alvos, guarda e alcance',()=>{
+  assert.equal(Object.keys(paths).length,5);
+  for(const [path,art] of Object.entries(paths)){
+    const s=new EcosSimulation(),p=s.join(1,'Rio',{path,quest:0,marks:0});
+    const front=s.enemies.get(1),back=s.enemies.get(2);
+    Object.assign(front,{x:0,z:path==='storm'?34:38,wind:3000});
+    Object.assign(back,{x:0,z:42});
+    p.x=0;p.z=40;
+    s.step(1000);
+    s.act(1,{x:0,z:0,target:1,move:'art'},1000);
+    assert.equal(p.vigor,art.vigor-32);
+    s.step(1120);assert.equal(front.hp,front.max);
+    s.step(1260);
+    if(path==='warden'){
+      assert.equal(p.guard,1260+art.guard);
+      assert.equal(front.hp,front.max);
+    }else assert.equal(front.hp,front.max-art.power,path);
+    if(art.stagger)assert.ok(front.stunned>1260);
+    assert.equal(back.hp,back.max-(art.area?art.power:0));
+    if(path==='mystic'){
+      const effects=s.snapshot(1260).effects.filter(e=>e.kind==='hit');
+      assert.equal(effects.length,2);
+      assert.ok(effects[0].seq<effects[1].seq);
+    }
+    s.act(1,{x:0,z:0,move:'art'},1700);
+    assert.equal(p.cast,0);
+    assert.equal(p.artReady,1000+art.cooldown);
+  }
+});
+
+test('Trilha dos Marcos dá vigor uma vez e o santuário preserva disciplina e insígnia',()=>{
+  const s=new EcosSimulation(),p=s.join(1,'Rio',{path:'ember',quest:1,marks:0,completed:1});
+  const style={x:0,z:0,style:'storm',move:'style'};
+  s.act(1,style,1000);assert.equal(p.path,'ember');
+  for(const mark of waymarks){
+    p.x=mark.x;p.z=mark.z+1;
+    for(const time of [2000,2100])s.act(1,{x:0,z:0,move:'use'},time);
+  }
+  assert.equal(p.survey,7);assert.equal(p.vigor,paths.ember.vigor+8);
+  p.x=-11;p.z=28;s.act(1,{x:0,z:0,move:'use'},3000);s.act(1,style,3200);
+  assert.equal(p.path,'storm');
+  const restored=s.join(1,'Rio',p);
+  assert.equal(restored.vigor,paths.storm.vigor+8);
+  assert.equal(restored.max,paths.storm.hp+12);
+  assert.equal(restored.x,-12);
+});
+
+test('Zelador contorna a coluna da ruína e não causa dano através dela',()=>{
+  const s=new EcosSimulation(),p=s.join(1,'Sol',{path:'warden',quest:2,marks:3});
+  p.x=0;p.z=-43;s.act(1,{x:0,z:0,move:'use'},1000);
+  for(const [id,e] of s.enemies)if(e.type==='echo')s.enemies.delete(id);
+  const boss=s.enemies.get(19);p.z=-54;
+  for(let t=1000;t<=8500;t+=100){
+    s.act(1,{x:0,z:0,move:''},t);s.step(t);
+    assert.equal(blocks(boss.x,boss.z,.34),false);
+    if(t<=1800)assert.equal(p.hp,p.max);
+  }
+  assert.ok(p.hp<p.max);
 });
 
 test('Vigília resolve as três lutas no servidor, retoma o posto e credita uma vez',async t=>{
@@ -677,4 +777,30 @@ test('mantém a publicação anterior enquanto a próxima compila',async t=>{
   });
   const res=await worker.fetch(new Request('https://s1.test/v1/updates'),{});
   assert.equal((await res.json()).latest.version,'1.4.4');
+});
+test('Duelo na aldeia sinaliza o cone fixo e respeita flanco, esquiva, aparo e interrupção',()=>{
+  for(const action of ['hit','side','dodge','parry','art']){
+    const room=new EcosSimulation({raiders:[],intro:'prova'});
+    const p=room.join(42,'Sol',{path:'storm',quest:0,marks:0});
+    Object.assign(p,{x:6,z:32});
+    const input={move:'use',x:0,z:0};
+    room.act(42,input,1000);
+    const foe=room.training(42);
+    Object.assign(p,{x:foe.x,z:foe.z+4,angle:Math.PI});
+    room.step(1050);
+    assert.equal(room.snapshot(1050).enemies[0][9],true);
+    assert.equal(p.hp,p.max);
+    if(action==='side')p.x+=4;
+    if(action==='art'){
+      room.act(42,{...input,move:'art',target:foe.id},1150);
+      room.step(1450);
+      assert.ok(foe.hp<foe.max);
+      assert.equal(room.snapshot(1450).enemies[0][9],false);
+    }
+    room.act(42,{...input,move:['parry','dodge'].includes(action)?action:''},2320);
+    room.step(2410);
+    assert.equal(p.hp,action==='hit'?p.max-23:p.max,action);
+    assert.equal(room.effects.some(e=>e.kind==='fire'),action!=='art');
+    if(action==='parry')assert.ok(foe.stunned>2410);
+  }
 });

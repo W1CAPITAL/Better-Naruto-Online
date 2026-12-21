@@ -23,10 +23,12 @@
     <button type="button" id="switch">Criar conta</button>
   </form>
   <div id="origin" hidden>
-    <p>Escolha a origem do seu personagem.</p>
-    <button type="button" data-path="warden"><b>Guardião</b><span>Mais vida para aprender a aparar.</span></button>
-    <button type="button" data-path="scout"><b>Batedora</b><span>Mais vigor para esquivar e reposicionar.</span></button>
-    <button type="button" data-path="mystic"><b>Místico</b><span>Impacto maior a cada golpe.</span></button>
+    <p>Escolha a disciplina do seu personagem.</p>
+    <button type="button" data-path="warden"><b>Guarda de Pedra</b><span>Mais vida e uma proteção que reduz dano.</span></button>
+    <button type="button" data-path="scout"><b>Passo de Brisa</b><span>Mais vigor e um avanço que termina em corte.</span></button>
+    <button type="button" data-path="mystic"><b>Maré Serena</b><span>Uma onda que atinge os inimigos ao redor e interrompe golpes.</span></button>
+    <button type="button" data-path="ember"><b>Fio de Brasa</b><span>Um corte frontal de alto dano.</span></button>
+    <button type="button" data-path="storm"><b>Pulso do Trovão</b><span>Um ataque à distância que abre a guarda.</span></button>
   </div>
   <div id="gateNote" role="status">Use sua conta do S1 ou crie uma aqui.</div>
 </main>
@@ -36,33 +38,49 @@
     <strong id="hero"></strong>
     <div class="meter life"><div id="life"></div><span id="lifeLabel"></span></div>
     <div class="meter vigor"><div id="vigor"></div><span id="vigorLabel"></span></div>
+    <div class="technique"><kbd>T</kbd> <span id="art">Técnica</span></div>
   </section>
   <section id="quest" aria-label="Missão">
     <div class="stamp"><span></span> MISSÃO</div>
     <h2>O sino da Vigília</h2>
+    <strong id="questStage"></strong>
     <p id="objective"></p>
     <div id="direction"></div>
-    <button id="openMap" type="button">Mapa · M</button>
+    <p id="survey" hidden></p>
+    <button id="openMap" type="button">Mapa e diário · M</button>
+    <button id="changeStyle" type="button" hidden>Disciplinas</button>
     <button id="quality" type="button">Qualidade equilibrada</button>
     <button id="logout" type="button">Sair</button>
   </section>
   <section id="boss" hidden>
-    <strong>Zelador do Arco</strong>
+    <strong id="enemyName"></strong>
     <div class="meter life"><div id="bossLife"></div></div>
     <p id="tell"></p>
   </section>
   <div id="prompt" role="status"></div>
   <div id="notice" role="status"></div>
-  <div class="controls"><kbd>WASD</kbd> Andar <kbd>Direito</kbd> Girar câmera <kbd>Esquerdo</kbd> Atacar <kbd>Espaço</kbd> Esquivar <kbd>Q</kbd> Aparar <kbd>E</kbd> Interagir <kbd>R</kbd> <span id="lockLabel">Travar alvo</span></div>
+  <div class="controls"><kbd>WASD</kbd> Andar <kbd>Direito</kbd> Girar câmera <kbd>F</kbd> Atacar <kbd>Espaço</kbd> Esquivar <kbd>V</kbd> Saltar <kbd>Q</kbd> Aparar <kbd>E</kbd> Interagir <kbd>R</kbd> <span id="lockLabel">Travar alvo</span></div>
 </div>
+<dialog id="styles" aria-labelledby="stylesTitle">
+  <h2 id="stylesTitle">Disciplinas do Vale</h2>
+  <div id="styleChoices"></div>
+  <form method="dialog"><button>Voltar</button></form>
+</dialog>
 <dialog id="map" aria-labelledby="mapTitle">
   <div class="mapSidebar">
     <div class="stamp"><span></span> CARTOGRAFIA DO S1</div>
     <h2 id="mapTitle">Vale da Vigília</h2>
     <p id="mapGoal"></p>
+    <ol id="journal" aria-label="Etapas de O Sino da Vigília">
+      <li>Conhecer Íria e vencer Téo</li>
+      <li>Proteger a Trilha dos Juncos</li>
+      <li>Tocar o sino nas ruínas</li>
+      <li>Enfrentar o Zelador</li>
+      <li>Receber a insígnia de Íria</li>
+    </ol>
     <dl>
       <dt>Ruínas do Arco</dt><dd>O sino do Zelador.</dd>
-      <dt>Trilha das Cinzas</dt><dd>Patrulha dos cães.</dd>
+      <dt>Trilha dos Juncos</dt><dd>Patrulhas e marcos de cartografia.</dd>
       <dt>Vila da Vigília</dt><dd>Íria e o santuário.</dd>
     </dl>
     <button id="closeMap" type="button">Voltar ao vale <kbd>M</kbd></button>

@@ -1,35 +1,48 @@
 import {createScene} from './scene.js';
 import {scryptAsync} from './lib/auth/scrypt.js';
+import {paths} from './disciplines.js';
+import {guide,court,shrine,bell,waymarks} from './vale.js';
 
 const $=id=>document.getElementById(id);
+const solo=location.hostname==='solo.luna.invalid'||(location.hostname==='localhost'&&location.pathname.startsWith('/play3d/'));
+const local=solo?await import('/solo.js'):null;
+let region=null;
+if(solo){
+  $('login').hidden=true;
+  $('gateNote').textContent='Abrindo o mapa local…';
+  try{region=await local.loadRegion();}
+  catch(error){$('gateNote').textContent='Não foi possível abrir a aldeia. '+error.message;throw error;}
+}
 const controls={register:false,socket:null,id:null,drag:false,lastX:0,lastY:0,move:'',sent:0,
-  position:null,enemies:[],training:null,locked:null};
+  position:null,enemies:[],training:null,locked:null,style:null,lastAction:0};
 let scene;
-try{scene=createScene($('viewport'));}
+try{scene=createScene($('viewport'),region);}
 catch{
   $('gateNote').textContent='O WebGL não iniciou. Ative a aceleração gráfica no navegador.';
   $('submit').disabled=true;
 }
 if(scene?.light)$('quality').textContent='Qualidade leve';
 const input=new Set();
-const title={
-  warden:'Guardião',
-  scout:'Batedora',
-  mystic:'Místico'
-};
-const labels=[
+const labels=region?[
+  'Fale com Naruto na rua da Academia.','Expulse os mascarados da aldeia.',
+  'Toque o sino junto à muralha.','Recupere o pergaminho do ladrão.','Devolva o pergaminho a Naruto.'
+]:[
   'Fale com Íria da Vigília na entrada do vale.',
-  'Afaste três cães de cinza da trilha.',
+  'Afaste três invasores mascarados da trilha.',
   'Toque o sino no arco das ruínas.',
   'Derrote o Zelador do Arco junto dos seus ecos.',
   'O caminho está livre. Volte até Íria.'
 ];
-const landmarks=[[6,32],[0,6],[0,-45],[0,-60],[6,32]];
-const court=[10,22];
+const steps=region?['A formatura','O mensageiro','Três selos','O ladrão de nomes','De volta à Academia']:
+  ['Apresentação','Patrulha dos Juncos','Sino do Arco','O Zelador','Entrega a Íria'];
+const landmarks=[guide,region?.patrol??{x:0,z:6},bell,region?.boss??{x:0,z:-60},guide];
+const enemyNames={warden:'Zelador do Arco',echo:'Eco do Zelador',raider:'Invasor dos Juncos',cadet:'Téo · Prova do Cedro'};
+if(region)Object.assign(enemyNames,{warden:'Ladrão de nomes',echo:'Eco do ladrão',raider:'Mascarado da Muralha',cadet:'Sasuke Uchiha'});
 const hx=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
 const unhex=s=>Uint8Array.from(s.match(/../g),v=>parseInt(v,16));
 
 async function api(path,body){
+  if(solo)return local.api(path,body);
   const op=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
   const response=await fetch(path,op);
   const data=await response.json();
@@ -45,15 +58,16 @@ async function enter(){
     return;
   }
   $('origin').hidden=true;
+  $('gateNote').textContent='Preparando personagens e animações…';
+  await scene.prepareFigures(me.path);
   connect();
 }
 function connect(){
   if(controls.socket?.readyState===WebSocket.OPEN)return;
   const url=new URL('./live',location.href);
   url.protocol=location.protocol==='https:'?'wss:':'ws:';
-  $('gateNote').textContent='Conectando ao Vale da Vigília…';
-  scene.prepareFigures();
-  const socket=new WebSocket(url);
+  $('gateNote').textContent=region?'Entrando na aldeia…':'Conectando ao Vale da Vigília…';
+  const socket=solo?local.start(region):new WebSocket(url);
   controls.socket=socket;
   socket.onmessage=event=>{
     const data=JSON.parse(event.data);
@@ -69,45 +83,74 @@ function connect(){
     if(data.your)controls.training=data.your.training;
     if(own){
       controls.position=own;
-      $('hero').textContent=own[1]+' · '+title[own[2]];
+      $('hero').textContent=region?.names[own[2]]??own[1]+' · '+paths[own[2]]?.title;
+      if(region?.portraits[own[2]]&&$('status').dataset.path!==own[2]){
+        $('status').dataset.path=own[2];
+        $('status').style.setProperty('--portrait','url('+region.portraits[own[2]]+')');
+      }
       $('life').style.width=(100*own[6]/own[7])+'%';
       $('lifeLabel').textContent=own[6]+' / '+own[7]+' PV';
       if($('map').open)markAtlas();
     }
     if(controls.locked!==null && !targets(18).some(e=>e[0]===controls.locked))setLock(null);
-    $('online').textContent=data.players.length+' online';
+    $('online').textContent=solo?'Solo':data.players.length+' online';
     if(data.your){
       const p=data.your;
       $('vigor').style.width=(100*p.vigor/p.maxVigor)+'%';
       $('vigorLabel').textContent=p.vigor+' / '+p.maxVigor+' vigor';
       const training=p.quest===0&&p.training;
-      $('objective').textContent=training?'Prova do Cedro. Enfrente Téo no pátio da vila.':
+      const seal=region?.sealsRequired&&p.quest===2&&waymarks.find((mark,i)=>!(p.survey&(1<<i)));
+      $('questStage').textContent=p.completed?'Missão entregue':training?(region?'Duelo com Sasuke':'Prova do Cedro'):steps[p.quest];
+      $('objective').textContent=p.completed?'Insígnia · +12 de vida máxima':seal?'Use E na lanterna · '+seal.label:
+        training?(region?'Enfrente Sasuke. Trave o alvo com R.':'Prova do Cedro. Enfrente Téo no pátio da vila.'):
         labels[p.quest]+(p.quest===1?' '+p.marks+'/3':'');
+      const surveyed=waymarks.filter((_,i)=>p.survey&(1<<i)).length;
+      $('survey').hidden=p.quest<1;
+      $('survey').textContent=(region?'Selos da Folha':'Trilha dos Marcos')+(surveyed===3?' · +8 vigor':' · '+surveyed+'/3');
+      for(const [i,entry] of [...$('journal').children].entries()){
+        entry.classList.toggle('done',p.completed||i<p.quest);
+        entry.classList.toggle('active',!p.completed&&i===p.quest);
+      }
+      $('art').textContent=own?paths[own[2]]?.art??'Técnica':'Técnica';
+      if(p.artWait>0)$('art').textContent+=' · '+Math.ceil(p.artWait/1000)+' s';
+      const foe=training?data.enemies.find(e=>e[0]===p.training):
+        p.quest===3?data.enemies.find(e=>e[1]==='warden'&&e[5]):
+        p.quest===1?data.enemies.filter(e=>e[1]==='raider'&&e[5]).sort((a,b)=>enemyDistance(a)-enemyDistance(b))[0]:null;
+      const point=foe?{x:foe[2],z:foe[3]}:seal|| (training?court:landmarks[p.quest]);
+      scene.objective(p.completed?null:point);
       if($('map').open)$('mapGoal').textContent=$('objective').textContent;
       if(own){
-        const [x,z]=training?court:landmarks[p.quest],distance=Math.hypot(x-own[3],z-own[4]);
-        const direction=z<own[4]-4?'norte':z>own[4]+4?'sul':x>own[3]?'leste':'oeste';
-        $('direction').textContent=distance<4?'Objetivo próximo':Math.round(distance)+' m ao '+direction;
+        const {x,z}=point,distance=Math.hypot(x-own[3],z-own[4]);
+        const direction=Math.abs(z-own[4])>Math.abs(x-own[3])?(z<own[4]?'norte':'sul'):x>own[3]?'leste':'oeste';
+        $('direction').textContent=p.completed?'':distance<4?'Objetivo próximo':Math.round(distance)+' m ao '+direction;
+        $('changeStyle').hidden=!(p.checkpoint&&Math.hypot(shrine.x-own[3],shrine.z-own[4])<3);
         let prompt='';
-        for(const [px,pz,name] of [[6,32,'Falar com Íria'],[-12,28,'Descansar no santuário'],[0,-45,'Tocar o sino']]){
-          if(Math.hypot(px-own[3],pz-own[4])<3.6)prompt='E · '+name;
+        for(const [point,label,reach] of [[guide,region?'Falar com Naruto':'Falar com Íria',3.6],[shrine,'Descansar no santuário',3],[bell,'Tocar o sino',4.2]]){
+          if(Math.hypot(point.x-own[3],point.z-own[4])<reach)prompt='E · '+label;
+        }
+        if(!prompt&&p.quest>=1){
+          const mark=waymarks.find(p=>Math.hypot(p.x-own[3],p.z-own[4])<2);
+          if(mark)prompt='E · '+mark.label;
         }
         const trainee=training&&data.enemies.find(e=>e[0]===p.training&&Math.hypot(e[2]-own[3],e[3]-own[4])<6);
-        if(trainee)prompt=trainee[8]?'Guarda aberta. Contra-ataque.':trainee[7]?'Téo prepara um golpe. Q para aparar.':'Téo · '+trainee[5]+'/'+trainee[6]+' PV';
+        if(trainee)prompt='';
         $('prompt').textContent=own[6]===0?'Retornando ao santuário…':prompt;
       }
       if(p.notice)notice(p.notice);
     }
-    const boss=data.enemies.find(e=>e[1]==='warden'&&e[5]>0&&own&&Math.hypot(e[2]-own[3],e[3]-own[4])<24);
-    $('boss').hidden=!boss;
-    if(boss){
-      $('bossLife').style.width=(100*boss[5]/boss[6])+'%';
-      $('tell').textContent=boss[8]?'Guarda aberta':boss[7]?'O Zelador prepara um golpe':'';
+    const enemy=targets(24).find(e=>e[0]===controls.locked)??targets(24).find(e=>e[1]==='warden'||e[9])??targets(5).sort((a,b)=>enemyDistance(a)-enemyDistance(b))[0];
+    $('boss').hidden=!enemy;
+    if(enemy){
+      $('enemyName').textContent=enemyNames[enemy[1]]??'Adversário';
+      $('bossLife').style.width=(100*enemy[5]/enemy[6])+'%';
+      $('tell').textContent=enemy[8]?'Guarda aberta · F para contra-atacar':enemy[9]?'Bola de Fogo · Esquive para o lado com A ou D e Espaço':enemy[7]?'Golpe a caminho · Q para aparar':'';
     }
   };
   socket.onclose=()=>{
     if($('map').open)$('map').close();
+    if($('styles').open)$('styles').close();
     setLock(null);controls.position=null;controls.enemies=[];controls.training=null;
+    scene.objective(null);
     controls.socket=null;controls.id=null;input.clear();
     $('hud').hidden=true;$('gate').hidden=false;$('login').hidden=false;
     $('gateNote').textContent='A conexão terminou. Entre para voltar ao último posto.';
@@ -116,10 +159,17 @@ function connect(){
 let noticeTimer;
 function notice(message){
   $('notice').textContent=message;
+  const portrait=message.startsWith('Naruto ·')?region?.portraits.guide:message.startsWith('Sasuke ·')?region?.portraits.cadet:null;
+  $('notice').classList.toggle('speaker',Boolean(portrait));
+  if(portrait)$('notice').style.setProperty('--portrait','url('+portrait+')');
   clearTimeout(noticeTimer);
   noticeTimer=setTimeout(()=>{$('notice').textContent='';},5500);
 }
-if(scene)enter().catch(()=>{});
+if(solo){
+  local.menu(region);
+  document.documentElement.dataset.solo='ready';
+}
+if(scene)enter().catch(error=>{if(solo)$('gateNote').textContent=error.message;});
 $('switch').onclick=()=>{
   controls.register=!controls.register;
   $('nameLabel').hidden=!controls.register;$('heroName').required=controls.register;
@@ -158,13 +208,19 @@ function send(){
   const [x,z]=scene.vector(sides,forward);
   const l=Math.max(1,Math.hypot(x,z));
   const now=performance.now();
-  if(now-controls.sent<82)return;
+  if(now-(controls.move?controls.lastAction:controls.sent)<82)return;
+  if(controls.move)controls.lastAction=now;
   controls.sent=now;
-  controls.socket.send(JSON.stringify({x:x/l,z:z/l,move:controls.move,target:controls.locked}));
-  controls.move='';
+  controls.socket.send(JSON.stringify({x:x/l,z:z/l,move:controls.move,target:controls.locked,style:controls.style}));
+  controls.move='';controls.style=null;
 }
 function markAtlas(){
   if(!controls.position)return;
+  if(region){
+    $('atlasPlayer').hidden=true;
+    $('mapGoal').textContent=$('objective').textContent+' · '+$('direction').textContent;
+    return;
+  }
   const x=controls.position[3],z=controls.position[4];
   $('atlasPlayer').style.left=(50+x/57*30)+'%';
   $('atlasPlayer').style.top=(7+(z+79)/128*83)+'%';
@@ -196,10 +252,11 @@ setInterval(send,115);
 function queue(move){controls.move=move;send();}
 addEventListener('keydown',e=>{
   if(!controls.id || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName==='INPUT')return;
+  if($('styles').open)return;
   if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)toggleMap();return;}
   if($('map').open||e.target.tagName==='BUTTON')return;
   if(e.code==='KeyR'){e.preventDefault();if(!e.repeat)toggleLock();return;}
-  const button={Space:'dodge',KeyQ:'parry',KeyE:'use',KeyF:'attack'}[e.code];
+  const button={Space:'dodge',KeyQ:'parry',KeyE:'use',KeyF:'attack',KeyT:'art',KeyV:'jump'}[e.code];
   if(button){e.preventDefault();if(!e.repeat)queue(button);return;}
   if(/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)){
     e.preventDefault();input.add(e.code);
@@ -227,7 +284,24 @@ $('quality').onclick=()=>{
 };
 $('openMap').onclick=toggleMap;
 $('closeMap').onclick=toggleMap;
+$('changeStyle').onclick=()=>{
+  if($('changeStyle').hidden||!controls.id)return;
+  input.clear();setLock(null);controls.drag=false;
+  $('styleChoices').replaceChildren(...Object.entries(paths).map(([key,path])=>{
+    const button=document.createElement('button');
+    button.type='button';button.textContent=(region?.names[key]??path.title)+' · '+path.art;
+    if(key===controls.position?.[2])button.setAttribute('aria-current','true');
+    button.onclick=()=>{
+      $('styles').close();
+      $('changeStyle').blur();
+      controls.style=key;queue('style');
+    };
+    return button;
+  }));
+  $('styles').showModal();
+};
 $('logout').onclick=async ()=>{
+  if(solo){location.reload();return;}
   try{await api('./api/logout',{});}catch(error){notice(error.message);return;}
   controls.socket?.close();
 };

@@ -32,6 +32,8 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /private-server/luna/desktop/
+            /private-server/luna/cloudflare/play3d/ecos/
+            /private-server/luna/cloudflare/ecos-world.mjs
             /private-server/luna/offline-bootstrap/Luna.ico
       - uses: actions/setup-dotnet@v4
         with:
@@ -53,5 +55,5 @@ jobs:
           gh release create $tag ./dist/Luna-Ecos-da-Brasa.exe ./dist/SHA256SUMS.txt `
             --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --latest=false `
             --title "Luna · Ecos da Brasa $version para Windows" `
-            --notes "Execute Luna-Ecos-da-Brasa.exe no Windows 10 ou 11 de 64 bits. O jogo carrega do S1 Luna e usa a mesma conta online."
+            --notes "Escolha entre o S1 online e o Vale da Vigília offline. O modo solo tem progresso próprio. Requer Windows 10 ou 11 de 64 bits e WebView2. A instalação inicial do WebView2 requer internet caso ele esteja ausente."
           exit $LASTEXITCODE
