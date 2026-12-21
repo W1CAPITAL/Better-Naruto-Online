@@ -62,10 +62,11 @@ def complete(game,state,stage,db,session):
     cleared[key]=cleared.get(key,0)+1
     import time
     state['last_stage_win']=int(time.time())
-    reconcile(game,state)
-    from encounters import STORY,ELITE
+    if reconcile(game,state):
+        session['changed_bag']=True
+    from encounters import STORY,ELITE,BRIDGE
     from packs import reserve,recruits
-    for label,group in (('story1',STORY),('elite1',ELITE)):
+    for label,group in (('story1',STORY),('story2',BRIDGE),('elite1',ELITE)):
         if stage not in group or not all(cleared.get(str(i)) for i in group):
             continue
         awards=state.setdefault('chapter_rewards',{})
@@ -82,6 +83,78 @@ def complete(game,state,stage,db,session):
                 break
 
 
+NARUTO_INSCRIPTION=10006
+NARUTO_FRAGMENT=20400002
+NARUTO_INSCRIPTION_PIECES=60
+def task_loot(game,state,task):
+    from festival import point
+    point(state)
+    from journey import PRIZES,enqueue
+    if task['id'] in PRIZES:
+        enqueue(state,task['id'])
+        return deliver_task_loot(state)
+    reward=task.get('reward',0)
+    if not reward:
+        return False
+    if not hasattr(game,'task_reward_catalog'):
+        from world_data import xml_file
+        table={}
+        for row in xml_file(game.world_data().asset('config/reward/RewardItemTransferCFG.xml')):
+            if row.findtext('sure')=='1':
+                group=int(row.findtext('rewardId'))
+                table.setdefault(group,[]).append((int(row.findtext('itemId')),int(row.findtext('num'))))
+        game.task_reward_catalog=table
+    loot=state.setdefault('pending_task_loot',{})
+    configured=game.task_reward_catalog.get(reward,())
+    for item,count in configured:
+        key=str(item)
+        loot[key]=loot.get(key,0)+count
+    state.setdefault('task_loot_logged',[]).append(task['id'])
+    return deliver_task_loot(state)
+
+
+def deliver_task_loot(state):
+    from native_fight import add_item
+    from equipment import add_stock
+    loot=state.get('pending_task_loot',{})
+    delivered=False
+    for key,count in list(loot.items()):
+        if key.startswith('204'):
+            cards=state.setdefault('fragments',{})
+            added=min(count,999-cards.get(key,0))
+            if added:
+                cards[key]=cards.get(key,0)+added
+        elif key.startswith('305'):
+            occupied=len(state.get('gear_bag',{}))+sum(bool(n) for n in state.get('items',{}).values())
+            added=min(count,max(0,60-occupied))
+            if added:
+                add_stock(state,[int(key)]*added)
+        else:
+            added=add_item(state,int(key),count)
+        if added:
+            delivered=True
+        if added==count:
+            del loot[key]
+        else:
+            loot[key]=count-added
+    return delivered
+
+
+def recover_task_loot(game,session):
+    from guild import announcement
+    with game.update_world() as (state,_):
+        from journey import catch_up
+        delivered=catch_up(state)
+        pending=bool(state.get('pending_task_loot'))
+    if delivered:
+        session['changed_bag']=True
+        announcement(session,'Recompensas de missão entregues. Confira a mochila e a lista de ninjas.')
+    elif pending:
+        announcement(session,'Há recompensas pendentes. Libere espaço e tente de novo.')
+    else:
+        announcement(session,'Nenhuma recompensa de missão pendente.')
+
+
 def reconcile(game,state):
     """Consume an earned story objective only once, even across old signed saves."""
     if not state.get('intro_route'):
@@ -96,6 +169,7 @@ def reconcile(game,state):
     state.setdefault('task_history',[]).append(task['id'])
     state.pop('story_started',None)
     game.earn(state,task['xp'],task['money'])
+    return task_loot(game,state,task)
 
 
 def resume(game):
@@ -108,6 +182,8 @@ def resume(game):
             state.update(inst['back'])
             state.pop('dungeon')
         reconcile(game,state)
+        from journey import catch_up
+        catch_up(state)
 
 
 def trigger(game,cmd,req,session):
@@ -144,9 +220,11 @@ def trigger(game,cmd,req,session):
             # In that case the first encounter remains available on the map.
             inst['introduced']=True
         else:
+            from native_fight import stage_receipt
+            session['income']=stage_receipt(state,inst['id'],inst.get('xp',0),
+                                            inst.get('ryos',2*inst.get('xp',0)),inst.get('runes',0),inst.get('deaths',0))
             complete(game,state,inst['id'],db,session)
-            session.update(task_updated=True,changed_player=True,replace_mission=True)
-            session['income']=(inst['id'],inst.get('xp',0),inst.get('runes',0))
+            session.update(task_updated=True,changed_player=True,changed_bag=True,replace_mission=True)
             session['show_finish']=True
         refresh(game,state,before,session)
         if ident==108:
@@ -187,13 +265,15 @@ def encounter(game,state,kind,req):
     return [(int(rows[n]['roleId']),int(rows[n]['level'])) for n in group]
 
 
-def victory(game,state,session,match,amount,runes):
+def victory(game,state,session,match,amount,ryos,runes):
     inst=state['dungeon']
     if inst['id']!=match.target or inst.get('team_won'):
         raise ValueError('Encontro já encerrado.')
     before=visible(inst)
+    inst['ryos']=inst.get('ryos',2*inst.get('xp',0))+ryos
     inst['xp']=inst.get('xp',0)+amount
     inst['runes']=inst.get('runes',0)+runes
+    inst['deaths']=inst.get('deaths',0)+match.party_deaths
     if not inst.get('opening_won'):
         inst['opening_won']=True
     else:

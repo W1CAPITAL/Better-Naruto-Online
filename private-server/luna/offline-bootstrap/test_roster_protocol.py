@@ -67,8 +67,13 @@ class RosterProtocolTests(unittest.TestCase):
         response = self.query(GET_STRENGTHEN_LIST, number(1, 0))
         self.assertEqual(fields(response[1])[1], 0)
         collection = fields(response[2], repeated=(1,))[1]
-        self.assertEqual(len(collection), 1)
-        item = fields(collection[0])
+        owned=[record for record in map(fields,collection) if record[1]==1]
+        hidden=[record for record in map(fields,collection) if record[1]==0]
+        self.assertEqual(len(owned),1)
+        self.assertGreater(len(hidden),20)
+        oro=next(fields(record[3]) for record in hidden if fields(record[3])[1]==11002161)
+        self.assertEqual(oro,{1:11002161,2:20400388,3:0,4:80})
+        item=owned[0]
         self.assertEqual(item[1], 1)
         self.assertEqual(fields(item[2])[1], 0)
 
@@ -85,7 +90,7 @@ class RosterProtocolTests(unittest.TestCase):
         self.assertEqual([fields(n)[1] for n in formation], [0, 1, 2, 3])
         self.assertEqual([sint(fields(n)[15]) for n in package], [0, 2, 0, 0])
         collection = fields(self.query(GET_STRENGTHEN_LIST)[2], repeated=(1,))[1]
-        self.assertEqual(len(collection), 4)
+        self.assertEqual(sum(fields(record)[1] for record in collection),4)
         detail = self.protocol.reply(request(GET_NINJA_INFO, number(1, 0) + number(1, 1)), self.session)
         self.assertEqual([fields(n)[1] for n in fields(detail[38:], repeated=(2,))[2]], [0, 1])
 

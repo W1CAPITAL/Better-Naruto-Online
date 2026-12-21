@@ -186,7 +186,7 @@ def configure(game,category,choice):
     visual=isinstance(choice,dict) and 'body' in choice
     if visual:
         avatar=choice.get('avatar')
-        if set(choice)-{'style','donors','gear','pets','avatar'}!={'body','look','build','reset'} or type(choice['reset']) is not bool:
+        if set(choice)-{'style','donors','gear','pets','avatar','swim'}!={'body','look','build','reset'} or type(choice['reset']) is not bool:
             raise ValueError('Seleção de personagem inválida.')
         body,look,reset=choice['body'],choice['look'],choice['reset']
         if type(body) is not int or not 1<=body<=len(MAIN_IDS) or type(look) is not int:
@@ -200,6 +200,7 @@ def configure(game,category,choice):
         style=choice.get('style')
         if style is not None and (not valid_style(style) or reset):
             raise ValueError('Retrato inválido.')
+        swim=choice.get('swim')
         choice=choice['build']
         if (reset and (choice is not None or look)) or (not reset and choice is None and avatar is None):
             raise ValueError('Conjunto inválido.')
@@ -215,6 +216,10 @@ def configure(game,category,choice):
                 if not update_style or (reset and avatar!=avatars.BASE):
                     raise ValueError('Perfil inválido.')
                 avatars.switch(state,slot,category,avatar,body,style,donor)
+                if avatar==avatars.ZERO and swim is not None:
+                    if type(swim) is not bool:
+                        raise ValueError('Veste inválida.')
+                    state['zero_swim']=swim
             if look and (not state.get('wardrobe_all') or len(game.benefits.wardrobe(game).get(look,()))<body):
                 raise ValueError('Veste indisponível para este personagem.')
             if reset:
@@ -347,9 +352,10 @@ def combat(game,state,ninja):
 def bonus(game,state,role):
     # Local balance. Each passive grants 10% of the donor's five base attributes.
     from local_protocol import STAT_NAMES
+    from native_fight import TRIGGERED_PASSIVES
     result=[0]*len(STAT_NAMES)
     for skill in combat(game,state,role):
-        if skill['kind']=='passive':
+        if skill['kind']=='passive' and skill['id'] not in TRIGGERED_PASSIVES:
             donor=game.ninja_definition(skill['role'])
             for i,key in enumerate(STAT_NAMES):
                 result[i]+=int(donor['base'+key])//10

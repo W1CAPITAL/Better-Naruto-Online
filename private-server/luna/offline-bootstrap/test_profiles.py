@@ -65,6 +65,12 @@ class LunaProfile(unittest.TestCase):
                 return r.read()
         png=fetch('/assets/battle/role/head_110_100/'+self.key+'/1.png')
         self.assertEqual(struct.unpack_from('>II',png,16),(110,100))
+        dialog=next(path for path in resources if path.startswith('/assets/newplot/dialog/'+self.key+'/'))
+        original=resources[dialog].read_bytes()
+        customized=fetch(dialog)
+        self.assertNotEqual(customized,original)
+        self.assertEqual(customized[16:24],original[16:24])
+        self.assertEqual(resources[dialog].read_bytes(),original)
         world='/assets/role/npc/scene/npcres/10000301_outdoor.swf'
         for path in [world,'/assets/battle/role/left/'+self.key+'.swf','/assets/user/ninja/ninjaImg/'+self.key+'.swf']:
             old=resources[path].read_bytes()
@@ -198,7 +204,9 @@ class LunaProfile(unittest.TestCase):
         g=self.game
         g.set_player_level(60)
         choices=clan.options(g)['Uchiha']
-        other=next(k for k,v in choices.items() if v['kind']=='chase' and not clan.overlaps(v,choices[21008504]) and v['unlock']<=60)
+        other=next(k for k,v in choices.items()
+                   if v['kind']=='chase' and nf.technique(k).trigger==2
+                   and not clan.overlaps(v,choices[21008504]) and v['unlock']<=60)
         build=dict(clan='Uchiha',skills=[21008507,21008503,21008504,21003106,other])
         clan.configure(g,2,build)
         g=LocalProtocol(self.path)
@@ -213,10 +221,14 @@ class LunaProfile(unittest.TestCase):
         hero,guy=f.living(0)[:2]
         self.assertEqual(hero.extra_chase,other)
         f.sync()
+        while f.opening:
+            f.advance(dict(enumerate(f.wait,1)))
+            self.assertIn('passives',f.last_action)
         target=f.living(1)[1]
         target.hp=target.stats[0]=10**7
-        f.choose({1:hero.pos,2:target.pos})
-        for skill in [21008507,21008504,other]:
+        f.strike(hero,target,False)
+        self.assertEqual(f.last_action['skill'],21008503)
+        for skill in [21008504,other]:
             f.advance(dict(enumerate(f.wait,1)))
             self.assertEqual(f.last_action['skill'],skill)
         old=guy.hp
@@ -450,9 +462,73 @@ class LunaProfile(unittest.TestCase):
         enemy.effect('burn',3)
         hp=enemy.hp
         f.advance(dict(enumerate(f.wait,1)))
-        self.assertEqual((f.turn,enemy.hp,enemy.burn),(2,hp-5000,2))
+        self.assertEqual((f.turn,enemy.hp,enemy.effects.get('burn',0)),(2,hp-5000,2))
         self.assertEqual(enemy.disabled,1)
         while f.turn<5:
             f.advance(dict(enumerate(f.wait,1)))
-        self.assertEqual((hero.sealed,hero.disabled,enemy.burn,enemy.disabled),(0,0,0,0))
+        self.assertEqual((hero.sealed,hero.disabled,enemy.effects.get('burn',0),enemy.disabled),(0,0,0,0))
         self.assertEqual(fields(fields(hero.wire(100))[9])[3],1)
+
+    @patch('luna_menu.time.time',return_value=86400*20001+3600)
+    def test_warehouse_tabs_checkout_and_wallet(self,clock):
+        from luna_menu import SUN,MOON,STONE,CHECK_IN,award_warehouse_currency
+        from local_protocol import UPDATE_SELF,PING
+        g=self.game
+        ss={'authenticated':True}
+        with g.update_world() as (w,_):
+            w.update(money=125,yuanbao=30,dianquan=25,shadow_sun=100,shadow_moon=100)
+            w['items']={str(STONE):20,str(CHECK_IN):20}
+        def send(cmd,payload=b'',repeat=()):
+            return fields(g.reply(request(cmd,payload),ss)[38:],repeated=repeat)
+        tabs=[fields(b,repeated=(6,)) for b in send(262128,repeat=(2,))[2]]
+        self.assertEqual([t[5] for t in tabs],[SUN,MOON,STONE,CHECK_IN])
+        for tab in tabs:
+            item=fields(tab[6][0])
+            purchase=number(1,item[1])+number(2,2)
+            result=send(262129,purchase)
+            self.assertEqual(fields(result[1])[1],0)
+            self.assertEqual(g.world()['items'][str(item[2])],2)
+        w=g.world()
+        self.assertEqual([w[k] for k in ('money','yuanbao','dianquan')],[125,30,25])
+        self.assertLess(w['shadow_sun'],100)
+        self.assertLess(w['shadow_moon'],100)
+        self.assertLess(w['items'][str(STONE)],20)
+        self.assertLess(w['items'][str(CHECK_IN)],20)
+        events=g.notifications(request(PING),ss)
+        update=next(fields(event[38:]) for event in events if int.from_bytes(event[6:10],'big')==UPDATE_SELF)
+        self.assertEqual((update[24],update[25]),(w['shadow_sun'],w['shadow_moon']))
+        self.assertEqual(LocalProtocol(self.path).world(),w)
+        with patch('luna_menu.time.time',return_value=(ss['warehouse_hour']+1)*3600):
+            self.assertNotEqual(fields(send(262129,purchase)[1])[1],0)
+        self.assertEqual(g.world(),w)
+        with g.update_world() as (state,_):
+            award_warehouse_currency(state,ss,moon=True,boss=True,now=86400)
+            award_warehouse_currency(state,ss,moon=True,boss=True,now=86400)
+        self.assertEqual(g.world()['items'][str(CHECK_IN)],w['items'][str(CHECK_IN)]+1)
+        self.assertEqual(g.world()['items'][str(STONE)],w['items'][str(STONE)]+2)
+
+    def test_local_visual_manifest_pins_build_and_hash(self):
+        from hashlib import sha256
+        from visual_packs import apply_manifest
+        tmp=self.path.parent
+        stub=tmp/'icon.png'
+        raw=b'\x89PNG\r\n\x1a\nvisual fixture'
+        stub.write_bytes(raw)
+        manifest=tmp/'manifest.json'
+        # Use the actual build-path structure even though the fixture is tiny.
+        short='/assets/battle/role/head_45_45/10000501/1.png'
+        target='/PT_NarutoAlpha6.00Build300'+short
+        base=tmp/'base.png'
+        newer=tmp/'different-build.png'
+        original={target:base,short:newer}
+        good=dict(archive=stub.name,source='kaguya',path=target,
+                  completeFile=True,bytes=len(raw),sha256=sha256(raw).hexdigest())
+        manifest.write_text(json.dumps({'resources':[good]}),'utf8')
+        self.assertEqual(apply_manifest(original,manifest),(1,0))
+        self.assertEqual(original[target],stub)
+        self.assertEqual(original[short],newer)
+        for change in (dict(sha256='0'*64),dict(archive='../icon.png')):
+            manifest.write_text(json.dumps({'resources':[dict(good,**change)]}),'utf8')
+            resources={target:base,short:base}
+            self.assertEqual(apply_manifest(resources,manifest),(0,1))
+            self.assertEqual(resources[target],base)

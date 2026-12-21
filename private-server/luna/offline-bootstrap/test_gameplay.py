@@ -213,6 +213,8 @@ class GameplayTests(unittest.TestCase):
         for unit in battle.living(0):
             unit.delay=0
         battle.advance({1:1,2:1})
+        while 'skill' not in battle.last_action and battle.wait:
+            battle.advance(dict(enumerate(battle.wait,1)))
         self.assertEqual(battle.last_action['skill'],battle.living(0)[0].skills[0])
         self.assertEqual(sint(self.send(native_fight.AUTO)[2]),0)
 
@@ -303,14 +305,17 @@ class GameplayTests(unittest.TestCase):
         def check(ack,index):
             cmd,payload=battle.advance(ack)[0]
             self.assertEqual(cmd,TINY)
-            action=fields(fields(payload)[1])
+            action=fields(fields(payload,repeated=(1,))[1][-1])
             skill=fields(fields(fields(action[2])[2])[2])
-            self.assertEqual((sint(skill[1]),sint(skill[2])),(main_moves()[hero.role][index],index))
+            self.assertEqual(sint(skill[1]),main_moves()[hero.role][index])
+            self.assertEqual(2 in skill,index==0)
             self.assertEqual(battle.last_action['skill'],kit[index])
         check({1:1,2:1},1)
         battle.choose({1:hero.pos,2:rival.pos})
-        check({1:1,2:1,3:1},0)
-        check({1:1,2:1,3:2},2)
+        # Susano'o: Lâmina Curva repels. It opens the pursuit before the queued esoteric.
+        check({1:1,2:1,3:1},2)
+        check({1:1,2:1,3:2},0)
+        self.assertIsNone(battle.follow_up)
         self.assertEqual(battle.energy,0)
         self.assertEqual(self.g.current_skills(hero.role,True),kit)
 
@@ -391,9 +396,82 @@ class GameplayTests(unittest.TestCase):
         battle.choose({1:hero.pos,2:dst.pos})
         self.assertEqual(battle.energy,100-hero.cost)
         battle.advance({1:1,2:1})
-        self.assertEqual(battle.follow_up,(hero.pos,dst.pos))
-        battle.advance({1:1,2:1,3:1})
-        self.assertIsNone(battle.follow_up)
+        from native_fight import CHASE_CONDITIONS,technique
+        opening,follow=map(technique,(selected[0],selected[2]))
+        compatible=(follow.trigger in {CHASE_CONDITIONS.get(state) for state in opening.states}
+                    or (follow.trigger==4 and 0<follow.threshold<=opening.hits))
+        self.assertEqual(battle.follow_up,(hero.pos,dst.pos,2) if compatible else None)
+
+    def test_senju_kit_applies_startup_effects_and_drains_chakra(self):
+        import clan
+        from native_fight import Battle,TINY
+        self.g.set_player_level(60)
+        self.g.grant_ninja(11001941,60)
+        clan.configure(self.g,2,dict(clan='Senju',skills=[21023404,21023303,21033314,21013305,21043405]))
+        match=Battle(self.g,47,self.g.world(),[(11002161,60),(11000801,60)],'Teste')
+        hero,guy=match.living(0)
+        src,dest=match.living(1)
+        before=guy.stat(3)
+        src.hp=dest.hp=10**7
+        match.sync()
+        cmd,payload=match.advance({1:1,2:1})[0]
+        self.assertEqual(cmd,TINY)
+        self.assertEqual(match.last_action['passives'],(21013305,))
+        self.assertEqual(guy.stat(3),before*130//100)
+        self.assertEqual(src.hp,10**7)
+        match.advance({1:1,2:1,3:1})
+        self.assertEqual(match.last_action['passives'],(21001946,))
+        self.assertEqual(src.hp,10**7)
+        match.sync()
+        match.energy=60
+        match.enemy_energy=50
+        match.choose({1:hero.pos,2:src.pos})
+        self.assertEqual(match.energy,0)
+        match.advance({1:2,2:2})
+        self.assertEqual(match.last_action['skill'],21023404)
+        self.assertLess(dest.hp,10**7)
+        self.assertEqual(match.follow_up,(hero.pos,src.pos,2))
+        match.advance({1:2,2:2,3:1})
+        self.assertEqual(match.last_action['skill'],21033314)
+        self.assertEqual((match.energy,match.enemy_energy),(50,0))
+        self.assertIn('disabled',src.effects)
+
+    def test_orochimaru_both_sides_have_chakra_and_status_effects(self):
+        from native_fight import Battle
+        self.g.grant_ninja(11002161,60)
+        self.g.set_player_level(60)
+        state=self.g.world()
+        boss=Battle(self.g,47,state,[(11002161,60),(11000801,60)],'Teste')
+        ally=next(u for u in boss.living(0) if u.role==11002161)
+        enemy=boss.living(1)[0]
+        self.assertIn(21002166,ally.skills)
+        self.assertEqual(ally.skills[0],21002167)
+        self.assertEqual(enemy.cost,40)
+        boss.sync()
+        boss.sync()
+        boss.order=[enemy.pos]
+        self.assertEqual(boss.enemy_energy,40)
+        self.assertEqual(boss.energy,40)
+        for member in boss.living(0):
+            member.hp=10_000_000
+        boss.advance({1:2,2:2})
+        self.assertEqual(boss.last_action['skill'],21002167)
+        self.assertEqual(boss.enemy_energy,0)
+        self.assertEqual(boss.energy,40)
+        self.assertTrue(boss.units[boss.last_action['target']].disabled)
+        # The boss's knockdown can trigger a teammate before its normal attack.
+        boss.advance({1:2,2:2,3:1})
+        self.assertEqual(boss.last_action['pos'],101)
+        self.assertEqual(boss.enemy_energy,0)
+        boss.advance({1:2,2:2,3:2})
+        self.assertEqual(boss.last_action['skill'],enemy.skills[1])
+        target=boss.units[boss.last_action['target']]
+        self.assertIn('poison',target.effects)
+        boss.damage(enemy,enemy.hp,ally)
+        boss.sync()
+        self.assertEqual(enemy.hp,0)
+        boss.sync()
+        self.assertEqual(enemy.hp,enemy.stats[0]*40//100)
 
     def finish_match(self):
         from native_fight import LOADED,ROUND,OVER
@@ -556,7 +634,7 @@ class GameplayTests(unittest.TestCase):
         index,item=next(x for x in eligible if x[1] in pool)
         with patch('packs.secrets.choice',return_value=(index,item)),patch('packs.secrets.randbelow',return_value=0):
             self.send(packs.DRAW,number(1,10002)+number(2,1))
-        self.assertEqual(self.g.world()['fragments'][str(item)],1)
+        self.assertEqual(self.g.world()['fragments'][str(item)],15 if item==chapter.NARUTO_FRAGMENT else 1)
         self.assertEqual(self.g.roster()[-1][1],pool[item])
         self.assertIsNone(self.g.roster()[-1][3])
         notes=self.g.notifications(request(packs.DRAW),self.session)
@@ -675,7 +753,8 @@ class GameplayTests(unittest.TestCase):
         self.assertFalse(self.g.reply(frame,self.session))
         self.assertFalse(self.g.reply(frame,self.session))
         events=self.g.notifications(frame,self.session)
-        self.assertEqual(len(events),1)
+        self.assertEqual([struct.unpack_from('>I',packet,6)[0] for packet in events].count(ROUND),1)
+        self.assertEqual(self.g.world()['strength'],initial['strength']-5)
         self.send(SURRENDER)
         self.g.notifications(frame,self.session)
         self.assertEqual(initial['exp'],self.g.world()['exp'])
@@ -715,7 +794,10 @@ class GameplayTests(unittest.TestCase):
         self.send(FINISH)
         self.send(FINISH)
         self.assertEqual(self.g.world()['cleared'],{'2030':1})
-        self.assertEqual(self.g.world()['money']-initial['money'],240)
+        self.assertEqual(self.g.world()['money']-initial['money'],5420)
+        receipt=fields(self.send(FINISH)[3],repeated=(8,))
+        self.assertEqual(receipt[1],5420)
+        self.assertEqual(len(receipt[8]),3)
         self.send(LEAVE)
         self.assertEqual(self.g.world()['scene'],initial['scene'])
 
@@ -807,6 +889,20 @@ class GameplayTests(unittest.TestCase):
         restored = LocalProtocol(self.path).world()
         self.assertEqual(restored['revealed'],{'2009001':{'104':111}})
         self.assertEqual(self.g.relocate(111)['scene'],1009001)
+
+    def test_perimeter_barrier_without_seek_point_replies_and_persists(self):
+        self.g.set_player_level(60)
+        data=number(1,108)+number(2,11)
+        with self.g.update_world() as (state,_):
+            state.update(scene=2015007,x=1044,y=806)
+        self.send(MAP_OBSTACLE,data,False)
+        self.assertFalse(self.g.world().get('revealed'))
+        with self.g.update_world() as (state,_):
+            state.update(x=692,y=662)
+        self.assertEqual(fields(self.send(MAP_OBSTACLE,data)[2]),{1:692,2:662})
+        restored=LocalProtocol(self.path)
+        self.assertEqual(restored.world()['revealed']['2015007']['108'],105)
+        self.assertEqual(restored.relocate(105)['scene'],2015011)
 
     def test_rope_captures_both_directions_and_invalid_landing(self):
         for scene, origin, payload, target, back in [
@@ -960,7 +1056,7 @@ class GameplayTests(unittest.TestCase):
             self.assertEqual(struct.unpack_from('>I',notes[0],6)[0],198146)
             self.send(CLAIM_TASK,number(1,task),False)
         self.assertEqual(self.g.world()['money'],101500)
-        self.assertEqual(self.g.world()['exp'],676069)
+        self.assertEqual(self.g.world()['exp'],1014103)
         self.assertNotIn(2,self.send(GET_TASKS))
         history = self.g.reply(request(TASK_HISTORY), self.session)
         self.assertEqual(fields(history[38:],repeated=(2,))[2],[12121,13501])
@@ -1012,7 +1108,7 @@ class GameplayTests(unittest.TestCase):
         self.assertEqual(fields(self.send(GET_TASKS)[2])[1],12121)
         key = 'upgradeExp' + self.g.ninja_definition()['levelType']
         used = sum(self.g.level_definition(i)[key] for i in range(1,state['level']))
-        self.assertEqual(state['exp'] + used,25300)
+        self.assertEqual(state['exp'] + used,37950)
 
     def test_ready_exploration_precedes_new_route(self):
         from local_protocol import GET_TASKS, CLAIM_TASK
@@ -1034,7 +1130,7 @@ class GameplayTests(unittest.TestCase):
             state.update(scene=2009001,x=1710,y=571)
         packet=self.g.reply(request(GET_DUNGEON_LIST),self.session)
         listing=fields(packet[38:],repeated=(2,3))
-        self.assertEqual([fields(q)[1] for q in listing[2]],[2030,2031,2026,2027,2023])
+        self.assertEqual([fields(q)[1] for q in listing[2]],[2030,2031,2026,2027,2023,2051,2052,2053,2054,2060,2056,2055,2057,2061,2002])
         self.assertEqual(len(listing[3]),6)
         before=self.g.world()
         self.send(OPEN_CAPTURE,number(1,20000010))
@@ -1103,4 +1199,4 @@ class GameplayTests(unittest.TestCase):
         self.send(MOVE,blob(2,number(1,828)+number(2,402)))
         self.assertEqual(fields(self.send(GET_TASKS)[2])[3],2)
         self.send(CLAIM_TASK,number(1,12121))
-        self.assertEqual(self.g.world()['exp'],94000)
+        self.assertEqual(self.g.world()['exp'],141000)

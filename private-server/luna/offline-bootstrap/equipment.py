@@ -111,12 +111,62 @@ def improve(game,roster,cmd,req,session):
     return result
 
 
+def slot_for(item):
+    # EquipmentCalc uses digit 4 for the slot, digits 3/5 for the grade.
+    s=str(item)
+    if len(s)!=8 or not s.startswith('305') or s[4] not in '12345' or not s.endswith('01'):
+        raise ValueError('Família de equipamento sem espaço compatível.')
+    return int(s[4])-1
+
+
+def evolve(game,uid,roster,session):
+    game.gear_catalog()
+    with game.update_world() as (state,_):
+        selected=next(((r[0],i,item) for r in roster for i,item,key in equipped_items(state,r[0]) if key==uid),None)
+        if not selected:
+            raise ValueError('Equipe a peça antes de evoluir.')
+        seq,slot,item=selected
+        if item not in game.gear_recipes:
+            raise ValueError('Não há outra evolução para esta peça.')
+        target,required,price,level=game.gear_recipes[item]
+        if state['level']<level or state['money']<price:
+            raise ValueError(f'Requer nível {level} e {price} ryos.')
+        bag=state.setdefault('items',{})
+        if any(bag.get(str(mat),0)<qty for mat,qty in required.items()):
+            raise ValueError('Faltam materiais para a evolução.')
+        for mat,qty in required.items():
+            bag[str(mat)]-=qty
+            if not bag[str(mat)]:
+                del bag[str(mat)]
+        state['money']-=price
+        state['gear'][str(seq)][slot]=target
+        equip=packet(state,slot,target,uid)
+    session.update(changed_bag=True,changed_ninja=seq,changed_player=True)
+    materials=b''.join(blob(5,number(1,k)+number(2,v)) for k,v in required.items())
+    return status()+blob(2,equip)+blob(3,b'')+number(4,price)+materials+number(6,1)
+
+
 def equipped_items(state,seq):
     key=str(seq)
     ids=state.get('gear_ids',{}).get(key)
     for i,item in enumerate(state.get('gear',{}).get(key,[])):
         if item:
             yield i,item,ids[i] if ids else seq*len(STARTER_GEAR)+i+1
+
+
+def add_stock(state,items):
+    """Put complete, independently movable pieces in the existing bag."""
+    items=tuple(items)
+    bag=state.setdefault('gear_bag',{})
+    if len(bag)+sum(bool(n) for n in state.get('items',{}).values())+len(items)>60:
+        raise ValueError(f'Libere espaço para {len(items)} peças de equipamento na mochila.')
+    used=[int(uid) for uid in bag]
+    for seq in state.get('gear',{}):
+        used.extend(uid for _,_,uid in equipped_items(state,int(seq)))
+    uid=max(state.get('next_drop_gear',10000),max(used,default=0)+1)
+    for offset,item in enumerate(items):
+        bag[str(uid+offset)]=item
+    state['next_drop_gear']=uid+len(items)
 
 
 def packet(state,index,item,uid):
@@ -153,7 +203,7 @@ def swap_piece(state,seq,uid):
     if str(uid) not in bag:
         raise ValueError('Equipamento indisponível. Reabra a formação.')
     item=bag.pop(str(uid))
-    i=STARTER_GEAR.index(item)
+    i=slot_for(item)
     if dest[i]:
         bag[str(ids[i])]=dest[i]
     dest[i],ids[i]=item,uid
@@ -168,16 +218,16 @@ def distribute(game,state,team):
     bag=state.setdefault('gear_bag',{})
     pool=[[] for _ in STARTER_GEAR]
     def add(item,uid,owner):
-        i=STARTER_GEAR.index(item)
+        i=slot_for(item)
         score=state.get('gear_levels',{}).get(str(uid),1)*sum(game.gear_catalog()[item])+sum(bonus(state,uid))
-        pool[i].append((score,uid,owner))
+        pool[i].append((score,uid,owner,item))
     for k,item in bag.items():
         add(item,int(k),None)
     for key in list(state.get('gear',{})):
         seq=int(key)
         for _,item,uid in equipped_items(state,seq):
             add(item,uid,seq)
-    seen=[uid for group in pool for _,uid,_ in group]
+    seen=[uid for group in pool for _,uid,_,_ in group]
     if len(seen)!=len(set(seen)) or any(uid<1 for uid in seen):
         raise ValueError('Identidade de equipamento repetida. Formação anterior preservada.')
     order=state.get('gear_order',[])
@@ -192,7 +242,7 @@ def distribute(game,state,team):
     for i,pieces in enumerate(pool):
         def equip(seq,entry):
             items,ids=slot_arrays(state,seq)
-            items[i],ids[i]=STARTER_GEAR[i],entry[1]
+            items[i],ids[i]=entry[3],entry[1]
             pieces.remove(entry)
         for seq in priority:
             pin=held.get(str(seq),{}).get(str(i))
@@ -203,8 +253,8 @@ def distribute(game,state,team):
             if pieces and not state['gear'][str(seq)][i]:
                 best=max(pieces,key=lambda a:(a[0],a[2]==seq,-a[1]))
                 equip(seq,best)
-        for _,uid,_ in pieces:
-            bag[str(uid)]=STARTER_GEAR[i]
+        for _,uid,_,item in pieces:
+            bag[str(uid)]=item
     if len(bag)+sum(bool(v) for v in state.get('items',{}).values())>60:
         raise ValueError('Libere espaço na mochila antes de retirar o ninja.')
 
@@ -293,11 +343,13 @@ def operate(game,req,session):
                 pin(state,seq,index)
         else:
             for i,item in enumerate(STARTER_GEAR):
-                choices=[n for n,val in bag.items() if val==item]
+                choices=[n for n,val in bag.items() if slot_for(val)==i]
                 if not choices:
                     continue
-                best=max(choices,key=lambda n:levels.get(n,1))
-                if not gear[i] or levels.get(best,1)>levels.get(str(ids[i]),1):
+                def score(key,item):
+                    return levels.get(key,1)*sum(game.gear_catalog()[item])+sum(bonus(state,int(key)))
+                best=max(choices,key=lambda n:score(n,bag[n]))
+                if not gear[i] or score(best,bag[best])>score(str(ids[i]),gear[i]):
                     put_on(int(best))
     session.update(changed_bag=True,changed_ninja=seq,changed_player=True)
     if changed:
@@ -333,6 +385,8 @@ def handle(game,cmd,req,session):
             return status()+blob(2,attrs(level))+number(3,0)+number(4,1)+number(5,level)+number(6,10)+number(7,0)+number(8,0)
         return status()+quality(state,str(uid))+number(3,0)
     uid,kind=req.get(2),req.get(1,0)
+    if type(uid) is int and uid>0 and kind==1:
+        return evolve(game,uid,roster,session)
     if type(uid) is not int or uid<1 or kind not in (0,2):
         raise ValueError('Selecione uma peça para fortalecer.')
     with game.update_world() as (state,_):
@@ -350,4 +404,4 @@ def handle(game,cmd,req,session):
         state['money']-=cost
         equip=packet(state,*piece)
     session.update(changed_ninja=seq,changed_player=True)
-    return status()+blob(2,equip)+number(4,cost)+number(6,kind)
+    return status()+blob(2,equip)+blob(3,b'')+number(4,cost)+number(6,kind)

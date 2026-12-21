@@ -229,6 +229,14 @@ def slash(game,request,session):
         return False
     action,_,arg=msg.partition(' ')
     action=action.casefold()
+    if action=='/recompensas':
+        from chapter import recover_task_loot
+        recover_task_loot(game,session)
+        return True
+    if action in ('/onsen','/jardim','/pacote','/progresso','/fronteira','/folha'):
+        from village import activity
+        activity(game,session,action,arg)
+        return True
     if action in ('/comprar','/loja','/grupo','/aliados'):
         from luna_menu import dispatch
         return dispatch(game,session,action,arg)

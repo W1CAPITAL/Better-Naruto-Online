@@ -218,14 +218,18 @@ class GameServer:
                 continue
             self._log({"t": "frame", "dir": "C->S", "cid": cid, "peer": peer, **parsed})
             ref = dict(cid=cid, cmd=parsed['cmd'], index=parsed['index'])
+            started=time.monotonic()
             try:
                 response = self.protocol.reply(frame, session)
             except Exception as error:
                 # A broken request must not discard subsequent frames in this buffer.
                 self._log(dict(t='handler_error', reason=type(error).__name__ + ' ' + str(error)[:160], **ref))
                 continue
+            elapsed_ms=int((time.monotonic()-started)*1000)
+            if elapsed_ms>=100:
+                self._log(dict(t='slow_reply',elapsed_ms=elapsed_ms,**ref))
             if response is None:
-                self._log(dict(t='unhandled', **ref))
+                self._log(dict(t='unhandled', name=parsed.get('name','?'), **ref))
                 continue
             if response is not None:
                 conn.sendall(response)
@@ -265,6 +269,3 @@ class GameServer:
                     if match and command==self.protocol.native.ROUND:
                         entry.update(turn=match.turn,chakra=match.energy)
                     self._log(entry)
-            else:
-                # explicit marker for missing handler (helps diagnostics)
-                self._log({'t': 'no_reply', 'cmd': parsed['cmd'], 'name': parsed.get('name','?'), 'index': parsed.get('index'), 'len': parsed.get('len')})

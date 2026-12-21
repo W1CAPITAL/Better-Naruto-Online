@@ -21,10 +21,11 @@ def create_profile(target, name, category, resources=None):
         local = LocalProtocol(db)
         local.world_data().resources = resources
         local.register({1:category, 2:name.encode('utf-8'), 3:1})
-        for role in (11001941, 11000101, 11000301):
-            local.grant_ninja(role)
         local.grant_supplies()
-        local.stock_training()
+        with local.update_world() as (state,_):
+            state.pop('gear',None)
+            state['money']=6000
+            state.setdefault('items',{}).update({'10600009':12,'10800005':3})
         local.enable_intro()
         local.preload()
         state = local.world()
@@ -42,7 +43,7 @@ def create_profile(target, name, category, resources=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Criar um perfil local de nível 1 com três companheiros, itens e oito missões locais.')
+    parser = argparse.ArgumentParser(description='Criar um perfil local de nível 1 com personagem, itens e as missões iniciais.')
     parser.add_argument('--name', help='Nome do jogador. Se omitido, será solicitado.')
     parser.add_argument('--class-id', type=int, choices=range(1,6), default=2, help='Classe de 1 a 5. O padrão 2 usa fogo.')
     args = parser.parse_args()

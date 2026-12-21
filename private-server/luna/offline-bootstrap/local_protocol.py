@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 import secrets
 import sqlite3
+from threading import Event
 import struct
 import time
 
@@ -120,7 +121,7 @@ BAG_CHANGED = 196648
 NINJA_CHANGED = 201217
 CHAT = 198401
 # ItemIdDef and CommonItemCFG descriptions in the local Portuguese catalog.
-FOODS = {10800036: 50000, 10800037: 100000, 10800038: 500000}
+FOODS = {10800036: 75000, 10800037: 150000, 10800038: 750000}
 from market import PRICES as SHOP_PRICES
 SHOP_ITEMS=tuple(SHOP_PRICES)
 STARTER_GEAR = (30501101, 30502101, 30503101, 30504101, 30505101)
@@ -248,6 +249,7 @@ class LocalProtocol:
         self.supply_commands = supplies.COMMANDS
         self.account = None
         self.creator_enabled = False
+        self.welcome_notice = Event()
         self.presence = None
         self._summons = None
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -333,7 +335,14 @@ class LocalProtocol:
                 portal = int(gate['appearPortalId'])
                 world.destination(portal, scene, state['level'])
                 position = state['x'], state['y']
-                target = tuple(map(int,gate['seekPoint'].split(',')))
+                # Scene 2015007 uses the visual anchor without a separate
+                # seek point. Validate the player's tile, not the cliff sprite.
+                anchor=gate.get('seekPoint') or gate.get('destPixelPoint')
+                try:
+                    tx,ty=map(int,(anchor or '').split(','))
+                except ValueError as error:
+                    raise ValueError('Barreira sem coordenadas válidas nesta cena.') from error
+                target=(tx,ty)
                 if sum((a-b)**2 for a,b in zip(target,position)) > 160**2:
                     raise ValueError('Aproxime-se da barreira.')
                 world.navigation(scene).validate_route([position])
@@ -424,7 +433,8 @@ class LocalProtocol:
                   8: state['yuanbao'], 9: state['dianquan'], 10: state['level'],
                   11: hp, 12: hp, 13: 20, 14: power, 15: state['exp'], 16: category,
                   17: state['strength'], 18: 300, 19: 300, 20: 0, 21: 0,
-                  22: 0, 23: 0, 24: ninja, 25: 0, 27: 0, 28: 0, 29: 0}
+                  22: 0, 23: 0, 24: ninja, 25: 0, 27: 0, 28: 0, 29: 0,
+                  32: state.get('shadow_sun',0), 33: state.get('shadow_moon',0)}
         values[21],values[22],values[23]=self.benefits.current(state)
         body=state.get('visual_body',category)
         values[24]=MAIN_IDS[body-1]
@@ -561,7 +571,6 @@ class LocalProtocol:
             self.summon_definitions()
 
     def current_skills(self, ninja_id, main=False, state=None):
-        config = json.loads(Path(__file__).with_name('local_world.json').read_text(encoding='utf-8'))
         if main:
             # The main role's active set is selected by the local talent page.
             page = fields(self.talent_page(ninja_id,state), repeated=(5,))
@@ -573,12 +582,12 @@ class LocalProtocol:
                         result.append(info[1])
             return result
         if self._ninja_skills is None:
+            config = json.loads(Path(__file__).with_name('local_world.json').read_text(encoding='utf-8'))
+            self._visible_skills = catalog(config,'skill_catalog')
             self._ninja_skills = catalog(config,'ninja_skill_catalog')
         values = self._ninja_skills.get(ninja_id)
         if values is None:
             raise ValueError(f'Habilidades ausentes para o ninja {ninja_id}.')
-        if self._visible_skills is None:
-            self._visible_skills = catalog(config,'skill_catalog')
         # The granted test ninjas use simple IDs. Complex breakthrough variants
         # need a resolver before being granted; do not reinterpret their syntax.
         if any(not value.isdecimal() for value in values):
@@ -810,10 +819,34 @@ class LocalProtocol:
         if self._gear is None:
             cfg = json.loads(Path(__file__).with_name('local_world.json').read_text(encoding='utf-8'))
             rows = xml_file(Path(__file__).parent / cfg['gear_catalog'])
-            catalog = {int(r.findtext('id')): [int(r.findtext(f'val{i}')) for i in range(1, 6)]
-                       for r in rows if r.findtext('id') in {str(n) for n in STARTER_GEAR}
-                       and r.findtext('useLevel') == '1'}
-            if set(catalog) != set(STARTER_GEAR):
+            from equipment import slot_for
+            catalog={}
+            grades={}
+            for row in rows:
+                ref=row.findtext('id') or ''
+                if not (len(ref)==8 and ref.startswith('305') and ref[4] in '12345' and ref.endswith('01') and row.findtext('name')):
+                    continue
+                item=int(ref)
+                slot=slot_for(item)
+                grade=int(ref[3]+ref[5])
+                grades[slot,grade]=(item,row)
+                catalog[item]=[int(row.findtext(f'val{i}') or 0) for i in range(1,6)]
+            recipes={}
+            for (slot,grade),(item,row) in grades.items():
+                if (slot,grade+1) not in grades:
+                    continue
+                target,destination=grades[slot,grade+1]
+                required={}
+                for i in range(6):
+                    mat=int(row.findtext(f'mat{i}Id') or 0)
+                    qty=int(row.findtext(f'mat{i}Num') or 0)
+                    if mat and qty:
+                        required[mat]=required.get(mat,0)+qty
+                if required:
+                    recipes[item]=(target,required,int(row.findtext('evolveMoney') or 0),
+                                   int(destination.findtext('useLevel') or 1))
+            self.gear_recipes=recipes
+            if not set(STARTER_GEAR)<=catalog.keys():
                 raise ValueError('Conjunto Genin ausente no catálogo desta instalação.')
             self._gear = catalog
         return self._gear
@@ -1281,7 +1314,8 @@ class LocalProtocol:
     def earn(self, state, xp, money):
         key = 'upgradeExp' + self.ninja_definition()['levelType']
         state['money'] += money
-        state['exp'] += xp
+        from journey import xp as boosted
+        state['exp'] += boosted(xp)
         while True:
             threshold = self.level_definition(state['level'])[key]
             if threshold <= 0 or state['level'] + 1 not in self._levels:
@@ -1292,7 +1326,7 @@ class LocalProtocol:
             state['exp'] -= threshold
             state['level'] += 1
 
-    def task_action(self, command, request):
+    def task_action(self, command, request, session):
         with self.update_world() as (state, db):
             task = self.active_task(state)
             if not task:
@@ -1314,6 +1348,12 @@ class LocalProtocol:
                 state.pop('task_ready', None)
                 state.pop('story_started', None)
                 self.earn(state, task['xp'], task['money'])
+                from chapter import task_loot
+                if task_loot(self,state,task):
+                    session['changed_bag']=True
+                if task['id']==10006:
+                    from guild import announcement
+                    announcement(session,'Inscrição Ninja · 60 fragmentos do Naruto. Veja em Ninjas → Desenvolver.')
                 following = self.active_task(state)
                 return status() + (blob(3, self.task_info(following,state)) if following else b'')
             if 'trigger' not in task or state['scene'] != task['scene'] or request.get(1) != task['trigger']:
@@ -1405,12 +1445,30 @@ class LocalProtocol:
         if self.account and session.get('in_world') and getattr(self.account,'guild_changed',False):
             from guild import notify
             self.account.guild_changed=False
-            events.append(notify(self.account.guild))
+            g = getattr(self.account,'guild',None)
+            if isinstance(g,dict) and (g.get('group') or g.get('me')):
+                try:
+                    events.append(notify(g))
+                except Exception:
+                    pass
         if self.account and session.get('in_world') and command in (PING,HELLO,MOVE,CHAT):
             events.extend((198402,item) for item in self.account.inbox(self.world()['scene']))
         revision = self.battles.reward_revision
         if revision and session.get('battle_revision') != revision:
             session.update(battle_revision=revision,changed_player=True,task_updated=True)
+        if session.get('in_world') and not session.get('journey_checked') and not session.get('pve'):
+            from journey import PRIZES,catch_up
+            w=self.world()
+            if w.get('pending_task_loot') or set(w.get('task_history',())).intersection(PRIZES).difference(w.get('journey_awards_v2',())):
+                with self.update_world() as (w,_):
+                    if catch_up(w):
+                        session['changed_bag']=True
+            session['journey_checked']=True
+        if session.get('in_world') and not session.get('pve') and self.welcome_notice.is_set():
+            from village import WELCOME_NINJA
+            self.welcome_notice.clear()
+            session['changed_bag']=True
+            session.setdefault('recruits',[]).extend(row[0] for row in self.roster() if row[1]==WELCOME_NINJA)
         if session.pop('changed_bag', False):
             events.append((BAG_CHANGED, blob(1, self.bag(self.world())) + number(2, 1)))
         new=set(session.pop('recruits',[]))
@@ -1433,11 +1491,17 @@ class LocalProtocol:
             session['changed_player']=True
         if session.pop('changed_player', False):
             info = fields(self.player_info())
-            payload = (number(3, info[14]) + number(4,info[12]) + number(5,info[11])
+            payload = (number(2,info[17]) + number(3, info[14]) + number(4,info[12]) + number(5,info[11])
                        + number(6,info[10]) + number(7,info[7]) + number(11,info[15])
                        + number(8,info[9]) + number(9,info[8]) + number(15,info[21])
-                       + number(16,info[22]) + number(17,info[24]) + number(21,info[29]))
+                       + number(16,info[22]) + number(17,info[24]) + number(21,info[29])
+                       + number(24,info[32]) + number(25,info[33]))
             events.append((UPDATE_SELF, payload))
+            last=session.get('luna_level_notice',info[10])
+            session['luna_level_notice']=info[10]
+            if session.get('in_world') and last//10<min(10,info[10]//10):
+                from guild import announcement
+                announcement(session,'Marco de nível alcançado. Digite /progresso resgatar para receber seu prêmio.')
         if session.pop('task_updated', False):
             state = self.world()
             task = self.active_task(state)
@@ -1452,6 +1516,14 @@ class LocalProtocol:
                 body += blob(2, number(1,kind) + number(2,0) + number(3,1))
             events.append((HUD_NOTIFY, body))
             session['hud_sent'] = True
+            current=self.world()
+            session['luna_level_notice']=current['level']
+            if current['level']==1:
+                from guild import announcement
+                if current.get('luna_launcher_gift'):
+                    announcement(session,'Nível 1 · Consulte /pacote e /progresso no chat.')
+                elif self.creator_enabled:
+                    announcement(session,'Nível 1 · Use Prêmio inicial na barra do Luna para liberar Itachi Oriental e 200 pacotes.')
         if self.presence and session.get('in_world') and command in (PING, HELLO, MOVE):
             scene = self.world()['scene']
             changes = self.presence.update(session, scene)
@@ -1497,7 +1569,9 @@ class LocalProtocol:
         elif command == GET_HUD:
             kind = request.get(1, 0)
             body = status() + blob(2, number(1, kind) + number(2, 0 if kind in self.hud_types() else 2) + number(3, 1))
-        elif command in (LIMIT_EVENTS, MONTHLY_EVENT,1057049,1057050,198657,198658,198659,198660,198662,198663,198665,198666,250626,197649):
+        elif command == 1048960:  # WELFARE_ANNOUNCEMENT_CHECKED
+            body=status()
+        elif command in (LIMIT_EVENTS, MONTHLY_EVENT,1056881,1056882,1057049,1057050,198657,198658,198659,198660,198662,198663,198665,198666,250626,197649):
             from village import handle
             try:
                 body=handle(self,command,request,session)
@@ -1583,10 +1657,28 @@ class LocalProtocol:
                 body = status(-1, str(error))
         elif command == GET_TALENT_PAGES:
             body = status() + blob(2, self.talent_page()) + number(3, 0)
+        elif command == 196647:  # USE_ITEM / ProtoUseItemReq
+            from packs import recruit_with_fragments
+            try:
+                body=recruit_with_fragments(self,session,frame[38:])
+            except (ValueError,KeyError,TypeError) as error:
+                body=status(-1,str(error)[:140])
         elif command == GET_STRENGTHEN_LIST:
-            collection = b''.join(blob(1, number(1, 1) + blob(2, self.ninja_info(record)))
-                                  for record in self.roster())
-            body = status() + blob(2, collection)
+            from packs import recruit_cost,recruits
+            state=self.world()
+            roster=self.roster()
+            collection=b''.join(blob(1,number(1,1)+blob(2,self.ninja_info(record,state))) for record in roster)
+            owned={record[1] for record in roster}
+            fragments=state.get('fragments',{})
+            for card,role in recruits(self).items():
+                if role in owned:
+                    continue
+                cost=recruit_cost(self,card)
+                if not cost:
+                    continue
+                entry=number(1,role)+number(2,card)+number(3,fragments.get(str(card),0))+number(4,cost)
+                collection+=blob(1,number(1,0)+blob(3,entry))
+            body=status()+blob(2,collection)
         elif command == GET_TRANSFIGURATION:
             from village import transformation
             body=transformation(self.world())
@@ -1701,8 +1793,8 @@ class LocalProtocol:
         elif command == GET_PLAYER_VIEW:
             scene = self.world()['scene']
             body = status()
+            session['in_world'] = True
             if self.presence:
-                session['in_world'] = True
                 body += b''.join(blob(2, p) for p in self.presence.update(session, scene, initial=True))
             body += number(5, scene)
         elif command == GET_NPC_LOCATION:
@@ -1713,6 +1805,14 @@ class LocalProtocol:
                 npc = number(1, portal['id']) + number(2, 5) + blob(3, point) + number(4, 1)
                 body += blob(2, npc)
             if state.get('dungeon'):
+                # Two bridge maps contain plot triggers only. Start their local
+                # squad once the client has entered and asked for this scene.
+                inst=state['dungeon']
+                if (inst['id'] in (2053,2002) and not inst.get('won') and not session.get('pve')
+                        and state['scene']==self.battles.catalog()[inst['id']]['scene']):
+                    answer=self.native.begin(self,session,{1:17})
+                    payload=blob(1,fields(answer)[2])+number(2,0)+signed_number(3,1)+signed_number(4,1)+number(5,1)+number(6,1)
+                    session.setdefault('native_events',[]).append((196632,payload))
                 for row in self.native.npcs(self,state):
                     x,y=map(int,row['destPixelPoint'].split(','))
                     npc=(number(1,int(row['id']))+number(2,int(row['npcType']))+blob(3,self.native.point(x,y))
@@ -1773,7 +1873,7 @@ class LocalProtocol:
                     from chapter import trigger
                     body=trigger(self,command,request,session)
                 else:
-                    body = self.task_action(command,request)
+                    body = self.task_action(command,request,session)
                 if command == STORY_END:
                     session['task_updated'] = True
                 if command == CLAIM_TASK:
@@ -1862,6 +1962,17 @@ class LocalProtocol:
                 body = self.cross_obstacle(request)
             except ValueError as error:
                 body = status(-1, str(error))
+        elif command in (852225, 1050723, 1050817, 261382):
+            # Stubs seguros para eventos/consultas não implementadas no servidor local.
+            # 852225 CMD_GUILD_GVG_MAIN_UI_QUERY
+            # 1050723 CMD_ACTIVITY_SUNNER_WATER_QUERY / 261382 CMD_ACTIVITY_SUNNER_WATER_USE
+            # 1050817 definição ambígua no cliente (AI_SETTING_QUERY / WEIDUAN_SIGN_IN_AWARD_ONE_KEY)
+            if command == 1050723:
+                body = status()
+            elif command == 261382:
+                body = status(-1, 'Evento indisponível no servidor local.')
+            else:
+                body = status(-1, 'Sistema indisponível no servidor local.')
         elif command==201476:
             state=self.world()
             body=status()+blob(2,b''.join(blob(1,self.ninja_info(rec,state)) for rec in self.roster()

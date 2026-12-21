@@ -23,6 +23,7 @@ def model(game):
         return asset(f'/assets/battle/role/head_110_100/{role}.png') or asset(f'/assets/battle/role/head_45_45/{role}.png')
     catalog=clan.options(game)
     from collections import Counter
+    from native_fight import TRIGGERED_PASSIVES
     versions=Counter()
     def card(skill):
         key=(skill['role'],skill['kind'],skill['family'])
@@ -30,10 +31,10 @@ def model(game):
         version=('V'+str(versions[key])+'  ·  ') if versions[key]>1 else ('◆  ' if skill['variant'] else '')
         icon=asset(f"/assets/skill/40/{skill['icon_id']}.png")
         effect={
-            'normal':'Ataque comum da classe',
+            'normal':'Ataque comum escolhido',
             'special':f"{skill['cost']} chakra  ·  Recarga de {skill['cd']} rodada(s)  ·  Entrada em {skill['entry']}",
-            'chase':'Persegue o alvo se ele sobreviver à esotérica',
-            'passive':'Soma 10% dos cinco atributos básicos do ninja de origem'
+            'chase':'Ativa quando o alvo recebe o estado compatível',
+            'passive':'Efeito ativo em combate' if skill['id'] in TRIGGERED_PASSIVES else 'Bônus parcial de 10% dos atributos básicos do ninja de origem'
         }[skill['kind']]
         return dict(skill,version=version,icon=icon,face=head(skill['role']),effect='Luna   /   '+effect)
     faces=[dict(id=i,title=game.ninja_definition(role)['title'].strip('[]'),
@@ -79,7 +80,7 @@ def model(game):
                                       for s in clan.validate(game,build,restore=True)])
         if profile['look'] and not any(c['id']==profile['look'] for c in clothes):
             profile['look']=0
-    return dict(active=active,profiles=profiles,zero=str(ROOT/'ZeroFour.png'),category=category,members=members,grades=state.get('gear_levels',{}),stones=state.get('inlays',{}),
+    return dict(active=active,profiles=profiles,zero=str(ROOT/'ZeroFour.png'),swimsuit=str(ROOT/'ZeroOnsen.png'),swim=bool(state.get('zero_swim')),category=category,members=members,grades=state.get('gear_levels',{}),stones=state.get('inlays',{}),
             donors=state.get('head_model',0),pets=pets,equipped=equipped,
             name=name,job=clan.JOBS[category-1],level=state['level'],current=current,
             levels=[1,1,*cfg['local_talent_unlock_levels']['passive']],
@@ -109,7 +110,7 @@ def compile_creator():
     return exe
 
 
-@lru_cache(maxsize=16)
+@lru_cache(maxsize=64)
 def portrait(body,style,source,head,size=''):
     data=json.dumps(dict(body=body,style=style,scene=str(source),zero=str(source) if not body else '',size=size)).encode('ascii')
     result=subprocess.run([str(executable()),'--head' if head else '--body'],input=data,stdout=subprocess.PIPE,timeout=10,
@@ -122,7 +123,7 @@ def portrait(body,style,source,head,size=''):
 def portrait_for(game,path):
     import clan,re
     # Heads can be versioned paths such as head_110_100/10000201/1.png.
-    match=re.search(r'/(head_\d+_\d+|battle/role/avatar|bag/ninja/preview|ninjaBigImg(?:/trim|/H120)?)/(10000[1-5]01)(?:/\d+)?[.]png$',path)
+    match=re.search(r'/(head_\d+_\d+|battle/role/avatar|bag/ninja/preview|newplot/dialog|ninjaBigImg(?:/trim|/H120)?)/(10000[1-5]01)(?:/\d+)?[.]png$',path)
     if not match or not game.character():
         return None
     category=game.character()[1]
@@ -145,7 +146,7 @@ def portrait_for(game,path):
                     size=f'{kind}_{width}_{height}'
         if size=='battle/role/avatar':
             size='head_60_67'
-        return portrait(0,None,str(ROOT/'ZeroFour.png'),size.startswith('head_'),size)
+        return portrait(0,None,str(ROOT/('ZeroOnsen.png' if state.get('zero_swim') else 'ZeroFour.png')),size.startswith('head_'),size)
     if match[1] in ('battle/role/avatar','bag/ninja/preview'):
         return None
     if (body in range(1,6) and clan.valid_style(style)
@@ -203,3 +204,14 @@ def collect(game,session):
             session.update(changed_player=True,changed_ninja=0)
             if isinstance(result[1],dict) and result[1].get('gear'):
                 session.update(changed_bag=True,refresh_gear=set(game.formation(game.world(),game.roster())['keys'])-{0})
+
+
+@lru_cache(maxsize=8)
+def event_texture(source,icon):
+    cfg=json.dumps(dict(scene=str(source),zero=str(icon) if icon else '')).encode('ascii')
+    png=subprocess.run([str(executable()),'--event'],input=cfg,stdout=subprocess.PIPE,check=True,
+                       creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),timeout=25).stdout
+    import struct
+    if png[:4]!=b'\x89PNG' or struct.unpack('>II',png[16:24])!=(554,90):
+        raise ValueError('Dimensões inválidas do cabeçalho de evento.')
+    return png

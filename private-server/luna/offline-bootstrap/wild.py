@@ -26,27 +26,34 @@ def squad(seed,level,role=None):
 def drops(game,w,db,match,session):
     boss=match.boss
     family=8 if boss==KABUTO_SAGE else 2+BOSSES.index(boss) if boss else 1
-    items=w.setdefault('items',{})
-    reward=secrets.choice((12300009,12300010,12300006,10800005,10830001) if boss else
-                          (12300006,12300008,10600009,10800003))
-    items[str(reward)]=min(999,items.get(str(reward),0)+(5 if boss else 1))
+    from native_fight import add_item
+    day=int(time.time())//86400
     if boss:
-        # Award fragments even when the whole character cannot be added.
+        first=w.setdefault('boss_supplies',{}).get(str(boss))!=day
+        w['boss_supplies'][str(boss)]=day
+        rank=max(1,min(4,w['level']//20))
+        add_item(w,10600009,(8 if first else 3)*rank)
+        if first:
+            add_item(w,10800005,rank)
+            add_item(w,10830001,rank)
+        add_item(w,12300010 if rank>=3 else 12300009,2*rank if first else rank)
         piece=game.ninja_definition(boss)['risingStarTatter']
         cards=w.setdefault('fragments',{})
-        cards[piece]=min(999,cards.get(piece,0)+3)
-        if secrets.randbelow(10)==0:
+        cards[piece]=min(999,cards.get(piece,0)+(5 if first else 2)*rank)
+        if first and secrets.randbelow(10)==0:
             seq=reserve(db,boss)
             if seq:
                 session.setdefault('recruits',[]).append(seq)
         bag=w.setdefault('gear_bag',{})
-        if len(bag)+sum(bool(v) for v in items.values())<60 and secrets.randbelow(4)==0:
-            uid=w.get('next_drop_gear',10000)
+        items=w.get('items',{})
+        if len(bag)+sum(bool(v) for v in items.values())<60 and (first or secrets.randbelow(4)==0):
+            uid=max(w.get('next_drop_gear',10000),max((int(key) for key in bag),default=0)+1)
             bag[str(uid)]=secrets.choice(STARTER_GEAR)
             w.setdefault('gear_levels',{})[str(uid)]=max(1,w['level']*3//4)
             w['next_drop_gear']=uid+1
+    else:
+        add_item(w,secrets.choice((12300006,12300008,10600009,10800003)),1)
     session['changed_bag']=True
-    day=int(time.time())//86400
     if w.get('drops_paid',{}).get(str(family))!=day:
         w['last_drop']=dict(family=family,day=day)
         return family

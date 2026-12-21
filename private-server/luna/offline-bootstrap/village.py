@@ -4,6 +4,267 @@ from datetime import datetime, timezone
 from local_protocol import number, blob, status, LIMIT_EVENTS, MONTHLY_EVENT
 
 
+WELCOME_NINJA=11008561
+POWER_PACK=10191137
+POWER_PACK_CHOICES={'refino':12300009,'polimento':12300006,'treino':10600009}
+HEALTH_CAP=300
+GARDEN_GROWTH=30*60
+
+
+MILESTONE_NINJAS=(11000701,11000901,11001101,11001201,11001001,
+                 11002031,11008531,11006531,11003341,11011741)
+FRONTIER_BOSSES=(11002161,11002031)
+FRONTIER_NINJAS=(11002161,11002061)
+
+
+def frontier_progress(state,boss):
+    if boss not in FRONTIER_BOSSES:
+        return
+    start,_,_=month(int(time.time()))
+    if state.get('frontier',{}).get('start')!=start:
+        state['frontier']=dict(start=start,wins={},claimed=[])
+    wins=state['frontier']['wins']
+    key=str(boss)
+    wins[key]=min(3,wins.get(key,0)+1)
+
+
+def progression(game,session,action,arg):
+    from guild import announcement
+    from native_fight import add_item
+    from packs import reserve
+    command=arg.strip().casefold()
+    if command not in ('','resgatar'):
+        raise ValueError(f'Use {action} ou {action} resgatar.')
+    if action=='/fronteira':
+        start,_,_=month(int(time.time()))
+        with game.update_world() as (state,db):
+            frontier=state.get('frontier',{})
+            if frontier.get('start')!=start:
+                frontier={}
+            wins=frontier.get('wins',{})
+            if not command:
+                counts=[wins.get(str(boss),0) for boss in FRONTIER_BOSSES]
+                announcement(session,f'Fronteira das Serpentes · Orochimaru {counts[0]}/3 · Kabuto {counts[1]}/3. Use /fronteira resgatar.')
+                return
+            claimed=frontier.get('claimed',[])
+            count=0
+            rows=[]
+            for boss,ninja in zip(FRONTIER_BOSSES,FRONTIER_NINJAS):
+                if wins.get(str(boss),0)<3 or ninja in claimed:
+                    continue
+                game.current_skills(ninja)
+                if not db.execute('SELECT 1 FROM owned_ninja WHERE ninja_id=?',(ninja,)).fetchone():
+                    seq=reserve(db,ninja)
+                    if seq is None:
+                        raise ValueError('Libere uma vaga no elenco para receber o ninja do evento.')
+                    rows.append(seq)
+                else:
+                    piece=game.ninja_definition(ninja)['risingStarTatter']
+                    cards=state.setdefault('fragments',{})
+                    cards[piece]=min(999,cards.get(piece,0)+30)
+                if add_item(state,10800005,5)!=5:
+                    raise ValueError('Libere espaço para os Pergaminhos de Selamento.')
+                state['money']+=12000
+                claimed.append(ninja)
+                count+=1
+            if not count:
+                raise ValueError('Vença o chefe correspondente três vezes neste mês. Cada prêmio pode ser resgatado uma vez.')
+        session.setdefault('recruits',[]).extend(rows)
+        session.update(changed_bag=True,changed_player=True)
+        announcement(session,f'Fronteira das Serpentes · {count} prêmio(s) resgatado(s).')
+        return
+    with game.update_world() as (state,db):
+        claimed=state.setdefault('luna_milestones',[])
+        pending=[(idx*10,ninja) for idx,ninja in enumerate(MILESTONE_NINJAS,1)
+                 if idx*10<=state['level'] and idx*10 not in claimed]
+        if not command:
+            label=', '.join(str(level) for level,_ in pending) or 'nenhum'
+            upcoming=next((level for level in range(10,101,10) if level>state['level']),None)
+            announcement(session,f'Marcos · prontos {label} · próximo {upcoming or "finalizado"}. Use /progresso resgatar.')
+            return
+        if not pending:
+            raise ValueError('Nenhum marco para resgatar. Há um prêmio a cada dez níveis até o nível 100.')
+        rows=[]
+        for level,ninja in pending:
+            game.current_skills(ninja)
+            if not db.execute('SELECT 1 FROM owned_ninja WHERE ninja_id=?',(ninja,)).fetchone():
+                seq=reserve(db,ninja)
+                if seq is None:
+                    raise ValueError('Libere espaço no elenco para resgatar os marcos.')
+                rows.append(seq)
+            scrolls=level//10
+            if add_item(state,10800005,scrolls)!=scrolls:
+                raise ValueError('Libere espaço na mochila para receber todos os pergaminhos.')
+            state['money']+=100*level
+            claimed.append(level)
+    session.setdefault('recruits',[]).extend(rows)
+    session.update(changed_bag=True,changed_player=True)
+    announcement(session,f'{len(pending)} marco(s) resgatado(s). Veja os ninjas na reserva.')
+
+
+def launcher_ready(state):
+    return state.get('luna_launcher_gift') and state.get('luna_welcome_gear')
+
+
+def launcher_gift(game):
+    if not game.character() or launcher_ready(game.world()):
+        return False
+    from equipment import add_stock
+    from local_protocol import STARTER_GEAR
+    from packs import reserve
+    from native_fight import add_item
+    game.current_skills(WELCOME_NINJA)
+    game.gear_catalog()
+    with game.update_world() as (state,db):
+        if launcher_ready(state):
+            return False
+        if not state.get('luna_launcher_gift'):
+            if add_item(state,POWER_PACK,200)!=200:
+                raise ValueError('Libere espaço na mochila para receber o presente do Luna.')
+            if not db.execute('SELECT 1 FROM owned_ninja WHERE ninja_id=?',(WELCOME_NINJA,)).fetchone():
+                if reserve(db,WELCOME_NINJA) is None:
+                    raise ValueError('Libere uma vaga no elenco para receber Itachi [Oriental].')
+            state['luna_launcher_gift']=True
+        if not state.get('luna_welcome_gear'):
+            add_stock(state,STARTER_GEAR*4)
+            state['luna_welcome_gear']=True
+        return True
+
+
+def event_notice(state):
+    now=int(time.time())
+    today=now//86400
+    monthly=state.get('monthly',{})
+    daily=monthly.get('daily_wins',0) if monthly.get('day')==today else 0
+    frontier=state.get('frontier',{})
+    wins=frontier.get('wins',{}) if frontier.get('start')==month(now)[0] else {}
+    return (
+        '<font face="Arial" size="15"><b>EVENTOS DO LUNA</b><br><br>'
+        f'<b>Desafio diário da Folha · {daily}/3</b><br>'
+        'Vença três desafios e digite <b>/folha resgatar</b> no chat. '
+        'O prêmio diário é de 2 Pergaminhos de Selamento e ryos.<br><br>'
+        '<b>Fronteira das Serpentes</b><br>'
+        f'Orochimaru {wins.get(str(FRONTIER_BOSSES[0]),0)}/3 · '
+        f'Kabuto {wins.get(str(FRONTIER_BOSSES[1]),0)}/3.<br>'
+        'Procure os dois chefes no entorno da Base do Orochimaru. '
+        'Vença cada um três vezes no mês para receber sua versão Grande Guerra Ninja. '
+        'Digite <b>/fronteira resgatar</b> para retirar o prêmio.<br><br>'
+        '<b>Trilha da Sobrevivência</b><br>'
+        'Abra os baús de 3 e 6 pontos para ganhar Pergaminhos de Selamento.<br><br>'
+        '<b>Marcos de nível 10 a 100</b><br>'
+        'A cada dez níveis há um ninja, pergaminhos e ryos. Consulte <b>/progresso</b> no chat.'
+        '</font>'
+    ).encode('utf8')
+
+
+def leaf_daily(game,session,arg):
+    from guild import announcement
+    from native_fight import add_item
+    today=int(time.time())//86400
+    action=arg.strip().casefold()
+    if action not in ('','resgatar'):
+        raise ValueError('Use /folha ou /folha resgatar.')
+    if not action:
+        state=game.world()
+        progress=state.get('monthly',{})
+        count=progress.get('daily_wins',0) if progress.get('day')==today else 0
+        announcement(session,f'Desafio diário da Folha · {count}/3 vitórias. Use /folha resgatar.')
+        return
+    with game.update_world() as (state,_):
+        progress=state.get('monthly',{})
+        if progress.get('day')!=today or progress.get('daily_wins',0)<3 or state.get('leaf_paid')==today:
+            raise ValueError('Vença três desafios hoje ou volte após a próxima renovação diária.')
+        if add_item(state,10800005,2)!=2:
+            raise ValueError('Libere espaço para os Pergaminhos de Selamento.')
+        ryos=1200+30*state['level']
+        state['money']+=ryos
+        state['leaf_paid']=today
+    session.update(changed_bag=True,changed_player=True)
+    announcement(session,f'Desafio diário da Folha · 2 Pergaminhos de Selamento e {ryos} ryos.')
+
+
+def activity(game,session,action,arg):
+    from guild import announcement
+    from native_fight import add_item
+    if session.get('pve'):
+        raise ValueError('Encerre a luta primeiro.')
+    now=int(time.time())
+    if action in ('/fronteira','/progresso'):
+        progression(game,session,action,arg)
+        return
+    if action=='/folha':
+        leaf_daily(game,session,arg)
+        return
+    if action in ('/onsen','/jardim') and game.world()['level']<3:
+        raise ValueError('O Jardim e o Onsen abrem no nível 3.')
+    if action=='/onsen':
+        with game.update_world() as (state,_):
+            if state.get('dungeon'):
+                raise ValueError('Saia da fase para descansar no Onsen.')
+            recovered=min(60,max(0,HEALTH_CAP-state['strength']))
+            if not recovered:
+                raise ValueError('Sua Saúde já está cheia.')
+            if now<state.get('onsen_ready_at',0):
+                raise ValueError('O próximo banho estará disponível em 6 horas após o último.')
+            state['strength']+=recovered
+            state['onsen_ready_at']=now+6*3600
+        session['changed_player']=True
+        import clan
+        main=str(clan.MAIN_IDS[game.character()[1]-1])
+        if state.get('avatar_slot',{}).get(main)=='Zero Four':
+            announcement(session,'Zero Four · Deixei a lâmina na margem. Se a água começar a borbulhar, a culpa é dos meus sensores.')
+            announcement(session,'Zero Four · Ah… agora sim. Mais cinco minutos e eu encaro outra missão.')
+        announcement(session,f'Onsen · {recovered} de Saúde recuperados.')
+        return
+    if action=='/jardim':
+        operation=arg.strip().casefold()
+        with game.update_world() as (state,_):
+            ready=state.get('garden_ready_at',0)
+            if not operation:
+                if not ready:
+                    message='Jardim · Use /jardim plantar. Uma muda custa 150 ryos.'
+                elif ready>now:
+                    message=f'Jardim · A muda fica pronta em {(ready-now+59)//60} min.'
+                else:
+                    message='Jardim · Use /jardim colher.'
+            elif operation=='plantar':
+                if ready:
+                    raise ValueError('Colha a muda atual antes de plantar outra.')
+                if state['money']<150:
+                    raise ValueError('São necessários 150 ryos para plantar.')
+                state['money']-=150
+                state['garden_ready_at']=now+GARDEN_GROWTH
+                message='Jardim · Muda plantada. Colha em 30 minutos.'
+                session['changed_player']=True
+            elif operation=='colher':
+                if not ready or now<ready:
+                    raise ValueError('A muda ainda não está pronta para colher.')
+                if add_item(state,10800036,3)!=3:
+                    raise ValueError('Libere espaço na mochila para colher.')
+                state.pop('garden_ready_at')
+                state['money']+=300
+                message='Jardim · Você colheu 3 bolinhos e ganhou 300 ryos.'
+                session.update(changed_player=True,changed_bag=True)
+            else:
+                raise ValueError('Use /jardim, /jardim plantar ou /jardim colher.')
+        announcement(session,message)
+        return
+    parts=arg.casefold().split()
+    if len(parts)!=2 or parts[0] not in POWER_PACK_CHOICES or not parts[1].isascii() or not parts[1].isdecimal() or len(parts[1])>3:
+        raise ValueError('Use /pacote refino 1, /pacote polimento 1 ou /pacote treino 1.')
+    kind,quantity=parts[0],int(parts[1])
+    with game.update_world() as (state,_):
+        items=state.setdefault('items',{})
+        key=str(POWER_PACK)
+        if not 1<=quantity<=items.get(key,0):
+            raise ValueError('Quantidade indisponível.')
+        items[key]-=quantity
+        if add_item(state,POWER_PACK_CHOICES[kind],quantity)!=quantity:
+            raise ValueError('Libere espaço na mochila para abrir os pacotes.')
+    session['changed_bag']=True
+    announcement(session,f'Pacote de Força · {quantity} de {kind}.')
+
+
 def transformation(state):
     seconds=max(0,state.get('appearance_until',0)-int(time.time()))
     ninja=state.get('appearance',0) if seconds else 0
@@ -55,14 +316,17 @@ def handle(game,cmd,req,session):
     start,end,m=month(now)
     title='Desafio da Folha'
     desc='Vença três desafios do Luna para trocar pontos por Pergaminhos de Selamento.'
+    import festival
+    if cmd in (festival.QUERY,festival.CLAIM):
+        return festival.handle(game,session,cmd,req,now)
     if cmd==LIMIT_EVENTS:
-        def entry(identifier,name,details,link):
-            return blob(2,number(1,identifier)+blob(2,name)+number(3,start)+number(4,end)
-                +number(5,1)+number(6,0)+number(7,0)+blob(8,b'')+blob(9,link)
-                +blob(10,name)+blob(11,details)+number(12,now)+number(13,1)+number(14,0)+number(15,0))
-        return (status()+entry(1,title,desc,'openui,1,2030')
-                +entry(2,'Trilha da Sobrevivência',
-                       'Abra os baús de 3 e 6 pontos para ganhar Pergaminhos de Selamento.','openui,26'))
+        name='Eventos do Luna'
+        # OperatingActivityPlugin uses the ID to select its HTML notice reader.
+        # A nonzero template selects a different dispatch table.
+        entry=(number(1,800036)+blob(2,name)+number(3,start)+number(4,end)
+               +number(5,1)+number(6,0)+number(7,0)+blob(8,b'')
+               +blob(10,name)+blob(11,desc)+number(12,now)+number(13,1)+number(14,0)+number(15,1))
+        return status()+festival.entries(game.world(),now,start,end)+blob(2,entry)
     task_reward=number(1,10600009)+number(2,10)
     shop_reward=number(1,10800005)+number(2,2)
     with game.update_world() as (state,_):

@@ -28,6 +28,14 @@ static class HeroArt {
             throw new InvalidOperationException("Dimensões do atlas incompatíveis.");
         int[] cols=world?new[]{5,266,510,745,1010,1253}:new[]{2,310,613,928,1253};
         int[] rows=world?new[]{6,249,501,748,999,1252}:new[]{4,314,617,939,1252};
+        bool onsen=System.IO.Path.GetFileName(source).StartsWith("ZeroOnsen");
+        if(onsen && world){
+            rows=new[]{0,252,501,748,997,1254};
+        }
+        if(onsen && !world) {
+            cols=new[]{0,300,611,926,1254};
+            rows=new[]{0,315,618,937,1254};
+        }
         int count=rows.Length-1;
         using(var output=new System.IO.BinaryWriter(Console.OpenStandardOutput())) {
             for(int j=0;j<count;j++)for(int i=0;i<count;i++) {
@@ -66,6 +74,26 @@ static class HeroArt {
         return (byte)Math.Max(0,Math.Min(255,bright*(c+25)));
     }
     static readonly Dictionary<string,BitmapSource> Sources=new Dictionary<string,BitmapSource>();
+    // Native TempTaskView paints textures at their intrinsic resolution.
+    public static BitmapSource EventTitle(string path,string portrait) {
+        var src=Zero(path,null);
+        var drawing=new DrawingVisual();
+        RenderOptions.SetBitmapScalingMode(drawing,BitmapScalingMode.HighQuality);
+        using(var dc= drawing.RenderOpen()){
+            bool gift=!String.IsNullOrEmpty(portrait);
+            double left=gift?92:0, available=554-left;
+            double scale=Math.Min(available/src.PixelWidth,150.0/src.PixelHeight);
+            double w=src.PixelWidth*scale,h=src.PixelHeight*scale;
+            dc.DrawImage(src,new Rect(left+(available-w)/2,(90-h)/2,w,h));
+            if(gift){
+                var icon=Zero(portrait,null);
+                dc.DrawRoundedRectangle(Brushes.MidnightBlue,new Pen(Brushes.Goldenrod,2),new Rect(2,4,88,81),9,9);
+                dc.DrawImage(icon,new Rect(5,7,82,75));
+            }
+        }
+        var target=new RenderTargetBitmap(554,90,96,96,PixelFormats.Pbgra32);
+        target.Render(drawing);target.Freeze();return target;
+    }
     public static BitmapSource Zero(string path,string size) {
         BitmapSource src;
         if(!Sources.TryGetValue(path,out src)) {
@@ -86,7 +114,10 @@ static class HeroArt {
             h=Math.Max(1,Math.Min(512,Int32.Parse(parts[2])));
             // The eye line of ZeroFour.png is at (380,303) on the 1024x1536 canvas.
             scale=Math.Max(w/750.0,h/540.0);
-            x=w*.5-380*scale;y=h*.51-303*scale;
+            if(System.IO.Path.GetFileName(path)=="ZeroOnsen.png"){
+                scale=Math.Max(w/368.0,h/316.0);
+                x=w*.5-450*scale;y=h*.51-167*scale;
+            } else {x=w*.5-380*scale;y=h*.51-303*scale;}
         } else if(size.StartsWith("figure_")){
             string[] parts=size.Split('_');
             w=Int32.Parse(parts[1]);h=Int32.Parse(parts[2]);

@@ -42,7 +42,7 @@ def prize(n):
 def floor_rewards(n):
     grants=[(prize(n),1+min(3,n//10))]
     if n%5==0:
-        grants.append((10800005,1+int(n%10==0)))
+        grants.extend(((10800005,1+int(n%10==0)),(10600009,min(30,n+5))))
     return grants
 
 
@@ -92,6 +92,10 @@ def encounter(game,state,target):
     return row,[(rid,level) for rid in row['opponents']]
 
 
+def ryos(row):
+    return row['money']+250*row['id']
+
+
 def finish(w,row,session):
     r=state_of(w)
     if r['stage']!=row['id']:
@@ -109,7 +113,8 @@ def finish(w,row,session):
             r['loot'][key]=r['loot'].get(key,0)+gain
             grants.append((item,gain))
             session['changed_bag']=True
-    r.update(best=max(n,r['best']),stage=n+1,xp=r['xp']+row['xp'],money=r['money']+row['money'])
+    from journey import xp
+    r.update(best=max(n,r['best']),stage=n+1,xp=r['xp']+xp(row['xp']),money=r['money']+ryos(row))
     session.setdefault('native_events',[]).append((NOTIFY,blob(1,info(r))+blob(2,reward(n,grants))))
 
 

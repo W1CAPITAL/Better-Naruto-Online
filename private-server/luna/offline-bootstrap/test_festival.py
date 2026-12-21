@@ -1,0 +1,187 @@
+from pathlib import Path
+import tempfile
+import unittest
+import zlib
+from unittest.mock import patch
+
+import clan
+import equipment
+import festival
+import journey
+import mme_data
+import native_fight
+import scope_rules
+from local_protocol import LocalProtocol, LIMIT_EVENTS, fields,number
+from prepare import create_profile
+from test_local_protocol import request
+
+
+class JourneyTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temp=tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.temp.cleanup)
+        cls.path=Path(cls.temp.name)/'new.sqlite'
+        create_profile(cls.path,'Luna',2)
+        cls.original=cls.path.read_bytes()
+
+    def setUp(self):
+        self.path.write_bytes(self.original)
+        self.g=LocalProtocol(self.path)
+        self.ss={'authenticated':True}
+
+    def send(self,cmd,activity=0,q=0,valid=True,repeat=()):
+        raw=number(1,activity)+number(2,q) if activity else b''
+        result=fields(self.g.reply(request(cmd,raw),self.ss)[38:],repeated=repeat)
+        code=fields(result[1])
+        self.assertEqual(code[1]==0,valid,code)
+        return result
+
+    def test_gift_and_garden(self):
+        entries=self.send(LIMIT_EVENTS,repeat=(2,))[2]
+        self.assertEqual([fields(x)[1] for x in entries],[festival.GIFT,festival.TRAIL,800036])
+        self.assertEqual(fields(entries[0])[14],820011)
+        self.assertEqual(fields(self.send(festival.QUERY,festival.GIFT)[6])[5],1)
+        self.send(festival.CLAIM,festival.GIFT,1)
+        self.send(festival.CLAIM,festival.GIFT,1,False)
+        self.assertEqual(len(self.g.world()['gear_bag']),20)
+        self.assertEqual(self.g.world()['items']['10191137'],200)
+        self.assertEqual(fields(self.send(festival.QUERY,festival.GIFT)[6])[5],2)
+        self.send(festival.QUERY,festival.GARDEN,valid=False)
+        self.g.set_player_level(3)
+        self.assertIn(festival.GARDEN,[fields(x)[1] for x in self.send(LIMIT_EVENTS,repeat=(2,))[2]])
+        clan.configure(self.g,2,dict(body=3,avatar='Zero Four',look=0,swim=True,build=None,reset=False,style=None,donors=0))
+        with self.g.update_world() as (state,_):
+            state['strength']=200
+        self.send(festival.CLAIM,festival.GARDEN,1)
+        self.send(festival.CLAIM,festival.GARDEN,1,False)
+        self.send(festival.CLAIM,festival.GARDEN,2)
+        self.send(festival.CLAIM,festival.GARDEN,3,False)
+        after=LocalProtocol(self.path).world()
+        self.assertTrue(after['zero_swim'])
+        self.assertEqual(after['strength'],260)
+
+    def test_daily_reset_and_rollback(self):
+        timestamp=1798329600
+        g=self.g
+        with patch('time.time',return_value=timestamp):
+            self.send(festival.QUERY,festival.TRAIL,repeat=(6,))
+            self.send(festival.CLAIM,festival.TRAIL,1,False)
+            with g.update_world() as (state,_):
+                for _ in range(15):
+                    festival.point(state)
+                state['items']['10600009']=999
+            before=g.world()
+            self.send(festival.CLAIM,festival.TRAIL,1,False)
+            self.assertEqual(g.world(),before)
+            with g.update_world() as (state,_):
+                state['items']['10600009']=0
+            for i in range(1,5):
+                self.send(festival.CLAIM,festival.TRAIL,i)
+                self.send(festival.CLAIM,festival.TRAIL,i,False)
+            state=g.world()
+            key='upgradeExp'+g.ninja_definition()['levelType']
+            spent=sum(g.level_definition(i)[key] for i in range(1,state['level']))
+            self.assertEqual(spent+state['exp'],900000)
+            self.assertEqual(state['money']-before['money'],161000)
+        with patch('time.time',return_value=timestamp+86400):
+            self.send(festival.CLAIM,festival.TRAIL,1,False)
+            self.assertEqual(fields(self.send(festival.QUERY,festival.TRAIL,repeat=(6,))[6][0])[3],0)
+
+    def test_migration_legacy_and_reconnect(self):
+        from chapter import resume
+        with self.g.update_world() as (w,_):
+            w.update(task_history=[10006,10021],task_loot_logged=[10021],fragments={'20400005':5})
+        resume(self.g)
+        state=self.g.world()
+        self.assertEqual(state['fragments']['20400005'],80)
+        self.assertEqual(state['fragments']['20400002'],60)
+        fresh=LocalProtocol(self.path)
+        resume(fresh)
+        self.assertEqual(state,fresh.world())
+
+    def test_native_previews(self):
+        for filename in ('config/task/TaskTransferCFG.cfg','config/reward/RewardItemTransferCFG.cfg'):
+            path=self.g.world_data().asset(filename)
+            original=path.read_bytes()
+            parsed=mme_data.read(zlib.decompress(original),catalog=True)
+            self.assertEqual(mme_data.write(parsed),zlib.decompress(original))
+            changed=mme_data.read(zlib.decompress(journey.served(path.name,original)),catalog=True)
+            if filename.startswith('config/task'):
+                self.assertEqual(changed['10021']['reward'],91010021)
+                self.assertEqual(changed['10021']['rewardExp'],4500)
+            else:
+                for task,items in journey.PRIZES.items():
+                    self.assertEqual([(r['itemId'],r['num']) for r in changed.values()
+                                      if r['rewardId']==journey.GROUP_BASE+task],list(items))
+                self.assertEqual(changed['5271'],parsed['5271'])
+
+    def test_scope_and_immunity(self):
+        g=self.g
+        g.set_player_level(60)
+        battle=native_fight.Battle(g,47,g.world(),[(11000801,60)]*4,'Teste')
+        attacker=battle.living(0)[0]
+        enemies=battle.living(1)
+        for u in enemies:
+            u.hp=u.stats[0]=10**7
+            u.skills=(21000101,21000101)
+        enemies[1].skills+=(21003106,)
+        battle.sync()
+        attacker.skills=(21002167,21000101)
+        battle.strike(attacker,enemies[0],True)
+        self.assertTrue(all(u.hp<10**7 for u in enemies))
+        self.assertEqual([u.disabled for u in enemies],[True,False,False,False])
+        self.assertFalse(enemies[1].effect('poison',2))
+        self.assertTrue(enemies[1].effect('suppress_status',1))
+        self.assertTrue(enemies[1].effect('poison',2))
+        self.assertEqual(scope_rules.scope(21000101),1)
+        self.assertEqual(scope_rules.scope(21012157),7)
+        self.assertEqual(scope_rules.scope(21023404),12)
+        self.assertEqual(scope_rules.effects(21006517,True),[])
+        self.assertTrue(scope_rules.effects(21006517,False))
+
+    def test_evolved_gear_identity(self):
+        g=self.g
+        g.set_player_level(60)
+        g.gear_catalog()
+        self.send(festival.CLAIM,festival.GIFT,1)
+        team=g.formation(g.world(),g.roster())
+        with g.update_world() as (w,_):
+            equipment.distribute(g,w,team)
+            _,item,uid=next(iter(equipment.equipped_items(w,0)))
+            evolved,mats,price,_=g.gear_recipes[item]
+            w['money']=price
+            w['items'].update({str(m):n for m,n in mats.items()})
+        equipment.evolve(g,uid,g.roster(),self.ss)
+        with g.update_world() as (w,_):
+            equipment.distribute(g,w,team)
+        self.assertIn((0,evolved,uid),list(equipment.equipped_items(g.world(),0)))
+        self.assertEqual(g.world()['money'],0)
+
+
+    def test_bridge_entry_rewards_and_exit(self):
+        from encounters import WAVES
+        from local_protocol import GET_NPC_LOCATION
+        g=self.g
+        g.set_player_level(30)
+        with g.update_world() as (w,_):
+            w['task_history']=list(journey.PRIZES)[:11]
+        for task,(stage,level,team) in WAVES.items():
+            self.assertEqual(g.active_task(g.world())['id'],task)
+            self.send(native_fight.ENTER,stage)
+            self.send(GET_NPC_LOCATION)
+            if stage not in (2053,2002):
+                self.assertTrue(native_fight.npcs(g,g.world()))
+                self.send(native_fight.START,1)
+            match=self.ss['pve']
+            self.assertEqual([u.role for u in match.living(1)],list(team))
+            self.assertTrue(all(u.level>=30 for u in match.living(1)))
+            self.assertNotIn(task,g.world()['task_history'])
+            # Exercise settlement independently from attack randomness.
+            for enemy in match.living(1):
+                enemy.hp=0
+            native_fight.settle(g,self.ss,match,True)
+            self.assertIn(task,g.world()['task_history'])
+            self.send(native_fight.LEAVE)
+        self.assertEqual(g.active_task(g.world())['id'],12121)
+        self.assertEqual(festival.trail(g.world(),int(__import__('time').time()))['points'],10)

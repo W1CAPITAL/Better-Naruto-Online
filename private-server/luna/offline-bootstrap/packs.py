@@ -57,6 +57,45 @@ def recruits(game):
     return game.recruit_pool
 
 
+def recruit_cost(game,card):
+    if not hasattr(game,'recruit_costs'):
+        table={}
+        for row in xml_file(game.world_data().asset('config/bag/conf/CardItemCFG.xml')):
+            item=row.findtext('id') or ''
+            qty=row.findtext('cardFragNum') or ''
+            if item.isdecimal() and qty.isdecimal() and int(qty)>0 and row.findtext('ninjable')=='1':
+                table[int(item)]=int(qty)
+        game.recruit_costs=table
+    return game.recruit_costs.get(card,0)
+
+
+def recruit_with_fragments(game,session,payload):
+    from local_protocol import fields
+    requests=fields(payload,repeated=(1,)).get(1,[])
+    if len(requests)!=1:
+        raise ValueError('Escolha um ninja para recrutar.')
+    req=fields(requests[0])
+    card=req.get(2)
+    if type(card) is not int or req.get(3)!=1:
+        raise ValueError('Escolha um ninja para recrutar.')
+    role=recruits(game).get(card)
+    cost=recruit_cost(game,card)
+    if not role or not cost:
+        raise ValueError('Este item não recruta um ninja no Luna.')
+    with game.update_world() as (state,db):
+        fragments=state.setdefault('fragments',{})
+        key=str(card)
+        if fragments.get(key,0)<cost:
+            raise ValueError(f'São necessários {cost} fragmentos para recrutar.')
+        seq=reserve(db,role)
+        if not seq:
+            raise ValueError('Ninja já recrutado ou sem vaga no elenco.')
+        fragments[key]-=cost
+    session['changed_bag']=True
+    session.setdefault('recruits',[]).append(seq)
+    return status()
+
+
 def reserve(db,role):
     if not role:
         return None
@@ -122,14 +161,16 @@ def handle(game,cmd,req,session):
                 owned=state.setdefault('summons',{})
                 if pet not in owned:
                     owned[pet]=max(owned.values(),default=0)+1
-            if cards.get(str(item),0)>=999:
+            current=cards.get(str(item),0)
+            if current>=999:
                 raise ValueError('Limite de fragmentos. Sorteio cancelado sem gastar pergaminhos.')
-            cards[str(item)]=cards.get(str(item),0)+1
+            gain=min(15 if item==20400002 and key!=10004 else 1,999-current)
+            cards[str(item)]=current+gain
             if key!=10004 and secrets.randbelow(20)==0:
                 seq=reserve(db,recruits(game).get(item))
                 if seq:
                     additions.append(seq)
-            answer+=blob(3,number(1,index)+number(2,1)+number(3,1)+number(4,0))
+            answer+=blob(3,number(1,index)+number(2,1)+number(3,gain)+number(4,0))
         result=answer+blob(4,pay(state))
     session['changed_bag']=True
     if additions:

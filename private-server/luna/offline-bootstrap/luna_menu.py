@@ -91,21 +91,119 @@ def purchase(game,session,item,qty,offers=None):
     return f'{qty} × {products()[item]} por {price*qty} {CURRENCY[currency][1]}.'
 
 
+# The four positions are the fixed tab order in VarietyShopView.
+# Currency IDs are from CommonItemCFG. Prices and rewards are Luna rules.
+SUN,MOON,STONE,CHECK_IN=13102001,13103001,13104001,13107001
+WAREHOUSE_TABS=(
+    (SUN,'Selos do Sol',(10800036,10800037,10800038,10600009,12300008,12300009)),
+    (MOON,'Selos da Lua',(40701101,40702101,40703101,40704101,40705101,10830001)),
+    (STONE,'Pedras Estranhas',(12300006,12300007,12300010,10840001)),
+    (CHECK_IN,'Fichas de check-in',(10800005,10800003,10800001,10830001)),
+)
+PLAYER_WALLET_KEYS={SUN:'shadow_sun',MOON:'shadow_moon'}
+
+
+def warehouse_balance(state,currency):
+    key=PLAYER_WALLET_KEYS.get(currency)
+    if key:
+        return state.get(key,0)
+    return state.get('items',{}).get(str(currency),0)
+
+
+def warehouse_offers(hour):
+    for shop,(currency,label,items) in enumerate(WAREHOUSE_TABS,1):
+        for order in range(3):
+            item=items[(hour+order)%len(items)]
+            cost=PRICES[item]*(2 if currency in PLAYER_WALLET_KEYS else 1)
+            # 10830001 appears in two tabs. Include the shop in the offer ID.
+            offer_id=shop*100_000_000+item
+            yield shop,currency,order,offer_id,item,cost
+
+
+def warehouse_purchases(state,hour):
+    orders=state.get('warehouse_orders',{})
+    return orders.get('qty',{}) if orders.get('hour')==hour else {}
+
+
 def store(game,session,cmd,req):
+    now=int(time.time())
+    hour=now//3600
+    offers=tuple(warehouse_offers(hour))
     if cmd==262129:
-        purchase(game,session,req.get(1),req.get(2,1))
+        offer_id,qty=req.get(1),req.get(2,1)
+        if session.get('pve'):
+            raise ValueError('Termine o combate antes de comprar.')
+        if session.get('warehouse_hour')!=hour:
+            raise ValueError('A oferta mudou. Reabra o Armazém.')
+        product=next((offer for offer in offers if offer[3]==offer_id),None)
+        if not product or type(qty) is not int or qty<1:
+            raise ValueError('Verifique o pedido do Armazém.')
+        _,currency,_,_,item,cost=product
+        key,currency_key=str(item),str(currency)
+        with game.update_world() as (state,_):
+            receipts=dict(warehouse_purchases(state,hour))
+            already=receipts.get(str(offer_id),0)
+            if already+qty>hourly_limit(item):
+                raise ValueError('Limite horário deste item atingido.')
+            balance=warehouse_balance(state,currency)
+            if cost*qty>balance:
+                raise ValueError('Saldo insuficiente nesta aba.')
+            items=state.setdefault('items',{})
+            total=items.get(key,0)+qty
+            if total>999:
+                raise ValueError('Este item passa de 999 unidades.')
+            if currency in PLAYER_WALLET_KEYS:
+                state[PLAYER_WALLET_KEYS[currency]]=balance-cost*qty
+            else:
+                items[currency_key]=balance-cost*qty
+            items[key]=total
+            if sum(bool(n) for n in items.values())+len(state.get('gear_bag',{}))>60:
+                raise ValueError('Mochila cheia.')
+            receipts[str(offer_id)]=already+qty
+            state['warehouse_orders']=dict(hour=hour,qty=receipts)
+        session.update(changed_bag=True,changed_player=True)
         return status()
+    state=game.world()
+    receipts=warehouse_purchases(state,hour)
     result=status()
-    for group,(currency,_) in enumerate(GROUPS,1):
-        ident,label=CURRENCY[currency]
-        shop=number(1,group)+blob(2,'Mercado · '+label)+number(3,1)+number(4,1)+number(5,ident)
-        for idx,(bucket,_,item,price) in enumerate(stock(),1):
-            if bucket==group:
-                shop+=blob(6,number(1,item)+number(2,item)+number(3,999)+number(4,999)
-                           +number(5,0)+number(6,price)+number(7,1)+number(8,(int(time.time())//3600+1)*3600)
-                           +number(9,3600)+number(10,idx))
-        result+=blob(2,shop)
+    for shop,(currency,label,_) in enumerate(WAREHOUSE_TABS,1):
+        row=number(1,shop)+blob(2,label)+number(3,1)+number(4,1)+number(5,currency)
+        for shop_id,_,order,offer_id,item,cost in offers:
+            if shop_id!=shop:
+                continue
+            limit=hourly_limit(item)
+            left=max(0,limit-receipts.get(str(offer_id),0))
+            row+=blob(6,number(1,offer_id)+number(2,item)+number(3,left)+number(4,limit)
+                      +number(5,limit)+number(6,cost)+number(7,1)+number(8,(hour+1)*3600)
+                      +number(9,3600)+number(10,order))
+        result+=blob(2,row)
+    session['warehouse_hour']=hour
     return result
+
+
+def award_warehouse_currency(state,session,*,moon=False,boss=False,now=None):
+    day=int(time.time() if now is None else now)//86400
+    daily=state.get('warehouse_rewards',{})
+    if daily.get('day')!=day:
+        daily=state['warehouse_rewards']=dict(day=day)
+    key='shadow_moon' if moon else 'shadow_sun'
+    previous=daily.get(key,0)
+    earned=min(100-previous,9999-state.get(key,0),4+state['level']//10)
+    if earned>0:
+        state[key]=state.get(key,0)+earned
+        daily[key]=previous+earned
+    inventory=state.setdefault('items',{})
+    for item,cap in ((STONE,3 if boss else 0),(CHECK_IN,1)):
+        item_key=str(item)
+        received=daily.get(item_key,0)
+        quantity=inventory.get(item_key,0)
+        if received>=cap or quantity>=999:
+            continue
+        if not quantity and sum(bool(n) for n in inventory.values())+len(state.get('gear_bag',{}))>=60:
+            continue
+        inventory[item_key]=quantity+1
+        daily[item_key]=received+1
+        session['changed_bag']=True
 
 
 def ranking_store(game,session,cmd,req):
@@ -244,10 +342,26 @@ def post(handler,game):
         return
     try:
         message=raw.decode('utf8').strip()
-        if message!='/limpar':
+        protocol=game.protocol
+        if message=='/limpar':
+            protocol.menu_requests.put_nowait(message)
+            payload=b'OK'
+        elif message=='/presente':
+            from village import launcher_gift
+            if not protocol.character():
+                payload='Entre com seu personagem antes de resgatar o prêmio.'.encode('utf8')
+            else:
+                try:
+                    previously_claimed=protocol.world().get('luna_launcher_gift')
+                    granted=launcher_gift(protocol)
+                except ValueError as exc:
+                    payload=str(exc).encode('utf8')
+                else:
+                    if granted:
+                        protocol.welcome_notice.set()
+                    payload=(b'GEAR' if previously_claimed else b'CLAIMED') if granted else b'REDEEMED'
+        else:
             raise ValueError('Ação inválida.')
-        game.protocol.menu_requests.put_nowait(message)
-        payload=b'OK'
     except (ValueError,OSError):
         handler.send_error(400)
         return
@@ -255,6 +369,7 @@ def post(handler,game):
         handler.send_error(429)
         return
     handler.send_response(200)
+    handler.send_header('Content-Type','text/plain; charset=utf-8')
     handler.send_header('Cache-Control','no-store')
     handler.send_header('Content-Length',str(len(payload)))
     handler.end_headers()

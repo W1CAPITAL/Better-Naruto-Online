@@ -78,7 +78,23 @@ FILES = [
     "cloudflare/guild-migration.sql",
     "offline-bootstrap/luna_menu.py",
     "LunaSetup.cs",
-    "build_setup.py"
+    "build_setup.py",
+    "offline-bootstrap/battle_motion.py",
+    "offline-bootstrap/festival.py",
+    "offline-bootstrap/journey.py",
+    "offline-bootstrap/mme_data.py",
+    "offline-bootstrap/scope_rules.py",
+    "offline-bootstrap/visual_packs.py",
+    "offline-bootstrap/test_festival.py",
+    "offline-bootstrap/ZeroOnsen.png",
+    "offline-bootstrap/ZeroOnsenFight.png",
+    "offline-bootstrap/ZeroOnsenWorld.png",
+    "offline-bootstrap/LunaEvent820011.png",
+    "offline-bootstrap/LunaEvent820012.png",
+    "offline-bootstrap/LunaEvent820013.png",
+    "offline-bootstrap/test_cloud.py",
+    "offline-bootstrap/test_navigation.py",
+    "offline-bootstrap/test_movement_socket.py"
 ]
 BASE = Path(__file__).resolve().parent
 

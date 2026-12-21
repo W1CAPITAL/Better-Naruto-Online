@@ -14,11 +14,11 @@ _motion=re.compile(r'/assets/(role/npc/scene/npcres|role/player|role/role_idle|b
 _lock=Lock()
 
 
-@lru_cache(maxsize=2)
-def frames(world):
+@lru_cache(maxsize=4)
+def frames(world,swim=False):
     from creator_dialog import executable
     name='World' if world else 'Fight'
-    cfg=dict(scene=str(ROOT/('Zero'+name+'.png')),size=name.lower())
+    cfg=dict(scene=str(ROOT/(('ZeroOnsen' if swim else 'Zero')+name+'.png')),size=name.lower())
     raw=subprocess.run([str(executable()),'--sprites'],input=json.dumps(cfg).encode('ascii'),
                        stdout=subprocess.PIPE,timeout=18,check=True,
                        creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)).stdout
@@ -207,7 +207,7 @@ def unpack(data):
 
 
 @lru_cache(maxsize=5)
-def bind(data,world):
+def bind(data,world,swim=False):
     tags=unpack(data)
     xml=next(v for t,v in tags if t==87 and v[6:14]==b'<actions')
     amf=next((v for t,v in tags if t==87 and v[6]==10 and b'::AssetData' in v),None)
@@ -221,7 +221,7 @@ def bind(data,world):
         pos=stop+1
     tree=ET.fromstring(xml[6:])
     poses=_actions(tree,world)
-    atlas=frames(world)
+    atlas=frames(world,swim)
     adapted={}
     coords={}
     for element in tree.findall('asset'):
@@ -286,4 +286,4 @@ def render(game,path,data):
             or (kind=='battle/role/left' and int(role)!=main)):
         return data
     with _lock:
-        return bind(data,world)
+        return bind(data,world,bool(state.get('zero_swim')))

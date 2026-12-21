@@ -45,7 +45,8 @@ class Profile {
 }
 class Model {
     public int category;
-    public string zero,size,active;
+    public string zero,swimsuit,size,active;
+    public bool swim;
     public Dictionary<string,Profile> profiles;
     public int donors;
     public PartyRow[] members;
@@ -170,9 +171,9 @@ static class LunaCreator {
         var hero=model.faces.First(f=>f.id==body);
         Find<TextBlock>("Gender").Text=active==Zero?"Feminino   /   Movimento de "+hero.title:hero.gender+"   /   Visual no mapa";
         Find<TextBlock>("LookName").Text=active==Base?hero.title:active;
-        Find<Image>("Hero").Source=active==Zero?HeroArt.Zero(model.zero,null):portraitStyle==null?(ImageSource)Read(hero.portrait,400):Draw(portraitStyle,false);
+        Find<Image>("Hero").Source=active==Zero?HeroArt.Zero(model.swim?model.swimsuit:model.zero,null):portraitStyle==null?(ImageSource)Read(hero.portrait,400):Draw(portraitStyle,false);
         var style=model.clothes.FirstOrDefault(c=>c.id==look);
-        Find<TextBlock>("Worn").Text=style==null?(active==Zero?"Zero Four   /   Preto, turquesa e ouro":"Veste padrão"):"No mapa · "+style.title;
+        Find<TextBlock>("Worn").Text=style==null?(active==Zero?(model.swim?"Zero Four   /   Onsen":"Zero Four   /   Preto, turquesa e ouro"):"Veste padrão"):"No mapa · "+style.title;
         Find<Border>("OutfitBox").Visibility=style==null?Visibility.Collapsed:Visibility.Visible;
         Find<Image>("Outfit").Source=style==null?null:Read(style.icons[body-1],110);
     }
@@ -180,6 +181,17 @@ static class LunaCreator {
         var list=Find<WrapPanel>("Clothes");
         list.Children.Clear();
         Find<TextBlock>("DressTitle").Text=model.clothes.Length==0?"Esta conta tem somente a veste padrão.":model.clothes.Length+" vestes disponíveis   /   Escolha uma peça para equipar";
+        if(active==Zero) {
+            Find<TextBlock>("DressTitle").Text="Zero Four   /   Escolha a veste de mapa e combate";
+            for(int i=0;i<2;i++){
+                bool swim=i==1;
+                var stack=new StackPanel();
+                stack.Children.Add(new Image{Source=HeroArt.Zero(swim?model.swimsuit:model.zero,null),Height=138,Stretch=Stretch.Uniform});
+                stack.Children.Add(new TextBlock{Text=swim?"Onsen":"Original",Foreground=Brushes.White,HorizontalAlignment=HorizontalAlignment.Center});
+                list.Children.Add(Tile(stack,model.swim==swim,136,178,delegate{model.swim=swim;look=0;Dress();Portrait();}));
+            }
+            return;
+        }
         list.Children.Add(Tile("Padrão",look==0,136,110,delegate {look=0;Dress();Portrait();}));
         foreach(var item in model.clothes) {
             var stack=new StackPanel();
@@ -444,7 +456,7 @@ static class LunaCreator {
             }
         }
         var pick=reset || active==Base?null:Kit();
-        Console.WriteLine(json.Serialize(new {avatar=name,build=pick,body=reset?model.category:body,look=reset?0:look,reset=reset,style=reset?null:portraitStyle,donors=0,gear=changes,pets=model.equipped}));
+        Console.WriteLine(json.Serialize(new {avatar=name,swim=model.swim,build=pick,body=reset?model.category:body,look=reset || name==Zero?0:look,reset=reset,style=reset?null:portraitStyle,donors=0,gear=changes,pets=model.equipped}));
         Console.Out.Flush();
         win.Close();
     }
@@ -452,6 +464,16 @@ static class LunaCreator {
         if(args.Length<1 || !Console.IsInputRedirected || !Console.IsOutputRedirected) return 2;
         Console.OutputEncoding=new System.Text.UTF8Encoding(false);
         model=json.Deserialize<Model>(Console.In.ReadToEnd());
+        if(args[0]=="--event"){
+            var png=new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(HeroArt.EventTitle(model.scene,model.zero)));
+            using(var stream=new System.IO.MemoryStream()){
+                png.Save(stream);
+                stream.Position=0;
+                stream.CopyTo(Console.OpenStandardOutput());
+            }
+            return 0;
+        }
         if(args[0]=="--sprites"){
             HeroArt.Sprites(model.scene,model.size=="world");
             return 0;

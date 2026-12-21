@@ -113,7 +113,7 @@ def local_login_config(data, origin, game_port=11002):
     return zlib.compress(ET.tostring(document, encoding='utf-8'))
 
 
-def load_resources():
+def load_resources(visual_manifests=None):
     source = ROOT / 'resource.cfg'
     resources = {}
     for tag, name, *_ in ReferenceReader(source).entries():
@@ -124,6 +124,23 @@ def load_resources():
     if '/flash/ninja/defConfig.xml' in resources:
         resources.setdefault('/assets/user/ninja/propertyIcon/defConfig.xml', resources['/flash/ninja/defConfig.xml'])
     resources['/resource.cfg'] = source
+    for activity in (820011,820012,820013):
+        banner=BASE/f'LunaEvent{activity}.png'
+        key=f'/assets/operatingActivity/tempTask/{activity}.png'
+        if banner.is_file():
+            for alias in [k for k in resources if k.endswith(key)]:
+                resources[alias]=banner
+    from visual_packs import apply_manifest
+    if visual_manifests is None:
+        visual_manifests=[ROOT.parent/'BNO'/'manifest.json',ROOT/'visual-mods'/'manifest.json']
+    for manifest in visual_manifests:
+        try:
+            accepted,rejected=apply_manifest(resources,manifest)
+        except (OSError,ValueError,AttributeError) as error:
+            print(f'[visuais] {manifest.name}: {type(error).__name__}. Catálogo base em uso.',flush=True)
+        else:
+            if accepted or rejected:
+                print(f'[visuais] {accepted} locais aplicados e {rejected} indisponíveis ou incompatíveis.',flush=True)
     return resources
 
 
@@ -143,6 +160,13 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
         def setup(self):
             super().setup()
             self.connection.settimeout(20)
+
+        def handle(self):
+            try:
+                super().handle()
+            except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                # CEF may close an idle keep-alive socket between requests.
+                self.close_connection=True
 
         def do_POST(self):
             from luna_menu import post
@@ -177,6 +201,10 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                         b'<param name="allowFullScreen" value="true"><param name="wmode" value="direct">'
                         b'<p>O plugin Flash deve estar disponivel no cliente local.</p></object></body></html>')
                 mime = 'text/html; charset=utf-8'
+            elif path.startswith('/announcement/') and path.endswith('.txt') and game:
+                from village import event_notice
+                data=event_notice(game.protocol.world())
+                mime='text/plain; charset=utf-8'
             elif path == '/crossdomain.xml':
                 data = b'<cross-domain-policy><allow-access-from domain="127.0.0.1" /></cross-domain-policy>'
                 mime = 'text/xml'
@@ -202,7 +230,16 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                     self.record(path, 404)
                     self.send_error(404, 'Recurso ausente no catalogo local')
                     return
-                if custom:
+                if file.name.startswith('LunaEvent') and '/assets/operatingActivity/tempTask/' in path:
+                    from creator_dialog import event_texture
+                    icon=resources.get('/assets/battle/role/head_110_100/11008561.png') if file.stem=='LunaEvent820011' else None
+                    try:
+                        data=event_texture(file,icon)
+                    except (OSError,ValueError,subprocess.SubprocessError) as error:
+                        print('[events]',type(error).__name__,flush=True)
+                        self.send_error(503,'Cabecalho indisponivel')
+                        return
+                elif custom:
                     data=custom
                 elif file.suffix.lower() == '.swf':
                     data = small_module(file) if file.stat().st_size < 524288 else localize_swf(file.read_bytes())
@@ -210,6 +247,9 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                         from zero_four import render
                         try:
                             data=render(game.protocol,path,data)
+                            if '/assets/battle/role/left/' in path and file.stem.isdecimal():
+                                from battle_motion import serve
+                                data=serve(game.protocol,int(file.stem),data)
                         except (ValueError,IndexError,KeyError,OSError,StopIteration,ET.ParseError,
                                 struct.error,zlib.error,subprocess.SubprocessError) as error:
                             if diagnostics:
@@ -222,6 +262,10 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
                             data=reward_art(data,sprite.read_bytes())
                 else:
                     data = file.read_bytes()
+                if path.endswith(('/config/task/TaskTransferCFG.cfg','/config/task/TaskTransferCFG.xml',
+                                  '/config/reward/RewardItemTransferCFG.cfg','/config/reward/RewardItemTransferCFG.xml')):
+                    from journey import served
+                    data=served(file.name,data)
                 if path.endswith('/config/role/npc/scene/npccfg_scene2015007.xml'):
                     from world_data import perimeter_xml
                     data=perimeter_xml(data)
@@ -234,8 +278,9 @@ def make_server(resources, port, game_port=11002, diagnostics=None, game=None, a
             self.send_response(200)
             self.send_header('Content-Type', mime)
             self.send_header('Content-Length', str(len(data)))
-            static = path not in ('/', '/crossdomain.xml') and not path.endswith('LoginConfig.xml')
-            self.send_header('Cache-Control','private, max-age=600' if static and not head and not path.endswith('.swf') else 'no-store')
+            static = (path not in ('/', '/crossdomain.xml') and not path.startswith('/announcement/')
+                      and not path.endswith('LoginConfig.xml'))
+            self.send_header('Cache-Control','private, max-age=600' if static and not head and '/tempTask/' not in path and not path.endswith('.swf') else 'no-store')
             self.end_headers()
             try:
                 self.wfile.write(data)
@@ -309,6 +354,8 @@ def main():
     parser.add_argument('--monitor', action='store_true', help='Capturar erros do cliente e do protocolo sem traçar a interface')
     parser.add_argument('--diagnose-loaders', action='store_true', help='Registrar módulos e erros nas cópias instrumentadas disponíveis em analysis')
     parser.add_argument('--luna-url', metavar='HTTPS_ORIGIN', help='Compartilhar nome, classe, nível, cena e posição com este Worker de presença. Desativado por padrão.')
+    parser.add_argument('--visual-manifest',type=Path,action='append',
+                        help='Manifesto local de mod visual do BNO. Pode ser repetido.')
     parser.add_argument('--check', action='store_true', help='Verificar catálogos e dependências do cliente, sem abrir o jogo.')
     args = parser.parse_args()
     if not (ROOT / 'resource.cfg').is_file():
@@ -317,7 +364,7 @@ def main():
         parser.error('Falta a pasta cdn_full.')
     if args.check:
         return check_installation()
-    resources = load_resources()
+    resources = load_resources(args.visual_manifest)
     if args.diagnose:
         resources['/game-entry.swf'] = resources['/entry.swf']
         resources['/entry.swf'] = BASE / 'analysis' / 'entry-wrapper.swf'
@@ -375,6 +422,18 @@ def main():
         game.protocol.patrol_enabled = bool(account)
         game.protocol.world_data().resources = resources
         game.protocol.preload()
+        def warm():
+            try:
+                import battle_motion, packs, luna_menu
+                if game.protocol.character():
+                    battle_motion.preload(game.protocol)
+                    packs.recruits(game.protocol)
+                    packs.recruit_cost(game.protocol,20400002)
+                    luna_menu.traits(game.protocol)
+            except (ValueError,IndexError,KeyError,OSError,StopIteration,ET.ParseError,
+                    struct.error,zlib.error,subprocess.SubprocessError) as error:
+                game.diagnostics.issue('preload_error',error=type(error).__name__)
+        threading.Thread(target=warm,daemon=True).start()
         game.start()
         if account:
             account.start(game.diagnostics)
@@ -393,7 +452,10 @@ def main():
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                return subprocess.call([str(host), f'http://127.0.0.1:{server.server_port}/'], cwd=host.parent, env=dict(os.environ,LUNA_MENU_KEY=server.menu_key))
+                from village import launcher_ready
+                redeemed=bool(game.protocol.character() and launcher_ready(game.protocol.world()))
+                env=dict(os.environ,LUNA_MENU_KEY=server.menu_key,LUNA_WELCOME_REDEEMED=str(int(redeemed)))
+                return subprocess.call([str(host), f'http://127.0.0.1:{server.server_port}/'],cwd=host.parent,env=env)
             finally:
                 server.shutdown()
                 thread.join(timeout=5)

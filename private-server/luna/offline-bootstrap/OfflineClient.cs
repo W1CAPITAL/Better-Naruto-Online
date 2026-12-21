@@ -33,6 +33,37 @@ static class LunaMenu
         bar.Items.Add("Limpar chat",null,delegate {
             if(MessageBox.Show("Apagar o histórico desta conta neste computador?","S1 Luna",MessageBoxButtons.YesNo)==DialogResult.Yes)Queue("/limpar");
         });
+        if (!String.IsNullOrEmpty(key)) {
+            bool redeemed=Environment.GetEnvironmentVariable("LUNA_WELCOME_REDEEMED")=="1";
+            var welcome=new ToolStripMenuItem(redeemed?"Prêmio resgatado":"Prêmio inicial");
+            welcome.Enabled=!redeemed;
+            welcome.Click+=delegate {
+                welcome.Enabled=false;
+                var request=new System.ComponentModel.BackgroundWorker();
+                request.DoWork+=delegate(object sender,System.ComponentModel.DoWorkEventArgs e) {
+                    e.Result=Send("/presente");
+                };
+                request.RunWorkerCompleted+=delegate(object sender,System.ComponentModel.RunWorkerCompletedEventArgs e) {
+                    request.Dispose();
+                    if (owner.IsDisposed) return;
+                    string result=e.Error==null?(string)e.Result:null;
+                    string message;
+                    if (result=="CLAIMED" || result=="GEAR" || result=="REDEEMED") {
+                        welcome.Text="Prêmio resgatado";
+                        message=result=="CLAIMED"
+                            ?"Itachi [Oriental] está na reserva. A mochila recebeu quatro conjuntos e 200 Pacotes de Força."
+                            :result=="GEAR"?"A mochila recebeu quatro conjuntos para sua equipe."
+                            :"O prêmio inicial já foi resgatado nesta conta.";
+                    } else {
+                        welcome.Enabled=true;
+                        message=result??"Não foi possível confirmar o resgate. Tente novamente.";
+                    }
+                    MessageBox.Show(owner,message,"Prêmio inicial do Luna");
+                };
+                request.RunWorkerAsync();
+            };
+            bar.Items.Add(welcome);
+        }
         return bar;
     }
 }
