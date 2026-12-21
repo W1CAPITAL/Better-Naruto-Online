@@ -1,4 +1,12 @@
-# S1 Luna 1.4.7 para Windows x64
+# S1 Luna 1.4.8 para Windows x64
+
+## Novidades da 1.4.8
+
+- Auto acompanha a última escolha do personagem nas próximas lutas e após o login. Os dois pacotes de abertura indicam o estado do botão.
+- Adversários PvE podem usar uma esotérica antes dos ataques automáticos. Cada formação começa com 20 a 40 pontos de chakra, conforme o custo de entrada. Recargas, controle, selamento e prioridade das técnicas manuais continuam valendo.
+- Night Guy acerta a linha à frente e impede ressurreição. Ajustes de cura, Firmeza, Persistência, Sinal Ceifeiro e ressurreição de aliados. A quebra de postura torna a próxima esotérica contra o chefe uma execução. O ritual da terceira fase na Base pode ser interrompido.
+- O Prêmio inicial respeita recibos antigos. Os quatro conjuntos básicos continuam disponíveis por padrão.
+- Ao encontrar um amigo no mapa, use `/dupla Nome` e peça a ele que responda `/dupla aceitar`. O Guardião é um encontro cooperativo por comandos no chat. A Cloudflare resolve cada rodada. Os combates tradicionais ainda usam o adaptador local. Consulte o README para os comandos.
 
 ## Novidades da 1.4.7
 
@@ -9,7 +17,7 @@
 
 ## Correções mantidas da 1.4.6
 
-- Quatro kits básicos por perfil. O painel do prêmio inicial exibe os itens do resgate e oferece um complemento para contas antigas. A Trilha dos Sapos e o Jardim Termal exibem quatro recompensas por ação.
+- Quatro kits básicos por perfil. O painel do prêmio inicial exibe os itens do resgate. A Trilha dos Sapos e o Jardim Termal exibem quatro recompensas por ação.
 - O botão Jardim abre a cena 2015099 no nível 3. Árvore, diálogos e banho usam as regras do S1. Visitas de amigos e despacho ainda têm cobertura parcial.
 - Zero Four preserva a veste escolhida ao salvar. O traje de banho e o yukata mudam a animação do mapa. A versão 1.4.7 estende as vestes à luta.
 - O atualizador conserva o BNO.pack instalado quando a cópia recebida tem o mesmo conteúdo.

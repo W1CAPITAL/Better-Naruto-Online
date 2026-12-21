@@ -1501,7 +1501,7 @@ class LocalProtocol:
                     events.append(notify(g))
                 except Exception:
                     pass
-        if self.account and session.get('in_world') and command in (PING,HELLO,MOVE,CHAT):
+        if self.account and session.get('in_world') and (command in (PING,HELLO,MOVE,CHAT) or getattr(self.account,'messages',None)):
             events.extend((198402,item) for item in self.account.inbox(self.world()['scene']))
         revision = self.battles.reward_revision
         if revision and session.get('battle_revision') != revision:
@@ -1570,12 +1570,16 @@ class LocalProtocol:
             session['hud_sent'] = True
             current=self.world()
             session['luna_level_notice']=current['level']
+            if self.account and self.content.get('liveParty')==1:
+                from guild import announcement
+                announcement(session,'No mesmo mapa, use /dupla Nome para enfrentar o Guardião com outro jogador. Para aceitar, use /dupla aceitar.')
             if getattr(self,'gear_pending',None) and not current.get('luna_welcome_gear'):
                 from guild import announcement
                 announcement(session,self.gear_pending+' Entre novamente para receber as peças restantes.')
             if current['level']==1:
                 from guild import announcement
-                if current.get('luna_launcher_gift'):
+                from village import launcher_ready
+                if launcher_ready(current):
                     announcement(session,'Nível 1 · Consulte /pacote e /progresso no chat.')
                 elif self.creator_enabled:
                     announcement(session,'Nível 1 · Use Prêmio inicial em Eventos Limitados para liberar Itachi Oriental e 200 pacotes.')
@@ -1585,7 +1589,8 @@ class LocalProtocol:
                 self.map_controls = False
             elif command in (GET_PLAYER_VIEW, GET_NPC_LOCATION, MOVE):
                 self.map_controls = True
-        if self.presence and session.get('in_world') and command in (PING, HELLO, MOVE):
+        if self.presence and session.get('in_world') and not session.get('pve') and (
+                command in (PING, HELLO, MOVE) or getattr(self.presence,'changed',None) and self.presence.changed.is_set()):
             scene = self.world()['scene']
             changes = self.presence.update(session, scene)
             if getattr(self.presence,'bulletins',None):

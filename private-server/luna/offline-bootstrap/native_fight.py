@@ -85,6 +85,7 @@ def technique(sid):
 CHASE_CONDITIONS={3:1,1:2,2:3,4:7}
 # Buff IDs from the local SkillCFG and the client HintType enum.
 BUFF_RULES={
+    40000001:('burn',2,0),
     40000006:('confused',2,18),
     40020006:('confused',2,18),
     40000007:('sealed',2,0),
@@ -136,7 +137,7 @@ INITIAL_MP={21003506:20,21003909:20,21003915:20,21003925:20,21023905:30,
             21023915:30,21033905:40,21033915:40}
 ARMOR_NIN={21000254,21020254,21030254}
 ARMOR_TAI={21011706,21021706,21031706}
-ANTI_CHASE=ARMOR_NIN|ARMOR_TAI|{21008506,21001946,21001945}
+ANTI_CHASE=ARMOR_NIN|ARMOR_TAI|{21008506,21001946,21001945,30000000}
 PASSIVE_IMMUNITY.update({21003106,21008506,21400336,21000186})
 CHAKRA_HEAL.update({21006605:10,21003205:10,21007704:8,21027704:10,21037704:14})
 ROUND_RECOVERY={21000906:10,21000916:10,21000926:10,21020926:12,21030926:12,
@@ -150,7 +151,14 @@ DODGE={21000306:15,21000326:15,21003105:15,21000706:15,21000716:15,21001635:40,
        21005206:35,21000185:85}
 DOUBLE_ATTACK={21001645,21005208}
 OPENING_SKILLS=OPENING_SKILLS|set(INITIAL_MP)|{21001636,21000717}
-TRIGGERED_PASSIVES=(SENJU_PASSIVES|OPENING_SKILLS|PASSIVE_IMMUNITY|ARMOR_NIN|ARMOR_TAI|
+PERSISTENCE={21000146,29002506,29002705,29003406,29004906,29005505}
+FORTITUDE={29000605,29001105,29004305,29007005,29007105,29009206,30000013,
+           *range(29012005,29012905,100),*range(29013004,29013904,100)}
+REVIVE_ALLY={21002036,21202036,21302036,21402036}
+REAPER={21002407:21002409,21022407:21022414}
+DODGE.update(dict.fromkeys((21001807,21001817,29000606,29002706,29003206,29004206,29004306),20))
+TRIGGERED_PASSIVES=(PERSISTENCE|{21001944,21002166}|SENJU_PASSIVES|OPENING_SKILLS|PASSIVE_IMMUNITY|ARMOR_NIN|ARMOR_TAI|
+                    FORTITUDE|REVIVE_ALLY|set(REAPER)|
                     set(ROUND_RECOVERY)|set(ALLY_RESTORE)|set(FALLEN_ALLY)|set(CHAKRA_LEECH)|
                     set(CHAKRA_HEAL)|set(DODGE)|DOUBLE_ATTACK|
                     {21001226,21001218,21001805,21001815,21001809,21007806,21006604,21000925,
@@ -264,6 +272,7 @@ class Fighter:
     techniques:dict=None
     stacks:int=0
     night_used:bool=False
+    no_revive:bool=False
     last_special:int=-99
     toxin_until:int=0
     death_turn:int=0
@@ -288,6 +297,8 @@ class Fighter:
             boost+=30 if 21030254 in self.skills else 15 if 21020254 in self.skills else 0
         if index in (2,4) and 21001218 in self.skills:
             boost+=max(0,150*(self.stats[0]-self.hp)//self.stats[0])
+        if index in (2,4) and FORTITUDE.intersection(self.skills):
+            boost+=max(0,50*(self.stats[0]-self.hp)//self.stats[0])
         if index in (3,4):
             boost+=10*self.curse_stacks
         if (index in (1,2) and {21006604,21000925}.intersection(self.skills)) or (index==3 and 21000915 in self.skills):
@@ -367,6 +378,23 @@ def arena(world,scene,kind,stage=None):
     raise ValueError('Fundo de batalha ausente.')
 
 
+def enemy_moves(moves):
+    """NPC lists can put the basic attack before the active skill."""
+    table=catalog_skills()
+    def pick(kind):
+        return next((sid for sid in moves if sid in table and table[sid].findtext('type')==kind),None)
+    basic=pick('0')
+    special=pick('2')
+    if basic is None:
+        return list(moves)
+    return [special or basic,basic]+[sid for sid in moves if sid not in (special,basic)]
+
+
+HEAL_TEAM={21000304,29000604}
+HEAL_SINGLE={29001904}
+EVADE_TURN=29004104
+
+
 class Battle:
     """A round advances only for the matching client acknowledgement."""
     def __init__(self,game,kind,state,opponents,title,target=None,capture=None):
@@ -392,6 +420,7 @@ class Battle:
         self.aid=game.aid_bonus(state)
         self.energy=min(100,20+int(self.aid.get(8,0)))
         self.enemy_energy=20
+        self.enemy_cast_turn=0
         self.order=[]
         self.actor=game
         self.opening=None
@@ -429,7 +458,7 @@ class Battle:
         self.combo_hits=0
         self.party_deaths=0
         self.auto_notice=None
-        self.night=None
+        self.night=[]
         for i,(role,level) in enumerate(opponents):
             info=game.ninja_definition(role)
             stats=[int(info['base'+k])+(level-1)*int(info['growth'+k])//10 for k in STAT_NAMES]
@@ -446,9 +475,16 @@ class Battle:
                     # If this build lacks both move lists use a supported training opponent.
                     role=11000801
                     moves=game.current_skills(role)
-            self.units[slot]=Fighter(slot,role,level,moves,stats,i,stats[0])
+            self.units[slot]=Fighter(slot,role,level,enemy_moves(moves),stats,i,stats[0])
         if not self.living(0) or not self.living(1) or any(not u.skills for u in self.units.values()):
             raise ValueError('Formação ou habilidades incompatíveis com a luta.')
+        # Give PvE formations a chance to act in short encounters. Never
+        # waive an entry cooldown or fund an expensive ultimate in full.
+        if kind!=3:
+            ready=[u.cost for u in self.living(1) if self.eligible(u,100)]
+            if ready:
+                cap=min(100,self.rules.get('combat',{}).get('enemyOpeningCap',40))
+                self.enemy_energy=max(20,min(cap,min(ready)))
         world=game.world_data()
         self.background=arena(world,self.scene,kind,target)
 
@@ -468,7 +504,9 @@ class Battle:
                 +blob(5,body)+blob(7,self.names[side])+number(8,0)
                 +signed_number(9,max(u.level for u in units))
                 +signed_number(10,sum(u.stats[0]//5+sum(u.stats[1:]) for u in units))
-                +signed_number(11,units[0].role)+signed_number(12,side)+signed_number(13,1)+number(23,1))
+                +signed_number(11,units[0].role)+signed_number(12,side)+signed_number(13,1)
+                # StageActionConverter.isAutoFight checks hasAiLevel, even if its value is zero.
+                +(signed_number(16,1) if side==0 and self.auto else b'')+number(23,1))
 
     def resources(self):
         battle_id=number(1,1)+number(2,secrets.randbelow(2**31-1)+1)
@@ -493,7 +531,7 @@ class Battle:
             if unit.hp:
                 for effect in unit.effects.keys() & {'burn','poison','bleeding'}:
                     self.damage(unit,max(1,unit.stats[0]//20),None)
-            elif unit.death_turn and 21002166 in unit.skills and self.turn==unit.death_turn+2:
+            elif not unit.no_revive and unit.death_turn and 21002166 in unit.skills and self.turn==unit.death_turn+2:
                 unit.hp=max(1,unit.stats[0]*40//100)
                 unit.death_turn=0
                 unit.effects.clear()
@@ -713,6 +751,22 @@ class Battle:
                 and catalog_skills().get(unit.skills[0]) is not None
                 and catalog_skills()[unit.skills[0]].findtext('type')=='2')
 
+    def enemy_target(self,src):
+        if not self.eligible(src,self.enemy_energy):
+            return None
+        sid=src.skills[0]
+        if sid in HEAL_TEAM or sid in HEAL_SINGLE:
+            return min((u for u in self.living(1) if u.hp<u.stats[0] and 'burn' not in u.effects
+                        and 21001946 not in u.skills),key=lambda u:u.hp/u.stats[0],default=None)
+        if sid==EVADE_TURN:
+            return src
+        return min(self.living(0),key=lambda u:u.hp,default=None)
+
+    def cast_enemy(self,src,dest):
+        self.spend(src)
+        self.enemy_cast_turn=self.turn
+        return self.strike(src,dest,True)
+
     def schedule_chase(self,src,dest,spec):
         if not dest.hp or src.pos//100==dest.pos//100 or ANTI_CHASE.intersection(dest.skills):
             return
@@ -730,22 +784,39 @@ class Battle:
                     self.follow_up=(ally.pos,dest.pos,index)
                     return
 
-    def damage(self,target,amount,source):
+    def damage(self,target,amount,source,*,final=False):
         amount=min(amount,target.hp)
-        if amount and amount==target.hp and source is not None and 21001944 in target.skills and not target.night_used:
+        if not amount or (target.night_used and not final and any(pos==target.pos for pos,_ in self.night)):
+            return 0
+        if final and amount==target.hp:
+            target.no_revive=True
+        if source and source.pos//100!=target.pos//100 and {21001805,21001815}.intersection(source.skills):
+            amount=min(amount,max(0,target.hp-1))
+        if amount and amount==target.hp and 21001944 in target.skills and not target.night_used:
             target.night_used=True
-            self.night=(target.pos,source.pos)
+            foe=source if source and source.pos//100!=target.pos//100 else None
+            self.night.append((target.pos,foe.pos if foe else None))
             amount-=1
         if not amount:
             return 0
-        if source and source.pos//100!=target.pos//100 and {21001805,21001815}.intersection(source.skills):
-            amount=min(amount,max(0,target.hp-1))
         target.hp-=amount
         target.effects.pop('sleep',None)
-        if not target.hp and not target.revived and 21001226 in target.skills:
-            target.revived=True
-            target.hp=max(1,target.stats[0]*60//100)
-            target.effects.clear()
+        if not target.hp and not target.no_revive and not target.night_used and not target.revived:
+            rate=60 if 21001226 in target.skills else 0
+            reaper=next((REAPER[s] for s in target.skills if s in REAPER),None)
+            if reaper:
+                rate=100
+                target.skills=[reaper]
+                target.__post_init__()
+                target.last_special=-1
+                self.order=[p for p in getattr(self,'order',()) if p!=target.pos]
+            if (not rate and PERSISTENCE.intersection(target.skills)
+                    and secrets.randbelow(100)<self.rules.get('combat',{}).get('persistenceChance',30)):
+                rate=40
+            if rate:
+                target.revived=True
+                target.hp=max(1,target.stats[0]*rate//100)
+                target.effects.clear()
         if not target.hp:
             target.death_turn=self.turn
             for ally in self.living(int(target.pos>=100)):
@@ -784,13 +855,21 @@ class Battle:
                 src.hp=max(1,src.hp-max(1,src.hp//10))
 
         idx=0 if special or len(src.skills)==1 else 1
+        revive=None
+        if not special and not night and follow is None and REVIVE_ALLY.intersection(src.skills):
+            revive=next((u for u in self.units.values() if not u.hp and not u.no_revive
+                         and int(u.pos>=100)==side),None)
+            if revive:
+                idx=next(i for i,s in enumerate(src.skills) if s in REVIVE_ALLY)
+                dest=revive
+                recipients=[dest.pos]
         if follow is not None:
             idx=follow
             key=(src.pos,src.skills[idx])
             self.chases_used[key]=self.chases_used.get(key,0)+1
         else:
             self.combo_hits=0
-        sid=21001944 if night else src.skills[idx]
+        sid=21001948 if night else src.skills[idx]
         spec=technique(sid)
         if follow is not None and 21000726 in src.skills:
             self.change_energy(side,15)
@@ -834,7 +913,8 @@ class Battle:
         dodge=False
         if not night and sid!=21001943:
             if follow is None and not special:
-                dodge='blind' in src.effects or (21001945 in dest.skills and secrets.randbelow(100)<40)
+                dodge=('blind' in src.effects or 'evasion' in dest.effects
+                       or (21001945 in dest.skills and secrets.randbelow(100)<40))
             for passive in dest.skills:
                 if passive not in DODGE or dodge:
                     continue
@@ -847,25 +927,48 @@ class Battle:
                     dest.passive_uses[passive]=1
         if follow is not None and 21033407 in dest.skills:
             dodge=dodge or secrets.randbelow(100)<50
-        if dodge or blocked:
+        reaper=special and sid in REAPER.values()
+        if reaper:
+            damage=src.stats[0] if sid==21002409 else src.hp
+            dodge=immune=False
+        elif night:
+            damage=dest.hp
+            immune=False
+        elif dodge or blocked:
             damage=0
-        healing=special and sid==21000304
+        healing=revive is not None or sid==29000603 or special and (sid in HEAL_TEAM or sid in HEAL_SINGLE or sid==EVADE_TURN)
         if healing:
             damage=0
-            for unit in allies:
-                unit.heal(src.stat(3))
+            dodge=immune=False
+            if revive:
+                revive.hp=max(1,revive.stats[0]//10)
+                revive.death_turn=0
+                revive.effects.clear()
+            elif sid==EVADE_TURN:
+                src.effects['evasion']=1
+            else:
+                for unit in allies if sid in HEAL_TEAM else [dest]:
+                    unit.heal(src.stat(3))
         caption=''
         evaded=False
-        if self.guard and self.guard.due and not night and follow is None:
+        if self.guard and self.guard.due and not night and not healing and not reaper and follow is None:
             if special and side==0 and dest.pos>=100 and self.units[self.guard.leader].hp:
                 damage,caption=self.guard.counter(dest.pos,damage)
             elif (src.pos==self.guard.leader and not special and dest.pos<100
                   and self.guard.due==self.turn):
+                if self.guard.ritual:
+                    src.heal(src.stats[0]//4)
+                    self.guard.ritual=False
                 damage,caption=self.guard.impact(dest.pos,damage)
                 evaded=not damage
                 dodge=dodge or evaded
+        if self.guard and side==0 and dest.pos==self.guard.leader and not night and not reaper:
+            damage,posture=self.guard.hit(damage,special,follow is not None)
+            caption=posture or caption
         before_dead={unit.pos for unit in self.units.values() if not unit.hp}
-        damage=self.damage(dest,damage,None if night else src)
+        damage=self.damage(dest,damage,None if night else src,final=night or reaper and damage>=dest.hp)
+        if reaper:
+            self.damage(src,src.hp,None,final=True)
         if damage and not night:
             if 21000230 in dest.skills:
                 dest.curse_stacks+=1
@@ -915,7 +1018,13 @@ class Battle:
             if 21063316 in dest.skills:
                 src.debuff_stacks=min(7,src.debuff_stacks+1)
         if night:
-            self.damage(src,src.hp,None)
+            # The final kick sweeps the opposing lane even when its first
+            # member dies. Every victim needs both a target and an HP record.
+            for unit in scope_rules.others(sid,dest,self.living(1-side)):
+                self.damage(unit,unit.hp,None,final=True)
+                extras+=blob(4,number(1,unit.pos)+number(3,0)+number(4,0)+number(5,0)+number(11,1))
+                recipients.append(unit.pos)
+            self.damage(src,src.hp,None,final=True)
         deaths=sum(not unit.hp and unit.pos not in before_dead for unit in self.units.values())
         if deaths:
             for unit in self.units.values():
@@ -928,11 +1037,11 @@ class Battle:
                     heal=min(unit.stats[0]-unit.hp,unit.stats[0]*count//5)
                     if heal:
                         unit.hp+=heal
-        if damage and not night:
+        if damage and not night and not reaper:
             self.schedule_chase(src,dest,spec)
         motion_index=2 if follow is not None and src.motions else idx
-        motion=sid if self.can_play(src,sid) else src.displayed()[motion_index]
-        self.last_action=dict(role=src.role,pos=src.pos,skill=sid,motion=motion,hp=dest.hp,
+        motion=sid if (night and src.role==11001941) or self.can_play(src,sid) else src.displayed()[min(motion_index,len(src.displayed())-1)]
+        self.last_action=dict(role=src.role,pos=src.pos,skill=sid,motion=motion,hp=dest.hp,special=special,
                               chakra=self.enemy_energy if src.pos>=100 else self.energy,
                               target=dest.pos,targets=list(recipients),turn=self.turn,tiny=self.tiny+1)
         self.sent_at=time.monotonic()
@@ -972,14 +1081,15 @@ class Battle:
             return None
         if self.opening:
             return [self.open_next(*self.opening.pop(0))]
-        if self.night:
-            source,target=self.night
-            self.night=None
+        while self.night:
+            source,target=self.night.pop(0)
             source=self.units[source]
             if source.hp:
-                dest=self.units[target]
-                if not dest.hp:
-                    dest=self.living(int(source.pos<100))[0]
+                dest=self.units.get(target)
+                enemies=self.living(int(source.pos<100))
+                lane=source.pos%100//3
+                dest=next((u for u in enemies if u.pos%100//3==lane),
+                          dest if dest and dest.hp else enemies[0])
                 return [self.strike(source,dest,False,night=True)]
         if self.follow_up:
             source,target,index=self.follow_up
@@ -992,12 +1102,23 @@ class Battle:
             text,guard.warning=guard.warning,''
             if self.units[guard.leader].hp and self.units[guard.target].hp:
                 return [self.tiny_round([bubble_action(self.units[guard.target],text,2)])]
+        # One priority reaction per round, after manual inputs and combos.
+        # Further casts still have to wait for the fighter's own action.
+        if self.kind!=3 and not self.special and self.enemy_cast_turn!=self.turn:
+            options=[(u,d) for u in self.living(1) if (d:=self.enemy_target(u)) is not None]
+            if options:
+                unit,dest=min(options,key=lambda pair:(pair[0].skills[0]==EVADE_TURN,pair[0].key))
+                return [self.cast_enemy(unit,dest)]
         if self.auto and not self.special:
             eligible=[u for u in self.living(0) if self.eligible(u,self.energy)]
             if eligible:
                 unit=min(eligible,key=lambda u:u.key)
                 dest=min(self.living(1),key=lambda u:u.hp)
-                if self.guard and self.guard.due and not self.guard.response:
+                if self.guard and (self.guard.ritual or not self.guard.posture):
+                    leader=self.units[self.guard.leader]
+                    if leader.hp:
+                        dest=leader
+                elif self.guard and self.guard.due and not self.guard.response:
                     leader=self.units[self.guard.leader]
                     if leader.hp and self.guard.vigor>=2:
                         dest=leader
@@ -1017,11 +1138,16 @@ class Battle:
         while self.order:
             src=self.units[self.order[0]]
             targets=self.living(int(src.pos<100))
-            if src.pos>=100 and self.eligible(src,self.enemy_energy):
-                self.spend(src)
-                return [self.strike(src,min(targets,key=lambda unit:unit.hp),True)]
+            if src.pos>=100 and (dest:=self.enemy_target(src)) is not None:
+                return [self.cast_enemy(src,dest)]
             self.order.pop(0)
             if src.hp and not src.disabled:
+                if src.skills[0] in REAPER.values():
+                    continue
+                if src.pos>=100 and (len(src.skills)<2 or src.skills[1] not in catalog_skills()
+                                     or catalog_skills()[src.skills[1]].findtext('type')!='0'):
+                    # Some supports (e.g. the puppets on floor 476) only have armor.
+                    continue
                 if 'confused' in src.effects:
                     partners=[unit for unit in self.living(int(src.pos>=100)) if unit is not src]
                     if partners:
@@ -1033,6 +1159,8 @@ class Battle:
                         self.guard.due=0
                         continue
                     return [self.strike(src,marked,False)]
+                if len(src.skills)>1 and src.skills[1]==29000603:
+                    targets=sorted(self.living(int(src.pos>=100)),key=lambda u:u.hp/u.stats[0])
                 return [self.strike(src,targets[0],False)]
         return [self.sync()] if self.turn<ROUND_LIMIT else None
 
@@ -1381,7 +1509,7 @@ def begin(game,session,request,*,route=None):
     match=Battle(game,kind,state,opponents,name,stage,capture)
     if stage in (WOLVES,INN):
         match.wave=active.get('wave',0)
-    match.auto=session.get("auto_battle",True)
+    match.auto=bool(state.get('auto_battle',session.get('auto_battle',True)))
     if rival:
         for u in match.living(1):
             if u.role in main_moves():
@@ -1616,8 +1744,13 @@ def handle(game,cmd,request,session):
     if cmd==AUTO:
         if not match:
             raise ValueError('Nenhum combate ativo.')
-        match.auto=not match.auto
+        enabled=not match.auto
+        with game.update_world() as (state,_):
+            state['auto_battle']=enabled
+        match.auto=enabled
         session["auto_battle"]=match.auto
+        if getattr(game.account,'checkpoint',None):
+            game.account.checkpoint.set()
         return status()+signed_number(2,int(match.auto))
     if cmd==SPEED:
         session['speed']=2 if decode(request.get(1,0)) else 1

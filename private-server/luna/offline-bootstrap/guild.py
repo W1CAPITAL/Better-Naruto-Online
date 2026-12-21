@@ -245,6 +245,13 @@ def slash(game,request,session):
         clear(game.account)
         announcement(session,'Cache local limpo. Reabra o cliente para limpar as linhas já desenhadas.')
         return True
+    if action=='/dupla':
+        if session.get('pve') or game.world().get('dungeon'):
+            raise ValueError('Use /dupla no mapa aberto.')
+        if getattr(game,'online_battles',False) and game.content.get('liveParty')!=1:
+            raise ValueError('Duplas indisponíveis neste servidor. Reconecte ao S1.')
+        game.account.send_text({1:2,2:1,3:msg.encode()},game.world()['scene'])
+        return True
     if action=='/privado':
         who,sep,body=arg.partition('|')
         if not sep:

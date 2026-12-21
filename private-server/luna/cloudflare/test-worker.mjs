@@ -223,6 +223,16 @@ test('separate accounts, bad password, session invalidation, save and replay pro
   assert.equal((await post('save',{...snapshot('Teste A',20000),rev:1},a.token))[0],409);
   const [,c]=await post('login',player);
   assert.deepEqual(c.save,save.save);
+  const withReceipt=(state,rev)=>({...save,rev,save:{...save.save,payload:JSON.stringify({
+    ...JSON.parse(save.save.payload),state:{yuanbao:0,dianquan:0,...state}})}});
+  const paid={luna_launcher_gift:true};
+  assert.equal((await post('save',withReceipt(paid,1),c.token))[1].rev,2);
+  for(const fields of [{},{...paid,luna_welcome_bonus:'upgrade'},{...paid,luna_welcome_bonus:'full'}]){
+    const replay=await post('save',{...withReceipt(fields,2),journey:undefined},c.token);
+    assert.equal(replay[0],409);
+    assert.equal(replay[1].error,'gift');
+  }
+  assert.equal((await post('save',withReceipt({...paid,auto_battle:false},2),c.token))[1].rev,3);
   assert.equal((await post('save',{...save,rev:1},a.token))[0],409);
   assert.equal((await post('logout',{},c.token))[0],200);
   assert.equal((await post('save',{...save,rev:1},c.token))[0],409);
@@ -245,8 +255,63 @@ function social(t) {
     return {status:r.status,...await r.json()};
   }
   const act=(key,op,fields={})=>send(key,'guild',{op,...fields});
-  return {DB,send,sockets,act};
+  return {DB,send,sockets,act,room};
 }
+
+test('real players move in one scene, never leak credentials, leave on portal',t=>{
+  const {room,sockets:[a,b,c]}=social(t);
+  const place=(s,scene,x)=>{
+    s.data.nickname='Player '+s.data.id;
+    s.data.moved=0;
+    s.data.expires=Math.floor(Date.now()/1000)+100;
+    room.webSocketMessage(s,JSON.stringify({scene,x,y:20,category:2,level:12,id:99,name:'Fake'}));
+  };
+  place(c,2,10);place(a,1,5);place(b,1,25);
+  assert.equal(a.inbox.length,1);
+  assert.deepEqual(b.inbox[0],{actor:{id:2,name:'Player 1',x:5,y:20,category:2,scene:1,level:12}});
+  place(a,1,55);
+  assert.equal(b.inbox.at(-1).actor.x,55);
+  assert.equal(c.inbox.length,0);
+  place(a,2,30);
+  assert.deepEqual(b.inbox.at(-1),{gone:2});
+  assert.equal(c.inbox.at(-1).actor.x,30);
+  room.webSocketClose(a);
+  assert.deepEqual(c.inbox.at(-1),{gone:2});
+});
+
+test('online duo, consent, concurrent actions, posture, disconnect, no spectator leak',async t=>{
+  const {send,sockets,room}=social(t);
+  const [a,b,c]=sockets;
+  const play=async (key,cmd)=>{
+    sockets['abc'.indexOf(key)].data.next=0;
+    assert.equal((await send(key,'chat',{channel:2,body:'/dupla '+cmd,scene:1})).status,200);
+  };
+  await play('a','C');
+  assert.ok(!a.data.duo);
+  await play('a','B');
+  await play('a','aceitar');
+  assert.equal(a.data.duo.turn,0);
+  await play('b','aceitar');
+  await play('a','aparar');
+  await play('a','tecnica');
+  assert.equal(a.data.duo.moves[0],'aparar');
+  await play('b','tecnica');
+  assert.equal(b.data.duo.hp,324);
+  assert.equal(b.data.duo.life[0],100);
+  await Promise.all([play('a','atacar'),play('b','atacar')]);
+  assert.equal(a.data.duo.poise,0);
+  assert.deepEqual(a.data.duo.life,[75,75]);
+  await play('a','executar');await play('b','executar');
+  assert.equal(b.data.duo.hp,100);
+  await play('a','tecnica');await play('b','tecnica');
+  assert.match(a.inbox.at(-1).body,/Vitória/);
+  assert.equal(b.data.duo,null);
+  assert.equal(c.inbox.length,0);
+  await play('a','B');await play('b','aceitar');
+  room.webSocketMessage(b,'2');
+  assert.equal(a.data.duo,null);
+  assert.equal(b.data.duo,null);
+});
 
 test('ephemeral fanout, whisper, scene, guild isolation and session revocation',async t=>{
   const {DB,sockets,send,act}=social(t);

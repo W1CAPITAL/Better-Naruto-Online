@@ -29,6 +29,27 @@ class PresenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 GameServer(log_path=self.log, endpoint=invalid)
 
+    def test_live_positions_win_over_stale_snapshots_and_exit(self):
+        from types import SimpleNamespace
+        from live_chat import receive
+        game=GameServer(log_path=self.log,endpoint='https://luna.invalid').protocol
+        game.register({1:2,2:b'Local',3:1})
+        p=game.presence
+        p.peers={2:self.peer}
+        p.received=time.monotonic()
+        account=SimpleNamespace(presence=p,row={'id':4})
+        scene=self.peer['scene']
+        p.update(self.session,scene,True)
+        receive(account,{'actor':dict(self.peer,x=510)})
+        self.assertTrue(p.changed.is_set())
+        self.assertEqual(fields(p.update(self.session,scene)[0])[3],3)
+        receive(account,{'actor':dict(self.peer,x=-1)})
+        receive(account,{'actor':dict(self.peer,id=5)})
+        self.assertEqual(p.visible(scene),{2:dict(self.peer,x=510)})
+        receive(account,{'gone':2})
+        self.assertEqual(fields(p.update(self.session,scene)[0])[3],2)
+        self.assertFalse(p.visible(scene))
+
     def test_patrol_stays_local_walkable_and_out_of_dungeons(self):
         from presence import patrol,valid_peer
         g=GameServer(log_path=self.log,endpoint='https://luna.invalid').protocol

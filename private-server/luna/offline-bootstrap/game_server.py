@@ -136,11 +136,14 @@ class GameServer:
                 except socket.timeout:
                     # Dispatch motion on the socket owner, never from the cloud thread.
                     pending=getattr(self.protocol,'menu_requests',None)
-                    if (pending and not pending.empty() and session.get('in_world')
+                    service=self.protocol.presence
+                    account=getattr(self.protocol,'account',None)
+                    if ((pending and not pending.empty() or getattr(account,'messages',None)
+                         or service and not session.get('pve') and getattr(service,'changed',None) and service.changed.is_set())
+                            and session.get('in_world')
                             and not buf and session.get('view_header')):
                         for outgoing in self.protocol.notifications(session['view_header'],session):
                             conn.sendall(outgoing)
-                    service=self.protocol.presence
                     if (service and session.get('in_world') and not session.get('pve')
                             and session.get('bot_routes') and not buf and session.get('view_header')):
                         moves=service.walk(session)

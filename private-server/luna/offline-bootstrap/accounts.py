@@ -200,6 +200,11 @@ class Account:
         for m in queued:
             if not live_chat.valid(m,self) or m['channel']==9 and m['scene']!=scene:
                 continue
+            if m.get('duo'):
+                who=number(1,1)+number(2,1)+number(3,1)
+                result.append(number(1,1)+number(2,1)+blob(3,'[Dupla] '+m['body'])+
+                              blob(4,'S1 Luna')+blob(5,who)+blob(8,b'')+number(9,0)+number(12,0))
+                continue
             pid=1 if m['sender']==self.row['id']+1 else m['sender']
             key=number(1,pid)+number(2,1)+number(3,1)
             extra=b''

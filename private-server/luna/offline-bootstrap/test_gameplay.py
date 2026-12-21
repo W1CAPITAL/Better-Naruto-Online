@@ -188,6 +188,140 @@ class GameplayTests(unittest.TestCase):
         self.assertEqual(self.g.world()['money'],before+2400)
         self.assertNotIn('hunt',self.g.world())
 
+    def test_auto_preference_across_matches_and_relogin(self):
+        import native_fight as nf,exam
+        rows=exam.levels(self.g.world_data().asset('config/exam/conf/ExamConfCFG.xml'))
+        for enabled in (True,False,True):
+            self.g=LocalProtocol(self.path)
+            self.session={'authenticated':True}
+            msg=self.send(nf.START,number(1,5)+signed_number(5,rows[1]['battle']))
+            teams=fields(msg[2],repeated=(1,))[1]
+            self.assertEqual([16 in fields(t) for t in teams],[enabled,False])
+            fight=self.session['pve']
+            self.assertEqual(fight.auto,enabled)
+            stage=fields(fields(fields(fight.sync()[1])[1])[4],repeated=(1,))
+            self.assertEqual([16 in fields(t) for t in stage[1]],[enabled,False])
+            self.assertEqual(sint(self.send(nf.AUTO)[2]),int(not enabled))
+            self.send(nf.SURRENDER)
+
+    def test_pve_enemy_casts_when_ready(self):
+        import native_fight as nf
+        self.load_team()
+        for kind in (1,2,4,5,6,17,18,22,47,65,66):
+            with self.subTest(kind=kind):
+                b=nf.Battle(self.g,kind,self.g.world(),[(18190011,60)],'PvE')
+                enemy=b.living(1)[0]
+                self.assertEqual(enemy.cost,40)
+                b.auto=True
+                b.sync()
+                while b.opening:
+                    b.advance(dict(enumerate(b.wait,1)))
+                b.advance(dict(enumerate(b.wait,1)))
+                self.assertEqual((b.last_action['special'],b.last_action['pos'],b.last_action['skill']),
+                                 (True,enemy.pos,enemy.skills[0]))
+                self.assertEqual(b.enemy_energy,0)
+                self.assertGreater(enemy.delay,0)
+                self.assertIsNone(b.enemy_target(enemy))
+                enemy.delay=0
+                enemy.last_special=0
+                b.enemy_energy=100
+                enemy.effects['sealed']=1
+                self.assertIsNone(b.enemy_target(enemy))
+                enemy.effects.clear()
+                self.assertIsNotNone(b.enemy_target(enemy))
+                self.assertEqual(nf.enemy_moves(enemy.skills[::-1])[:2],enemy.skills[:2])
+
+    def test_kabuto_revives_a_fallen_ally_and_obeys_death_seal(self):
+        import native_fight as nf
+        b=nf.Battle(self.g,47,self.g.world(),[(11002031,60),(11000801,60)],'Equipe')
+        kabuto,ally=b.living(1)
+        hero=b.living(0)[0]
+        b.sync()
+        b.damage(ally,ally.hp,None)
+        b.strike(kabuto,hero,False)
+        self.assertEqual((b.last_action['skill'],b.last_action['target']),(21002036,ally.pos))
+        self.assertEqual(ally.hp,ally.stats[0]//10)
+        b.damage(ally,ally.hp,None,final=True)
+        b.strike(kabuto,hero,False)
+        self.assertEqual(ally.hp,0)
+        self.assertEqual(b.last_action['skill'],kabuto.skills[1])
+
+    def test_reaper_defense_and_enemy_heal(self):
+        import native_fight as nf
+        b=nf.Battle(self.g,47,self.g.world(),[(18190021,60),(18190031,60)],'Equipe')
+        medic,ally=b.living(1)
+        hero=b.living(0)[0]
+        b.sync()
+        self.assertIsNone(b.enemy_target(medic))
+        defense=ally.stat(2)
+        b.damage(ally,ally.hp//2,None)
+        self.assertGreater(ally.stat(2),defense)
+        self.assertIs(b.enemy_target(medic),ally)
+        hp=ally.hp
+        b.cast_enemy(medic,ally)
+        self.assertGreater(ally.hp,hp)
+        hero.skills=[21000104,21000101,21002407]
+        b.damage(hero,hero.hp,None)
+        self.assertEqual(hero.skills,[21002409])
+        self.assertTrue(hero.revived)
+        ally.hp=1
+        b.strike(hero,ally,True)
+        self.assertEqual(hero.hp+ally.hp,0)
+        self.assertTrue(hero.no_revive and ally.no_revive)
+
+    def test_boss_break_execution_and_ritual(self):
+        import native_fight as nf,wild
+        b=nf.Battle(self.g,5,self.g.world(),[(11002161,60)],'Chefe')
+        boss=b.living(1)[0]
+        b.guard=g=wild.BossGuard(boss.pos)
+        for _ in range(3):
+            g.hit(15,True,False)
+        self.assertEqual(g.posture,0)
+        self.assertEqual(g.hit(15,True,False)[0],30)
+        self.assertEqual(g.posture,60)
+        boss.hp=boss.stats[0]*65//100
+        b.sync()
+        self.assertEqual(g.phase,2)
+        boss.hp=boss.stats[0]//4
+        b.sync()
+        self.assertEqual((g.phase,g.due,g.ritual),(3,3,True))
+        b.sync()
+        self.assertTrue(g.ritual)
+        g.counter(boss.pos,1)
+        self.assertFalse(g.ritual)
+        self.assertEqual(g.impact(g.target,100)[0],0)
+
+    def test_night_guy_both_sides_line_and_revive_lock(self):
+        import native_fight as nf
+        for side in (0,1):
+            with self.subTest(side=side):
+                b=nf.Battle(self.g,5,self.g.world(),[(11001941,60)],'Linha')
+                def ninja(pos,role):
+                    return nf.Fighter(pos,role,60,self.g.current_skills(role),[900,200,200,200,200],1,900)
+                front=100*(1-side)
+                guy=ninja(100*side+4,11001941)
+                victims=[ninja(front+i,11000801) for i in (3,4,5)]
+                victims[0].skills=[*victims[0].skills,21001226]
+                victims[1].skills=[*victims[1].skills,21002166]
+                other=ninja(front,11000801)
+                b.units={u.pos:u for u in (guy,other,*victims)}
+                b.sync()
+                b.opening=[]
+                guy.hp=1
+                b.damage(guy,1,other)
+                b.damage(guy,1,None)
+                self.assertEqual(len(b.night),1)
+                _,pkt=b.advance({1:1,2:1})[0]
+                self.assertEqual((b.last_action['skill'],b.last_action['motion']),(21001948,21001948))
+                self.assertEqual(set(b.last_action['targets']),{u.pos for u in victims})
+                hit=fields(fields(fields(pkt,repeated=(1,))[1][0])[2],repeated=(4,7))
+                self.assertEqual({fields(v)[1] for v in hit[4]},{u.pos for u in victims})
+                self.assertEqual(len(hit[7]),4)
+                self.assertEqual(other.hp,900)
+                b.sync()
+                b.sync()
+                self.assertTrue(all(u.hp==0 and u.no_revive for u in [guy,*victims]))
+
     def test_exam_floors_and_boss_loot(self):
         import exam,wild,native_fight,market
         from unittest.mock import patch

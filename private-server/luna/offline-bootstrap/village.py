@@ -110,7 +110,8 @@ def progression(game,session,action,arg):
 
 
 def launcher_ready(state):
-    return bool(state.get('luna_launcher_gift') and state.get('luna_welcome_bonus'))
+    # Either receipt is sufficient, even on accounts created before 1.4.6.
+    return bool(state.get('luna_launcher_gift') or state.get('luna_welcome_bonus'))
 
 
 def starter_gear(state):
@@ -132,8 +133,7 @@ def starter_gear(state):
 
 def welcome_prizes(state):
     # Legacy accounts already received the ninja and the packs in the old claim.
-    upgrade=state.get('luna_welcome_bonus')=='upgrade' or (
-        state.get('luna_launcher_gift') and not state.get('luna_welcome_bonus'))
+    upgrade=state.get('luna_welcome_bonus')=='upgrade'
     return ((12300006,40) if upgrade else (POWER_PACK,200),)+WELCOME_EXTRAS
 
 
@@ -167,7 +167,7 @@ def launcher_gift(game):
         if not db.execute('SELECT 1 FROM owned_ninja WHERE ninja_id=?',(WELCOME_NINJA,)).fetchone():
             if reserve(db,WELCOME_NINJA) is None:
                 raise ValueError('Libere uma vaga no elenco para receber Itachi [Oriental].')
-        state['luna_welcome_bonus']='upgrade' if state.get('luna_launcher_gift') else 'full'
+        state['luna_welcome_bonus']='full'
         state['luna_launcher_gift']=True
     if getattr(game.account,'checkpoint',None):
         game.account.checkpoint.set()

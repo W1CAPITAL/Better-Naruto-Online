@@ -1,20 +1,28 @@
 # S1 Luna para Windows
 
-**[Baixar o instalador 1.4.7 para Windows x64](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/luna-s1-v1.4.7/Instalar-Luna-S1-BNO.exe)** · [Arquivos e SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/tag/luna-s1-v1.4.7)
+**[Baixar o instalador 1.4.8 para Windows x64](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/luna-s1-v1.4.8/Instalar-Luna-S1-BNO.exe)** · [Arquivos e SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/tag/luna-s1-v1.4.8)
 
 Abra o instalador, mantenha a pré-carga marcada se tiver espaço e confirme o assistente oficial do cliente brasileiro quando solicitado. Depois abra **S1 Luna.exe** e crie uma conta individual. Para conversar com amigos, entrem no S1 e usem o canal Mundo. Não é preciso abrir portas no roteador ou manter a máquina de quem criou o projeto ligada.
 
-O S1 Luna é uma versão de testes. Cada jogador executa o cliente e o adaptador de protocolo em Python. O Worker do S1 calcula atributos dos adversários, registra as lutas online e confere o resultado antes do pagamento. O serviço online compartilha contas, progresso, presença na cena e chat. As regras de exploração e evolução ainda rodam no computador do jogador. O serviço não tem PvP, combate em grupo ou um mundo inteiro simulado na nuvem.
+O S1 Luna é uma versão de testes. Cada jogador executa o cliente e o adaptador de protocolo em Python. O Worker do S1 calcula atributos dos adversários, registra as lutas online e confere o resultado antes do pagamento. O serviço online compartilha contas, progresso, presença na cena e chat. As regras de exploração e evolução ainda rodam no computador do jogador. Na atividade Dupla, o servidor calcula os turnos dos dois participantes. A simulação integral do mundo e PvP entre contas seguem pendentes.
 
 Consulte também [Continuidade e testes no Codex Cloud](RETOMAR.md).
 
+## Enfrente o Guardião com um amigo
+
+1. Entrem com duas contas distintas na mesma área do mapa aberto. Pelo chat, envie `/dupla NomeDoAmigo`. O convidado tem 60 segundos para escrever `/dupla aceitar`.
+2. No canal Sistema, acompanhem o alvo, a vida e o vigor. Cada um escolhe uma ação. O servidor calcula a rodada quando recebe as duas escolhas.
+3. Use `/dupla atacar` para recuperar dois pontos de vigor ou `/dupla tecnica` para gastar dois e derrubar a postura. Contra o corte, tente `/dupla aparar`. Contra a onda, use `/dupla esquivar`. Para cobrir seu aliado, use `/dupla proteger`. Cada defesa custa um ponto.
+4. Com a postura em zero, use `/dupla executar`. Abaixo de 40% de vida, o Guardião usa ondas sucessivas. A dupla vence se derrotá-lo em até dez rodadas com ambos vivos.
+5. Use `/dupla status` para consultar o turno e `/dupla sair` para encerrar. Sair da área, perder a conexão ou ficar três minutos sem jogar encerra a partida. O encontro utiliza mensagens privadas do sistema, sem arena animada, consumo de itens ou prêmio de inventário.
+
 ## Instalação
 
-Para uma instalação nova de **S1 Luna 1.4.7 com BNO R8.8 e Kaguya 1.06**, abra **Instalar-Luna-S1-BNO.exe**, confirme a pasta do cliente BR ou deixe o campo vazio para obter o instalador oficial e clique em **Instalar**. O destino padrão é `%LOCALAPPDATA%/S1Luna/Jogo`. Use **S1 Luna.exe** na Área de Trabalho ou **Jogar Luna.exe** na pasta escolhida. O assistente reaproveita Python 3.11 ou posterior com Tcl/Tk, ou instala a cópia de Python 3.14.11 x64 incluída no perfil do usuário.
+Para uma instalação nova de **S1 Luna 1.4.8 com BNO R8.8 e Kaguya 1.06**, abra **Instalar-Luna-S1-BNO.exe**, confirme a pasta do cliente BR ou deixe o campo vazio para obter o instalador oficial e clique em **Instalar**. O destino padrão é `%LOCALAPPDATA%/S1Luna/Jogo`. Use **S1 Luna.exe** na Área de Trabalho ou **Jogar Luna.exe** na pasta escolhida. O assistente reaproveita Python 3.11 ou posterior com Tcl/Tk, ou instala a cópia de Python 3.14.11 x64 incluída no perfil do usuário.
 
 O pacote inclui o índice `resource.cfg` verificado. O assistente copia somente os arquivos de execução necessários do cliente BR, nunca os dados de conta. Usa HTTPS para baixar os catálogos iniciais de cdnnaruto-pt.oasgames.com. Com `.luna-downloads` presente, outros recursos do índice são baixados durante o jogo e guardados em `cdn_full`. Por padrão o assistente oferece obter o restante da biblioteca em segundo plano ao jogar (cerca de 8 GB). O download é retomado na próxima sessão e pausa se restarem menos de 2 GB mais a margem de um arquivo. A primeira visita a uma cena pode demorar. É preciso internet e a disponibilidade dos serviços externos. Não é uma cópia offline do acervo. O mesmo S1 agora inclui benefícios e catálogo de versões.
 
-O serviço S1 na Cloudflare independe do computador de qualquer jogador. Cada instalação ainda resolve os golpes e parte da progressão e envia as vidas finais ao S1. Contas, presença, chat e guildas usam a mesma instância online. O Teste Shinobi em grupo usa adversários e aliados simulados localmente.
+O serviço S1 na Cloudflare independe do computador de qualquer jogador. Nos modos tradicionais, cada instalação ainda resolve os golpes e parte da progressão e envia as vidas finais ao S1. Contas, presença, chat e guildas usam a mesma instância online. O Teste Shinobi em grupo usa adversários e aliados simulados localmente.
 
 1. Instale Python 3.11 ou posterior com Tcl/Tk e o comando `python` no PATH. O host usa o compilador x86 do .NET Framework 4. Os testes foram feitos no Windows com Python 3.14 e Node 24 para o Worker.
 2. Use o cliente BR e recursos que você tem autorização para usar. Escolha uma pasta gravável e separada da instalação original.
@@ -42,13 +50,13 @@ No mapa, fora de combate, **F9** abre o salão do S1 online. O jogador pode resg
 
 Os botões do HUD de benefícios e de loja da guilda chamam o mesmo painel dentro da janela do jogo. **F9** abre Benefícios e **F10** abre Mercado. A aba Guilda tem 15 itens por cupons, com quantidade, preço total e confirmação. O servidor verifica filiação, preço e saldo na aplicação do recibo. Limite de 99 unidades na guilda, respeitando espaço e saldo. A aba Técnicas equipa os cinco espaços do main ou da Zero Four fora da batalha. A partir do nível 3, use **Jardim** na barra inferior para entrar na cena do jogo. Regue a árvore e escolha um prêmio por dia. O banho compartilha o intervalo de seis horas com Jardim Termal.
 
-Cada perfil recebe quatro conjuntos de cinco peças básicas sem depender do resgate. O **Prêmio inicial** em Eventos Limitados inclui Itachi [Oriental], 200 Pacotes de Força, 40 fragmentos, 20 pergaminhos e 40 refinos. Quem já recebeu a versão anterior pode retirar o complemento uma vez. A compensação inclui 40 polimentos em lugar dos packs já entregues.
+Cada perfil recebe quatro conjuntos de cinco peças básicas sem depender do resgate. O **Prêmio inicial** em Eventos Limitados inclui Itachi [Oriental], 200 Pacotes de Força, 40 fragmentos, 20 pergaminhos e 40 refinos. O resgate é único, inclusive para quem recebeu uma versão anterior do pacote.
 
 Em **Trocar classe → Zero Four → Vestes**, selecione e salve o traje. O traje de banho e o yukata têm poses próprias no mapa e usam os movimentos de combate da roupa padrão. Se a janela conservar o visual antigo, recarregue com F8 fora da fase.
 
 Antes de publicar um Worker novo sobre um S1 existente, aplique `cloudflare/hall.sql` e `cloudflare/battles.sql` ao D1 após o esquema principal e as migrações existentes. Não reinicialize as contas. O Worker usa `POST /v1/hall` autenticado e `GET /v1/updates` público, com cache de até cinco minutos. Execute os testes com `node --test cloudflare/test-worker.mjs` no Node 24.
 
-O cliente 1.4.7 consulta `GET /v1/content` no login para obter as grades, diálogos, menus, preços e parâmetros de combate. Os arquivos de terreno vêm de uma revisão fixa do GitHub. O catálogo não injeta código arbitrário. Clientes sem esse protocolo precisam de uma primeira migração, inclusive o rascunho 1.4.0 que não aceita ICO e JPG. O launcher online consulta a Cloudflare e usa o GitHub Releases como segunda fonte se o catálogo falhar. Somente releases estáveis `luna-s1-vX.Y.Z` com `Luna-S1.zip` e `Instalar-Luna-S1-BNO.exe` são oferecidas. O usuário confirma a atualização. O launcher valida o tamanho e o SHA-256 do ZIP no GitHub, troca os arquivos de jogo e preserva os perfis, o runtime e o cache. O atualizador não modifica o executável da Área de Trabalho ou o próprio Python. Versões anteriores não consultam o catálogo: siga a migração manual abaixo.
+O cliente 1.4.8 consulta `GET /v1/content` no login para obter as grades, diálogos, menus, preços e parâmetros de combate. Os arquivos de terreno vêm de uma revisão fixa do GitHub. O catálogo não injeta código arbitrário. Clientes sem esse protocolo precisam de uma primeira migração, inclusive o rascunho 1.4.0 que não aceita ICO e JPG. O launcher online consulta a Cloudflare e usa o GitHub Releases como segunda fonte se o catálogo falhar. Somente releases estáveis `luna-s1-vX.Y.Z` com `Luna-S1.zip` e `Instalar-Luna-S1-BNO.exe` são oferecidas. O usuário confirma a atualização. O launcher valida o tamanho e o SHA-256 do ZIP no GitHub, troca os arquivos de jogo e preserva os perfis, o runtime e o cache. O atualizador não modifica o executável da Área de Trabalho ou o próprio Python. Versões anteriores não consultam o catálogo: siga a migração manual abaixo.
 
 ## Conta, progresso e chat
 
@@ -56,7 +64,7 @@ O atalho online acessa `https://luna-s1.corporacaow1capital.workers.dev`. O clie
 
 A sincronização verifica mudanças a cada minuto e ao fechar a janela. Depois de três falhas seguidas no envio, o processo de sincronização pausa e tenta gravar ao encerrar. Antes de reabrir após uma falha, preserve `offline-bootstrap/data/profiles`, onde fica a cópia SQLite de cada sessão. O último minuto pode não ter sido enviado se o programa foi interrompido. A próxima entrada recupera o save confirmado no servidor. Faça cópias de segurança com o jogo fechado. Mantenha toda a pasta `data` privada.
 
-Jogadores na mesma cena veem nome, classe, nível e posição. A presença é atualizada aproximadamente a cada 25 segundos de atividade e expira após 40 segundos. O limite interno de 8.000 atualizações de presença por dia UTC é compartilhado. Consultas de conta, chat e outras operações também usam a cota do provedor. A disponibilidade gratuita depende do uso.
+Jogadores na mesma cena veem nome, classe, nível e posição. O mapa usa posições via WebSocket, limita os envios de movimento a uma atualização a cada 400 ms e descarta dados antigos. A consulta HTTP de contingência ocorre aproximadamente a cada 25 segundos. O limite interno de 8.000 atualizações de presença por dia UTC é compartilhado. Consultas de conta, chat e outras operações também usam a cota do provedor. A disponibilidade gratuita depende do uso.
 
 ## Conversas e guildas
 

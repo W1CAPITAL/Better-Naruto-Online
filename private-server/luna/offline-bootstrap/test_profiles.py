@@ -131,6 +131,17 @@ class LunaProfile(unittest.TestCase):
         self.session={'authenticated':True,'in_world':True}
 
     @patch('accounts.remote')
+    def test_duo_goes_to_s1_and_never_replays_in_chat(self,remote):
+        self.connect()
+        self.game.reply(request(CHAT,number(1,2)+number(2,1)+blob(3,'/dupla Lua')),self.session)
+        self.assertEqual(remote.call_args.args[2]['body'],'/dupla Lua')
+        a=self.account
+        live_chat.receive(a,dict(channel=2,nickname='S1 • Dupla',sender=0,scene=1,body='T1',duo=True))
+        self.assertFalse(a.history)
+        notice=fields(a.inbox(1)[0])
+        self.assertEqual((notice[1],notice[3]),(1,b'[Dupla] T1'))
+
+    @patch('accounts.remote')
     def test_whisper_and_purge(self,remote):
         self.connect()
         a=self.account

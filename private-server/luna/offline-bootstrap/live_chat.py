@@ -44,10 +44,16 @@ def clear(account):
 
 
 def receive(account,m):
+    service=getattr(account,'presence',None)
+    if service and isinstance(m,dict) and ('actor' in m or 'gone' in m):
+        service.receive_actor(m,account.row['id']+1)
+        return
     if not valid(m,account):
         return
     with account.chat_lock:
         account.messages=(account.messages+[m])[-100:]
+        if m.get('duo'):
+            return
         path=cache(account)
         if not path.exists():
             account.history=[]
@@ -71,14 +77,21 @@ def restore(account):
             pass
 
 
-def move(account,scene):
+def move(account,scene,actor=None):
+    import time
     with account.stream_lock:
         stream=account.stream
-        if stream and account.scene!=scene:
+        now=time.monotonic()
+        elapsed=now-getattr(account,'sent_at',0)
+        update=actor is not None and (elapsed>=15 or (elapsed>=0.4 and actor!=getattr(account,'sent_actor',None)))
+        if stream and (account.scene!=scene or update):
             try:
-                stream.write(str(scene).encode('ascii')+b'\n')
+                data=json.dumps(actor,separators=(',',':')) if actor else str(scene)
+                stream.write(data.encode('ascii')+b'\n')
                 stream.flush()
                 account.scene=scene
+                account.sent_at=now if actor else 0
+                account.sent_actor=actor
             except OSError:
                 account.stream=None
 
@@ -104,6 +117,7 @@ def run(account):
                     with account.stream_lock:
                         account.stream=p.stdin
                         account.scene=None
+                        account.sent_actor=None
                     move(account,LocalProtocol(account.path).world()['scene'])
                     while not account.stop.is_set():
                         raw=p.stdout.readline(4097)

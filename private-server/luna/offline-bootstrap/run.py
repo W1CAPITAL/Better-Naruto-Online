@@ -515,6 +515,7 @@ def main():
             game.protocol.regions=Regions(resources,game.protocol.content)
             game.protocol.account = account
             game.protocol.presence.key = account.token
+            account.presence = game.protocol.presence
         game.protocol.creator_enabled = not args.serve_only
         game.protocol.patrol_enabled = bool(account)
         game.protocol.world_data().resources = resources

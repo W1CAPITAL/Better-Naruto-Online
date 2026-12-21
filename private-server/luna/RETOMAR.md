@@ -1,4 +1,13 @@
-# S1 Luna · continuidade da versão 1.4.7
+# S1 Luna · continuidade da versão 1.4.8
+
+## 21/12/2026 — S1 1.4.8
+
+- `native_fight.py` envia o campo 16 da equipe local nas duas mensagens de abertura se Auto estiver ligado. A escolha persiste em `state.auto_battle`. Perfis sem preferência começam em Auto. Em PvE, a primeira esotérica apta tem prioridade após ações manuais, abertura e combos. Custo, controle, recargas e chakra continuam valendo. O teto de entrada vem de `combat.enemyOpeningCap`.
+- Night Guy usa a passiva 21001944 e a ação 21001948. A faixa é `(pos % 100) // 3`, com preferência pela linha à frente e recurso à do agressor se estiver vazia. `no_revive` bloqueia ressurreição imediata, retardada e de Kabuto. Persistência usa chance de 30% e retorna com 40% de vida como regra de equilíbrio do Luna. Sinal Ceifeiro, Firmeza, cura, esquiva e postura têm regras próprias. Restam habilidades do catálogo sem implementação individual.
+- `village.launcher_ready` aceita qualquer um dos recibos anteriores. O Worker recusa alterações de um recibo gravado na revisão vigente. O benefício de 150 cupons do Salão tem um registro próprio no D1.
+- `cloudflare/coop.mjs` usa os sockets autenticados de `LiveChat` para o Guardião. No mesmo mapa, use `/dupla Nome`, `/dupla aceitar` e uma ação por jogador. O estado das rodadas existe só no servidor enquanto durar a partida. O protocolo de presença usa o mesmo canal para comunicar posições e saídas. O HTTP anterior continua disponível. As mensagens de combate da dupla ficam fora do histórico.
+- Worker publicado `909f665a-edaa-4cce-8d5f-d34718d1f73e`. Catálogo remoto validado com `liveParty=1`. O servidor recusou conexões sem sessão. Testes em perfil temporário com recursos locais passaram, 178 de Python e 19 do Worker. Na simulação dos 540 andares antes do último ajuste das marionetes, 539 tiveram esotéricas inimigas. O líder do 476 tem recarga de entrada e os três apoios só têm Armadura. O teste adicional com três WebSockets via Wrangler local terminou em quatro rodadas e o terceiro jogador não recebeu dados da dupla.
+- Próxima validação em duas contas reais do S1. Verificar presença em repouso, troca de mapa, comando da dupla e animações no Flash. O encontro cooperativo atual usa o chat do jogo. Faltam a arena cooperativa animada e a migração do cálculo de cada ação PvE para o servidor. O Teste Shinobi em grupo continua com aliados simulados. A simulação integral do mundo, invasões opcionais, santuários, bot persistente entre máquinas, itens com passivas e clima continuam na fila.
 
 ## 21/12/2026 — S1 1.4.7
 

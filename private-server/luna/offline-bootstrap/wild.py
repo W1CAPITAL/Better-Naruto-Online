@@ -22,28 +22,57 @@ class BossGuard:
     target: int = -1
     response: str = ''
     warning: str = ''
+    posture: int = 60
+    ritual: bool = False
+
+    def hit(self,damage,special,chase):
+        if not damage:
+            return damage,''
+        if not self.posture:
+            if special:
+                self.posture=60
+                return damage*2,'Execução · dano dobrado'
+            return damage,''
+        self.posture=max(0,self.posture-(20 if special else 10 if chase else 5))
+        if not self.posture:
+            return damage,'Postura quebrada! Use uma esotérica.'
+        return damage,''
 
     def start_round(self, turn, boss, team):
         self.warning = ''
         if not boss.hp or not team:
             self.due = 0
             return
-        if turn % 2 == 0:
+        if (getattr(boss,'role',0)==BOSSES[-1] and self.phase<3 and 4*boss.hp<=boss.stats[0]):
+            self.phase=3
+            self.ritual=True
+            self.target=min(team,key=lambda u:u.hp).pos
+            self.response=''
+            self.due=turn+1
+            self.warning='Transferência de corpo! Acerte uma esotérica no chefe para interromper.'
             return
-        self.phase = 2 if self.phase == 2 or 2*boss.hp <= boss.stats[0] else 1
+        if turn % 2 == 0 or self.due==turn:
+            return
+        self.ritual=False
+        threshold=65 if getattr(boss,'role',0)==BOSSES[-1] else 50
+        self.phase=max(self.phase,2 if boss.hp*100<=threshold*boss.stats[0] else 1)
         self.vigor = min(3, self.vigor + 1)
         # In phase two the leader hunts the weakest flank. The target locks
         # when the warning plays, never after the player has answered it.
-        lane = (boss.pos % 9) // 3
+        lane = (boss.pos % 100) // 3
         def priority(u):
             distance = abs(u.pos // 3 - lane)
             return (distance if self.phase == 1 else u.hp/u.stats[0], u.key)
         self.target = min(team, key=priority).pos
         self.response = ''
         self.due = turn+1
-        self.warning = f'Fase {self.phase} · Golpe na rodada {self.due} · Vigor {self.vigor}/3'
+        self.warning = f'Fase {self.phase} · Golpe na rodada {self.due} · Vigor {self.vigor}/3 · Postura {self.posture}/60'
 
     def counter(self, target, damage):
+        if self.ritual and target==self.leader and damage>0:
+            self.response='parry'
+            self.ritual=False
+            return damage,'Transferência interrompida!'
         if not self.due or self.response or damage <= 0:
             return damage, ''
         if target == self.leader and self.vigor >= 2:
@@ -62,7 +91,7 @@ class BossGuard:
             return 0, 'Esquiva'
         if self.response == 'parry':
             return 0, 'Guarda quebrada'
-        scale = 175 if self.phase == 1 else 225
+        scale = (175,225,250)[self.phase-1]
         return damage*scale//100, 'Golpe pesado' if self.phase == 1 else 'Golpe furioso'
 
 

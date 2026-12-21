@@ -23,6 +23,8 @@ def description(sid):
 
 @lru_cache(maxsize=8192)
 def scope(sid):
+    if sid in (21001944,21001948):
+        return -1
     text=description(sid)
     if text.startswith('persegue'):
         text=re.split(r'causa(?:ndo)? |ataca ',text,maxsplit=1)[-1]
@@ -30,7 +32,7 @@ def scope(sid):
     count=COUNT.search(text)
     if count:
         return min(27,max(1,int(count[1])))
-    if 'linha de inimigos' in text or 'uma linha inimiga' in text:
+    if 'linha de inimigos' in text or 'uma linha inimiga' in text or 'linha inimiga à frente' in text:
         return -1
     if TEAM.search(text):
         return 27

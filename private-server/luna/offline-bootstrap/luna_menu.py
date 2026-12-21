@@ -377,14 +377,13 @@ def post(handler,game):
                 payload='Entre com seu personagem antes de resgatar o prêmio.'.encode('utf8')
             else:
                 try:
-                    previously_claimed=protocol.world().get('luna_launcher_gift')
                     granted=launcher_gift(protocol)
                 except ValueError as exc:
                     payload=str(exc).encode('utf8')
                 else:
                     if granted:
                         protocol.welcome_notice.set()
-                    payload=(b'GEAR' if previously_claimed else b'CLAIMED') if granted else b'REDEEMED'
+                    payload=b'CLAIMED' if granted else b'REDEEMED'
         else:
             raise ValueError('Ação inválida.')
     except (ValueError,OSError):

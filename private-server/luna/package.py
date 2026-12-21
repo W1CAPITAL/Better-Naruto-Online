@@ -112,6 +112,7 @@ FILES = [
     "offline-bootstrap/guild.py",
     "offline-bootstrap/test_profiles.py",
     "cloudflare/live.mjs",
+    "cloudflare/coop.mjs",
     "cloudflare/guild.mjs",
     "cloudflare/guild-migration.sql",
     "offline-bootstrap/luna_menu.py",

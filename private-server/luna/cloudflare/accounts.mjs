@@ -129,12 +129,15 @@ export async function accounts(request, env, path) {
         return fail("save",400);
       // Old profiles can contain completed tasks from before the dungeon ledger.
       // Check new claims and preserve all previous receipts at this exact revision.
-      if (data.journey===2) {
-        const row=await one("SELECT json_extract(save,'$.payload') AS previous FROM profiles WHERE session=? AND expires>? AND rev=?",session,now,data.rev);
-        if (!row) return fail('conflict',409);
-        const previous=row.previous ? JSON.parse(row.previous).state : {};
-        if (!validJourney(previous,state)) return fail('journey',409);
-      }
+      const row=await one("SELECT json_extract(save,'$.payload') AS previous FROM profiles WHERE session=? AND expires>? AND rev=?",session,now,data.rev);
+      if (!row) return fail('conflict',409);
+      const previous=row.previous ? JSON.parse(row.previous).state : {};
+      // The UPDATE below compares the same revision. Neither an older client
+      // nor a second session may erase or reissue an existing welcome receipt.
+      if ((previous.luna_launcher_gift || previous.luna_welcome_bonus) &&
+          (!!previous.luna_launcher_gift!==!!state.luna_launcher_gift ||
+           previous.luna_welcome_bonus!==state.luna_welcome_bonus)) return fail('gift',409);
+      if (data.journey===2 && !validJourney(previous,state)) return fail('journey',409);
       // Premium currency is assigned in D1 only. Reject a stale or altered wallet
       // in the same statement that commits a profile revision.
       const updated = await one(

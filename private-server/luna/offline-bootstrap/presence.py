@@ -260,6 +260,8 @@ class Presence:
         self.announced = False
         self.received = None
         self.peers = {}
+        self.actors={}
+        self.changed=threading.Event()
         self.parties={}
         self.next_party=0
         self.arrivals={}
@@ -349,14 +351,52 @@ class Presence:
     def step(session,old,peer):
         return show(peer,3,[(old['x'],old['y']),(peer['x'],peer['y'])])
 
+    def receive_actor(self,message,own):
+        # Keep authenticated live positions ahead of the slower HTTP snapshot.
+        peer=message.get('actor')
+        if peer is not None:
+            if (not isinstance(peer,dict) or type(peer.get('scene')) is not int
+                    or not 1<=peer['scene']<=2147483647 or not valid_peer(peer,peer.get('scene'))):
+                return
+            uid=peer['id']
+        else:
+            uid=message.get('gone')
+        if type(uid) is not int or uid==own or uid<2:
+            return
+        with self.lock:
+            if uid not in self.actors and len(self.actors)>=96:
+                self.actors.pop(min(self.actors,key=lambda k:self.actors[k][0]))
+            self.actors[uid]=(time.monotonic(),peer)
+            self.changed.set()
+
     def visible(self, scene):
         with self.lock:
-            if self.received is None or time.monotonic() - self.received >= 40:
-                return {}
-            return {k:v for k,v in self.peers.items() if v['scene'] == scene}
+            now=time.monotonic()
+            self.actors={uid:row for uid,row in self.actors.items() if now-row[0]<45}
+            live={uid:p for uid,(_,p) in self.actors.items() if p and p['scene']==scene}
+            if self.received is not None and now-self.received<40:
+                live.update({k:v for k,v in self.peers.items() if v['scene']==scene and k not in self.actors})
+        if live:
+            nav=self.game.world_data().navigation(scene)
+            for uid,peer in list(live.items()):
+                try:
+                    nav.validate_route([(peer['x'],peer['y'])])
+                except ValueError:
+                    del live[uid]
+        return dict(list(live.items())[:24])
 
     def update(self, session, scene, initial=False):
         self.last_play = time.monotonic()
+        self.changed.clear()
+        account=getattr(self.game,'account',None)
+        if getattr(account,'presence',None) is self:
+            import live_chat
+            w=self.game.world()
+            if w['scene']==scene and not w.get('dungeon'):
+                live_chat.move(account,scene,dict(scene=scene,x=w['x'],y=w['y'],level=w['level'],
+                                                  category=self.game.character()[1]))
+            else:
+                live_chat.move(account,scene)
         current = self.visible(scene)
         session['local_actors']=set()
         if getattr(self.game,'patrol_enabled',False) and len(current)<5:
@@ -376,7 +416,9 @@ class Presence:
             if key not in old:
                 changes.append(show(peer))
             elif old[key] != peer:
-                if key in session['local_actors']:
+                if key in session['local_actors'] or (key in self.actors and
+                        peer['category']==old[key]['category'] and peer['level']==old[key]['level']
+                        and (peer['x']-old[key]['x'])**2+(peer['y']-old[key]['y'])**2<=600**2):
                     changes.append(self.step(session,old[key],peer))
                 else:
                     changes.append(show(peer,4))

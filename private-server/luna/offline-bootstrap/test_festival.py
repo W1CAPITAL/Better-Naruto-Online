@@ -61,7 +61,7 @@ class JourneyTests(unittest.TestCase):
         self.assertTrue(after['zero_swim'])
         self.assertEqual(after['strength'],260)
 
-    def test_default_gear_and_legacy_bonus(self):
+    def test_default_gear_and_legacy_receipt_cannot_be_claimed_again(self):
         from local_protocol import STARTER_GEAR
         import village
         self.assertCountEqual(self.g.world()['gear_bag'].values(),STARTER_GEAR*4)
@@ -82,16 +82,16 @@ class JourneyTests(unittest.TestCase):
         self.assertEqual(before,self.g.world())
         with self.g.update_world() as (w,_):
             w['items']['12300009']=0
-        self.send(festival.CLAIM,festival.GIFT,1)
         after=self.g.world()
-        self.assertEqual(after['items']['10191137'],144)
-        self.assertEqual(after['gear_bag'],before['gear_bag'])
-        self.assertEqual(after['fragments'][str(village.WELCOME_PIECE)],80)
-        self.assertEqual(after['items']['12300006'],40)
-        self.assertEqual(after['items']['12300009'],40)
-        self.assertEqual(after['items']['10800005'],43)
+        self.assertTrue(village.launcher_ready(after))
+        self.assertEqual(next(festival.rows(after,festival.GIFT,123456))[4],2)
+        self.assertFalse(village.launcher_gift(LocalProtocol(self.path)))
         self.send(festival.CLAIM,festival.GIFT,1,False)
         self.assertEqual(after,self.g.world())
+        with self.g.update_world() as (w,_):
+            w.pop('luna_launcher_gift')
+            w['luna_welcome_bonus']='upgrade'
+        self.assertFalse(village.launcher_gift(self.g))
 
     def test_preview_matches_credit(self):
         import village
