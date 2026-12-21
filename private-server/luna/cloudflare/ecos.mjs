@@ -10,13 +10,18 @@ const notSigned=()=>json({error:'Entre com sua conta do S1.'},401);
 export async function ecos(request,env,path){
   const url=new URL(request.url);
   if(path==='/ecos')return Response.redirect(url.origin+'/ecos/',302);
-  if(path==='/ecos/'||path.startsWith('/ecos/lib/')||['/ecos/app.js','/ecos/scene.js','/ecos/style.css'].includes(path)){
+  if(path==='/ecos/'||path.startsWith('/ecos/lib/')||path.startsWith('/ecos/art/')||
+     ['/ecos/app.js','/ecos/scene.js','/ecos/figures.js','/ecos/style.css'].includes(path)){
     if(!env.ASSETS)return json({error:'Cliente 3D indisponível.'},503);
     if(path==='/ecos/')url.pathname='/ecos/index.html';
     const asset=await env.ASSETS.fetch(new Request(url,request));
     if(path!=='/ecos/')return asset;
     const headers=new Headers(asset.headers);
-    headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' wss:; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'");
+    // The GLB loader creates local object URLs for embedded textures.
+    const socketSource=(url.protocol==='https:'?'wss:':'ws:')+'//'+url.host;
+    headers.set('Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' blob: "+socketSource+
+      "; img-src 'self' blob: data:; object-src 'none'; frame-ancestors 'none'");
     headers.set('X-Content-Type-Options','nosniff');
     return new Response(asset.body,{status:asset.status,headers});
   }

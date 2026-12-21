@@ -12,8 +12,11 @@ O Vale da Vigília é o primeiro mapa da nova versão de ação. Entre com sua c
 | Espaço | Esquivar |
 | Q | Aparar |
 | E | Falar, descansar ou tocar o sino |
+| M | Abrir o atlas e ver a posição atual |
 
 Fale com Íria na entrada, derrote três cães de cinza e siga até o arco. O santuário permite retomar a partir daquele ponto. O Zelador do Arco invoca ecos que se movem e atacam. Quando o chefe se prepara, é possível esquivar ou aparar no momento do impacto para abrir a guarda. Depois da vitória, volte até Íria.
+
+O Vale tem uma vila, uma trilha de pedra, árvores de outono e um curso d'água. O atlas ilustra a região jogável e mostra onde você está. O modo leve conserva os modelos humanoides animados. Consulte os [créditos e os prompts da arte](ECOS-ARTE.md).
 
 ## Hospedagem
 

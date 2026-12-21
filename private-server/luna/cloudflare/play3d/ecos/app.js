@@ -50,6 +50,7 @@ function connect(){
   const url=new URL('./live',location.href);
   url.protocol=location.protocol==='https:'?'wss:':'ws:';
   $('gateNote').textContent='Conectando ao Vale da Vigília…';
+  scene.prepareFigures();
   const socket=new WebSocket(url);
   controls.socket=socket;
   socket.onmessage=event=>{
@@ -67,6 +68,7 @@ function connect(){
       $('hero').textContent=own[1]+' · '+title[own[2]];
       $('life').style.width=(100*own[6]/own[7])+'%';
       $('lifeLabel').textContent=own[6]+' / '+own[7]+' PV';
+      if($('map').open)markAtlas();
     }
     $('online').textContent=data.players.length+' online';
     if(data.your){
@@ -149,10 +151,25 @@ function send(){
   controls.socket.send(JSON.stringify({x:x/l,z:z/l,move:controls.move}));
   controls.move='';
 }
+function markAtlas(){
+  if(!controls.position)return;
+  const x=controls.position[3],z=controls.position[4];
+  $('atlasPlayer').style.left=(50+x/57*30)+'%';
+  $('atlasPlayer').style.top=(7+(z+79)/128*83)+'%';
+}
+function toggleMap(){
+  if(!controls.id)return;
+  if($('map').open){$('map').close();$('openMap').blur();return;}
+  input.clear();controls.move='';controls.drag=false;
+  $('mapGoal').textContent=$('objective').textContent;
+  $('map').showModal();markAtlas();
+}
 setInterval(send,115);
 function queue(move){controls.move=move;send();}
 addEventListener('keydown',e=>{
-  if(!controls.id || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|BUTTON)$/.test(e.target.tagName))return;
+  if(!controls.id || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName==='INPUT')return;
+  if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)toggleMap();return;}
+  if($('map').open||e.target.tagName==='BUTTON')return;
   const button={Space:'dodge',KeyQ:'parry',KeyE:'use',KeyF:'attack'}[e.code];
   if(button){e.preventDefault();if(!e.repeat)queue(button);return;}
   if(/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)){
@@ -178,6 +195,8 @@ $('quality').onclick=()=>{
   $('quality').textContent=scene.quality()?'Qualidade equilibrada':'Qualidade leve';
   $('quality').blur();
 };
+$('openMap').onclick=toggleMap;
+$('closeMap').onclick=toggleMap;
 $('logout').onclick=async ()=>{
   try{await api('./api/logout',{});}catch(error){notice(error.message);return;}
   controls.socket?.close();

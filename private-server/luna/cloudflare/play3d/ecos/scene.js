@@ -1,15 +1,20 @@
 import * as T from './lib/three.js';
+import {mergeGeometries} from './lib/BufferGeometryUtils.js';
+import {equipFigure,prepareFigures} from './figures.js';
 
+const riverX=z=>-38+Math.sin(z*.075)*4.4+Math.cos(z*.036)*2.1;
 const terrain=(x,z)=>{
   const trail=Math.exp(-((x-1.7*Math.sin(z*.13))**2)/30);
   const hills=Math.sin(x*.17+z*.09)*1.35+Math.cos(z*.12-x*.045)*1.05+Math.sin(x*.49)*.19;
-  return hills*(1-.8*trail)*Math.min(1,Math.hypot(x,z+53)/15);
+  const ridge=Math.min(7,Math.max(0,(Math.abs(x)-30)*.27))*(.74+.26*Math.sin(z*.095));
+  const creek=Math.exp(-((x-riverX(z))**2)/9);
+  return hills*(1-.8*trail)*Math.min(1,Math.hypot(x,z+53)/15)+ridge-creek*1.65;
 };
 const palette={warden:0x749ab4,scout:0xa28662,mystic:0x7f9690,hound:0x3f444d,echo:0xc06d51};
 const stone=new T.MeshStandardMaterial({color:0x665f57,roughness:1,flatShading:true});
 const brass=new T.MeshStandardMaterial({color:0xb17445,roughness:.73,flatShading:true});
 const shade=new T.MeshStandardMaterial({color:0x2a3135,roughness:1,flatShading:true});
-const trail=new T.Color('#88735c'),moss=new T.Color('#536147'),dark=new T.Color('#293a34');
+const trail=new T.Color('#cbb18f'),moss=new T.Color('#b2bd94'),dark=new T.Color('#727f65');
 const block=new T.BoxGeometry(1,1,1),ball=new T.IcosahedronGeometry(1,1);
 const joint=new T.CapsuleGeometry(.5,1,3,7);
 const angleMix=(a,b,f)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*f;
@@ -28,14 +33,16 @@ export function createScene(canvas){
   const software=Boolean(details && /swiftshader|llvmpipe|software/i.test(gl.getParameter(details.UNMASKED_RENDERER_WEBGL)));
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.27;
+  renderer.toneMappingExposure=1.24;
   const scene=new T.Scene(),world=new T.Group();
+  const structures=new T.Group();
   scene.add(world);
-  scene.fog=new T.FogExp2(0xafa495,.0157);
+  world.add(structures);
+  scene.fog=new T.FogExp2(0x9ba9a8,.0105);
   const camera=new T.PerspectiveCamera(56,1,.06,215);
-  const sun=new T.DirectionalLight(0xffcf9a,2.25);
+  const sun=new T.DirectionalLight(0xffd3a0,2.6);
   sun.position.set(-22,24,-33);
-  scene.add(sun,new T.HemisphereLight(0xa8c5d5,0x58503e,1.35));
+  scene.add(sun,new T.HemisphereLight(0xc4dcea,0x74664e,1.6));
   const sky=new T.Mesh(new T.SphereGeometry(165,32,18),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
     uniforms:{zenith:{value:new T.Color('#38556b')},horizon:{value:new T.Color('#c6aa8d')},lightDir:{value:new T.Vector3(-.42,.245,-.77).normalize()}},
@@ -50,39 +57,78 @@ export function createScene(canvas){
       }`
   }));
   sky.renderOrder=-5;scene.add(sky);
-  const ground=new T.PlaneGeometry(164,190,95,106).rotateX(-Math.PI/2);
+  const ground=new T.PlaneGeometry(164,190,108,128).rotateX(-Math.PI/2);
   ground.translate(0,0,-15);
-  const positions=ground.attributes.position,colors=new Float32Array(positions.count*3),color=new T.Color();
+  const positions=ground.attributes.position,colors=new Float32Array(positions.count*3),roads=new Float32Array(positions.count),color=new T.Color();
   for(let i=0;i<positions.count;i++){
     const x=positions.getX(i),z=positions.getZ(i),y=terrain(x,z);
     positions.setY(i,y);
     const road=Math.exp(-((x-1.7*Math.sin(z*.13))**2)/16);
+    roads[i]=road;
     color.copy(dark).lerp(moss,.5+.25*Math.sin(x*1.9+z*.25)+.19*Math.sin(z*.41)).lerp(trail,Math.min(1,road));
     if(z<-42 && z>-68 && Math.abs(x)<12)color.lerp(stone.color,.55);
     color.toArray(colors,i*3);
   }
-  ground.setAttribute('color',new T.BufferAttribute(colors,3));ground.computeVertexNormals();
-  world.add(new T.Mesh(ground,new T.MeshStandardMaterial({vertexColors:true,roughness:1,flatShading:true})));
+  ground.setAttribute('color',new T.BufferAttribute(colors,3));
+  ground.setAttribute('roadBlend',new T.BufferAttribute(roads,1));ground.computeVertexNormals();
+  const earth=new T.TextureLoader().load('./art/mata-difusa.webp');
+  earth.colorSpace=T.SRGBColorSpace;earth.wrapS=earth.wrapT=T.RepeatWrapping;earth.repeat.set(32,37);
+  earth.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  const soil=new T.MeshStandardMaterial({map:earth,vertexColors:true,roughness:1});
+  soil.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute float roadBlend; varying float road;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n road=roadBlend;');
+    shader.fragmentShader='varying float road;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>',`
+        #ifdef USE_MAP
+          vec4 groundColor=texture2D(map,vMapUv);
+          float rock=dot(groundColor.rgb,vec3(.3,.55,.15));
+          vec3 mud=vec3(.42,.29,.16)*(rock*.94+.64);
+          diffuseColor*=vec4(mix(groundColor.rgb,mud,smoothstep(.40,.90,road)),groundColor.a);
+        #endif
+      `);
+  };
+  world.add(new T.Mesh(ground,soil));
   const r=random(1122);
   const dummy=new T.Object3D(),instanceColor=new T.Color();
-  function scattered(list,geo,roughness=1) {
-    const mesh=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness,flatShading:true}),list.length);
+  function scattered(list,geo,options={}) {
+    const mesh=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:1,flatShading:true,...options}),list.length);
     list.forEach(([x,y,z,sx,sy,sz,angle,paint],i)=>{
       dummy.position.set(x,y,z);dummy.rotation.set(0,angle,0);dummy.scale.set(sx,sy,sz);dummy.updateMatrix();
       mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,instanceColor.setHex(paint));
     });
     world.add(mesh);return mesh;
   }
-  const trees=[],trunks=[],rocks=[],grass=[];
-  for(let i=0;i<205;i++){
+  const trees=[],maples=[],trunks=[],rocks=[],grass=[],summits=[],paving=[];
+  for(let i=0;i<240;i++){
     const x=(r()-.5)*143,z=(r()-.7)*144;
     if(Math.abs(x)<8 || Math.abs(x)<17 && z<-37)continue;
-    const s=2+r()*3.8,y=terrain(x,z),a=r()*6.28;
-    trunks.push([x,y+s*.38,z,.22,s*.8,.25,a,0x564033]);
-    for(let j=0;j<3;j++){
-      const size=s*(.30-.055*j);
-      trees.push([x,y+s*(.51+.22*j),z,size,s*.68,size,a+.6*j,[0x334c45,0x3e564c,0x58634c][j]]);
+    const s=3+r()*5.5,y=terrain(x,z),a=r()*6.28;
+    const autumn=i%5===0;
+    trunks.push([x,y+s*.39,z,s*.036,s*.77,s*.034,a,0x544132]);
+    if(autumn){
+      const paints=[0x8b3e22,0xb0602f,0xb9793e,0xa04d29,0xc38b4c];
+      for(let j=0;j<6;j++){
+        const angle=a+j*1.05,span=j===0?0:s*.28;
+        maples.push([x+Math.cos(angle)*span,y+s*(.65+.19*r()),z+Math.sin(angle)*span,s*.29,s*.19,s*.27,angle,paints[(j+i)%5]]);
+      }
+    }else{
+      for(let j=0;j<5;j++){
+        const size=s*(.25-.035*j);
+        trees.push([x+Math.sin(a+j)*s*.025,y+s*(.43+.135*j),z+Math.cos(a+j)*s*.031,
+          size,s*.44,size*.93,a+.66*j,[0x2f493d,0x3b5342,0x475d49,0x50664d,0x577057][j]]);
+      }
     }
+  }
+  for(let i=0;i<45;i++){
+    const a=i/45*6.28,dist=93+r()*20;
+    const x=Math.sin(a)*dist,z=-18+Math.cos(a)*dist;
+    summits.push([x,-12,z,8+r()*14,22+r()*28,12+r()*13,r()*6.28,i%2?0x526767:0x687470]);
+  }
+  for(let i=0;i<173;i++){
+    const z=-74+i*.69,x=1.7*Math.sin(z*.13)+(r()-.5)*3.8;
+    if(r()<.2)continue;
+    paving.push([x,terrain(x,z)+.04,z,.56+r()*.82,.08+r()*.1,.45+r()*.65,r()*6.3,i%3?0x9a8d77:0x756e60]);
   }
   for(let i=0;i<360;i++){
     const x=(r()-.5)*150,z=(r()-.65)*160;
@@ -97,11 +143,21 @@ export function createScene(canvas){
     grass.push([x,terrain(x,z)+s*.38,z,s*.34,s,s*.27,r()*6.28,r()>.69?0xb99259:0x758149]);
   }
   scattered(trunks,new T.CylinderGeometry(.53,.75,1,6));
-  scattered(trees,new T.ConeGeometry(1,1,7));
-  scattered(rocks,ball);
+  scattered(trees,new T.ConeGeometry(1,1,9));
+  scattered(maples,ball);
+  scattered(summits,new T.IcosahedronGeometry(1,1));
+  const worn=new T.IcosahedronGeometry(1,2),coords=worn.getAttribute('position');
+  for(let i=0;i<coords.count;i++){
+    const x=coords.getX(i),y=coords.getY(i),z=coords.getZ(i);
+    const scale=.88+.12*Math.sin(5.1*x+7.2*y+8.3*z)+.1*Math.cos(3.2*x-5.3*z);
+    coords.setXYZ(i,x*scale,y*scale,z*scale);
+  }
+  worn.computeVertexNormals();
+  scattered(paving,worn,{flatShading:false});
+  scattered(rocks,worn,{flatShading:false});
   const lawn=scattered(grass,new T.ConeGeometry(1,1,3));
   function tower(x,z,columns,spans){
-    const root=new T.Group();onGround(root,x,z);world.add(root);
+    const root=new T.Group();onGround(root,x,z);structures.add(root);
     for(let j=0;j<columns;j++){
       const at=(j-(columns-1)*.5)*spans;
       part(root,block,stone,at,.34,0,2.2,.66,2.1);
@@ -120,6 +176,70 @@ export function createScene(canvas){
   }
   tower(0,-56,3,7.2);tower(0,-67,2,12);
   for(const [x,z] of [[-10,-50],[10,-50],[-10,-62],[10,-62]])tower(x,z,1,1);
+  const timber=new T.MeshStandardMaterial({color:0x775136,roughness:1});
+  const plaster=new T.MeshStandardMaterial({color:0xbea37a,roughness:.96});
+  const redwood=new T.MeshStandardMaterial({color:0x8e3b29,roughness:.81});
+  const slate=new T.MeshStandardMaterial({color:0x414b48,roughness:.79,flatShading:true});
+  const paper=new T.MeshStandardMaterial({color:0xfbd58e,emissive:0xc77430,emissiveIntensity:.34});
+  function buildHouse(x,z,size,turn){
+    const root=new T.Group();
+    onGround(root,x,z);root.rotation.y=turn;root.scale.setScalar(size);structures.add(root);
+    part(root,block,stone,0,.16,0,6.25,.46,4.1);
+    part(root,block,plaster,0,1.32,0,5.84,2.22,3.69);
+    for(const xx of [-2.94,-.73,.73,2.94]){
+      part(root,block,timber,xx,1.34,1.88,.16,2.39,.19);
+      part(root,block,timber,xx,1.34,-1.88,.16,2.39,.19);
+    }
+    for(const zz of [-1.9,1.9]){
+      part(root,block,timber,0,.36,zz,6.06,.19,.18);
+      part(root,block,timber,0,2.39,zz,6.10,.20,.19);
+    }
+    part(root,block,timber,0,1.26,1.94,1.28,1.75,.13);
+    for(const xx of [-1.86,1.86]){
+      part(root,block,paper,xx,1.28,1.86,1.13,.81,.08);
+      for(let i=-2;i<=2;i++)part(root,block,timber,xx+i*.19,1.28,1.91,.045,.87,.07);
+      for(const y of [.86,1.27,1.7])part(root,block,timber,xx,y,1.91,1.18,.065,.07);
+    }
+    for(const side of [-1,1]){
+      const panel=part(root,block,slate,0,2.95,side*1.02,6.75,.15,2.58);
+      panel.rotation.x=side*.424;
+      for(let i=0;i<4;i++){
+        const lap=part(root,block,slate,0,3.46-i*.22,side*(.10+i*.60),6.85,.105,.10);
+        lap.rotation.x=side*.424;
+      }
+    }
+    part(root,block,redwood,0,3.55,0,6.85,.19,.19);
+  }
+  buildHouse(11,37,1,-.34);buildHouse(19,28,.81,-.63);
+  buildHouse(-19,37,.90,.49);buildHouse(-22,24,.75,.68);
+  const gate=new T.Group();onGround(gate,-9,27);gate.rotation.y=-.36;structures.add(gate);
+  for(const x of [-1.55,1.55]){
+    part(gate,block,stone,x,.26,0,.55,.52,.57);
+    part(gate,block,redwood,x,1.92,0,.34,3.1,.35).rotation.z=x*.014;
+  }
+  part(gate,block,redwood,0,2.83,0,4.19,.22,.27);
+  part(gate,block,redwood,0,3.50,0,4.71,.34,.44);
+  part(gate,block,slate,0,3.72,0,5.05,.14,.57);
+  structures.updateMatrixWorld(true);
+  const buildingMaterials=new Map();
+  structures.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    if(!buildingMaterials.has(mesh.material))buildingMaterials.set(mesh.material,[]);
+    buildingMaterials.get(mesh.material).push(mesh.geometry.clone().applyMatrix4(mesh.matrixWorld));
+  });
+  for(const [material,pieces] of buildingMaterials){
+    world.add(new T.Mesh(mergeGeometries(pieces),material));
+    for(const piece of pieces)piece.dispose();
+  }
+  world.remove(structures);
+  const water=new T.BufferGeometry(),banks=[],faces=[];
+  for(let i=0;i<=84;i++){
+    const z=53-i*1.59,x=riverX(z),y=terrain(x,z)+.73;
+    banks.push(x-1.35,y,z,x+1.35,y,z);
+    if(i)faces.push(i*2-2,i*2,i*2-1,i*2-1,i*2,i*2+1);
+  }
+  water.setAttribute('position',new T.Float32BufferAttribute(banks,3));water.setIndex(faces);water.computeVertexNormals();
+  world.add(new T.Mesh(water,new T.MeshStandardMaterial({color:0x527b7b,roughness:.29,metalness:.13,side:T.DoubleSide})));
   for(const [x,z] of [[-8,40],[8,32],[-6,20],[8,4],[-4,-19],[5,-42]]){
     const post=new T.Group();onGround(post,x,z);world.add(post);
     part(post,block,stone,0,.62,0,.51,1.24,.51);
@@ -136,7 +256,7 @@ export function createScene(canvas){
   const halo=part(shrine,new T.RingGeometry(.78,.84,40).rotateX(-Math.PI/2),haloMat,0,.48,0,1.7,1,1.7);
   const entities=new Map(),particles=[];
   const glow=new T.MeshBasicMaterial({color:0xfad98e,transparent:true,opacity:.78,depthWrite:false,side:T.DoubleSide});
-  function rig(type){
+  function rig(type,withFigure=true){
     const root=new T.Group(),body=new T.Group();
     root.add(body);world.add(root);
     const color=new T.MeshStandardMaterial({color:palette[type]||0x9a654f,flatShading:true,roughness:.85});
@@ -181,9 +301,11 @@ export function createScene(canvas){
       new T.MeshBasicMaterial({color:0xff704e,opacity:.25,transparent:true,depthWrite:false,side:T.DoubleSide}));
     ring.position.y=.04;ring.visible=false;root.add(ring);
     const shadow=part(root,new T.CircleGeometry(.55,16).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x151314,opacity:.23,transparent:true,depthWrite:false}),0,.025,0,1,1,1);
-    return {root,body,legs,arms,ring,shadow,x:0,z:0,angle:0,dead:0,attack:0};
+    const actor={root,body,legs,arms,ring,shadow,x:0,z:0,angle:0,dead:0,attack:0};
+    if(withFigure)equipFigure(actor,type);
+    return actor;
   }
-  const npc=rig('guide');
+  const npc=rig('guide',false);
   onGround(npc.root,6,32);npc.root.rotation.y=-.2;
   const marker=part(npc.root,ball,glow,0,2.75,0,.15,.23,.15);
   const embers=[];
@@ -199,7 +321,7 @@ export function createScene(canvas){
     a.ring.material.opacity=stunned?.09:.3;
     return a;
   }
-  let acted=0,target=null,yaw=0,pitch=.37,zoom=8.8,myId=null,mode=software?0:1;
+  let acted=0,target=null,yaw=0,pitch=.32,zoom=7.3,myId=null,mode=software?0:1;
   function data(snapshot,id){
     myId=id;
     const seen=new Set();
@@ -210,12 +332,25 @@ export function createScene(canvas){
     for(const [eid,type,x,z,a,hp,,wind,stunned] of snapshot.enemies){
       const key='e'+eid;seen.add(key);entity(key,type==='warden'?'boss':type,x,z,a,hp,wind,stunned);
     }
-    for(const [id,a] of entities)if(!seen.has(id)){world.remove(a.root);entities.delete(id);}
+    for(const [id,a] of entities)if(!seen.has(id)){a.retired=true;world.remove(a.root);entities.delete(id);}
     for(const e of snapshot.effects){
       if(e.at<acted || e.at===acted && e.kind===data.last)continue;
       data.last=e.kind;acted=Math.max(acted,e.at);
-      if(e.kind==='swing') {
-        const actor=entities.get('p'+e.to);if(actor)actor.attack=performance.now()+330;
+      const motion={swing:'attack',parry:'parry',dodge:'dodge',hurt:'hurt'}[e.kind];
+      if(motion){
+        const actor=entities.get('p'+e.to);
+        if(actor){
+          if(motion==='attack')actor.attack=performance.now()+330;
+          actor.figure?.trigger(motion,performance.now());
+        }
+      }
+      if(e.kind==='enemySwing'){
+        let chosen=null,best=3.6;
+        for(const [key,actor] of entities){
+          const distance=Math.hypot(actor.x-e.x,actor.z-e.z);
+          if(key[0]==='e' && distance<best && actor.figure){chosen=actor;best=distance;}
+        }
+        chosen?.figure.trigger('attack',performance.now());
       }
       if(['parry','summon','hit','hurt','enemySwing','heal','counter'].includes(e.kind)){
         const mesh=part(world,new T.RingGeometry(.63,.78,24).rotateX(-Math.PI/2),glow.clone(),
@@ -246,11 +381,16 @@ export function createScene(canvas){
       a.root.position.z=T.MathUtils.lerp(a.root.position.z,a.z,f);
       a.root.position.y=terrain(a.root.position.x,a.root.position.z);
       a.root.rotation.y=angleMix(a.root.rotation.y,a.angle,f);
-      a.body.rotation.z=T.MathUtils.lerp(a.body.rotation.z,a.dead?1.46:0,f);
-      a.body.position.y=a.dead?.15:Math.sin(t*7)*.025;
-      a.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*12+i*Math.PI)*Math.min(.65,distance*1.1);});
-      a.arms.forEach((arm,i)=>{arm.rotation.x=i===1&&a.attack>now?-Math.sin((a.attack-now)/330*Math.PI)*1.85:Math.sin(t*12+i*Math.PI)*Math.min(.46,distance);});
+      if(a.figure){
+        a.figure.tick(dt,distance,now,a.dead,a.root.position.distanceToSquared(camera.position)<2600);
+      }else{
+        a.body.rotation.z=T.MathUtils.lerp(a.body.rotation.z,a.dead?1.46:0,f);
+        a.body.position.y=a.dead?.15:Math.sin(t*7)*.025;
+        a.legs.forEach((leg,i)=>{leg.rotation.x=Math.sin(t*12+i*Math.PI)*Math.min(.65,distance*1.1);});
+        a.arms.forEach((arm,i)=>{arm.rotation.x=i===1&&a.attack>now?-Math.sin((a.attack-now)/330*Math.PI)*1.85:Math.sin(t*12+i*Math.PI)*Math.min(.46,distance);});
+      }
     }
+    npc.figure?.tick(dt,0,now,false,npc.root.position.distanceToSquared(camera.position)<2100);
     crystal.rotation.y=t*.6;crystal.position.y=1.04+Math.sin(t*1.8)*.1;
     halo.rotation.y=t*.2;marker.rotation.y=t;marker.position.y=2.75+Math.sin(t*2)*.15;
     embers.forEach(({mesh,phase,lift,spread})=>{
@@ -263,7 +403,7 @@ export function createScene(canvas){
     }
     if(target){
       const p=target.root.position,d=zoom*Math.cos(pitch);
-      desired.set(p.x+Math.sin(yaw)*d,p.y+1.65+zoom*Math.sin(pitch),p.z+Math.cos(yaw)*d);
+      desired.set(p.x+Math.sin(yaw)*d+Math.cos(yaw)*.67,p.y+1.58+zoom*Math.sin(pitch),p.z+Math.cos(yaw)*d-Math.sin(yaw)*.67);
       desired.y=Math.max(desired.y,terrain(desired.x,desired.z)+1.1);
       aim.set(p.x,p.y+1.31,p.z);
     }else{
@@ -283,6 +423,13 @@ export function createScene(canvas){
     vector(side,ahead){return [Math.cos(yaw)*side-Math.sin(yaw)*ahead,-Math.sin(yaw)*side-Math.cos(yaw)*ahead];},
     quality(){mode=1-mode;resize();return mode;},
     get light(){return mode===0;},
+    prepareFigures(){
+      prepareFigures();
+      if(!npc.requested){
+        npc.requested=true;
+        equipFigure(npc,'guide');
+      }
+    },
     get stats(){return renderer.info.render;}
   };
 }

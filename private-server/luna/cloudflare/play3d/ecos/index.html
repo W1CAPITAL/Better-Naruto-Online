@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Ecos da Brasa é uma aventura 3D de ação em tempo real no S1 Luna.">
 <title>Luna · Ecos da Brasa</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -41,6 +42,7 @@
     <h2>O sino da Vigília</h2>
     <p id="objective"></p>
     <div id="direction"></div>
+    <button id="openMap" type="button">Mapa · M</button>
     <button id="quality" type="button">Qualidade equilibrada</button>
     <button id="logout" type="button">Sair</button>
   </section>
@@ -53,6 +55,27 @@
   <div id="notice" role="status"></div>
   <div class="controls"><kbd>WASD</kbd> Andar <kbd>Direito</kbd> Girar câmera <kbd>Esquerdo</kbd> Atacar <kbd>Espaço</kbd> Esquivar <kbd>Q</kbd> Aparar <kbd>E</kbd> Interagir</div>
 </div>
+<dialog id="map" aria-labelledby="mapTitle">
+  <div class="mapSidebar">
+    <div class="stamp"><span></span> CARTOGRAFIA DO S1</div>
+    <h2 id="mapTitle">Vale da Vigília</h2>
+    <p id="mapGoal"></p>
+    <dl>
+      <dt>Ruínas do Arco</dt><dd>O sino do Zelador.</dd>
+      <dt>Trilha das Cinzas</dt><dd>Patrulha dos cães.</dd>
+      <dt>Vila da Vigília</dt><dd>Íria e o santuário.</dd>
+    </dl>
+    <button id="closeMap" type="button">Voltar ao vale <kbd>M</kbd></button>
+  </div>
+  <div id="atlas">
+    <img src="./art/vale-atlas.webp" alt="Ilustração do vale com as ruínas ao norte e a vila ao sul." loading="lazy">
+    <span class="north">N <b>↑</b></span>
+    <span class="label ruins">Ruínas do Arco</span>
+    <span class="label trail">Trilha das Cinzas</span>
+    <span class="label hamlet">Vila da Vigília</span>
+    <span id="atlasPlayer" title="Sua posição no vale"></span>
+  </div>
+</dialog>
 <script type="module" src="./app.js"></script>
 </body>
 </html>

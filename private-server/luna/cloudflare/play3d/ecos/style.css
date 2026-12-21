@@ -45,4 +45,25 @@ button:disabled{opacity:.55;cursor:wait}
 #notice:empty,#prompt:empty{display:none}
 .controls{color:#e0dfd6;font-size:.72rem;position:absolute;left:0;right:0;bottom:12px;text-align:center;padding:0 1rem;text-shadow:0 2px 3px #000}
 kbd{background:#273340dd;border:1px solid #78665e;border-radius:4px;padding:.15rem .4rem;font:inherit;margin-left:.4rem}
+#map{width:min(1040px,95vw);max-height:92vh;padding:0;border:1px solid #cdac76;border-radius:11px;color:#fbecd6;
+  background:#172126;box-shadow:0 28px 80px #07090bb0}
+#map[open]{display:grid;grid-template-columns:minmax(188px,28%) 1fr}
+#map::backdrop{background:#101216ce}
+.mapSidebar{padding:28px 22px;align-self:start}
+.mapSidebar h2{font:500 clamp(1.65rem,3.7vw,3.4rem)/1 Georgia,serif;margin:1.1rem 0}
+.mapSidebar p{font-size:.86rem;color:#e1bf8f;line-height:1.55}
+.mapSidebar dl{margin:1.3rem 0;line-height:1.45;font-size:.83rem}
+.mapSidebar dt{color:#f9e2b7;font-weight:720}
+.mapSidebar dd{margin:0 0 .85rem;color:#b3bfc0}
+#atlas{position:relative;align-self:center;overflow:hidden;background:#302d26}
+#atlas img{display:block;width:100%;max-height:89vh;aspect-ratio:1199/1312;object-fit:fill}
+#atlas .label,#atlas .north{position:absolute;font:750 .76rem system-ui;background:#182222ec;border:1px solid #eac785a1;
+  padding:5px 9px;border-radius:4px;color:#ffe8b8}
+#atlas .north{top:4%;right:5%}
+#atlas .ruins{top:12%;left:54%}
+#atlas .trail{top:48%;left:57%}
+#atlas .hamlet{top:77%;left:57%}
+#atlasPlayer{position:absolute;left:50%;top:85%;width:14px;height:14px;border:2px solid #201615;
+  transform:translate(-50%,-50%) rotate(45deg);background:#ffd17e;box-shadow:0 0 0 2px #ffeed0,0 0 17px 8px #ffb15082}
+@media(max-width:570px){#map[open]{grid-template-columns:1fr}.mapSidebar{padding:12px}.mapSidebar dl{display:none}.mapSidebar h2{margin:.4rem 0}#atlas .label{font-size:.62rem}}
 @media(max-width:700px){#gate{box-sizing:border-box;max-width:100%;padding:5vh 7vw;background:#151a22e3}#quest,#status{top:9px;padding:8px;min-width:0}#status{left:9px}#quest{right:9px}#boss{left:15vw;right:15vw}.controls{line-height:1.8}}
