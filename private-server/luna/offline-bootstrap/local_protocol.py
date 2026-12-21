@@ -418,7 +418,14 @@ class LocalProtocol:
                 home = json.loads(Path(__file__).with_name('local_world.json').read_text(encoding='utf-8'))
                 scene, x, y = home['scene'], home['x'], home['y']
                 self.world_data().navigation(scene).validate_route([(x, y)])
-            state.pop('dungeon',None)
+            inst=state.get('dungeon',{})
+            if (inst.get('id')==self.native.INN and state['scene']==2416001
+                    and portal_id==126 and scene==2416002):
+                if not inst.pop('portal_ready',False):
+                    raise ValueError('Vença os guardas antes de atravessar o portal.')
+                inst['wave']=1
+            else:
+                state.pop('dungeon',None)
             state.update(scene=scene, x=x, y=y)
             db.execute('UPDATE world SET state=? WHERE id=1', (json.dumps(state),))
             db.commit()
@@ -565,6 +572,8 @@ class LocalProtocol:
     def preload(self):
         if not self.character():
             return
+        if self.world().get('dungeon'):
+            self.native.recover_entry(self)
         if self.content.get('freePlay') and not self.world().get('intro_route'):
             self.world_data().introductions()
             with self.update_world() as (state,_):

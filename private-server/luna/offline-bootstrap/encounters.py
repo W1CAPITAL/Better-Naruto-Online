@@ -62,7 +62,9 @@ class Encounters:
             title=row.findtext('name')
             if int(row.findtext('type')) != (3 if elite else 1) or title.encode() not in compiled:
                 raise ValueError(f'Catálogo de fases divergente. Fase {i}.')
-            stages[i]=dict(id=i,scene=int(row.findtext("subSceneId").split(";")[0]),name=title,elite=elite,role=role,level=level)
+            parts=(row.findtext('clearanceParam') or '').split(';')
+            stages[i]=dict(id=i,scene=int(row.findtext("subSceneId").split(";")[0]),name=title,elite=elite,role=role,level=level,
+                           goal=int(parts[1]) if len(parts)>1 and parts[1].isdecimal() else None)
         if free:
             world=self.game.world_data()
             resources=world.resources
@@ -74,14 +76,14 @@ class Encounters:
                     continue
                 parts=(row.findtext('clearanceParam') or '').split(';')
                 scenes=[int(n) for n in row.findtext('subSceneId').split(';') if n.isdecimal()]
-                scene=int(parts[0]) if parts[0].isdecimal() and int(parts[0]) in scenes else scenes[0]
+                scene=scenes[0]  # clearanceParam can refer to the last room.
                 terrain=world.scenes.get(scene)
                 if not terrain or (resources is not None and (
                     f'/config/role/npc/scene/npccfg_scene{scene}.xml' not in resources or
                     f'/assets/scene/map/{terrain}/MapInfo.map' not in resources)):
                     continue
                 stages[i]=dict(id=i,scene=scene,name=title,elite=row.findtext('type')=='3',
-                    goal=int(parts[1]) if len(parts)>1 and parts[1].isdecimal() else None,
+                    goal=int(parts[1]) if len(parts)>1 and parts[0]==str(scene) and parts[1].isdecimal() else None,
                     fragment=row.findtext('gifts'),direct=True)
         self.free=free
         self.stages=stages
@@ -93,6 +95,11 @@ class Encounters:
         rows=self.game.world_data().npcs(stage['scene'])
         if stage['id']==2001:
             stage.update(collect=True,role=None,npc=None)
+            return stage
+        if stage['id']==2416:
+            # The three opponents before portal 126 are mains. They use
+            # main_moves rather than the recruit skill lookup below.
+            stage.update(role=10000201,level=42,npc='123')
             return stage
         targets=sorted((r for r in rows if r.get('npcType') in ('2','4') and r.get('destPixelPoint')),
                        key=lambda r:(r.get('id')!=str(stage['goal']),r.get('npcType')!='2'))

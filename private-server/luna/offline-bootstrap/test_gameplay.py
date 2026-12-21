@@ -421,8 +421,12 @@ class GameplayTests(unittest.TestCase):
         self.assertEqual(match.last_action['passives'],(21013305,))
         self.assertEqual(guy.stat(3),before*130//100)
         self.assertEqual(src.hp,10**7)
-        match.advance({1:1,2:1,3:1})
+        cmd,packet=match.advance({1:1,2:1,3:1})[0]
         self.assertEqual(match.last_action['passives'],(21001946,))
+        action=fields(fields(packet,repeated=(1,))[1][0])
+        self.assertEqual(action[1],9)
+        dialogue=fields(fields(action[9])[1])
+        self.assertEqual((dialogue[2],dialogue[3],dialogue[4]),(1,1,guy.pos))
         self.assertEqual(src.hp,10**7)
         match.sync()
         match.energy=60
@@ -515,6 +519,78 @@ class GameplayTests(unittest.TestCase):
         self.send(TAKE,claim,False)
         self.assertEqual(self.g.world()['items']['10600009'],before+dict(box_rewards(60,1,1))[10600009])
         self.assertNotIn('cleared',self.g.world())
+
+    def test_wolf_route_movement_recovery_and_receipt(self):
+        import native_fight as f
+        from local_protocol import MOVE,GET_NPC_LOCATION
+        self.load_team()
+        self.g.grant_supplies()
+        self.g.enable_intro()
+        before=self.g.world()
+        enter=self.send(f.ENTER,number(1,2026))
+        start=fields(enter[4])
+        self.assertGreater(start[1],1950)
+        self.assertGreater(start[2],1207)
+        with self.g.update_world() as (state,_):
+            state.update(x=476,y=770)
+            state['dungeon']['route_version']=2
+        self.g=LocalProtocol(self.path)
+        self.g.preload()
+        self.assertEqual(self.g.world()['x'],start[1])
+        self.assertEqual(self.g.world()['strength'],before['strength']-5)
+        nav=self.g.world_data().navigation(2026001)
+        x,y=f.nearest(nav,(start[1]-32,start[2]-16))
+        self.send(MOVE,blob(2,f.point(x,y)))
+        self.g.preload()
+        self.assertEqual((self.g.world()['x'],self.g.world()['y']),(x,y))
+        self.send(f.START,number(1,1)+signed_number(3,101),False)
+        for wave,expected in enumerate(((106,118),(107,119),(101,))):
+            rows=f.npcs(self.g,self.g.world())
+            self.assertEqual([int(n['id']) for n in rows],list(expected))
+            self.send(GET_NPC_LOCATION)
+            self.g.notifications(request(GET_NPC_LOCATION),self.session)
+            self.send(f.START,number(1,1)+signed_number(3,expected[0]))
+            match=self.session['pve']
+            self.assertEqual([u.role for u in match.living(1)],[int(r['roleId']) for r in rows])
+            self.finish_match()
+            if wave<2:
+                self.assertNotIn('2026',self.g.world().get('cleared',{}))
+                self.assertNotIn('income',self.session)
+                self.g=LocalProtocol(self.path)
+                self.g.preload()
+        self.assertEqual(self.g.world()['cleared'],{'2026':1})
+        self.assertEqual(self.session['income']['ryos'],self.g.world()['dungeon']['ryos'])
+        self.send(f.FINISH)
+        self.send(f.LEAVE)
+        self.assertEqual(self.g.world()['scene'],before['scene'])
+        self.assertNotIn('dungeon',self.g.world())
+
+    def test_two_room_entry_and_portal(self):
+        import native_fight as f
+        from local_protocol import CHANGE_SCENE
+        self.load_team()
+        self.g.content={'freePlay':True}
+        self.g.preload()
+        before=self.g.world()
+        self.assertEqual(self.send(f.ENTER,number(1,2416))[3],2416001)
+        portal=number(1,1)+number(2,126)
+        self.send(CHANGE_SCENE,portal,False)
+        for npc,roles in ((123,[10000201,10000101,10000301]),(100,[11003101,11003201])):
+            self.send(f.START,number(1,1)+signed_number(3,npc))
+            battle=self.session['pve']
+            self.assertEqual([u.role for u in battle.living(1)],roles)
+            for u in battle.living(1):
+                u.hp=0
+            f.settle(self.g,self.session,battle,True)
+            if npc==123:
+                self.assertNotIn('income',self.session)
+                self.assertEqual(self.send(CHANGE_SCENE,portal)[2],2416002)
+                self.assertEqual(self.send(f.ENTER,number(1,2416))[3],2416002)
+                self.assertEqual(self.g.world()['strength'],before['strength']-5)
+        self.send(f.FINISH)
+        self.send(f.LEAVE)
+        self.assertEqual(self.g.world()['scene'],before['scene'])
+        self.assertEqual(self.g.world()['cleared'],{'2416':1})
 
     def test_school_order_and_dialogues(self):
         from local_protocol import STORY_BEGIN,STORY_END

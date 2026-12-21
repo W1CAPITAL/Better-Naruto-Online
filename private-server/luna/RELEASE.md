@@ -1,4 +1,12 @@
-# S1 Luna 1.4.4 para Windows x64
+# S1 Luna 1.4.5 para Windows x64
+
+## Correções desta versão
+
+- A fala de uma passiva de abertura dura um segundo. Antes a luta podia parar durante a ativação do Guy e perder a conexão com o combate.
+- A entrada das fases usa o roteiro, as setas e a grade de movimento. Em Expulsão dos Lobos, dois grupos antecedem o Rei Lobo Branco. Em A Crise de Naruto, o portal mantém o progresso da primeira sala. As entradas antigas incompatíveis são reposicionadas sem repetir o custo de Saúde.
+- As arenas BNO preenchem a janela de combate. A folha de sprites com a tonalidade ciano do Sasuke foi desativada. Mapas já disponíveis podem abrir enquanto uma variação visual é baixada para a sessão seguinte.
+
+## Instalação e recursos
 
 Use **Instalar-Luna-S1-BNO.exe** com conexão à internet. Se o cliente BR não estiver instalado, deixe o campo vazio e confirme o assistente do fornecedor. Inclui resource.cfg, mídia BNO e Kaguya e o instalador do Python 3.14.11. Os outros recursos são baixados conforme necessário. Abra **S1 Luna.exe** na Área de Trabalho.
 

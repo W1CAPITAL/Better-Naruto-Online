@@ -454,6 +454,31 @@ static class LunaCreator {
     [STAThread] static int Main(string[] args) {
         if(args.Length<1 || !Console.IsInputRedirected || !Console.IsOutputRedirected) return 2;
         Console.OutputEncoding=new System.Text.UTF8Encoding(false);
+        if(args[0]=="--arena"){
+            // BattlePlugin places the bitmap at its own pixel size. Fill its
+            // viewport, keeping the ground centered and proportions intact.
+            using(var buffer=new MemoryStream()){
+                Console.OpenStandardInput().CopyTo(buffer);
+                buffer.Position=0;
+                var frame=BitmapFrame.Create(buffer,BitmapCreateOptions.IgnoreColorProfile,BitmapCacheOption.OnLoad);
+                const int w=1330,h=845;
+                double arenaScale=Math.Max((double)w/frame.PixelWidth,(double)h/frame.PixelHeight);
+                var visual=new DrawingVisual();
+                using(var dc=visual.RenderOpen()){
+                    double width=frame.PixelWidth*arenaScale,height=frame.PixelHeight*arenaScale;
+                    dc.DrawImage(frame,new Rect((w-width)/2,(h-height)/2,width,height));
+                }
+                var image=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
+                image.Render(visual);
+                var output=new JpegBitmapEncoder{QualityLevel=95};
+                output.Frames.Add(BitmapFrame.Create(image));
+                buffer.SetLength(0);
+                output.Save(buffer);
+                buffer.Position=0;
+                buffer.CopyTo(Console.OpenStandardOutput());
+            }
+            return 0;
+        }
         model=json.Deserialize<Model>(Console.In.ReadToEnd());
         if(args[0]=="--event"){
             var png=new PngBitmapEncoder();

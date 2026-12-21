@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 import struct
 from tempfile import NamedTemporaryFile
-from threading import Lock
+from threading import Lock,Thread
 from urllib.request import Request,urlopen
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile,BadZipFile
@@ -24,7 +24,7 @@ ERRORS=(OSError,ValueError,TypeError,KeyError,AttributeError,IndexError,BadZipFi
 def download(url,limit):
     from http.client import HTTPException
     try:
-        with urlopen(Request(url,headers={'User-Agent':'Luna-S1/1.4.4'}),timeout=12) as stream:
+        with urlopen(Request(url,headers={'User-Agent':'Luna-S1/1.4.5'}),timeout=12) as stream:
             raw=stream.read(limit+1)
     except HTTPException as error:
         raise ValueError('Conteúdo interrompido') from error
@@ -131,6 +131,24 @@ class Regions:
                 data=source.read_bytes()
                 if sha256(data).hexdigest()==digest:
                     return verify(data,self.resources,region,record)
+        # Do not stall every tile request on a remote visual pack. When
+        # a complete local map exists use it consistently for this session.
+        prefix='/assets/scene/map/'+region+'/'
+        local=[p for k,p in self.resources.items() if k.startswith(prefix) and TILE.fullmatch(k)]
+        if len(local)==record[2] and all(p.is_file() and p.stat().st_size for p in local):
+            Thread(target=self.prefetch,args=(region,file),name='luna-map-'+region,daemon=True).start()
+            return {}
+        return self.fetch_tiles(region,file)
+
+    def prefetch(self,region,file):
+        try:
+            self.fetch_tiles(region,file)
+        except ERRORS as error:
+            print('[S1] Terreno original',region,type(error).__name__,flush=True)
+
+    def fetch_tiles(self,region,file):
+        record=self.config['maps'][region]
+        size=record[1]
         path=f"https://raw.githubusercontent.com/{PROJECT}/{self.config['revision']}/private-server/luna/regions/{region}.lmap"
         data=download(path,size)
         tiles=verify(data,self.resources,region,record)

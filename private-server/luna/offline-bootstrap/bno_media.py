@@ -1,5 +1,7 @@
 """S1 media library. Only images and sound come from BNO, never executable code."""
 import hashlib
+from functools import lru_cache
+import subprocess
 import io
 import json
 from pathlib import Path
@@ -13,6 +15,9 @@ from zero_four import unpack
 
 PACK = Path(__file__).with_name('BNO.pack')
 PNG = b'\x89PNG\r\n\x1a\n'
+# This particular sheet turns the entire actor cyan, including its skin.
+# A corrected sheet for the same timeline should still load normally.
+BAD_SHEET = 'f7b006a5af92be2641257fe709b92850fe01f1cd25d129c48276e2f4623e4c0e'
 ROLES = (
     (r'role/npc/scene/npcres/(\d+)_outdoor', ('Vila',)),
     (r'role/player/(\d+)', ('Vila',)),
@@ -104,6 +109,20 @@ def key_for(path):
     return path[pos:] if pos>=0 else path
 
 
+@lru_cache(maxsize=12)
+def arena_texture(data):
+    from creator_dialog import executable
+    try:
+        result=subprocess.run([str(executable()),'--arena'],input=data,stdout=subprocess.PIPE,
+                              check=True,timeout=5,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        if result.stdout.startswith(b'\xff\xd8') and result.stdout.endswith(b'\xff\xd9'):
+            return result.stdout
+    except (OSError,subprocess.SubprocessError):
+        pass
+    # The caller can still serve the original full-size scene.
+    return None
+
+
 class Media:
     def __init__(self, path=PACK):
         self.archive = ZipFile(path)
@@ -125,7 +144,10 @@ class Media:
         if not key.endswith(('.png','.jpg','.mp3','.flv')):
             return None
         try:
-            return self.archive.read(key)
+            data=self.archive.read(key)
+            if key.startswith('/assets/battle/scene/') and key.endswith('.jpg'):
+                return arena_texture(data)
+            return data
         except INVALID as error:
             print('[BNO] arquivo original:',key,type(error).__name__,flush=True)
             return None
@@ -147,7 +169,10 @@ class Media:
                     name = prefix+'/'+(signature if signed else 'legacy')
                     if name not in self.archive.NameToInfo:
                         continue
-                    with ZipFile(io.BytesIO(self.archive.read(name))) as sheet:
+                    raw=self.archive.read(name)
+                    if prefix=='frames/Luta/11000251' and hashlib.sha256(raw).hexdigest()==BAD_SHEET:
+                        return data
+                    with ZipFile(io.BytesIO(raw)) as sheet:
                         if signed and sheet.read('timeline.sha256').decode().strip()!=signature:
                             return data
                         return bind(data,tags,sheet,signed)

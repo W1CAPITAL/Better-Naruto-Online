@@ -39,6 +39,29 @@ class ArtTests(unittest.TestCase):
                 self.assertIsNone(self.media.asset(path))
                 self.assertIsNone(self.media.asset('/PT_NarutoAlpha6.00Build300'+path))
 
+    def test_slow_region_download_does_not_block_local_terrain(self):
+        import realm_content
+        from unittest.mock import patch
+        key='/assets/scene/map/10054/ImgItem/'+'0'*32+'.jpg'
+        regions=realm_content.Regions({key:Path(__file__)},{'maps':{'10054':['test',1,1]}})
+        started,release,finished=threading.Event(),threading.Event(),threading.Event()
+        def download(region,file):
+            started.set()
+            release.wait(5)
+            finished.set()
+            return {'ImgItem/'+'0'*32+'.jpg':b'unused'}
+        with patch.object(regions,'fetch_tiles',side_effect=download) as fetch:
+            try:
+                self.assertIsNone(regions.asset(key))
+                self.assertTrue(started.wait(2))
+                self.assertFalse(finished.is_set())
+                self.assertIsNone(regions.asset(key))
+            finally:
+                release.set()
+            self.assertTrue(finished.wait(2))
+            self.assertIsNone(regions.asset(key))
+            fetch.assert_called_once()
+
     def test_creator_images_and_arenas(self):
         import creator_dialog, native_fight
         from local_protocol import LocalProtocol
@@ -61,6 +84,20 @@ class ArtTests(unittest.TestCase):
             self.assertEqual(len(set(scenes)),12)
             self.assertEqual(native_fight.arena(world,2031001,1,2031),30104)
             self.assertNotIn(0,scenes)
+
+    def test_arena_viewport_and_actor_palette(self):
+        key='/assets/battle/scene/10035.jpg'
+        data=self.media.asset(key)
+        self.assertTrue(data.startswith(b'\xff\xd8'))
+        # WPF emits a baseline JPEG. Read the SOF0 height and width.
+        pos=data.index(b'\xff\xc0')
+        self.assertEqual(struct.unpack_from('>HH',data,pos+5),(845,1330))
+        self.assertIs(self.media.asset(key),data)
+        for side in ('left','right'):
+            key=f'/assets/battle/role/{side}/11000251.swf'
+            if key in self.resources and self.resources[key].is_file():
+                raw=localize_swf(self.resources[key].read_bytes())
+                self.assertEqual(self.media.sprites(key,raw),raw)
 
     def test_sprites_and_timing(self):
         paths = [f'/assets/role/npc/scene/npcres/10000{i}01_outdoor.swf' for i in range(1,6)]
@@ -114,6 +151,7 @@ class ArtTests(unittest.TestCase):
                 mime,icon = read('/assets/fashion/13100101.png')
                 self.assertEqual(mime,'image/png')
                 self.assertEqual(struct.unpack('>II',icon[16:24]),(71,84))
+                self.assertEqual(read('/assets/dungeon/dungeonImg/2001.png')[0],'image/png')
                 self.assertIn(read('/assets/battle/scene/300313.jpg')[0],('image/jpeg','image/png'))
             finally:
                 server.shutdown()

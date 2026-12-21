@@ -181,8 +181,10 @@ def buff_action(unit,buff_id,phase,hint=0,value=0):
     return number(1,4)+blob(5,payload)
 
 
-def bubble_action(unit,caption,milliseconds):
-    dialogue=blob(1,caption)+number(2,milliseconds)+number(3,milliseconds)+number(4,unit.pos)
+def bubble_action(unit,caption):
+    # DialoguePlayer.onTimerEvent decrements both fields once per SECOND.
+    # Zero is invalid. A millisecond count here outlives the battle ACK timeout.
+    dialogue=blob(1,caption)+number(2,1)+number(3,1)+number(4,unit.pos)
     return number(1,9)+blob(9,blob(1,dialogue))
 
 
@@ -595,7 +597,7 @@ class Battle:
                 normal=number(1,0)+blob(2,cast)+blob(4,target)+blob(7,health_change(unit,0))
                 animations.append(number(1,1)+blob(2,normal))
         self.last_action['casts']=[sid for sid in passives if self.can_play(unit,sid)]
-        meta=(animations or [bubble_action(unit,' · '.join(labels),650)])+meta
+        meta=(animations or [bubble_action(unit,' · '.join(labels))])+meta
         return self.tiny_round(meta)
 
     @staticmethod
@@ -1015,24 +1017,91 @@ def district(game,dungeon_id):
     return game.battles.resolve(phase)
 
 
+WOLVES=2026
+WOLF_GROUPS=((106,118),(107,119),(101,))
+INN=2416
+INN_ROOMS={2416001:(123,124,125),2416002:(100,112)}
+ENTRY_VERSION=3
+
+
+def wave_rows(world,instance):
+    if instance['id']==INN:
+        room=2416002 if instance.get('wave') else 2416001
+        rows={int(n['id']):n for n in world.npcs(room) if n['npcType']=='2'}
+        return [rows[i] for i in INN_ROOMS[room]]
+    index=instance.get('wave',0)
+    if not 0<=index<len(WOLF_GROUPS):
+        raise ValueError('Etapa dos lobos inválida.')
+    ids=WOLF_GROUPS[index]
+    rows={int(n['id']):n for n in world.npcs(2026001) if n['npcType']=='2'}
+    if any(i not in rows for i in ids):
+        raise ValueError('Encontro ausente no mapa dos lobos.')
+    return [rows[i] for i in ids]
+
+
+def entry_point(world,stage):
+    scene=stage['scene']
+    nav=world.navigation(scene)
+    if stage['id'] in chapter.ROUTES:
+        return nearest(nav,chapter.start_point(world,scene))
+    if 'landing' in stage:
+        return stage['landing']
+    rows=[n for n in world.npcs(scene) if n.get('destPixelPoint')]
+    def at(row):
+        return tuple(map(int,row['destPixelPoint'].split(',')))
+    arrows=[at(n) for n in rows if n['npcType']=='12']
+    triggers=[at(n) for n in rows if n['npcType']=='4' and n.get('newplot')
+              and int(n['id'])!=stage.get('goal')]
+    mobs=[n for n in rows if n['npcType']=='2' and n.get('roleId')!='91100057']
+    hazards=[(at(n),max(320,int(n.get('sightRange') or 0)+80)
+              if str(n.get('sightRange','')).isdecimal() else 320) for n in mobs]
+    center=nav.width//2,nav.height//2
+    goal=next((at(n) for n in rows if int(n['id'])==stage.get('goal')),None)
+    if goal is None:
+        goal=at(mobs[0]) if mobs else center
+    if stage['id']==WOLVES:
+        # Before arrow 133, outside the sight radius of both first wolves.
+        approach=(2220,1400)
+    elif triggers:
+        approach=triggers[0]
+    elif len(arrows)>1:
+        x,y=arrows[0]
+        approach=(2*x-arrows[1][0],2*y-arrows[1][1])
+    elif arrows:
+        approach=arrows[0]
+    elif mobs:
+        # Maps without plot markers enter on the approach side of the room.
+        approach=(nav.width-goal[0],nav.height-goal[1])
+    else:
+        approach=center
+    if stage.get('collect'):
+        # The rabbits move. Starting within the catch radius skips the chase.
+        hazards=[(at(n),200) for n in rows if n.get('roleId')=='19006301']
+    stage['landing']=nav.landing(approach,goal,hazards)
+    return stage['landing']
+
+
+def recover_entry(game):
+    # Older clients persisted a position next to the boss even on initial
+    # entry. Move the active party once without charging a second entry fee.
+    inst=game.world().get('dungeon')
+    if (not inst or inst.get('won') or inst.get('route_version',0)>=ENTRY_VERSION
+            or inst['id'] in chapter.ROUTES or inst.get('caught')):
+        return
+    stage=district(game,inst['id'])
+    x,y=entry_point(game.world_data(),stage)
+    with game.update_world() as (state,_):
+        if state.get('dungeon')==inst:
+            state.update(scene=stage['scene'],x=x,y=y)
+            state['dungeon']['route_version']=ENTRY_VERSION
+    if getattr(game.account,'checkpoint',None):
+        game.account.checkpoint.set()
+
+
 def enter(game,request):
     stage=district(game,request.get(1))
     scene=stage['scene']
-    world=game.world_data()
-    nav=world.navigation(scene)
-    rows=world.npcs(scene)
-    if stage.get('direct'):
-        rows=[r for r in rows if r['id']==stage['npc']]
-    from encounters import SQUADS
-    anchor=next((n for n in rows if n['npcType']=='2' and (stage['id'] not in SQUADS
-                     or int(n.get('roleId') or 0) in SQUADS[stage['id']])),None)
-    if anchor is None:
-        anchor=next((n for n in rows if n['npcType']=='4'),None)
-    if anchor:
-        x,y=map(int,anchor['destPixelPoint'].split(','))
-    else:
-        x,y=nav.width//2,nav.height//2
-    x,y=nearest(nav,chapter.start_point(world,scene) if stage['id'] in chapter.ROUTES else (x-140,y+40))
+    x,y=entry_point(game.world_data(),stage)
     with game.update_world() as (state,_):
         if not state.get('intro_route') and not game.content.get('freePlay'):
             raise ValueError('Ative a rota de introdução primeiro.')
@@ -1044,10 +1113,10 @@ def enter(game,request):
             if state['strength']<cost:
                 raise ValueError(f'Saúde insuficiente. Esta fase custa {cost}.')
             state['strength']-=cost
-            state['dungeon']=dict(id=stage['id'],route_version=2,back={k:state[k] for k in ('scene','x','y')})
+            state['dungeon']=dict(id=stage['id'],route_version=ENTRY_VERSION,back={k:state[k] for k in ('scene','x','y')})
             state.update(scene=scene,x=x,y=y)
         else:
-            x,y=state['x'],state['y']
+            scene,x,y=state['scene'],state['x'],state['y']
     return status()+number(2,stage['id'])+number(3,scene)+blob(4,point(x,y))
 
 
@@ -1088,9 +1157,16 @@ def npcs(game,state):
     if 'dungeon' not in state:
         return []
     stage=district(game,state['dungeon']['id'])
+    if stage['id']==INN:
+        inst=state['dungeon']
+        if inst.get('won') or inst.get('portal_ready'):
+            return []
+        return wave_rows(game.world_data(),inst)
     if stage['scene']!=state['scene'] or state['dungeon'].get('won'):
         return []
     rows=game.world_data().npcs(stage['scene'])
+    if stage['id']==WOLVES:
+        return wave_rows(game.world_data(),state['dungeon'])
     from encounters import SQUADS
     if stage['id'] in SQUADS:
         return [n for n in rows if n['npcType']=='2' and int(n.get('roleId') or 0) in SQUADS[stage['id']]][:1]
@@ -1227,8 +1303,9 @@ def begin(game,session,request,*,route=None):
         info=district(game,stage)
         if info.get('collect'):
             raise ValueError('Aproxime-se de três coelhos brancos no mapa.')
+        expected=2416002 if stage==INN and active.get('wave') else info['scene']
         if active.get('won') or kind not in (1,2,4,6,17,18) or (
-                active and state['scene']!=info['scene']):
+                active and state['scene']!=expected):
             raise ValueError('A fase não está ativa.')
         if request.get(7) and decode(request[7])!=stage:
             raise ValueError('A fase solicitada diverge do mapa.')
@@ -1237,7 +1314,17 @@ def begin(game,session,request,*,route=None):
         opponents=[(role,info['level']) for role in SQUADS.get(stage,(info['role'],))]
         if stage==2059:
             opponents.append((11001801,info['level']))
-        if stage in chapter.ROUTES:
+        if stage in (WOLVES,INN):
+            if not active:
+                raise ValueError('Entre na fase primeiro.')
+            if active.get('portal_ready'):
+                raise ValueError('Use o portal para seguir à próxima sala.')
+            group=wave_rows(game.world_data(),active)
+            npc=decode(request.get(3,0))
+            if npc and not any(int(n['id'])==npc for n in group):
+                raise ValueError('Esse grupo de inimigos não está ativo.')
+            opponents=[(int(n['roleId']),int(n['level'])) for n in group]
+        elif stage in chapter.ROUTES:
             opponents=chapter.encounter(game,state,kind,request)
         # The party can now outlevel the early route. Keep a margin for beginners.
         hero=state['level']
@@ -1259,6 +1346,8 @@ def begin(game,session,request,*,route=None):
     else:
         raise ValueError('Tipo de encontro ainda indisponível.')
     match=Battle(game,kind,state,opponents,name,stage,capture)
+    if stage in (WOLVES,INN):
+        match.wave=active.get('wave',0)
     match.auto=session.get("auto_battle",True)
     if rival:
         for u in match.living(1):
@@ -1373,7 +1462,29 @@ def settle(game,session,match,won):
                 game.earn(state,amount,ryos)
                 from journey import xp
                 amount=xp(amount)
-            if match.target in chapter.ROUTES:
+            if match.target in (WOLVES,INN):
+                inst=state['dungeon']
+                if (inst.get('id')!=match.target or inst.get('won') or inst.get('portal_ready')
+                        or inst.get('wave',0)!=match.wave):
+                    raise ValueError('O encontro já foi resolvido.')
+                old=wave_rows(game.world_data(),inst)
+                for key,value in (('xp',amount),('ryos',ryos),('runes',runes),('deaths',match.party_deaths)):
+                    inst[key]=inst.get(key,0)+value
+                if match.wave+1<(len(WOLF_GROUPS) if match.target==WOLVES else len(INN_ROOMS)):
+                    update=b''.join(blob(1,chapter.npc_wire(n,False)) for n in old)
+                    if match.target==INN:
+                        inst['portal_ready']=True
+                        from guild import announcement
+                        announcement(session,'Siga pelo portal à direita para chegar à segunda sala.')
+                    else:
+                        inst['wave']=match.wave+1
+                        new=wave_rows(game.world_data(),inst)
+                        update+=b''.join(blob(1,chapter.npc_wire(n)) for n in new)
+                    events.append((chapter.NPC_UPDATE,update))
+                else:
+                    receipt=stage_receipt(state,match.target,inst['xp'],inst['ryos'],inst['runes'],inst['deaths'])
+                    chapter.complete(game,state,match.target,db,session)
+            elif match.target in chapter.ROUTES:
                 chapter.victory(game,state,session,match,amount,ryos,runes)
             elif match.target:
                 receipt=stage_receipt(state,match.target,amount,ryos,runes,match.party_deaths,

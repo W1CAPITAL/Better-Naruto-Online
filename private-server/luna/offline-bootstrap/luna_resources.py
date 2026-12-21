@@ -67,7 +67,7 @@ def prepare_vendor(folder):
     from urllib.request import Request,urlopen
     from zipfile import ZipFile
     archive=folder/'BR.zip'
-    with urlopen(Request(CLIENT_URL,headers={'User-Agent':'S1-Luna/1.4.4'}),timeout=90) as response:
+    with urlopen(Request(CLIENT_URL,headers={'User-Agent':'S1-Luna/1.4.5'}),timeout=90) as response:
         if response.geturl()!=CLIENT_URL:
             raise ValueError('Origem do cliente BR alterada.')
         verified_copy(response,archive,160227359,CLIENT_ZIP)
@@ -124,7 +124,7 @@ class ClientCache:
     def download(self, key):
         with closing(HTTPSConnection(HOST, timeout=15)) as connection:
             connection.request('GET', '/' + quote(key, safe='/'), headers={
-                'User-Agent': 'S1-Luna/1.4.4 (Windows; installer)', 'Accept-Encoding': 'identity'})
+                'User-Agent': 'S1-Luna/1.4.5 (Windows; installer)', 'Accept-Encoding': 'identity'})
             response = connection.getresponse()
             if response.status != 200:
                 raise ValueError(f'HTTP {response.status}: {key}')

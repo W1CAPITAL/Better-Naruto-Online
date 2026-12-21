@@ -124,6 +124,10 @@ def load_resources(visual_manifests=None):
     # Same property taxonomy, requested under a legacy path by the crew window.
     if '/flash/ninja/defConfig.xml' in resources:
         resources.setdefault('/assets/user/ninja/propertyIcon/defConfig.xml', resources['/flash/ninja/defConfig.xml'])
+    # The rabbit stage ships its own thumbnail under the preview directory.
+    preview=resources.get('/assets/dungeon/previewDungeonIcon/2001.png')
+    if preview:
+        resources.setdefault('/assets/dungeon/dungeonImg/2001.png',preview)
     resources['/resource.cfg'] = source
     for activity in (820011,820012,820013):
         banner=BASE/f'LunaEvent{activity}.png'

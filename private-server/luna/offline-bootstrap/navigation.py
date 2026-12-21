@@ -44,6 +44,39 @@ class NavigationMap:
         return (x / self.tile_width + y / self.tile_height,
                 (self.width - x) / self.tile_width + y / self.tile_height)
 
+    def landing(self, preferred, objective, hazards):
+        """Find an approach on the same connected floor as the objective."""
+        def distance(point,other):
+            return (point[0]-other[0])**2+(point[1]-other[1])**2
+        def center(cell):
+            a,b=cell
+            return (round((self.width+(a-b)*self.tile_width)/2),
+                    round((a+b+1-self.width/self.tile_width)*self.tile_height/2))
+        def valid(cell):
+            x,y=center(cell)
+            return 0<=x<self.width and 0<=y<self.height
+        floor=filter(valid,self.walkable)
+        start=min(floor,key=lambda c:(distance(center(c),objective),c),default=None)
+        if start is None:
+            raise ValueError('Não há chão disponível na entrada desta fase.')
+        todo=[start]
+        seen={start}
+        best=None
+        for a,b in todo:
+            for neighbor in ((a+1,b),(a-1,b),(a,b+1),(a,b-1)):
+                if neighbor not in seen and neighbor in self.walkable and valid(neighbor):
+                    seen.add(neighbor)
+                    todo.append(neighbor)
+            p=center((a,b))
+            # Prefer a place outside all aggro radii. If the room is tiny
+            # choose the safest available tile instead of a blocked corner.
+            danger=max((radius**2-distance(p,enemy) for enemy,radius in hazards),default=0)
+            rank=(max(0,danger),distance(p,preferred),p)
+            if best is None or rank<best:
+                best=rank
+        self.validate_route([best[2]])
+        return best[2]
+
     def cells_on_segment(self, start, end):
         a, b = self.grid(start), self.grid(end)
         cell = [math.floor(a[0]), math.floor(a[1])]
