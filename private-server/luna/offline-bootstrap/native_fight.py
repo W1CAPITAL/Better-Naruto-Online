@@ -483,10 +483,12 @@ class Battle:
         self.night=[]
         for i,(role,level) in enumerate(opponents):
             info=game.ninja_definition(role)
-            stats=[int(info['base'+k])+(level-1)*int(info['growth'+k])//10 for k in STAT_NAMES]
+            # Some scene-only models have placeholder base attributes.
+            # Keep them in the formation so the encounter scaling supplies their real stats.
+            stats=[max(1,int(info['base'+k])+(level-1)*int(info['growth'+k])//10) for k in STAT_NAMES]
             slot=(104,101,107,103)[i]  # UIData uses (pos-100)//9 for odd team IDs.
             try:
-                moves=list(main_moves()[role]) if role in main_moves() else game.current_skills(role)
+                moves=wild.FIELD_SKILLS.get(role) or main_moves().get(role) or game.current_skills(role)
             except ValueError:
                 if kind!=5:
                     raise

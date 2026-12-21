@@ -1,4 +1,4 @@
-# S1 Luna · continuidade da versão 1.5.0
+# S1 Luna · continuidade da versão 1.5.1
 
 ## 21/12/2026 — S1 1.5.0
 

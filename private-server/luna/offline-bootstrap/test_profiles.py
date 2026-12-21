@@ -515,6 +515,22 @@ class LunaProfile(unittest.TestCase):
         guard.start_round(5,boss,match.living(0))
         self.assertEqual(guard.due,5)
 
+    def test_field_only_kabuto_opens_with_his_own_moves(self):
+        import native_fight as nf
+        from local_protocol import signed_number
+        g=self.game
+        g.set_player_level(60)
+        scene=2014001
+        npc,(x,y)=next((npc,target[1]) for npc,target in g.world_data().enemies(scene).items()
+                       if target[-1]==11002002)
+        with g.update_world() as (state,_):
+            state.update(scene=scene,x=x,y=y)
+        ss={'authenticated':True}
+        response=fields(g.reply(request(nf.START,number(1,1)+signed_number(3,npc)),ss)[38:])
+        self.assertEqual(fields(response[1])[1],0)
+        opponent=ss['pve'].living(1)[0]
+        self.assertEqual((opponent.role,opponent.skills[1]),(11002002,21002008))
+
     def test_monthly_loot_and_boss_floor_prize(self):
         import exam,village
         g=self.game

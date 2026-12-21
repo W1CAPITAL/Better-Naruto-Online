@@ -1,4 +1,8 @@
-# S1 Luna 1.5.0 para Windows x64
+# S1 Luna 1.5.1 para Windows x64
+
+## Novidade da 1.5.1
+
+- Kabuto Alma Morta abre combate no Vale do Fim com suas próprias técnicas.
 
 ## Novidades da 1.5.0
 

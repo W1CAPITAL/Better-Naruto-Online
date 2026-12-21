@@ -294,7 +294,7 @@ internal static class LunaSetup
         Application.SetCompatibleTextRenderingDefault(false);
         using (var form = new Form())
         {
-            form.Text = "S1 Luna 1.5.0  |  BNO R8.8 + Kaguya";
+            form.Text = "S1 Luna 1.5.1  |  BNO R8.8 + Kaguya";
             form.ClientSize = new Size(570,412);
             form.FormBorderStyle = FormBorderStyle.FixedDialog;
             form.StartPosition = FormStartPosition.CenterScreen;
