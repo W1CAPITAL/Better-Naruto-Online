@@ -1,5 +1,7 @@
 import {chatRoute} from "./live.mjs";
 export {LiveChat} from "./live.mjs";
+export {EcosRoom} from "./ecos-world.mjs";
+import {ecos} from "./ecos.mjs";
 import {accounts} from "./accounts.mjs";
 import {updates} from "./updates.mjs";
 import {content} from "./content.mjs";
@@ -20,6 +22,9 @@ function valid(p) {
 export default {
   async fetch(request, env) {
     const path=new URL(request.url).pathname;
+    if(path==='/ecos'||path.startsWith('/ecos/')){
+      try{return await ecos(request,env,path);}catch{return reply({error:'O mundo 3D está indisponível.'},503);}
+    }
     if (path==="/v1/content") return content(request);
     if (path==="/v1/updates") return updates(request);
     if (["/v1/live","/v1/chat","/v1/inbox","/v1/online"].includes(path))return chatRoute(request,env,path);

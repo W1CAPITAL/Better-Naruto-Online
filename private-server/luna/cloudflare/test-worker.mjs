@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from './worker.mjs';
+import {EcosSimulation,playerInput} from './ecos-world.mjs';
 
 test('catálogo de conteúdo independente do instalador',async()=>{
   const r=await worker.fetch(new Request('https://s1.test/v1/content'),{});
@@ -39,6 +40,7 @@ function database(t) {
   sqlite.exec(readFileSync(new URL('./hall.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('./battles.sql',import.meta.url),'utf8'));
   sqlite.exec(readFileSync(new URL('./vigilia.sql',import.meta.url),'utf8'));
+  sqlite.exec(readFileSync(new URL('./ecos.sql',import.meta.url),'utf8'));
   for(const [key,name] of [['a','Lúcia'],['b','B'],['c','C']]) {
     const hash=createHash('sha256').update(key.repeat(64)).digest('hex');
     sqlite.prepare('INSERT INTO profiles(login,nickname,category,salt,verifier,session,expires) VALUES(?,?,1,?,?,?,?)')
@@ -63,6 +65,69 @@ function database(t) {
     }
   };
 }
+
+test('Ecos usa a conta do S1 com sessão separada e origem persistida',async t=>{
+  const DB=database(t),origin='https://s1.test';
+  const secret='b'.repeat(64);
+  const verifier=createHash('sha256').update('Luna:v1:old_player:'+secret).digest('hex');
+  DB.sqlite.prepare('UPDATE profiles SET login=?,verifier=? WHERE id=1').run('old_player',verifier);
+  async function send(route,data,session,source=origin){
+    return worker.fetch(new Request(origin+'/ecos/api/'+route,{
+      method:data?'POST':'GET',
+      headers:{'Origin':source,'Content-Type':'application/json',...(session?{Cookie:session}:{})},
+      body:data?JSON.stringify(data):undefined
+    }),{DB});
+  }
+  assert.equal((await send('me')).status,401);
+  assert.equal((await send('auth',{login:'old_player',secret},null,'https://outro.test')).status,403);
+  const result=await send('auth',{login:'old_player',secret});
+  assert.equal(result.status,200);
+  const cookie=result.headers.get('set-cookie');
+  assert.match(cookie,/Secure; HttpOnly; SameSite=Strict/);
+  const session=cookie.split(';')[0];
+  assert.equal((await send('hero',{path:'warden'},session)).status,200);
+  assert.deepEqual(await (await send('me',null,session)).json(),{name:'Lúcia',path:'warden'});
+  assert.equal(DB.sqlite.prepare('SELECT session FROM profiles WHERE id=1').get().session,createHash('sha256').update('a'.repeat(64)).digest('hex'));
+  assert.equal((await send('auth',{login:'new_player',secret,salt:'a'.repeat(32),register:true,name:'Aurora das Torres'})).status,200);
+  await send('logout',{},session);
+  assert.equal((await send('me',null,session)).status,401);
+});
+
+test('Ecos calcula movimento, patrulha, esquiva, invocação e vitória no servidor',()=>{
+  const s=new EcosSimulation();
+  const hero={path:'warden',quest:0,marks:0,checkpoint:0};
+  const p=s.join(1,'Íon',hero),other=s.join(2,'Lia',hero);
+  assert.equal(playerInput(JSON.stringify({x:2,z:0,move:''})),null);
+  assert.equal(playerInput(JSON.stringify({x:1,z:1,move:'kill'})),null);
+  s.act(1,{x:0,z:-1,move:''},1000);s.step(1000);s.step(1200);
+  assert.ok(p.z<43);assert.equal(other.z,43);
+  p.x=6;p.z=32;s.act(1,{x:0,z:0,move:'use'},1300);
+  assert.equal(p.quest,1);
+  for(const id of [1,2,3]){
+    const hound=s.enemies.get(id);hound.hp=1;
+    p.x=hound.x;p.z=hound.z+1.5;p.angle=Math.PI;
+    s.act(1,{x:0,z:0,move:'attack'},1400+id*900);s.step(1550+id*900);
+    assert.equal(hound.hp,0);
+  }
+  assert.equal(p.quest,2);
+  p.x=-12;p.z=28;s.act(1,{x:0,z:0,move:'use'},4300);
+  assert.equal(p.checkpoint,1);
+  p.x=0;p.z=-45;s.act(1,{x:0,z:0,move:'use'},4500);
+  assert.equal(p.quest,3);
+  const boss=s.enemies.get(19);
+  assert.equal([...s.enemies.values()].filter(e=>e.type==='echo'&&e.hp===62).length,2);
+  p.x=boss.x;p.z=boss.z+1.0;p.hp=p.max;p.angle=Math.PI;
+  s.act(1,{x:0,z:0,move:''},4600);s.step(4600);
+  assert.ok(boss.wind>4600);
+  const impact=boss.wind;
+  s.act(1,{x:0,z:0,move:'parry'},impact-50);s.step(impact);
+  assert.ok(boss.stunned>impact);
+  assert.equal(p.hp,p.max);
+  boss.hp=1;
+  s.act(1,{x:0,z:0,move:'attack'},impact+450);s.step(impact+600);
+  assert.equal(p.quest,4);
+  assert.ok([...s.enemies.values()].filter(e=>e.type==='echo').every(e=>e.hp===0));
+});
 
 test('Vigília resolve as três lutas no servidor, retoma o posto e credita uma vez',async t=>{
   const DB=database(t);

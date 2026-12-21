@@ -73,6 +73,7 @@ class Routines(unittest.TestCase):
         self.addCleanup(fake.stop)
         return fake.start()
 
+    @patch('native_fight.secrets',SimpleNamespace(randbelow=lambda upper:upper-1))
     def test_real_engine_routines_resource_rewards_and_limits(self):
         cloud=self.online()
         for mode in ('farm','xp','rich','rich','rich','exam','events'):

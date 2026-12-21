@@ -1,0 +1,48 @@
+:root{color-scheme:dark;font-family:system-ui,sans-serif;color:#fff0db;background:#171a20;--sand:#f7c993;--line:#ae8d596e}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;overflow:hidden}
+#viewport,.vignette{position:fixed;inset:0;width:100%;height:100%}
+.vignette{pointer-events:none;background:radial-gradient(ellipse at 57% 42%,transparent 35%,#0e101aae 100%)}
+#gate{position:fixed;z-index:1;top:0;bottom:0;left:0;width:min(100%,535px);overflow:auto;padding:5vh 7vw 6vh 5vw;
+  background:linear-gradient(90deg,#151a22fa 75%,#151a2200);box-sizing:content-box}
+.stamp{display:flex;gap:.65em;align-items:center;font-size:.73rem;font-weight:750;letter-spacing:.18em;color:#f2c992}
+.stamp span{width:8px;height:8px;background:#f5b46b;transform:rotate(45deg);box-shadow:0 0 14px #fdce86c4}
+h1{font:500 clamp(3.5rem,8vw,7rem)/.79 Georgia,serif;letter-spacing:-.07em;margin:1.45rem 0 .9rem;color:#fff3dd}
+h1 em{font-style:normal;color:#fcbb76}
+.lede,#origin p{max-width:23rem;color:#d2d6d5;font-size:.97rem;line-height:1.6;margin:1.4rem 0}
+form{display:grid;max-width:345px;gap:9px}
+label{display:grid;gap:5px;font-size:.8rem;color:#ded4c6}
+input{width:100%;min-height:41px;border:1px solid var(--line);background:#10141cd9;color:#fff4e4;padding:11px;font:inherit;border-radius:4px}
+button{font:700 .9rem system-ui;cursor:pointer;border:1px solid #b09b70;color:#fae7c9;background:#252f38;padding:.65rem .8rem;border-radius:5px}
+button:hover,button:focus-visible,input:focus-visible{outline:2px solid #ffc178;outline-offset:2px}
+button:disabled{opacity:.55;cursor:wait}
+#submit{background:#edac6c;color:#2b191b;border-color:#ffc992;margin-top:.3rem}
+#switch{background:#151a25b0}
+#origin{max-width:345px}
+#origin button{display:flex;flex-direction:column;text-align:left;width:100%;gap:4px;margin-bottom:7px}
+#origin button span{font-size:.78rem;font-weight:500;color:#d4dadd}
+#gateNote{font-size:.82rem;color:#f0c695;line-height:1.5;margin-top:12px;max-width:26rem}
+#hud{position:fixed;inset:0;pointer-events:none}
+#status,#quest{position:absolute;top:22px;min-width:205px;background:#101925dd;border:1px solid var(--line);border-radius:7px;padding:14px 17px;box-shadow:0 7px 24px #12131a64}
+#status{left:22px;width:min(290px,39vw)}
+#quest{right:22px;width:min(300px,42vw)}
+#quest h2{font:600 1.4rem Georgia;margin:9px 0}
+#quest p,#quest #direction{font-size:.82rem;line-height:1.5;margin:7px 0;color:#e9e4d7}
+#quest #direction{color:#e6c490}
+#quest button{pointer-events:auto;font-size:.73rem;margin-right:4px;margin-top:6px;padding:5px 8px}
+#hero{display:block;margin:.6rem 0;color:#fbe4ce}
+.meter{position:relative;height:15px;margin:4px 0;background:#10141d;border:1px solid #b9a08759}
+.meter div{height:100%;background:linear-gradient(90deg,#552e3d,#d77d67);width:0;transition:width .23s ease-out}
+.meter.vigor div{background:linear-gradient(90deg,#2f6659,#99c591)}
+.meter span{font-size:.65rem;line-height:13px;position:absolute;left:0;right:0;text-align:center;top:0;text-shadow:1px 1px 2px #000}
+#boss{position:absolute;bottom:12vh;left:25vw;right:25vw;text-align:center;font-family:Georgia,serif;text-shadow:0 2px 5px #000}
+#boss .meter{height:10px}
+#boss p{font:600 .85rem system-ui;color:#ffd482;text-shadow:0 1px 6px #000}
+#notice,#prompt{max-width:560px;width:max-content;position:absolute;left:50%;transform:translateX(-50%);padding:9px 15px;border-radius:5px;color:#feebcb;background:#151a22e8;border:1px solid var(--line);text-align:center}
+#notice{top:21vh}
+#prompt{bottom:19vh}
+#notice:empty,#prompt:empty{display:none}
+.controls{color:#e0dfd6;font-size:.72rem;position:absolute;left:0;right:0;bottom:12px;text-align:center;padding:0 1rem;text-shadow:0 2px 3px #000}
+kbd{background:#273340dd;border:1px solid #78665e;border-radius:4px;padding:.15rem .4rem;font:inherit;margin-left:.4rem}
+@media(max-width:700px){#gate{box-sizing:border-box;max-width:100%;padding:5vh 7vw;background:#151a22e3}#quest,#status{top:9px;padding:8px;min-width:0}#status{left:9px}#quest{right:9px}#boss{left:15vw;right:15vw}.controls{line-height:1.8}}

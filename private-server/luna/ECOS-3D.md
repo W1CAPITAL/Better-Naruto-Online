@@ -1,0 +1,26 @@
+# Luna · Ecos da Brasa
+
+O Vale da Vigília é o primeiro mapa da nova versão de ação. Entre com sua conta do S1 ou cadastre uma conta e escolha Guardião, Batedora ou Místico. Cada origem tem seu próprio equilíbrio de vida, vigor e dano. [Abrir o mapa](https://luna-s1.corporacaow1capital.workers.dev/ecos/)
+
+## Como jogar
+
+| Entrada | Ação |
+| --- | --- |
+| WASD ou setas | Andar |
+| Arrastar com o botão direito | Girar a câmera |
+| Botão esquerdo ou F | Atacar |
+| Espaço | Esquivar |
+| Q | Aparar |
+| E | Falar, descansar ou tocar o sino |
+
+Fale com Íria na entrada, derrote três cães de cinza e siga até o arco. O santuário permite retomar a partir daquele ponto. O Zelador do Arco invoca ecos que se movem e atacam. Quando o chefe se prepara, é possível esquivar ou aparar no momento do impacto para abrir a guarda. Depois da vitória, volte até Íria.
+
+## Hospedagem
+
+- Os arquivos do cliente estão em `cloudflare/play3d/ecos`. O Worker serve a página, os módulos e o renderizador de uma origem única.
+- Aplique `cloudflare/ecos.sql` depois de `schema.sql`. Preserve os dados existentes. O Durable Object `EcosRoom` usa a migração `luna-ecos-v1`.
+- O S1 decide posições, dano e invocações. O banco persiste o objetivo e o santuário de cada personagem. O navegador interpola os movimentos recebidos. Instanciamento de geometria, limite de resolução e um modo leve reduzem o custo gráfico.
+- A primeira área suporta até 16 personagens por sala. A conta é compartilhada com o launcher, e a sessão 3D e o progresso de cada jogo são independentes.
+- Execute `node --test cloudflare/test-worker.mjs` para conferir autenticação, isolamento das sessões, movimento, progressão, aparo e invocação. A verificação local com duas conexões confere a mesma posição transmitida aos dois jogadores.
+
+O mapa, as criaturas, a história e a interface são originais. O Vale da Vigília é uma área jogável inicial. Ele ainda não contém a campanha extensa, o criador de aparência e todas as atividades sociais de um MMORPG completo.

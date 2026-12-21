@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Ecos da Brasa é uma aventura 3D de ação em tempo real no S1 Luna.">
+<title>Luna · Ecos da Brasa</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="viewport" aria-label="Vale da Vigília em terceira pessoa"></canvas>
+<div class="vignette"></div>
+<main id="gate">
+  <div class="stamp"><span></span> LUNA <b>•</b> S1</div>
+  <h1>Ecos da<br><em>Brasa</em></h1>
+  <p class="lede">Atravesse o Vale da Vigília. Acenda o santuário, libere a trilha e descubra o que despertou sob as ruínas.</p>
+  <form id="login">
+    <label>Usuário <input id="user" name="username" autocomplete="username" required minlength="3" maxlength="24"></label>
+    <label>Senha <input id="pass" name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128"></label>
+    <label id="nameLabel" hidden>Nome do personagem <input id="heroName" maxlength="24"></label>
+    <button type="submit" id="submit">Entrar no vale</button>
+    <button type="button" id="switch">Criar conta</button>
+  </form>
+  <div id="origin" hidden>
+    <p>Escolha a origem do seu personagem.</p>
+    <button type="button" data-path="warden"><b>Guardião</b><span>Mais vida para aprender a aparar.</span></button>
+    <button type="button" data-path="scout"><b>Batedora</b><span>Mais vigor para esquivar e reposicionar.</span></button>
+    <button type="button" data-path="mystic"><b>Místico</b><span>Impacto maior a cada golpe.</span></button>
+  </div>
+  <div id="gateNote" role="status">Use sua conta do S1 ou crie uma aqui.</div>
+</main>
+<div id="hud" hidden>
+  <section id="status" aria-label="Estado do personagem">
+    <div class="stamp"><span></span> VALE DA VIGÍLIA <b id="online"></b></div>
+    <strong id="hero"></strong>
+    <div class="meter life"><div id="life"></div><span id="lifeLabel"></span></div>
+    <div class="meter vigor"><div id="vigor"></div><span id="vigorLabel"></span></div>
+  </section>
+  <section id="quest" aria-label="Missão">
+    <div class="stamp"><span></span> MISSÃO</div>
+    <h2>O sino da Vigília</h2>
+    <p id="objective"></p>
+    <div id="direction"></div>
+    <button id="quality" type="button">Qualidade equilibrada</button>
+    <button id="logout" type="button">Sair</button>
+  </section>
+  <section id="boss" hidden>
+    <strong>Zelador do Arco</strong>
+    <div class="meter life"><div id="bossLife"></div></div>
+    <p id="tell"></p>
+  </section>
+  <div id="prompt" role="status"></div>
+  <div id="notice" role="status"></div>
+  <div class="controls"><kbd>WASD</kbd> Andar <kbd>Direito</kbd> Girar câmera <kbd>Esquerdo</kbd> Atacar <kbd>Espaço</kbd> Esquivar <kbd>Q</kbd> Aparar <kbd>E</kbd> Interagir</div>
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -3,6 +3,12 @@
   "main": "worker.mjs",
   "compatibility_date": "2026-01-01",
   "workers_dev": true,
+  "assets": {
+    "directory": "./play3d",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": true
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -30,6 +36,10 @@
       {
         "name": "CHAT",
         "class_name": "LiveChat"
+      },
+      {
+        "name": "ECOS",
+        "class_name": "EcosRoom"
       }
     ]
   },
@@ -38,6 +48,12 @@
       "tag": "luna-live-v1",
       "new_sqlite_classes": [
         "LiveChat"
+      ]
+    },
+    {
+      "tag": "luna-ecos-v1",
+      "new_sqlite_classes": [
+        "EcosRoom"
       ]
     }
   ]

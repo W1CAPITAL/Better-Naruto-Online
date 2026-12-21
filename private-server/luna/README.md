@@ -1,5 +1,7 @@
 # S1 Luna para Windows
 
+**Ecos da Brasa** é a nova aventura 3D de ação do S1. Abra no navegador com teclado e mouse. A conta do S1 funciona nos dois jogos, com sessões separadas. [Jogar Ecos da Brasa](https://luna-s1.corporacaow1capital.workers.dev/ecos/)
+
 **[Baixar o instalador 1.5.2 para Windows x64](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/luna-s1-v1.5.2/Instalar-Luna-S1-BNO.exe)** · [Arquivos e SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/tag/luna-s1-v1.5.2)
 
 Em **Benefícios**, abra **Pacote de 7 dias** para conferir o calendário e **Expedições** para organizar as atividades automáticas. Na Floresta do País do Fogo, o Grupo da Brasa mostra a fase, a postura e o turno de impacto. O alvo marcado indica quem precisa de proteção.
