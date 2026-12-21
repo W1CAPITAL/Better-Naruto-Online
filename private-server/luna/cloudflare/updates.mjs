@@ -27,9 +27,22 @@ async function published() {
   if(!current.ok) throw new Error('version');
   const v=(await current.text()).trim();
   if(!/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(v)) throw new Error('version');
+  // VERSION reaches main before Actions has finished publishing both files.
+  const [major,minor,patch]=v.split('.').map(Number);
+  const result=await manifest(v,opts);
+  if(result) return result;
+  if(patch>0) {
+    const previous=await manifest([major,minor,patch-1].join('.'),opts);
+    if(previous) return previous;
+  }
+  throw new Error('release');
+}
+
+async function manifest(v,opts) {
   const tag_name=prefix+v;
   const root='https://github.com/'+project+'/releases/download/'+tag_name+'/';
   const res=await fetch(root+'luna-release.json',opts());
+  if(res.status===404) return null;
   if(!res.ok) throw new Error('release');
   const data=await res.json();
   if(data.version!==v) throw new Error('manifest');

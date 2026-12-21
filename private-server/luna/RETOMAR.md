@@ -1,5 +1,16 @@
 # S1 Luna · continuidade da versão 1.4.4
 
+## Verificação de 21/12/2026
+
+- [Publicação 1.4.4](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/tag/luna-s1-v1.4.4) gerada em [e4b01f2](https://github.com/W1CAPITAL/Better-Naruto-Online/commit/e4b01f2a4539b139e9ad0275e1c605a42a2489f9). A [compilação Windows e publicação](https://github.com/W1CAPITAL/Better-Naruto-Online/actions/runs/50807256117) passaram. O ZIP público de 516904587 bytes teve SHA-256 `2363529625aaa54dd29aa751822210469e42b98d03efc6988ca919173d4a09fe`. O executável público respondeu com 550562816 bytes.
+- O Worker do S1 usa a migração aditiva `battles.sql`. O catálogo oferece o lançamento público anterior quando a API está sem cota e o próximo manifesto ainda não saiu. Conferidos o catálogo, o acesso sem login recusado pelo endpoint de combate e a seleção de 1.4.4 a partir de 1.4.3.
+- 157 testes Python com os dados de desenvolvimento e 17 do Worker com SQLite em memória. O ensaio entre Python e Worker recusou um pedido de vitória após derrota e confirmou uma vitória no Teste Shinobi, avanço ao segundo andar e solicitação de gravação. Foram usados perfis temporários. Não houve partida entre PCs pela internet.
+- O ZIP da publicação foi extraído pelo atualizador na instalação de desenvolvimento. O índice foi validado, as 26 dependências básicas e as 475 imagens do criador foram encontradas. O programa do desktop e o da pasta do jogo passaram em `--check`. A confirmação do instalador oficial em uma instalação limpa ainda requer teste com Windows e UAC.
+
+## Limites para a próxima sessão
+
+O servidor calcula os atributos adversários, emite um identificador por combate, verifica o turno e os valores finais informados e libera os prêmios básicos uma vez. A simulação, danos, itens específicos e parte da progressão ainda dependem do cliente. Uma perda da resposta após confirmar o combate no D1 pode impedir o crédito local. Priorize recuperação de recibo vinculada ao perfil, controle de repetição e testes de falha de rede antes de considerar o sistema autoritativo. O instalador traz o índice e os pacotes dos mods. A pré-carga do restante depende da disponibilidade do CDN e de espaço livre.
+
 Trabalhe em `private-server/luna` na versão atual de `main`. A revisão anterior do GitHub era `24f0392` (1.4.2). Parte das correções de dezembro existia apenas na cópia de desenvolvimento. A integração preserva os caminhos BNO e Kaguya da 1.4.2 e recupera o roteiro da escola, prêmios, animações, eventos, regras de alvo e visuais da Zero Four.
 
 ## Reprodução em outro computador

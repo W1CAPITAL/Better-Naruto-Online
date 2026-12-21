@@ -417,3 +417,16 @@ test('publicação confirmada sem a cota da API do GitHub',async t=>{
   assets.pop();
   assert.equal((await worker.fetch(request,{})).status,503);
 });
+
+test('mantém a publicação anterior enquanto a próxima compila',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('api.github.com')) return new Response(null,{status:403});
+    if(url.endsWith('/VERSION')) return new Response('1.4.5');
+    if(url.endsWith('/luna-s1-v1.4.5/luna-release.json')) return new Response(null,{status:404});
+    assert.ok(url.endsWith('/luna-s1-v1.4.4/luna-release.json'));
+    return Response.json({version:'1.4.4',assets:['Luna-S1.zip','Instalar-Luna-S1-BNO.exe']
+      .map(name=>({name,size:99,digest:'sha256:'+'d'.repeat(64)}))});
+  });
+  const res=await worker.fetch(new Request('https://s1.test/v1/updates'),{});
+  assert.equal((await res.json()).latest.version,'1.4.4');
+});

@@ -1,5 +1,9 @@
 # S1 Luna para Windows
 
+**[Baixar o instalador 1.4.4 para Windows x64](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/download/luna-s1-v1.4.4/Instalar-Luna-S1-BNO.exe)** · [Arquivos e SHA-256](https://github.com/W1CAPITAL/Better-Naruto-Online/releases/tag/luna-s1-v1.4.4)
+
+Abra o instalador, mantenha a pré-carga marcada se tiver espaço e confirme o assistente oficial do cliente brasileiro quando solicitado. Depois abra **S1 Luna.exe** e crie uma conta individual. Para conversar com amigos, entrem no S1 e usem o canal Mundo. Não é preciso abrir portas no roteador ou manter a máquina de quem criou o projeto ligada.
+
 O S1 Luna é uma versão de testes. Cada jogador executa o cliente e o adaptador de protocolo em Python. O Worker do S1 calcula atributos dos adversários, registra as lutas online e confere o resultado antes do pagamento. O serviço online compartilha contas, progresso, presença na cena e chat. As regras de exploração e evolução ainda rodam no computador do jogador. O serviço não tem PvP, combate em grupo ou um mundo inteiro simulado na nuvem.
 
 Consulte também [Continuidade e testes no Codex Cloud](RETOMAR.md).
