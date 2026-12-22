@@ -8,7 +8,7 @@ import sys
 import tkinter as tk
 from tkinter import filedialog,messagebox,ttk
 from PIL import Image,ImageTk,ImageOps
-from . import cosmetics as fx
+from . import automatic, cosmetics as fx
 from .cache_export import cache_locations
 from .core import user_data_dir
 from .wardrobe import WINTER,EXTENDED,THEMES,MAPS,grade,picture,sprites
@@ -67,7 +67,10 @@ class Studio:
         self.scene_from,self.scene_to = self.pair(left,'Fundo de batalha',self.scene_change)
         self.scene_to.configure(values=self.pack.options())
         winter = self.pack.winter.is_dir()
-        self.scene_to.set(fx.NATAL if winter else fx.SAME)
+        arena = automatic.arena_options(self.pack, app.settings.get('arena_preferences',{}))
+        default_arena = arena.get('arena',fx.NATAL if winter else fx.SAME)
+        self.pending['arenas'] = {ALL:default_arena, **arena['arenas']}
+        self.scene_to.set(default_arena)
         self.arena_canvas = self.canvas(left,113)
         self.maps = self.single(left,'Mapas e vilas',MAPS)
         self.maps.current(WINTER if winter else 0)
@@ -473,7 +476,7 @@ class Studio:
         job = {k:v.copy() for k,v in self.pending.items()}
         job['arena'] = job['arenas'].pop(ALL,fx.SAME)
         job['music'] = job['tracks'].pop(ALL,fx.SAME)
-        job.update(linked_swaps=set(self.linked_swaps),consistent_maps=True,progressive_maps=True,safe_visuals=True,edits=self.edits.copy(),theme=self.theme.current(),map=self.maps.current(),effects=self.effects.get())
+        job.update(linked_swaps=set(self.linked_swaps),consistent_maps=True,complete_maps_only=True,safe_visuals=True,edits=self.edits.copy(),theme=self.theme.current(),map=self.maps.current(),effects=self.effects.get())
         title = 'Restaurar os originais' if restore else 'Aplicar as mudanças'
         msg = ('Recupera os recursos do perfil que ainda correspondem à cópia alterada.'
                if restore else 'Altera imagem, vídeo e áudio selecionados no cache deste perfil. '
@@ -510,17 +513,22 @@ class Studio:
             else:
                 if restore:
                     self.edits.clear()
-                # A manual theme or restore is an explicit preference.
                 if restore:
                     self.app.auto_festival.set(False)
                     self.app._visual_idle_text()
-                    self.app._save_settings()
+                    self.app.settings['arena_preferences'] = {}
+                else:
+                    self.app.settings['arena_preferences'] = {'arena':job['arena'],'arenas':job['arenas']}
+                self.app.prepared_visual = None
+                saved = self.app._save_settings()
                 stats,details = value
                 self.log = [*(f'{k}   {v}' for k,v in stats.items()),'',*details]
                 msg = ('Restaurados' if restore else 'Alterados')+f"   {stats['Total']} arquivos   /   {stats['Ignorados']} ignorados"
                 if not restore:
                     msg += f"   /   {stats['Poses trocadas']} poses trocadas"
-                self.message.set(msg+('   •   Automático desligado.' if not self.app.auto_festival.get() else '   •   Veja o relatório.'))
+                suffix = ('   •   Preferências não salvas.' if not saved else
+                          '   •   Automático desligado.' if not self.app.auto_festival.get() else '   •   Veja o relatório.')
+                self.message.set(msg+suffix)
                 self.app._log(msg)
             self.refresh(keep=True)
         self.app._background(lambda:fx.apply(folder,rows,user_data_dir()/'arte.sqlite3',pack,job,

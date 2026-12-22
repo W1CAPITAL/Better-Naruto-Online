@@ -1,0 +1,279 @@
+import {LiveChat} from './live.mjs';
+import test from 'node:test';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import worker from './worker.mjs';
+
+function database(t) {
+  const sqlite = new DatabaseSync(':memory:');
+  t.after(() => sqlite.close());
+  sqlite.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
+  for(const [key,name] of [['a','Lúcia'],['b','B'],['c','C']]) {
+    const hash=createHash('sha256').update(key.repeat(64)).digest('hex');
+    sqlite.prepare('INSERT INTO profiles(login,nickname,category,salt,verifier,session,expires) VALUES(?,?,1,?,?,?,?)')
+      .run(key,name,'salt','fixture',hash,Math.floor(Date.now()/1000)+300);
+  }
+  return {
+    sqlite,
+    prepare: sql => ({bind: (...args) => ({
+      run: () => sqlite.prepare(sql).run(...args),
+      all: () => ({results:sqlite.prepare(sql).all(...args)})
+    })}),
+    batch(statements) {
+      sqlite.exec('BEGIN');
+      try {
+        const result = statements.map(s => s.all());
+        sqlite.exec('COMMIT');
+        return result;
+      } catch (e) {
+        sqlite.exec('ROLLBACK');
+        throw e;
+      }
+    }
+  };
+}
+
+const defaults = {category:2,level:60,x:500,y:400,name:'Lúcia',scene:2015001};
+function send(DB, key, values={}) {
+  const body=JSON.stringify({...defaults,name:({a:'Lúcia',b:'B',c:'C'})[key]||defaults.name,...values});
+  const request = new Request('https://luna.invalid/v1/presence', {
+    method:'POST', body, headers:{
+      'Authorization':'Bearer ' + key.repeat(64),
+      'Content-Type':'application/json', 'Content-Length':String(Buffer.byteLength(body))
+    }
+  });
+  return worker.fetch(request,{DB});
+}
+
+test('two players see only same-scene peers and stale presence expires', async t => {
+  const DB = database(t);
+  assert.deepEqual(await (await send(DB,'a')).json(), {server:1,players:[]});
+  const second = await (await send(DB,'b',{name:'B'})).json();
+  assert.deepEqual(second.players,[{...defaults,id:2}]);
+  assert.deepEqual((await (await send(DB,'a')).json()).players,[{...defaults,id:3,name:'B'}]);
+  assert.equal((await (await send(DB,'c',{scene:1003001})).json()).players.length,0);
+  assert.equal(DB.sqlite.prepare('SELECT count(*) AS n FROM presence').get().n,3);
+  assert.notEqual(DB.sqlite.prepare('SELECT identity FROM presence WHERE id=1').get().identity,'a'.repeat(64));
+  DB.sqlite.exec('UPDATE presence SET seen=0');
+  assert.deepEqual((await (await send(DB,'b')).json()).players,[]);
+  await worker.scheduled({scheduledTime:Date.now()},{DB});
+  assert.equal(DB.sqlite.prepare('SELECT count(*) AS n FROM presence').get().n,1);
+});
+
+test('invalid inputs do not write to the database', async t => {
+  const DB=database(t);
+  for (const item of [{level:0},{category:6},{name:'<tag>'},{x:-1},{scene:1.5},{money:900}])
+    assert.equal((await send(DB,'a',item)).status,400);
+  assert.equal((await send(DB,'!')).status,401);
+  assert.equal((await send(DB,'e')).status,401);
+  assert.equal((await send(DB,'a',{name:'B'})).status,401);
+  assert.equal((await send(DB,'a',{name:'X'.repeat(1100)})).status,413);
+  assert.equal(DB.sqlite.prepare('SELECT count(*) AS n FROM presence').get().n,0);
+});
+
+test('unavailable database and player limit', async t => {
+  const DB=database(t);
+  for(let i=0;i<28;i++) {
+    DB.sqlite.prepare('INSERT INTO profiles(id,login,nickname,category,salt,verifier,session,expires) VALUES(?,?,?,1,?,?,?,?)')
+      .run(100+i,'other'+i,'P'+i,'salt','test','session'+i,Math.floor(Date.now()/1000)+300);
+    DB.sqlite.prepare(
+    'INSERT INTO presence(identity,name,category,level,scene,x,y,seen) VALUES(?,?,1,1,2015001,500,400,?)'
+  ).run('profile:'+(100+i),'P'+i,Math.floor(Date.now()/1000));
+  }
+  assert.equal((await (await send(DB,'a')).json()).players.length,24);
+  assert.equal((await send({},'a')).status,503);
+});
+test('the daily cap stops writes and resets only after a UTC day change', async t => {
+  const DB=database(t);
+  await send(DB,'a');
+  DB.sqlite.exec("UPDATE daily SET used=8000");
+  assert.equal((await send(DB,'b')).status,429);
+  assert.equal((await send(DB,'c')).status,429);
+  assert.equal(DB.sqlite.prepare('SELECT count(*) AS n FROM presence').get().n,1);
+  DB.sqlite.exec("UPDATE daily SET day=day-1");
+  assert.equal((await send(DB,'b')).status,200);
+  assert.equal(DB.sqlite.prepare('SELECT used FROM daily').get().used,1);
+});
+test('separate accounts, bad password, session invalidation, save and replay protection',async t=>{
+  const DB=database(t);
+  const post=async (route,params,token='')=>{
+    const body=JSON.stringify(params);
+    const req=new Request('https://luna.invalid/v1/'+route,{method:'POST',body,headers:{
+      'Content-Type':'application/json','Content-Length':String(Buffer.byteLength(body)),
+      'Authorization':'Bearer '+token
+    }});
+    const r=await worker.fetch(req,{DB});
+    return [r.status,await r.json()];
+  };
+  const player={login:'player_1',secret:'a'.repeat(64),salt:'b'.repeat(32),category:2,name:'Teste A'};
+  const [rc,a]=await post('register',player);
+  assert.equal(rc,200);
+  assert.equal((await post('register',player))[0],409);
+  assert.equal((await post('salt',{login:player.login}))[1].salt,player.salt);
+  assert.equal((await post('login',{login:player.login,secret:'c'.repeat(64)}))[0],401);
+  const snapshot=(nickname,n)=>({rev:0,save:{payload:JSON.stringify({version:1,character:[nickname,2,1],owned:[],
+    state:{yuanbao:n,dianquan:n}}),mac:'d'.repeat(64)}});
+  const save=snapshot('Teste A',0);
+  assert.equal((await post('save',snapshot('Teste A',20000),a.token))[0],409);
+  assert.equal((await post('save',snapshot('Teste B',0),a.token))[0],409);
+  assert.equal((await post('save',save,a.token))[1].rev,1);
+  assert.equal((await post('save',save,a.token))[0],409);
+  const [,b]=await post('register',{...player,login:'player_2',name:'Teste B'});
+  assert.notEqual(a.id,b.id);
+  assert.equal(b.save,null);
+  DB.sqlite.prepare('INSERT INTO wallets VALUES(?,?,?)').run(b.id,20000,20000);
+  assert.equal((await post('save',snapshot('Teste B',20000),b.token))[0],200);
+  assert.equal((await post('save',{...snapshot('Teste A',20000),rev:1},a.token))[0],409);
+  const [,c]=await post('login',player);
+  assert.deepEqual(c.save,save.save);
+  assert.equal((await post('save',{...save,rev:1},a.token))[0],409);
+  assert.equal((await post('logout',{},c.token))[0],200);
+  assert.equal((await post('save',{...save,rev:1},c.token))[0],409);
+});
+function social(t) {
+  const DB=database(t),sockets=[];
+  const ctx={getWebSockets:id=>sockets.filter(s=>!s.closed && (!id||s.data.id===Number(id)))};
+  const room=new LiveChat(ctx,{DB});
+  const env={DB,CHAT:{getByName:()=>room}};
+  for(const [i,key] of ['a','b','c'].entries()){
+    sockets.push({data:{id:i+1,session:createHash('sha256').update(key.repeat(64)).digest('hex'),scene:i===2?2:1,next:0},
+      inbox:[],send(text){this.inbox.push(JSON.parse(text));},close(){this.closed=true;},
+      deserializeAttachment(){return this.data;},serializeAttachment(d){this.data=d;}});
+  }
+  async function send(key,route,fields) {
+    const body=JSON.stringify(fields);
+    const r=await worker.fetch(new Request('https://luna.invalid/v1/'+route,{method:'POST',body,headers:{
+      'Content-Type':'application/json','Content-Length':String(Buffer.byteLength(body)),
+      'Authorization':'Bearer '+key.repeat(64)}}),env);
+    return {status:r.status,...await r.json()};
+  }
+  const act=(key,op,fields={})=>send(key,'guild',{op,...fields});
+  return {DB,send,sockets,act};
+}
+
+test('ephemeral fanout, whisper, scene, guild isolation and session revocation',async t=>{
+  const {DB,sockets,send,act}=social(t);
+  const chat=(channel,to,body='Olá')=>send('a','chat',{channel,scene:1,body,to});
+  const counts=()=>sockets.map(s=>s.inbox.length);
+  assert.equal((await chat(6)).status,400);
+  assert.equal((await chat(2,null,'<html>')).status,400);
+  assert.equal((await chat(2)).status,200);
+  assert.deepEqual(counts(),[1,1,1]);
+  assert.equal((await chat(2)).status,429);
+  sockets[0].data.next=0;
+  assert.equal((await chat(6,'C')).status,200);
+  assert.deepEqual(counts(),[2,1,2]);
+  sockets[0].data.next=0;
+  assert.equal((await chat(9)).status,200);
+  assert.deepEqual(counts(),[3,2,2]);
+  const g=await act('a','create',{name:'Aurora'});
+  assert.equal(g.me.rank,4);
+  assert.equal((await act('b','join',{target:g.me.guild})).status,200);
+  sockets[0].data.next=0;
+  assert.equal((await chat(4)).status,200);
+  assert.deepEqual(counts(),[4,3,2]);
+  await act('b','leave');
+  sockets[0].data.next=0;
+  await chat(4);
+  assert.deepEqual(counts(),[5,3,2]);
+  DB.sqlite.exec('UPDATE profiles SET session=NULL WHERE id=3');
+  sockets[0].data.next=0;
+  assert.equal((await chat(6,4)).status,404);
+  assert.deepEqual((await send('a','inbox',{})).messages,[]);
+  assert.equal(DB.sqlite.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name='messages'").get().n,0);
+});
+
+test('executive permissions, progress, trips, single claim and single robbery',async t=>{
+  const {DB,act}=social(t);
+  const a=await act('a','create',{name:'Orvalho'});
+  const b=await act('b','create',{name:'Nuvens'});
+  assert.equal((await act('c','join',{target:a.group.id})).me.rank,0);
+  assert.equal((await act('c','upgrade',{kind:0})).status,403);
+  assert.equal((await act('a','upgrade',{kind:0})).group.level,2);
+  assert.equal((await act('a','upgrade',{kind:0})).status,409);
+  assert.equal((await act('a','donate',{amount:250})).group.funds,250);
+  assert.equal((await act('a','upgrade',{kind:1})).group.wheel,2);
+  assert.equal((await act('a','learn',{kind:1})).me.points,240);
+  assert.ok((await act('c','spin')).prize>0);
+  const trip=(await act('a','escort')).trip;
+  assert.ok(trip.id);
+  assert.equal((await act('a','escort')).trip.id,trip.id);
+  assert.equal((await act('c','raid',{target:trip.id})).status,409);
+  assert.equal((await act('b','routes')).routes[0].id,trip.id);
+  assert.equal((await act('b','raid',{target:trip.id})).me.points,30);
+  assert.equal((await act('b','raid',{target:trip.id})).status,409);
+  DB.sqlite.exec('UPDATE luna_routes SET due=0');
+  assert.equal((await act('a','escort')).trip,null);
+  assert.equal((await act('a','view')).me.points,290);
+  assert.equal((await act('a','transfer',{target:3})).me.rank,0);
+  assert.equal((await act('a','leave')).me,null);
+  assert.equal((await act('c','view')).me.rank,4);
+  assert.equal(b.me.guild!==a.me.guild,true);
+});
+
+test('one free Genin and Chunin, priced renewals, and atomic Jounin purchase',async t=>{
+  const DB=database(t);
+  const buy=async(tier,previous,key='a')=>{
+    const body=JSON.stringify({tier,previous});
+    const reply=await worker.fetch(new Request('https://luna.invalid/v1/medal',{method:'POST',body,headers:{
+      Authorization:'Bearer '+key.repeat(64),'Content-Type':'application/json','Content-Length':String(body.length)
+    }}),{DB});
+    return {status:reply.status,...await reply.json()};
+  };
+  DB.sqlite.prepare('INSERT INTO wallets VALUES(1,20000,20000)').run();
+  DB.sqlite.prepare('INSERT INTO wardrobe VALUES(1)').run();
+  assert.equal((await buy(1,0)).balance.dianquan,20000);
+  assert.equal((await buy(1,0)).status,409);
+  assert.equal((await buy(1,1)).status,409);
+  DB.sqlite.prepare('UPDATE medals SET expires=0 WHERE profile_id=1 AND tier=1').run();
+  assert.equal((await buy(1,1)).balance.dianquan,19500);
+  assert.equal((await buy(2,0)).balance.dianquan,19500);
+  DB.sqlite.prepare('UPDATE medals SET expires=0 WHERE profile_id=1 AND tier=2').run();
+  assert.equal((await buy(2,1)).balance.dianquan,18000);
+  const first=await buy(3,0);
+  assert.equal(first.balance.yuanbao,18500);
+  assert.equal(first.balance.wardrobe,1);
+  assert.equal(first.balance.dianquan,21600);
+  assert.equal((await buy(3,1)).status,409);
+  DB.sqlite.prepare('UPDATE medals SET expires=0 WHERE profile_id=1 AND tier=3').run();
+  assert.equal((await buy(3,1)).balance.dianquan,21600);
+  assert.equal((await buy(3,0)).status,409);
+  assert.equal((await buy(3,0,'b')).status,409);
+  const other=await buy(2,0,'b');
+  assert.equal(other.balance.wardrobe,0);
+  assert.equal(other.balance.dianquan,0);
+  assert.equal((await buy(2,1,'b')).status,409);
+});
+
+test('shop receipts, independent currencies and daily encounter limits',async t=>{
+  const DB=database(t);
+  const s=DB.sqlite;
+  s.prepare('INSERT INTO wallets VALUES (1,50,100)').run();
+  const store=(seq=0,family=0)=>s.prepare('UPDATE profiles SET save=? WHERE id=1').run(
+      JSON.stringify({payload:JSON.stringify({state:{market_seq:seq,last_drop:{family,day:Math.floor(Date.now()/86400000)}}})}));
+  const post=async(seq,currency,item,qty,reward=0)=>{
+    const body=JSON.stringify({seq,rev:0,item,qty,currency,reward});
+    const res=await worker.fetch(new Request('https://luna.invalid/v1/market',{method:'POST',body,headers:{
+      Authorization:'Bearer '+'a'.repeat(64),'Content-Type':'application/json','Content-Length':String(body.length)}}),{DB});
+    return res.ok?(await res.json()).balance:res.status;
+  };
+  store();
+  let r=await post(0,'dianquan',40701101,2);
+  assert.equal(r.dianquan,90);assert.equal(r.yuanbao,50);assert.equal(r.qty,2);
+  assert.equal(await post(0,'dianquan',40701101,2),409);
+  assert.equal(await post(1,'yuanbao',40701101,2),409);
+  store(1);
+  assert.equal(await post(1,'yuanbao',40701101,20),409);
+  r=await post(1,'yuanbao',40701101,2);
+  assert.equal(r.yuanbao,40);assert.equal(r.dianquan,90);
+  store(2);
+  assert.equal(await post(2,'drop',0,0,2),409);
+  store(2,2);
+  r=await post(2,'drop',0,0,2);
+  assert.equal(r.yuanbao,45);assert.equal(r.dianquan,115);
+  store(3,2);
+  assert.equal(await post(3,'drop',0,0,2),409);
+  assert.equal(await post(3,'drop',0,0,9),400);
+});

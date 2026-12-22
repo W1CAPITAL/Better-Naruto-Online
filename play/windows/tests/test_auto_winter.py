@@ -75,6 +75,32 @@ class AutomaticWinter(TestCase):
         v._launch_theme()
         v.start.assert_not_called()
 
+    def test_rubi_encoding_retains_alpha_when_the_base_palette_loses_area(self):
+        bank = cosmetics.sprite_bank
+        pose = bank.frame("rubi-repouso", 7, True).resize((27,119),Image.Resampling.LANCZOS)
+        low = bank.mass(wardrobe.picture(wardrobe.encode(pose,24)).convert("RGBA"))
+        minimum = (low + bank.mass(pose)) / 2
+        self.assertGreater(minimum,low)
+        saved = wardrobe.picture(bank.encode_pose(pose,24,minimum)).convert("RGBA")
+        self.assertEqual(saved.size,pose.size)
+        self.assertGreaterEqual(bank.mass(saved),minimum)
+
+    def test_rubi_village_mirrors_lateral_running_and_fits_native_bounds(self):
+        bank = cosmetics.sprite_bank
+        original = Image.new("RGBA",(48,96))
+        original.paste("white",(4,6,44,93))
+        art = Image.new("RGBA",(22,82),"red")
+        with mock.patch.object(bank,"frame",return_value=art) as frame:
+            for sheet,index,mirror,expected in (
+                ("rubi-vila",7,True,False),
+                ("rubi-vila",12,False,True),
+                ("rubi-vila",9,False,False),
+                ("rubi-repouso",7,True,True),
+            ):
+                result = bank.rubi_village_pose((sheet,index,mirror),original)
+                frame.assert_called_with(sheet,index,expected)
+                self.assertEqual(result.getbbox(),original.getbbox())
+
     def test_overload_reduces_video_without_relaunching_client(self):
         v = self.view
         self.assertTrue(v._recover_theme(9,1604,1.))

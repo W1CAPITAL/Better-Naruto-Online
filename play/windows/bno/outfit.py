@@ -40,6 +40,9 @@ def full_swap(raw, source, tone=0):
     return rendered, count, swapped
 
 
+MIN_BODY_MASS = .60
+
+
 def check_body_bounds(before,after,*,battle=False):
     """Reject incomplete bodies and extreme width/height collapse in visible actor poses."""
     original,_ = sprites(before)
@@ -86,7 +89,7 @@ def check_body_bounds(before,after,*,battle=False):
             def mass(alpha):
                 return sum(i*n for i,n in enumerate(alpha.histogram()))
             weight=mass(original_alpha)
-            if not .60*weight<=mass(new_alpha)<=1.65*weight:
+            if not MIN_BODY_MASS*weight<=mass(new_alpha)<=1.65*weight:
                 raise ValueError('Área da silhueta incompatível')
             # A cape or weapon may be narrow; only actor-body poses are guarded here.
             if new_h*100 >= old_h*80 and (new_w*100 < old_w*62 or new_w*old_h*100 < old_w*new_h*62):

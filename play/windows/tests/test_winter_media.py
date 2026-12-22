@@ -1,6 +1,9 @@
+from hashlib import sha256
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, mock
+from zipfile import ZipFile
 
 from PIL import Image
 
@@ -12,6 +15,34 @@ PREFIX = 'PT_NarutoAlpha6.00Build300/assets/'
 
 
 class WinterMediaTest(TestCase):
+    def test_automatic_accepts_complete_local_effect_zip(self):
+        with TemporaryDirectory() as t:
+            root = Path(t)
+            directory = root/'Natal/Efeitos'
+            directory.mkdir(parents=True)
+            raw = sample()
+            frames,actions = w.sprites(raw)
+            expected = dict(frames)
+            expected[8] = w.encode(Image.new('RGBA',(45,65),'green'))
+            archive = directory/'local_test.zip'
+            for image in (expected[8], w.encode(Image.new('RGBA',(46,65),'green'))):
+                with ZipFile(archive,'w') as z:
+                    z.writestr('acoes.json',json.dumps(actions))
+                    z.writestr('8.png',image)
+                    z.writestr('2.png',frames[2])
+                pack = fx.Pack(root)
+                slot = fx.Slot(PREFIX+'battle/effect/local_test.swf','Efeito','local_test',
+                               'f_000001',0,len(raw),sha256(raw).digest())
+                settings = dict(automatic='teste',effects=True,safe_visuals=True,theme=w.EXTENDED)
+                if image==expected[8]:
+                    result,_,_ = fx.change(slot,raw,pack,settings,None)
+                    self.assertEqual(w.sprites(result),(expected,actions))
+                    self.assertTrue(fx.unchanged_logic(raw,result))
+                    self.assertEqual(len(result),len(raw))
+                else:
+                    with self.assertRaisesRegex(ValueError,'Dimensões incompatíveis'):
+                        fx.change(slot,raw,pack,settings,None)
+
     def test_br_paths_are_separate(self):
         for path,kind in [('role/role_idle/13104202.swf','Provador'),
                           ('role/npc/scene/npcres/11000211_rpg.swf','Missão'),
@@ -90,6 +121,10 @@ class WinterMediaTest(TestCase):
                 art = root/'Arte/Natal'/kind
                 art.mkdir(parents=True)
                 (art/(code+'.png')).write_bytes(w.encode(Image.new('RGBA',(96,96),'purple')))
+                if kind=='Retrato':
+                    cast = art.parent/'Atores'
+                    cast.mkdir()
+                    (cast/(code+'.zip')).touch()
                 raw = w.encode(Image.new('RGBA',(96,96),'navy'),size=7000)
                 example(root,body=raw,url=HOST+PREFIX+name)
                 folder,rows = fx.scan(root)[0]
@@ -103,3 +138,28 @@ class WinterMediaTest(TestCase):
                 self.assertEqual(stats['Restaurados pela preparação'],1)
                 folder,rows = fx.scan(root)[0]
                 self.assertEqual(fx.read_slot(folder,rows[0]),raw)
+
+    @mock.patch('bno.cosmetics.ensure_idle')
+    def test_native_icon_art_replaces_pixels_in_cache_and_updates_with_manifest(self, idle):
+        with TemporaryDirectory() as t:
+            root = Path(t)
+            edition = root/'Arte/Natal/Edicao85'
+            edition.mkdir(parents=True)
+            name = PREFIX+'cardPackage/toolbar/time_up.png'
+            raw = w.encode(Image.new('RGBA',(44,44),'navy'),size=7000)
+            example(root,body=raw,url=HOST+name)
+            settings = dict(automatic='visual',theme=w.EXTENDED,adaptive=True,safe_visuals=True)
+            backup = root/'arte.sqlite3'
+            for color in ('red','yellow'):
+                art = Image.new('RGBA',(44,44))
+                art.paste(color,(5,5,39,39))
+                replacement = w.encode(art,size=len(raw))
+                target = sha256(replacement).hexdigest()
+                (edition/(target+'.png')).write_bytes(replacement)
+                (edition/'imagens.json').write_text(
+                    json.dumps({name:{sha256(raw).hexdigest():target}}),encoding='utf-8')
+                folder,rows = fx.scan(root)[0]
+                stats,_ = fx.apply(folder,rows,backup,fx.Pack(root/'Arte'),settings)
+                self.assertEqual(stats['Verificado · Ícone'],1)
+                folder,rows = fx.scan(root)[0]
+                self.assertEqual(fx.read_slot(folder,rows[0]),replacement)

@@ -27,7 +27,6 @@ CONTRAST = 1024
 BATTLE = 64
 ARENA = BATTLE | CINEMA
 WINTER_GRADE = 4096
-EMBLEMS = 2048
 SPLIT = 128
 SMOOTH = 4
 LITE = 32
@@ -381,7 +380,7 @@ class Presentation:
             return
         if mode is None:
             mode = flags(self.app.settings)
-        if not mode and not reading and not (self.app.auto_festival.get() and not self.app.playing_original):
+        if not mode and not reading:
             self.metrics.set("Imagem original")
             return
         if os.name != "nt" or not self.binary.is_file():
@@ -390,8 +389,6 @@ class Presentation:
         self.metrics.set("Abrindo imagem do jogo online…")
         self.root.update_idletasks()
         launch_flags = mode | (0 if self.show_hud or reading else 256)
-        if self.app.auto_festival.get() and not self.app.playing_original:
-            launch_flags |= EMBLEMS
         args=[str(self.binary),str(self.keys.owner(self.root)),str(os.getpid()),str(launch_flags),
               "0",str(self.rate),str(int(reading)),str(-1 if getattr(self,"automatic_fps",False) else self.fps.get())]
         try:

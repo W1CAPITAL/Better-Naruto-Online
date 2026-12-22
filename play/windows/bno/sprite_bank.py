@@ -71,7 +71,8 @@ def revision(label):
         digest.update((ROOT / (name + ".webp")).read_bytes())
     if label in GEOMETRY:
         digest.update(GEOMETRY[label].encode())
-    return EDITION + "-" + digest.hexdigest()[:16]
+    pose_revision = "-direcao3" if label == "Vila10000101" else ""
+    return EDITION + "-" + digest.hexdigest()[:16] + pose_revision
 
 
 def mass(image):
@@ -94,6 +95,38 @@ def place(src, original):
         w = min(ow, max(w, round(.70 * target / h)))
     canvas = Image.new("RGBA", original.size)
     canvas.paste(src.resize((w,h), Image.Resampling.LANCZOS), ((ow-w)//2, oh-h))
+    return canvas
+
+
+def encode_pose(image, colors, minimum_mass):
+    encoded = wardrobe.encode(image, colors)
+    if minimum_mass and mass(wardrobe.picture(encoded).convert("RGBA")) < minimum_mass <= mass(image):
+        # Increase precision only for poses whose alpha lost too much area.
+        # Raising every pose's palette would exceed the native SWF slot.
+        for extra in (32, 48, 64, 96, 0):
+            if extra and extra <= colors:
+                continue
+            encoded = wardrobe.encode(image, extra)
+            if mass(wardrobe.picture(encoded).convert("RGBA")) >= minimum_mass:
+                break
+    return encoded
+
+
+def rubi_village_pose(row, original):
+    sheet_name, index, mirror = row
+    # The lateral running drawings face the opposite way from their idle
+    # counterparts. The native timeline already mirrors the shared right side.
+    if sheet_name == "rubi-vila" and index >= 5 and index % 5 in (1, 2, 3):
+        mirror = not mirror
+    sprite = frame(sheet_name, index, mirror)
+    target = original.getchannel("A").getbbox()
+    bounds = sprite.getchannel("A").getbbox()
+    if not target or not bounds:
+        raise ValueError("Pose de vila sem silhueta")
+    x, y, right, bottom = target
+    fitted = sprite.crop(bounds).resize((right-x, bottom-y), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGBA", original.size)
+    canvas.paste(fitted, (x,y))
     return canvas
 
 
@@ -120,13 +153,18 @@ def render(slot, raw):
     if set(mapped) - frames.keys() or len(frames) - len(mapped) != (2 if slot.kind == "Luta" else 0):
         raise ValueError("Atlas incompleto")
     replacements = {}
+    minimum_mass = {}
     for key, row in mapped.items():
         original = wardrobe.picture(frames[key]).convert("RGBA")
-        replacements[key] = place(frame(*row), original)
+        if label == "Vila10000101":
+            replacements[key] = rubi_village_pose(row, original)
+            minimum_mass[key] = outfit.MIN_BODY_MASS * mass(original)
+        else:
+            replacements[key] = place(frame(*row), original)
     for colors in (48, 24, 16, 12, 8):
         source = frames.copy()
         for key, im in replacements.items():
-            source[key] = wardrobe.encode(im, colors)
+            source[key] = encode_pose(im, colors, minimum_mass.get(key, 0))
         try:
             output, count, swapped = wardrobe.paint(raw, 0, (source, actions), exact_only=True)
         except ValueError as exc:

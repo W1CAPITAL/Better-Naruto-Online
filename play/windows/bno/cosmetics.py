@@ -30,6 +30,7 @@ CROSS_GENERATION = {
     '11000201': 'Mitsuki', '11000211': 'Mitsuki',
     '11000301': 'Sarada', '11000311': 'Sarada',
 }
+EDITION_IMAGES = ('Ícone','Veste','Retrato','Perfil','Diálogo')
 EXTRA_ACTORS = ('Provador','Missão')
 PATTERNS = {
     'Provador': r'role/role_idle/(13[0-9]{6})\.swf',
@@ -534,6 +535,11 @@ def matching_costume(slot,raw,pack,settings):
 def change(slot,raw,pack,settings,donor):
     kind,key = slot.kind,slot.key
     safe = settings.get('safe_visuals')
+    swap = settings.get('swaps',{}).get(key)
+    if safe and not swap and key in CROSS_GENERATION and kind in ('Retrato','Perfil','Diálogo'):
+        # The standalone designs and the native models describe different
+        # characters. Keep the matching native images until the set is reviewed.
+        return None
     if kind=='Efeito' and settings.get('effects') and not settings.get('edits',{}).get(slot.name):
         info=getattr(pack,'fx_index',{}).get(key,{})
         digest=sha256(raw).hexdigest()
@@ -556,13 +562,16 @@ def change(slot,raw,pack,settings,donor):
             if sha256(result[0]).hexdigest()!=info.get('output'):
                 raise ValueError('Assinatura divergente no efeito de cena')
             return result
-    if safe and settings.get('automatic') and kind=='Efeito' and key not in pack.jutsus and key not in elemental.SOURCES:
+    if (safe and settings.get('automatic') and kind=='Efeito' and key not in pack.jutsus
+            and key not in pack.effects and key not in elemental.SOURCES):
         return None
     if settings.get('adaptive') and settings.get('theme')==EXTENDED and not settings.get('edits',{}).get(slot.name) and key not in settings.get('swaps',{}):
         target=getattr(pack,'images',{}).get(slot.name,{}).get(sha256(raw).hexdigest())
-        if kind in ('Ícone','Veste','Retrato','Perfil','Diálogo') and isinstance(target,str) and re.fullmatch('[a-f0-9]{64}',target):
+        if kind in EDITION_IMAGES and isinstance(target,str) and re.fullmatch('[a-f0-9]{64}',target):
             image=limited(pack.winter/'Edicao85'/(target+'.png'))
-            if len(image)!=len(raw) or sha256(image).hexdigest()!=target or picture(image).format!='PNG':
+            rendered=picture(image)
+            if (len(image)!=len(raw) or sha256(image).hexdigest()!=target or
+                    rendered.format!='PNG' or rendered.size!=picture(raw).size):
                 raise ValueError('Imagem da edição incompleta')
             return image,0,0
     if kind=='Ícone':
@@ -570,7 +579,6 @@ def change(slot,raw,pack,settings,donor):
             return interface_icons.makeover(raw,key),0,0
         return None
     theme = settings.get('tones',{}).get(key,settings.get('theme',0))
-    swap = settings.get('swaps',{}).get(key)
     custom = settings.get('edits',{}).get(slot.name)
     if theme==EXTENDED and not swap and not custom and kind in ACTORS+EXTRA_ACTORS:
         if settings.get('automatic') and sprite_bank.native_battle(slot):
@@ -746,12 +754,21 @@ def change(slot,raw,pack,settings,donor):
         if settings.get('effects') and key in pack.jutsus:
             return jutsu.rebuild(raw,model(pack.jutsus[key]))
         if settings.get('effects') and key in pack.effects:
-            src = model(pack.effects[key])
+            src = model(pack.effects[key],raw if safe else None)
             # Only matching timelines. Never borrow frames between different effects.
             frames,actions = sprites(raw)
             if src[1]!=actions or src[0].keys()!=frames.keys():
                 raise ValueError('Fases incompatíveis com o efeito')
-            return paint(raw,0,src)
+            if not safe:
+                return paint(raw,0,src)
+            if src[0]==frames:
+                return None
+            if any(picture(src[0][k]).size!=picture(frame).size for k,frame in frames.items()):
+                raise ValueError('Dimensões incompatíveis com o efeito')
+            result = paint(raw,0,src,exact_only=True)
+            if sprites(result[0])!=src or not unchanged_logic(raw,result[0]):
+                raise ValueError('Substituição incompleta do efeito')
+            return result
         return None
     if kind=='Barreira':
         if settings.get('arena')!=NATAL:
@@ -874,10 +891,6 @@ def change(slot,raw,pack,settings,donor):
         return None
     elif theme in (WINTER,EXTENDED) and kind in ('Retrato','Veste'):
         if safe and not swap:
-            if kind=='Retrato' and key in CROSS_GENERATION:
-                if key in getattr(pack,'cast',{}) and key in pack.portraits:
-                    return festival.portrait(raw,limited(pack.portraits[key])),0,0
-                return None
             if kind=='Veste':
                 # Keep the exact garment. Never substitute a different cape.
                 if picture(raw).size==(71,84):
@@ -949,7 +962,7 @@ def portrait_source(slot,pack):
     return None
 
 
-def revision(stamp,slot,pack):
+def revision(stamp,slot,pack,settings=None):
     if sprite_bank.native_battle(slot):
         return stamp + "-poses887"
     if sprite_bank.plan(slot):
@@ -962,9 +975,10 @@ def revision(stamp,slot,pack):
         atlas = getattr(pack,'illustrated',{}).get(slot.key)
         if atlas:
             stamp += '-fx-'+sha256(limited(atlas)).hexdigest()
-    if slot.kind=='Ícone':
+    if slot.kind in EDITION_IMAGES:
         choices = getattr(pack,'images',{}).get(slot.name,{})
-        stamp += '-icon-'+sha256(json.dumps(choices,sort_keys=True).encode()).hexdigest()
+        if choices or (slot.key in CROSS_GENERATION and slot.kind in ('Retrato','Perfil','Diálogo')):
+            stamp += '-imagens2-'+sha256(json.dumps(choices,sort_keys=True).encode()).hexdigest()
     if slot.kind=='Diálogo':
         pose=getattr(pack,'busts',{}).get(slot.key+'-'+Path(slot.name).stem)
         if pose:
@@ -1002,7 +1016,9 @@ def revision(stamp,slot,pack):
     if slot.kind=='Ícone':
         return stamp+'-'+interface_icons.REVISION
     if slot.kind=='Arena':
-        art = pack.arenas.get(pack.scene(slot.key,NATAL))
+        options = settings or {}
+        choice = options.get('arenas',{}).get(slot.key,options.get('arena',NATAL))
+        art = pack.arenas.get(pack.scene(slot.key,choice))
     elif slot.kind=='Provador':
         art = pack.costumes.get('Provador-'+slot.key)
     elif slot.kind=='Missão':
@@ -1016,6 +1032,8 @@ def revision(stamp,slot,pack):
     elif slot.kind=='Efeito':
         if slot.key in elemental.CAPTURE_5:
             stamp += '-efeito7'
+        if slot.key in pack.effects:
+            stamp += '-zip-efeito2'
         art=pack.jutsus.get(slot.key) or pack.effects.get(slot.key)
     else:
         return stamp
@@ -1270,7 +1288,7 @@ def appearance(slot,base,new,options):
     return 'Acabamento'
 
 
-def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:None):
+def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:None,*,restore_kinds=None):
     ensure_idle()
     progress(0,len(shown),'Conferindo o perfil')
     saved = backup.parent
@@ -1309,16 +1327,22 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
             if size>200<<20:
                 raise ValueError('Selecione menos grupos por vez. Limite de 200 MiB por operação.')
             for i,s in enumerate(shown):
+                if restore and restore_kinds is not None and s.kind not in restore_kinds:
+                    continue
                 progress(i+1,len(shown),s.kind)
                 if s.kind=='Mapa' and not restore:
                     continue
                 packaged = stamp and (s.kind,s.key) in getattr(pack,'models',{})
-                if stamp and settings.get('mains_only') and not packaged and not main_resource(s) and not (
+                packaged_arena = False
+                if stamp and s.kind=='Arena':
+                    choice = settings.get('arenas',{}).get(s.key,settings.get('arena',NATAL))
+                    packaged_arena = pack.scene(s.key,choice)!=SAME
+                if stamp and settings.get('mains_only') and not packaged and not packaged_arena and not main_resource(s) and not (
                         s.kind=='Evento' or (s.kind=='Vila' and len(s.key)==5)):
                     continue
                 if stamp:
                     try:
-                        version=revision(stamp,s,pack)
+                        version=revision(stamp,s,pack,settings)
                     except (OSError,ValueError):
                         stats['Ignorados'] += 1
                         continue
@@ -1382,7 +1406,12 @@ def apply(folder,shown,backup,pack,settings,restore=False,progress=lambda *_:Non
                         actor_panel |= s.kind=='Veste' and bool(settings.get('adaptive')) and s.key in getattr(pack,'garments',{})
                         if actor_panel and (not after.getbbox() or after.getchannel('A').getextrema()[0]!=0):
                             raise ValueError('Recorte de personagem inválido')
-                        if not actor_panel and (s.kind in PANELS+('Ícone',) or (settings.get('safe_visuals') and s.kind=='Veste')) and before.getchannel('A').tobytes()!=after.getchannel('A').tobytes():
+                        icon_sources = pack.images.get(s.name) if s.kind=='Ícone' else None
+                        icon_art = (icon_sources and
+                                    icon_sources.get(sha256(base).hexdigest())==sha256(result[0]).hexdigest())
+                        if icon_art and not after.getbbox():
+                            raise ValueError('Ícone sem arte visível')
+                        if not (actor_panel or icon_art) and (s.kind in PANELS+('Ícone',) or (settings.get('safe_visuals') and s.kind=='Veste')) and before.getchannel('A').tobytes()!=after.getchannel('A').tobytes():
                             raise ValueError('A transparência do painel mudou')
                         if before.convert('RGBa').tobytes()==after.convert('RGBa').tobytes():
                             if stamp:

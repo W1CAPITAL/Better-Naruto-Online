@@ -41,7 +41,7 @@ class AutomaticDisplay(TestCase):
              mock.patch.object(presentation.threading, "Thread"):
             v._launch_theme()
         args = launch.call_args.args[0]
-        self.assertEqual(int(args[3]), 69 | presentation.EMBLEMS | 256)
+        self.assertEqual(int(args[3]), 69 | 256)
         self.assertEqual((args[4],args[-1]), ("0","-1"))
         self.assertFalse(hasattr(v, "_bar"))
 

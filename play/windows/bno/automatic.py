@@ -5,11 +5,12 @@ import json
 import re
 from datetime import datetime
 import sqlite3
+import stat
 from contextlib import closing
 from time import sleep
 from . import __version__, cosmetics as fx
 from .cache_export import CACHE_FILES, cache_locations
-from .core import user_data_dir
+from .core import SettingsStore, user_data_dir
 from .wardrobe import WINTER, EXTENDED
 
 
@@ -36,6 +37,25 @@ def verify_edition(root):
         raise PreparationBlocked('Pacote R8.6 misturado ou incompleto. Extraia todas as partes na mesma pasta. Confira '+locals().get('name','Edicao85/pacote.json')) from exc
 
 
+def arena_preferences():
+    return SettingsStore(user_data_dir()/'settings.json').load()['arena_preferences']
+
+
+def arena_options(pack, preferences):
+    available = set(pack.arenas) | {fx.NATAL,fx.SAME}
+    if pack.arenas:
+        available.add(fx.AUTO)
+    default = preferences.get('arena')
+    saved = preferences.get('arenas')
+    choices = {key: value for key,value in saved.items()
+               if re.fullmatch(r'[0-9]+',key) and isinstance(value,str) and value in available
+               } if isinstance(saved,dict) else {}
+    options = {'arenas':choices}
+    if isinstance(default,str) and default in available:
+        options['arena'] = default
+    return options
+
+
 def cache_stamp(installation,preferred=None,art_root=None):
     """Check cheaply whether a successfully prepared local cache is unchanged."""
     entries = []
@@ -46,13 +66,28 @@ def cache_stamp(installation,preferred=None,art_root=None):
                     info = item.lstat()
                     entries.append((str(item),info.st_size,info.st_mtime_ns))
         if art_root is not None:
-            folders = [art_root/'Modelos']
-            folders.extend(art_root/'Natal'/name for name in fx.POSE_FOLDERS)
-            for folder in folders:
-                for item in folder.glob('*'):
-                    if item.suffix.lower()=='.zip':
-                        info = item.lstat()
-                        entries.append((str(item),info.st_size,info.st_mtime_ns))
+            folders = [art_root]
+            while folders:
+                folder = folders.pop()
+                try:
+                    info = folder.lstat()
+                except FileNotFoundError:
+                    if folder == art_root:
+                        continue
+                    return None
+                if (not stat.S_ISDIR(info.st_mode) or
+                        getattr(info, 'st_reparse_tag', None) == stat.IO_REPARSE_TAG_MOUNT_POINT):
+                    return None
+                for item in folder.iterdir():
+                    info = item.lstat()
+                    if stat.S_ISDIR(info.st_mode):
+                        folders.append(item)
+                    elif stat.S_ISREG(info.st_mode):
+                        entries.append((str(item), info.st_size, info.st_mtime_ns))
+                    else:
+                        return None
+        preferences = json.dumps(arena_preferences(),sort_keys=True)
+        entries.append(('preferências de arena',len(preferences),preferences))
         backup = user_data_dir()/'arte.sqlite3'
         if backup.exists():
             info = backup.stat()
@@ -154,6 +189,8 @@ def prepare_profile(folder,rows,backup,pack,defaults,update):
 
 
 def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,strict=False):
+    report_path = user_data_dir()/'visual-br.txt'
+    report_path.unlink(missing_ok=True)
     progress(0,0,'Buscando o cache do jogo')
     mains_only = not (art_root/'Natal').is_dir()
     fx.ensure_idle()
@@ -192,9 +229,10 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     pack = fx.Pack(art_root)
     stats = Counter()
     defaults = dict(theme=EXTENDED, effects=True, arena=fx.NATAL, map=WINTER, safe_visuals=True, consistent_maps=True,
-                   progressive_maps=True, continuous_maps=True, resident_art=True,
+                   complete_maps_only=True, resident_art=True,
                    tracks={},
                    adaptive=not mains_only,automatic=__version__+'-winter885',mains_only=mains_only)
+    defaults.update(arena_options(pack,arena_preferences()))
     inventory_total = Counter()
     reports = [datetime.now().strftime('%d/%m/%Y %H:%M • preparo automático')]
     reports.append('BNO R8.8.7 • Pastas de arte em uso')
@@ -248,13 +286,15 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
     reports.append('Prancha por sequência vincula a arte aos eventos da animação. Tecido local indica a personalização das poses existentes. Costura usa poses validadas do mesmo personagem.')
     reports.append('Movimento identifica os ciclos disponíveis de repouso e corrida conferidos no arquivo. A alteração pode ser de desenho, tecido ou cor.')
     reports.append('Elenco substitui desenhos compatíveis. Variantes têm bordados. Acabamento preserva a roupa e trata a paleta.')
-    reports.append('Cada bloco disponível usa o recorte da sua posição no panorama. Novos downloads entram no próximo preparo com o jogo fechado. Edições manuais são preservadas.')
-    reports.append('Os retratos de Boruto, Mitsuki e Sarada são visuais locais. Consulte as linhas Elenco para confirmar as poses aplicadas.')
+    reports.append('O BNO só aplica panoramas de mapas com a grade completa disponível. Novos downloads entram no próximo preparo com o jogo fechado. Edições manuais são preservadas.')
+    reports.append('Boruto, Mitsuki e Sarada • os retratos dos personagens originais ficam vinculados aos respectivos modelos até haver conjuntos completos revisados.')
     reports.append('Veste inclui ilustrações vinculadas pelo código exato e acabamento nas demais miniaturas. O modelo equipado é independente.')
-    reports.append('Ícone inclui PNGs de eventos, avisos, títulos, itens, habilidades e atalhos. O estilo dos botões reconhecidos é desenhado na tela cheia com vídeo ativo.')
+    reports.append('Ícone inclui PNGs que o cliente carrega separadamente. O total inclui arte substituída e acabamento. Botões internos da interface exigem recursos próprios.')
     reports.append('Provador, vila, luta e capas de vestes usam arquivos separados. Os números não confirmam a renderização no jogo.')
+    if failures:
+        reports.insert(0, 'Preparo incompleto · '+failure_summary(failures))
     try:
-        (user_data_dir()/'visual-br.txt').write_text('\n'.join(reports),encoding='utf-8')
+        report_path.write_text('\n'.join(reports),encoding='utf-8')
     except OSError:
         pass
     if failures and strict:
@@ -277,7 +317,7 @@ def prepare(installation,art_root,preferred=None,progress=lambda *_:None,*,stric
                f"{stats['Mapas completos']} mapas completos · {stats['Mapas por trechos']} {'parcial' if stats['Mapas por trechos']==1 else 'parciais'} · "
                f"{stats['Verificado · Música']} músicas")
     summary += f" · {stats['Verificado · Efeito']} efeitos"
-    for kind,label in (('Veste','miniaturas'),('Cena','cenas'),('Evento','painéis e carregamentos')):
+    for kind,label in (('Arena','arenas no cache'),('Veste','miniaturas'),('Cena','cenas'),('Evento','painéis e carregamentos')):
         if inventory_total[kind]:
             summary += f" · {stats['Verificado · '+kind]}/{inventory_total[kind]} {label}"
     if mains_only:

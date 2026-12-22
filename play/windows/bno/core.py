@@ -60,6 +60,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "show_startup_tips": True,
     "embed_game": True,
     "auto_festival": True,
+    "arena_preferences": {},
     "campaign_outfit": "rubi",
     "visual_auto_v1": False,
     "visual_auto_v2": False,
