@@ -2,9 +2,32 @@
 from PIL import Image, ImageChops, ImageFilter
 from . import wardrobe as w, winter_media, motion, outfit
 
+def frost(data,step,*,fixed=False):
+    """Cool lighting for scenery, single poses and effects without clothing."""
+    image=w.picture(data)
+    if min(image.size)<8 or not image.convert("RGBA").getbbox():
+        return data
+    curves=[[max(0,min(255,round(v + shift*4*(v/255)*(1-v/255)))) for v in range(256)]
+            for shift in (-24,4,33)]
+    if image.mode=="P":
+        image.putpalette([curves[i%3][v] for i,v in enumerate(image.getpalette())])
+        result=winter_media.recolor_palette(data,image)
+        return compact(result,step) if step else result
+    if image.mode=="RGBA":
+        rgb=image.convert("RGB").point(sum(curves,[]))
+        rgb.putalpha(image.getchannel("A"))
+        return w.encode(winter_media.reduce_rgb(rgb,step.bit_length()-1) if step else rgb,
+                        size=len(data) if fixed else 0)
+    return data
+
+
 def dye(data, key, trim, texture=None):
     im=w.picture(data)
-    if min(im.size)<8 or im.mode!='P':
+    if min(im.size)<8:
+        return data
+    if key.isdigit() and len(key)==5:
+        return frost(data,0,fixed=True)
+    if im.mode!='P':
         return data
     rgba=im.convert('RGBA')
     alpha=rgba.getchannel('A')
@@ -27,6 +50,15 @@ def dye(data, key, trim, texture=None):
             continue
         r,g,b=pal[3*i:3*i+3]
         lum=(54*r+183*g+19*b)//256
+        # Colour native battle poses consistently, without replacing silhouettes.
+        if key.startswith('110001') and r>g+28 and g>b+15 and b<80 and lum>45:
+            cloth.append(i)
+            edited[3*i:3*i+3]=[min(255,round(1.54*lum)),min(244,round(1.24*lum)),round(.34*lum)]
+            continue
+        if key.startswith('110016') and g>=r and g>b+3 and 30<lum<173:
+            cloth.append(i)
+            edited[3*i:3*i+3]=[round(.68*lum),round(.78*lum),round(.77*lum)]
+            continue
         # Avoid warm skin, highlights, and line art. Saturated reds are cloth.
         skin=r>94 and r>=g>=b-12 and g*2>r and r-b>9 and b>47
         if lum<13 or lum>225 or (skin and not creature):
@@ -34,9 +66,12 @@ def dye(data, key, trim, texture=None):
         if not creature and (lum>140 or (r<b and b-r>18 and lum>95)):
             continue
         cloth.append(i)
-        # No ID-based hue rotation. Keep the artist's color ratios.
-        d=3 if lum>=78 else -3
-        edited[3*i:3*i+3]=[min(255,max(0,v+d)) for v in (r,g,b)]
+        # Midnight-blue cloth and icy highlights. Keep warm accents, faces,
+        # line work, the alpha table and the brightness order of the folds.
+        cold=(lum*.58,lum*.98+3,lum*1.32+11)
+        mix=.38 if r>g+36 else .70
+        edited[3*i:3*i+3]=[min(255,round(v*(1.-mix)+t*mix))
+                           for v,t in zip((r,g,b),cold)]
     if not cloth:
         return data
     im.putpalette(edited)
@@ -109,18 +144,26 @@ def render(raw,key,kind,template=None,*,fabric=None):
         ids.update(idle|charge)
     if not any(w.picture(frames[i]).convert('RGBA').getbbox() for i in ids):
         return None
-    for trim,step in ((True,0),(True,8),(False,16),(False,32)):
+    attempts=[(True,0,False),(True,8,False),(False,16,False),(False,32,False)]
+    if not template and kind in ('Vila','Missão'):
+        attempts.extend((False,step,True) for step in (0,4,8,16,32))
+    for trim,step,ambient in attempts:
         try:
             out=frames.copy()
             for i in ids:
-                new=dye(src[i],key,trim,texture)
+                if ambient:
+                    new=frost(src[i],step)
+                else:
+                    new=dye(src[i],key,trim,texture)
+                    if step and new!=src[i]:
+                        new=compact(new,step)
                 if new==src[i]:
                     continue
                 a=w.picture(src[i]).convert('RGBA').getchannel('A')
                 b=w.picture(new).convert('RGBA').getchannel('A')
                 if a.size!=b.size or a.tobytes()!=b.tobytes() or w.picture(frames[i]).size!=a.size:
                     raise ValueError('Máscara da pose mudou')
-                out[i]=compact(new,step) if step else new
+                out[i]=new
             if frames==out:
                 raise ValueError('Sem tecido visível nas poses')
             result=w.paint(raw,0,(out,actions),exact_only=True)
@@ -131,5 +174,5 @@ def render(raw,key,kind,template=None,*,fabric=None):
             outfit.check_body_bounds(raw,result[0],battle=kind=='Luta')
             return result
         except ValueError:
-            if step==32:
+            if (trim,step,ambient)==attempts[-1]:
                 raise

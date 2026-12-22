@@ -14,6 +14,7 @@
 #include <windows.graphics.capture.interop.h>
 #include <windows.graphics.directx.direct3d11.interop.h>
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -68,7 +69,7 @@ struct Screen {
     bool flowReady=false;
     bool fx=false, split=false;
     Surface candidate, probe;
-    bool cinema=false,strong=false;
+    bool cinema=false,strong=false,winter=false;
     com_ptr<ID3D11PixelShader> changed;
     com_ptr<ID3D11Query> difference;
 
@@ -184,6 +185,7 @@ struct Screen {
         fx=(flags&64)!=0;
         cinema=(flags&512)!=0;
         strong=(flags&1024)!=0;
+        winter=(flags&4096)!=0;
         split=fx && (flags&128);
         if (smooth) {
             allocate(next,w,h);
@@ -293,10 +295,11 @@ struct Screen {
         // No intermediate native-size allocation or extra blit without
         // interpolation. In FPS-only mode preserve the source without a shader.
         Surface& dest=smooth ? next : output;
-        if (!fsr && !color && !lite && !fx)
+        if (!fsr && !color && !lite && !fx && !winter)
             context->CopyResource(dest.data.get(),source.data.get());
         else
-            draw(dest,fsr?crisp:source,picture,color || lite || fx,split?&source:nullptr);
+            draw(dest,fsr?crisp:source,picture,color || lite || fx,split?&source:nullptr,
+                 nullptr,winter?1.f:0.f);
         if (locate && !smooth) buttons(dest);
     }
 
@@ -315,7 +318,7 @@ struct Screen {
     }
 
     // Single-pixel test probe, never used with a real window.
-    int sample(Surface& s,int x,int y) {
+    int sample(Surface& s,int x,int y,int channel=2) {
         if (swap) throw std::logic_error("offline only");
         D3D11_TEXTURE2D_DESC d{};
         s.data->GetDesc(&d);
@@ -325,7 +328,7 @@ struct Screen {
         context->CopyResource(staging.get(),s.data.get());
         D3D11_MAPPED_SUBRESOURCE m{};
         check_hresult(context->Map(staging.get(),0,D3D11_MAP_READ,0,&m));
-        int result=static_cast<unsigned char*>(m.pData)[y*m.RowPitch+4*x+2];
+        int result=static_cast<unsigned char*>(m.pData)[y*m.RowPitch+4*x+channel];
         context->Unmap(staging.get(),0);
         return result;
     }
@@ -408,6 +411,14 @@ int offline() {
             }
         }
         printf("PASS toolbar across FPS, battle, cinema, lite and UHD including intermediate frames\n");
+        // A dialogue dims the toolbar but leaves the same controls in place.
+        const int rim=bar.sample(bar.output,45,24);
+        auto dimmed=rgb;
+        for(auto& pixel:dimmed) pixel=0xff000000u|((pixel&0xfcfcfcu)>>2);
+        bar.context->UpdateSubresource(bar.source.data.get(),0,nullptr,dimmed.data(),194*4,0);
+        bar.nextSearch={};
+        bar.process();
+        if(abs(4*bar.sample(bar.output,45,24)-rim)>5) return 57;
         // A transient highlight covers the search anchor and two more samples.
         for(int j=0;j<3;++j)
             for(int x=0;x<2;++x) for(int y=0;y<2;++y)
@@ -421,6 +432,36 @@ int offline() {
         bar.process();
         if(bar.sample(bar.output,45,45)!=64) return 53;
         printf("PASS toolbar detection, caption exclusion and stale overlay removal\n");
+    }
+    {
+        // Exercise the real pixel shader. A green field should turn pale,
+        // while a saturated red marker and the top strip keep their colours.
+        Screen snow(nullptr,640,420,4096,true);
+        auto probe=[&](float red,float green,float blue) {
+            float rgba[]={red,green,blue,1.f};
+            snow.context->ClearRenderTargetView(snow.source.write.get(),rgba);
+            snow.process();
+            return snow.sample(snow.output,320,210);
+        };
+        if (probe(.36f,.68f,.12f)<146 || abs(snow.sample(snow.output,320,10)-92)>2) return 58;
+        if (abs(snow.sample(snow.output,320,210,0)-snow.sample(snow.output,320,210))>5) return 61;
+        if (abs(probe(.90f,.08f,.03f)-230)>2) return 59;
+        if (abs(probe(.47f,.47f,.47f)-120)>2) return 60;
+        // Exercise the actual startup profile, then the low-load recovery path.
+        for (int mode : {68,0}) {
+            Screen themed(nullptr,640,420,4096|2048|mode,true);
+            float grass[]={.36f,.68f,.12f,1.f};
+            themed.context->ClearRenderTargetView(themed.source.write.get(),grass);
+            themed.process();
+            themed.present(1.f);
+            if (themed.sample(themed.output,320,210)<146) return 62;
+            if (themed.smooth) {
+                themed.process();
+                themed.present(.5f);
+                if (themed.sample(themed.output,320,210)<146) return 63;
+            }
+        }
+        printf("PASS winter terrain, neutral text and red marker preservation\n");
     }
     Cadence limits;
     if (!limits.select('d') || limits.target!=30 ||
@@ -650,7 +691,20 @@ void passMouse(HWND layer,bool live) {
     SetWindowLongPtrW(layer,GWL_EXSTYLE,live ? style | WS_EX_TRANSPARENT : style & ~LONG_PTR(WS_EX_TRANSPARENT));
 }
 
-int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int rate=2, bool pauseOnStart=false, bool exercise=false, int fps=60) {
+int displayTarget(HWND host) {
+    MONITORINFOEXW monitor{};
+    monitor.cbSize=sizeof monitor;
+    DEVMODEW mode{};
+    mode.dmSize=sizeof mode;
+    if (!GetMonitorInfoW(MonitorFromWindow(host,MONITOR_DEFAULTTONEAREST),
+                         reinterpret_cast<MONITORINFO*>(&monitor)) ||
+        !EnumDisplaySettingsW(monitor.szDevice,ENUM_CURRENT_SETTINGS,&mode)) return 60;
+    const auto hz=mode.dmDisplayFrequency;
+    return hz>=119 ? 120 : hz>=89 ? 90 : 60;
+}
+
+int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int rate=2,
+            bool pauseOnStart=false, bool exercise=false, int fps=60, bool testFocus=false) {
     if (!validHost(host,pid) || !GraphicsCaptureSession::IsSupported()) return 2;
     auto factory=winrt::get_activation_factory<GraphicsCaptureItem,IGraphicsCaptureItemInterop>();
     GraphicsCaptureItem item{nullptr};
@@ -659,9 +713,11 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
     RECT r{};
     if (!GetWindowRect(host,&r) || size.Width<100 || size.Height<100 ||
         size.Width!=r.right-r.left || size.Height!=r.bottom-r.top) return 3;
+    // Owned, non-activating output follows the host in the normal Z order.
+    // A browser covering part of the game must stay above the same part of the layer.
     HWND layer=CreateWindowExW(WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_LAYERED,
         L"STATIC",L"BNO Display",WS_POPUP,r.left,r.top,size.Width,size.Height,
-        nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+        host,nullptr,GetModuleHandleW(nullptr),nullptr);
     if (!layer || !SetLayeredWindowAttributes(layer,0,255,LWA_ALPHA)) return 4;
     // The only captured item is the host, never this independent output window.
     Screen gpu(layer,size.Width,size.Height,flags,test);
@@ -679,8 +735,15 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
     auto notify=pool.FrameArrived(winrt::auto_revoke,[ready](auto const&,auto const&){
         SetEvent(ready->get());
     });
+    auto ended=std::make_shared<std::atomic_bool>(false);
+    auto closed=item.Closed(winrt::auto_revoke,[ended](auto const&,auto const&){ ended->store(true); });
     session.StartCapture();
-    Cadence pace(fps);
+    const int preferred=fps<0 ? displayTarget(host) : fps;
+    Cadence pace(preferred);
+    unsigned stable=0;
+    HWND other=nullptr;
+    double switchedAt=0.;
+    unsigned backgroundFrames=0;
     DisplayHud hud(!(flags&256) && !exercise && flags);
     LatencyGuard guard;
     int announced=-1;
@@ -690,7 +753,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
     double busy=0.;
     RenderBudget budget;
     unsigned captured=0,shown=0,extra=0,duplicates=0,uncertain=0;
-    bool visible=false, have=false;
+    bool visible=false, have=false, suspended=false;
     int result=0;
     Playback replay;
     replay.rate=rate>=2 && rate<=10 ? rate : 2;
@@ -709,6 +772,24 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         const auto now=Clock::now();
         if (now<tick) { std::this_thread::sleep_until(tick); continue; }
         double seconds=std::chrono::duration<double>(now-origin).count();
+        if (ended->load()) { result=5; break; }
+        if (testFocus) {
+            if (seconds>12.) { result=42; break; }
+            if (other) {
+                if (!IsWindowVisible(layer) || GetWindow(layer,GW_OWNER)!=host ||
+                    (GetWindowLongPtrW(layer,GWL_EXSTYLE)&WS_EX_TOPMOST) ||
+                    GetActiveWindow()!=other) { result=43; break; }
+                // Animate the test host while another top-level window is active.
+                HDC dc=GetDC(host);
+                RECT box{0,0,100,100};
+                FillRect(dc,&box,reinterpret_cast<HBRUSH>(GetStockObject(int(seconds*10)%2 ? BLACK_BRUSH : WHITE_BRUSH)));
+                ReleaseDC(host,dc);
+                if (seconds-switchedAt>2.5 && backgroundFrames>=2) {
+                    printf("PASS focus: %u changed frames under another window, same layer and session\n",backgroundFrames);
+                    break;
+                }
+            }
+        }
         const auto before=replay.mode;
         replay.advance(seconds);
         if (!test || exercise) pollCommands(replay,pace,seconds,hud);
@@ -730,13 +811,17 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         } else tick+=period;
         auto active=GetAncestor(GetForegroundWindow(),GA_ROOT);
         const bool toolbar=bar && active==bar && validHost(bar,pid);
-        if (!test && ((active!=host && !toolbar) || IsIconic(host) || !IsWindowVisible(host))) {
+        const bool foreground=active==host || toolbar;
+        // Focus controls input only. Keep draining the same window capture while
+        // another app is active, including on a different monitor.
+        if (IsIconic(host) || !IsWindowVisible(host)) {
             replay.command('l',seconds);
             history.clear();
             passMouse(layer,true);
             lastMode=-1;
             budget={};
             if (!flags) break;
+            suspended=true;
             pauseOnStart=false;
             if (visible) ShowWindow(layer,SW_HIDE);
             visible=have=false;
@@ -748,7 +833,21 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
             continue;
         }
         RECT rect{};
-        if (!GetWindowRect(host,&rect) || !EqualRect(&r,&rect)) { result=3; break; }
+        if (!GetWindowRect(host,&rect) || rect.right-rect.left!=size.Width ||
+            rect.bottom-rect.top!=size.Height) { result=3; break; }
+        if (!EqualRect(&r,&rect)) {
+            r=rect;
+            if (!SetWindowPos(layer,nullptr,r.left,r.top,0,0,
+                              SWP_NOZORDER|SWP_NOOWNERZORDER|SWP_NOACTIVATE|SWP_NOSIZE)) { result=4; break; }
+        }
+        if (suspended) {
+            // Only a real minimize/hide requires discarding stale surfaces.
+            // Keep the same profile and wait for a fresh frame before showing it.
+            pool.Recreate(device,winrt::Windows::Graphics::DirectX::DirectXPixelFormat::B8G8R8A8UIntNormalized,3,size);
+            guard={};
+            signalFrame=previous=stats=now;
+            suspended=false;
+        }
         if (!have && replay.mode!=Playback::Live) {
             pauseOnStart=true;
             replay.command('l',seconds);
@@ -816,6 +915,7 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
                         if (compare) std::swap(gpu.source,gpu.candidate);
                         gpu.process();
                         ++captured;
+                        if (other) ++backgroundFrames;
                         if (gpu.smooth && have && (arrivals>=3 || (pace.pending() && !pace.target)))
                             guard.overload(seconds);
                         const bool flow=gpu.smooth && have && change==1 && guard.allow(seconds);
@@ -845,11 +945,18 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
                 pace.skipLate();
             }
             if (!visible) {
-                if (!SetWindowPos(layer,HWND_TOPMOST,r.left,r.top,size.Width,size.Height,
-                                  SWP_SHOWWINDOW|SWP_NOACTIVATE)) { result=4; break; }
+                if (!SetWindowPos(layer,nullptr,r.left,r.top,size.Width,size.Height,
+                                  SWP_NOZORDER|SWP_NOOWNERZORDER|SWP_SHOWWINDOW|SWP_NOACTIVATE)) { result=4; break; }
                 visible=true;
             }
-            if (test && !exercise) {
+            if (testFocus && !other) {
+                other=CreateWindowExW(0,L"STATIC",L"Second window",WS_POPUP|WS_VISIBLE,
+                                      160,0,320,240,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+                if (!other) { result=44; break; }
+                SetActiveWindow(other);
+                switchedAt=seconds;
+            }
+            if (test && !exercise && !testFocus) {
                 hud.visibility(true,r);
                 hud.update(flags,60,60.,30.,false);
                 if (!hud.visible()) result=40;
@@ -867,20 +974,29 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
         }
         busy+=std::chrono::duration<double>(Clock::now()-now).count();
         if(!pace.target && !pace.pending()) WaitForSingleObject(ready->get(),12);
-        hud.visibility(visible && !(bar && IsWindowVisible(bar)),r);
-        if (now-signalFrame>std::chrono::seconds(have?2:5)) {
-            if (!have) { result=5; break; }
-            if (visible) ShowWindow(layer,SW_HIDE);
-            visible=have=false;
-            signalFrame=previous=now;
-            hud.hide();
-        }
+        hud.visibility(visible && foreground && !(bar && IsWindowVisible(bar)),r);
+        // WGC can emit no frames for a static or completely occluded window.
+        // Keep its last image. A closed capture item is handled independently.
+        if (!foreground) signalFrame=now;
+        if (!have && now-signalFrame>std::chrono::seconds(8)) { result=5; break; }
         double elapsed=std::chrono::duration<double>(now-stats).count();
         if (elapsed>=1.0) {
             bool limited=gpu.smooth && !guard.allow(seconds);
             hud.update(flags,pace.target,shown/elapsed,extra/elapsed,limited);
             printf("LOAD %.1f %.1f\n",received/elapsed,100.*busy/elapsed);
-            if (!test && budget.exceeded(busy/elapsed,shown/elapsed)) { result=9; break; }
+            if (!test && budget.exceeded(busy/elapsed,shown/elapsed)) {
+                // Reduce work in this session, never drop the visual profile.
+                guard.overload(seconds);
+                if (fps<0) pace.select(pace.target>60 ? 'a' : pace.target>45 ? 'e' : 'd');
+                stable=0;
+                budget={};
+            } else if (fps<0 && pace.target<preferred) {
+                stable=busy/elapsed<.45 && !limited && shown/elapsed>=20. ? stable+1 : 0;
+                if (stable>=10) {
+                    pace.select(pace.target<45 ? 'e' : pace.target<60 ? 'a' : preferred==90 ? 'b' : 'c');
+                    stable=0;
+                }
+            }
             printf("%.1f %.1f %.1f %u %u %u %u %d %.1f %.1f\n",captured/elapsed,extra/elapsed,shown/elapsed,
                    gpu.fsr?gpu.crisp.w:gpu.source.w,gpu.fsr?gpu.crisp.h:gpu.source.h,
                    gpu.output.w,gpu.output.h,int(limited),duplicates/elapsed,uncertain/elapsed);
@@ -891,6 +1007,8 @@ int project(HWND host, DWORD pid, int flags, bool test, HWND bar=nullptr, int ra
     }
     ShowWindow(layer,SW_HIDE);
     timeEndPeriod(1);
+    if (other) DestroyWindow(other);
+    closed.revoke();
     notify.revoke();
     session.Close();
     pool.Close();
@@ -904,10 +1022,12 @@ int wmain(int argc, wchar_t** argv) {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
         if (argc==2 && !wcscmp(argv[1],L"--test")) return offline();
         const bool exercise=argc==2 && !wcscmp(argv[1],L"--playback-test");
-        if (exercise || (argc==2 && !wcscmp(argv[1],L"--window-test"))) {
+        const bool focus=argc==2 && !wcscmp(argv[1],L"--focus-test");
+        if (focus || exercise || (argc==2 && !wcscmp(argv[1],L"--window-test"))) {
             HWND host=CreateWindowExW(0,L"STATIC",L"Test",WS_POPUP|WS_VISIBLE,0,0,320,240,
                                       nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
-            int result=project(host,GetCurrentProcessId(),exercise ? 27 : 68,true,nullptr,2,exercise,exercise);
+            int result=project(host,GetCurrentProcessId(),focus ? (69|256|2048) : exercise ? 27 : 68,
+                               true,nullptr,2,exercise,exercise,focus ? -1 : 60,focus);
             DestroyWindow(host);
             return result;
         }
